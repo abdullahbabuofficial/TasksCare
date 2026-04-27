@@ -63,7 +63,7 @@ export function AdminHome() {
     <div className="space-y-6 pb-20 md:pb-6">
 
       {/* ── KPI Stats Row ── */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={Users}
           label="Total Users"
@@ -149,7 +149,7 @@ export function AdminHome() {
 
         {/* Action Required Items */}
         <Card className="p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <div className="flex size-9 items-center justify-center rounded-xl bg-warning/10">
                 <Zap className="size-5 text-warning" />
@@ -217,7 +217,7 @@ export function AdminHome() {
 
       {/* ── Platform Growth Chart ── */}
       <Card className="p-4">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-medium">Platform Growth (Last 7 Days)</h3>
           <Button size="sm" variant="ghost" onClick={() => setActiveTab("reports")}>
             Full Report <ArrowRight className="ml-1 size-3.5" />
@@ -300,7 +300,7 @@ export function AdminHome() {
               };
               const { action, color } = getActivityLabel();
               return (
-                <div key={transaction.id} className="flex items-center gap-3 rounded-lg border p-3">
+                <div key={transaction.id} className="flex items-start gap-3 rounded-lg border p-3 sm:items-center">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
                     {txUser ? txUser.name.charAt(0) : "U"}
                   </div>
@@ -324,7 +324,7 @@ export function AdminHome() {
       {/* ── Quick Admin Actions ── */}
       <Card className="p-4">
         <h3 className="mb-3 font-medium">Quick Admin Actions</h3>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[
             { icon: Users,        label: "Manage Users",    tab: "users",       bg: "bg-primary/10 text-primary" },
             { icon: Shield,       label: "Manage Agents",   tab: "agents",      bg: "bg-secondary/10 text-secondary" },
@@ -336,7 +336,7 @@ export function AdminHome() {
               <button
                 key={action.tab}
                 onClick={() => setActiveTab(action.tab)}
-                className="flex flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all hover:shadow-sm hover:border-primary/20"
+                className="flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all hover:shadow-sm hover:border-primary/20 sm:p-4"
               >
                 <div className={`flex size-10 items-center justify-center rounded-xl ${action.bg}`}>
                   <Icon className="size-5" />

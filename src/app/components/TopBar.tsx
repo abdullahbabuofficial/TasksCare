@@ -50,8 +50,8 @@ export function TopBar({
 }: TopBarProps) {
   return (
     <header className={cn("sticky top-0 z-40 border-b bg-card/95 backdrop-blur", className)}>
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 py-3 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           {showMenu && (
             <Button variant="ghost" size="icon" onClick={onMenuClick} className="md:hidden" aria-label="Open menu">
               <Menu className="size-5" />
@@ -69,7 +69,7 @@ export function TopBar({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
           {showCurrencyToggle && currency && onCurrencyToggle && (
             <CurrencyToggle currency={currency} onToggle={onCurrencyToggle} />
           )}

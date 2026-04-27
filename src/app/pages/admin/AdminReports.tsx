@@ -135,7 +135,7 @@ export function AdminReports() {
       {/* Header */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-primary via-primary-dark to-secondary p-5 text-white">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
                 <BarChart2 className="size-6" />
@@ -145,9 +145,9 @@ export function AdminReports() {
                 <p className="text-sm opacity-90">Comprehensive performance insights and metrics</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <Select value={dateRange} onValueChange={setDateRange}>
-                <SelectTrigger className="w-28 bg-white/10 border-white/20 text-white text-xs">
+                <SelectTrigger className="w-full border-white/20 bg-white/10 text-xs text-white sm:w-40">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -161,20 +161,20 @@ export function AdminReports() {
           </div>
 
           {/* Quick summary strip */}
-          <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-4 backdrop-blur-sm sm:grid-cols-4">
-            <div className="text-center">
+          <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-4 backdrop-blur-sm xl:grid-cols-4">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{fmt(totalDepositsUSD)}</p>
               <p className="text-xs opacity-80">Total Deposits</p>
             </div>
-            <div className="text-center border-x border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{fmt(netRevenue > 0 ? netRevenue : 0)}</p>
               <p className="text-xs opacity-80">Net Revenue</p>
             </div>
-            <div className="text-center border-r border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{totalUsers + totalAgents}</p>
               <p className="text-xs opacity-80">Total Members</p>
             </div>
-            <div className="text-center">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
                 <p className="text-xl font-semibold">{tasks.length}</p>
               <p className="text-xs opacity-80">Active Tasks</p>
             </div>
@@ -183,7 +183,7 @@ export function AdminReports() {
       </Card>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={DollarSign}
           label="Gross Revenue"
@@ -220,15 +220,15 @@ export function AdminReports() {
 
       {/* Tab-based report sections */}
       <Tabs value={reportTab} onValueChange={setReportTab}>
-        <div className="flex items-center justify-between gap-3">
-          <TabsList className="flex-wrap">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="finance">Finance</TabsTrigger>
-            <TabsTrigger value="tasks">Tasks</TabsTrigger>
-            <TabsTrigger value="agents">Agents</TabsTrigger>
-            <TabsTrigger value="retention">Retention</TabsTrigger>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-5">
+            <TabsTrigger value="overview" className="whitespace-nowrap">Overview</TabsTrigger>
+            <TabsTrigger value="finance" className="whitespace-nowrap">Finance</TabsTrigger>
+            <TabsTrigger value="tasks" className="whitespace-nowrap">Tasks</TabsTrigger>
+            <TabsTrigger value="agents" className="whitespace-nowrap">Agents</TabsTrigger>
+            <TabsTrigger value="retention" className="whitespace-nowrap">Retention</TabsTrigger>
           </TabsList>
-          <Button variant="outline" size="sm" className="gap-2 hidden sm:flex" onClick={() => handleExport("Full")}>
+          <Button variant="outline" size="sm" className="w-full gap-2 sm:w-auto" onClick={() => handleExport("Full")}>
             <Download className="size-4" />Export
           </Button>
         </div>
@@ -349,7 +349,7 @@ export function AdminReports() {
 
         {/* ── FINANCE TAB ── */}
         <TabsContent value="finance" className="mt-5 space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { label: "Total Deposits", val: totalDepositsUSD, icon: ArrowDownRight, color: "text-success", bg: "bg-success/10", trend: "+18%" },
               { label: "Total Withdrawals", val: totalWithdrawalsUSD, icon: ArrowUpRight, color: "text-warning", bg: "bg-warning/10", trend: "+12%" },
@@ -401,7 +401,7 @@ export function AdminReports() {
               <h3 className="font-medium">Monthly Summary</h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[720px] text-sm">
                 <thead className="bg-muted/50">
                   <tr>
                     {["Month", "Deposits", "Withdrawals", "Task Payouts", "Net Revenue", "Growth"].map((h) => (
@@ -473,7 +473,7 @@ export function AdminReports() {
                   <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
                 </RechartsPieChart>
               </ResponsiveContainer>
-              <div className="mt-2 grid grid-cols-2 gap-1">
+              <div className="mt-2 grid gap-1 sm:grid-cols-2">
                 {taskTypeData.map((item, i) => (
                   <div key={`tt-lg-${i}`} className="flex items-center gap-1.5 text-xs">
                     <div className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
@@ -486,7 +486,7 @@ export function AdminReports() {
           </div>
 
           {/* Task metrics */}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {[
               { label: "Total Tasks", value: tasks.length.toString(), sub: "All time", icon: Briefcase, color: "text-primary", bg: "bg-primary/10" },
               { label: "Avg Reward", value: "$1.29", sub: "Per task", icon: DollarSign, color: "text-success", bg: "bg-success/10" },
@@ -515,7 +515,7 @@ export function AdminReports() {
               {tasks.slice(0, 6).map((task, i) => {
                 const fillPct = Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100);
                 return (
-                  <div key={`task-perf-${i}`} className="flex items-center gap-4 p-4 hover:bg-muted/30 transition-colors">
+                  <div key={`task-perf-${i}`} className="flex items-start gap-4 p-4 transition-colors hover:bg-muted/30 sm:items-center">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                       <span className="text-sm font-semibold text-primary">#{i + 1}</span>
                     </div>
@@ -563,7 +563,7 @@ export function AdminReports() {
               const roi = Math.round(((agent.earned / agent.budget) * 100));
               return (
                 <Card key={`agent-lb-${i}`} className="p-4">
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-start gap-4 sm:items-center">
                     <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-white font-semibold text-sm ${i === 0 ? "bg-yellow-500" : i === 1 ? "bg-gray-400" : "bg-amber-700"}`}>
                       #{i + 1}
                     </div>
@@ -572,7 +572,7 @@ export function AdminReports() {
                         <p className="font-medium">{agent.name}</p>
                         {i === 0 && <Badge className="bg-yellow-500 text-white border-0 text-xs">Top Agent</Badge>}
                       </div>
-                      <div className="mt-2 grid grid-cols-4 gap-3">
+                      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
                         {[
                           { label: "Tasks", val: agent.tasksCreated },
                           { label: "Completions", val: agent.completions },
@@ -611,7 +611,7 @@ export function AdminReports() {
 
         {/* ── RETENTION TAB ── */}
         <TabsContent value="retention" className="mt-5 space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {[
               { label: "30-Day Retention", value: "62%", trend: "+4%", icon: Activity, color: "text-primary", bg: "bg-primary/10", positive: true },
               { label: "Avg Sessions/Week", value: "4.2", trend: "+0.8", icon: Globe, color: "text-success", bg: "bg-success/10", positive: true },
@@ -649,7 +649,7 @@ export function AdminReports() {
 
           {/* Top earners leaderboard */}
           <Card className="overflow-hidden">
-            <div className="p-4 border-b flex items-center justify-between">
+            <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="font-medium">Top Earners (All Time)</h3>
               <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => handleExport("Leaderboard")}>
                 <Download className="size-3.5" />Export
