@@ -28,40 +28,44 @@ import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 
 const typeConfig: Record<string, { icon: LucideIcon; label: string; color: string; bg: string; sign: string }> = {
-  deposit:    { icon: ArrowDownRight, label: "Deposit",    color: "text-success",     bg: "bg-success/10",     sign: "+" },
-  withdrawal: { icon: ArrowUpRight,   label: "Withdrawal", color: "text-warning",     bg: "bg-warning/10",     sign: "-" },
-  earning:    { icon: DollarSign,     label: "Earning",    color: "text-primary",     bg: "bg-primary/10",     sign: "+" },
-  commission: { icon: Gift,           label: "Commission", color: "text-accent-foreground", bg: "bg-accent/10", sign: "+" },
+  deposit: { icon: ArrowDownRight, label: "Deposit", color: "text-success", bg: "bg-success/10", sign: "+" },
+  withdrawal: { icon: ArrowUpRight, label: "Withdrawal", color: "text-warning", bg: "bg-warning/10", sign: "-" },
+  earning: { icon: DollarSign, label: "Earning", color: "text-primary", bg: "bg-primary/10", sign: "+" },
+  commission: { icon: Gift, label: "Commission", color: "text-accent-foreground", bg: "bg-accent/10", sign: "+" },
 };
 
 const statusConfig: Record<string, { label: string; color: string }> = {
-  approved:   { label: "Approved",   color: "bg-success/10 text-success border-success/30" },
-  pending:    { label: "Pending",    color: "bg-warning/10 text-warning border-warning/30" },
+  approved: { label: "Approved", color: "bg-success/10 text-success border-success/30" },
+  pending: { label: "Pending", color: "bg-warning/10 text-warning border-warning/30" },
   processing: { label: "Processing", color: "bg-info/10 text-info border-info/30" },
-  completed:  { label: "Completed",  color: "bg-success/10 text-success border-success/30" },
-  rejected:   { label: "Rejected",   color: "bg-destructive/10 text-destructive border-destructive/30" },
-  failed:     { label: "Failed",     color: "bg-destructive/10 text-destructive border-destructive/30" },
+  completed: { label: "Completed", color: "bg-success/10 text-success border-success/30" },
+  rejected: { label: "Rejected", color: "bg-destructive/10 text-destructive border-destructive/30" },
+  failed: { label: "Failed", color: "bg-destructive/10 text-destructive border-destructive/30" },
 };
 
-const volumeChartData = [
-  { date: "Apr 20", deposits: 500, withdrawals: 120, earnings: 85, commissions: 12 },
-  { date: "Apr 21", deposits: 350, withdrawals: 200, earnings: 120, commissions: 18 },
-  { date: "Apr 22", deposits: 800, withdrawals: 150, earnings: 165, commissions: 22 },
-  { date: "Apr 23", deposits: 600, withdrawals: 300, earnings: 185, commissions: 30 },
-  { date: "Apr 24", deposits: 1200, withdrawals: 400, earnings: 220, commissions: 35 },
-  { date: "Apr 25", deposits: 900, withdrawals: 250, earnings: 275, commissions: 42 },
-  { date: "Apr 26", deposits: 750, withdrawals: 180, earnings: 310, commissions: 48 },
-];
 
 export function AdminTransactions() {
   const { currency, transactions, profiles } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedTx, setSelectedTx] = useState<any>(null);
+  const [selectedTx, setSelectedTx] = useState<(typeof transactions[number] & { userName: string; userAvatar: string }) | null>(null);
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+
+  // Build volume chart from real transaction data (last 7 distinct dates)
+  const last7Dates = [...new Set(transactions.map((t) => t.date))].sort().slice(-7);
+  const volumeChartData = last7Dates.map((date) => {
+    const dayTxs = transactions.filter((t) => t.date === date);
+    return {
+      date,
+      deposits: dayTxs.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0),
+      withdrawals: dayTxs.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0),
+      earnings: dayTxs.filter((t) => t.type === "earning").reduce((s, t) => s + t.amountUSD, 0),
+      commissions: dayTxs.filter((t) => t.type === "commission").reduce((s, t) => s + t.amountUSD, 0),
+    };
+  });
 
   // Stats
   const totalVolumeUSD = transactions.reduce((s, t) => s + t.amountUSD, 0);
@@ -93,8 +97,8 @@ export function AdminTransactions() {
     toast.success(`Exported ${filteredTx.length} transactions`);
   };
 
-    const TxRow = ({ tx }: { tx: any }) => {
-     const user = profiles.find((profile) => profile.id === tx.userId);
+  const TxRow = ({ tx }: { tx: any }) => {
+    const user = profiles.find((profile) => profile.id === tx.userId);
     const tc = typeConfig[tx.type] ?? typeConfig.earning;
     const sc = statusConfig[tx.status] ?? statusConfig.pending;
     const Icon = tc.icon;
@@ -138,8 +142,8 @@ export function AdminTransactions() {
     );
   };
 
-    const TxCard = ({ tx }: { tx: any }) => {
-     const user = profiles.find((profile) => profile.id === tx.userId);
+  const TxCard = ({ tx }: { tx: any }) => {
+    const user = profiles.find((profile) => profile.id === tx.userId);
     const tc = typeConfig[tx.type] ?? typeConfig.earning;
     const sc = statusConfig[tx.status] ?? statusConfig.pending;
     const Icon = tc.icon;
@@ -191,7 +195,7 @@ export function AdminTransactions() {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm xl:grid-cols-4">
             <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-                <p className="text-lg font-semibold">{transactions.length}</p>
+              <p className="text-lg font-semibold">{transactions.length}</p>
               <p className="text-xs opacity-80">Total Tx</p>
             </div>
             <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">

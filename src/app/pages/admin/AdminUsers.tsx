@@ -27,6 +27,7 @@ import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
+import { banUserRemote, unbanUserRemote } from "@/lib/api/mutationApi";
 
 export function AdminUsers() {
   const { currency, setActiveTab, profiles, transactions } = useApp();
@@ -34,6 +35,7 @@ export function AdminUsers() {
   const [showFilter, setShowFilter] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<User | null>(null);
+  const [reactivateTarget, setReactivateTarget] = useState<User | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<string | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all", level: "all" });
@@ -84,10 +86,27 @@ export function AdminUsers() {
     setBulkAction(null);
   };
 
-  const handleConfirmSuspend = () => {
-    if (suspendTarget) {
+  const handleConfirmSuspend = async () => {
+    if (!suspendTarget) return;
+    try {
+      await banUserRemote(suspendTarget.id);
       toast.success(`User ${suspendTarget.name} suspended`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to suspend user");
+    } finally {
       setSuspendTarget(null);
+    }
+  };
+
+  const handleConfirmReactivate = async () => {
+    if (!reactivateTarget) return;
+    try {
+      await unbanUserRemote(reactivateTarget.id);
+      toast.success(`${reactivateTarget.name} reactivated`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to reactivate user");
+    } finally {
+      setReactivateTarget(null);
     }
   };
 
@@ -96,8 +115,8 @@ export function AdminUsers() {
 
   const kycClass = (s: string) =>
     s === "approved" ? "bg-success/10 text-success border-success/30"
-    : s === "pending" ? "bg-warning/10 text-warning border-warning/30"
-    : "bg-destructive/10 text-destructive border-destructive/30";
+      : s === "pending" ? "bg-warning/10 text-warning border-warning/30"
+        : "bg-destructive/10 text-destructive border-destructive/30";
 
   return (
     <div className="space-y-5 pb-20 md:pb-6">
@@ -258,9 +277,9 @@ export function AdminUsers() {
                       {formatCurrency(currency === "USD" ? user.walletUSD : user.walletBDT, currency)}
                     </td>
                     <td className="p-3 text-sm text-success font-medium">
-                        ${getUserApprovedEarnings(user.id).toFixed(2)}
-                      </td>
-                     <td className="p-3 text-sm">{getCompletedTasks(user.id)}</td>
+                      ${getUserApprovedEarnings(user.id).toFixed(2)}
+                    </td>
+                    <td className="p-3 text-sm">{getCompletedTasks(user.id)}</td>
                     <td className="p-3">
                       <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
                         {user.status}
@@ -300,7 +319,7 @@ export function AdminUsers() {
                               <Ban className="mr-2 size-4" />Suspend User
                             </DropdownMenuItem>
                           ) : (
-                            <DropdownMenuItem className="text-success" onClick={() => toast.success(`${user.name} reactivated`)}>
+                            <DropdownMenuItem className="text-success" onClick={() => setReactivateTarget(user)}>
                               <UserCheck className="mr-2 size-4" />Reactivate
                             </DropdownMenuItem>
                           )}
@@ -396,6 +415,16 @@ export function AdminUsers() {
         confirmLabel="Suspend User"
         variant="destructive"
         onConfirm={handleConfirmSuspend}
+      />
+
+      {/* Reactivate Confirm */}
+      <ConfirmDialog
+        open={reactivateTarget !== null}
+        onOpenChange={(open) => { if (!open) setReactivateTarget(null); }}
+        title={`Reactivate ${reactivateTarget?.name}?`}
+        description={`This will restore ${reactivateTarget?.name}'s account access.`}
+        confirmLabel="Reactivate User"
+        onConfirm={handleConfirmReactivate}
       />
 
       {/* Filter Dialog */}

@@ -14,16 +14,16 @@ export function AdminHome() {
   const totalUsers = profiles.filter((profile) => profile.role === "user").length;
   const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
   const totalDeposits = transactions
-    .filter((t) => t.type === "deposit")
+    .filter((t) => t.type === "deposit" && t.status === "approved")
     .reduce((sum, t) => sum + t.amountUSD, 0);
   const totalWithdrawals = transactions
-    .filter((t) => t.type === "withdrawal")
+    .filter((t) => t.type === "withdrawal" && t.status === "approved")
     .reduce((sum, t) => sum + t.amountUSD, 0);
   const totalTaskVolume = tasks.length;
-  const systemBalance = user.walletUSD;
   const taskPayouts = transactions
     .filter((t) => t.type === "earning" && t.status === "approved")
     .reduce((sum, t) => sum + t.amountUSD, 0);
+  const systemBalance = totalDeposits - totalWithdrawals - taskPayouts;
 
   const pendingDeposits = transactions.filter(
     (t) => t.type === "deposit" && t.status === "pending"
@@ -40,6 +40,23 @@ export function AdminHome() {
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+
+  function computeTrend(values: number[], days = 7): { value: string; positive: boolean } {
+    const recent = values.slice(-days).reduce((s, v) => s + v, 0);
+    const prev = values.slice(-days * 2, -days).reduce((s, v) => s + v, 0);
+    if (prev === 0) return { value: "N/A", positive: true };
+    const pct = Math.round(((recent - prev) / prev) * 100);
+    return { value: `${Math.abs(pct)}%`, positive: pct >= 0 };
+  }
+
+  const userTrend = computeTrend(dailyStats.map((s) => s.new_users));
+  const agentTrend = computeTrend(dailyStats.map((s) => s.new_agents));
+
+  // Financial overview progress bars (relative to the highest value)
+  const maxTx = Math.max(totalDeposits, totalWithdrawals, taskPayouts, 1);
+  const depositPct = Math.round((totalDeposits / maxTx) * 100);
+  const withdrawalPct = Math.round((totalWithdrawals / maxTx) * 100);
+  const payoutPct = Math.round((taskPayouts / maxTx) * 100);
 
   // Platform health score (simple calculation)
   const healthScore = Math.round(
@@ -67,7 +84,7 @@ export function AdminHome() {
           icon={Users}
           label="Total Users"
           value={totalUsers.toString()}
-          trend={{ value: "12%", positive: true }}
+          trend={userTrend}
           iconColor="text-primary"
           iconBgColor="bg-primary/10"
         />
@@ -75,7 +92,7 @@ export function AdminHome() {
           icon={Shield}
           label="Total Agents"
           value={totalAgents.toString()}
-          trend={{ value: "8%", positive: true }}
+          trend={agentTrend}
           iconColor="text-secondary"
           iconBgColor="bg-secondary/10"
         />
@@ -109,11 +126,10 @@ export function AdminHome() {
             </div>
             <Badge
               variant="outline"
-              className={`ml-auto text-xs font-semibold ${
-                healthScore >= 80 ? "text-success border-success/30" :
-                healthScore >= 60 ? "text-warning border-warning/30" :
-                "text-destructive border-destructive/30"
-              }`}
+              className={`ml-auto text-xs font-semibold ${healthScore >= 80 ? "text-success border-success/30" :
+                  healthScore >= 60 ? "text-warning border-warning/30" :
+                    "text-destructive border-destructive/30"
+                }`}
             >
               {healthScore >= 80 ? "Healthy" : healthScore >= 60 ? "Fair" : "Warning"}
             </Badge>
@@ -124,17 +140,16 @@ export function AdminHome() {
           </div>
           <Progress
             value={healthScore}
-            className={`mt-3 h-3 ${
-              healthScore >= 80 ? "[&>div]:bg-success" :
-              healthScore >= 60 ? "[&>div]:bg-warning" :
-              "[&>div]:bg-destructive"
-            }`}
+            className={`mt-3 h-3 ${healthScore >= 80 ? "[&>div]:bg-success" :
+                healthScore >= 60 ? "[&>div]:bg-warning" :
+                  "[&>div]:bg-destructive"
+              }`}
           />
           <div className="mt-4 space-y-2">
             {[
-              { label: "Active Users",     value: `${activeUsers}/${totalUsers}`,  ok: activeUsers === totalUsers },
-              { label: "Fraud Alerts",     value: flaggedSubmissions > 0 ? `${flaggedSubmissions} flagged` : "Clean",  ok: flaggedSubmissions === 0 },
-              { label: "KYC Pending",      value: `${pendingKYC} users`,            ok: pendingKYC === 0 },
+              { label: "Active Users", value: `${activeUsers}/${totalUsers}`, ok: activeUsers === totalUsers },
+              { label: "Fraud Alerts", value: flaggedSubmissions > 0 ? `${flaggedSubmissions} flagged` : "Clean", ok: flaggedSubmissions === 0 },
+              { label: "KYC Pending", value: `${pendingKYC} users`, ok: pendingKYC === 0 },
             ].map((item) => (
               <div key={item.label} className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{item.label}</span>
@@ -249,8 +264,8 @@ export function AdminHome() {
               }}
             />
             <Legend />
-            <Area key="area-users"   type="monotone" dataKey="users"   name="Users"       stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#ah-colorUsers)" />
-            <Area key="area-tasks"   type="monotone" dataKey="tasks"   name="Tasks"       stroke="hsl(var(--accent))"  strokeWidth={2} fill="url(#ah-colorTasks)" />
+            <Area key="area-users" type="monotone" dataKey="users" name="Users" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#ah-colorUsers)" />
+            <Area key="area-tasks" type="monotone" dataKey="tasks" name="Tasks" stroke="hsl(var(--accent))" strokeWidth={2} fill="url(#ah-colorTasks)" />
             <Area key="area-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#ah-colorRevenue)" />
           </AreaChart>
         </ResponsiveContainer>
@@ -262,9 +277,9 @@ export function AdminHome() {
           <h3 className="mb-4 font-medium">Financial Overview</h3>
           <div className="space-y-4">
             {[
-              { icon: TrendingDown, label: "Total Deposits",    value: fmt(totalDeposits),   pct: 75, iconColor: "text-success" },
-              { icon: TrendingUp,   label: "Total Withdrawals", value: fmt(totalWithdrawals), pct: 45, iconColor: "text-warning" },
-              { icon: CheckCircle,  label: "Task Payouts",      value: fmt(taskPayouts),      pct: 60, iconColor: "text-primary" },
+              { icon: TrendingDown, label: "Total Deposits", value: fmt(totalDeposits), pct: depositPct, iconColor: "text-success" },
+              { icon: TrendingUp, label: "Total Withdrawals", value: fmt(totalWithdrawals), pct: withdrawalPct, iconColor: "text-warning" },
+              { icon: CheckCircle, label: "Task Payouts", value: fmt(taskPayouts), pct: payoutPct, iconColor: "text-primary" },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -290,11 +305,11 @@ export function AdminHome() {
               const txUser = profiles.find((profile) => profile.id === transaction.userId);
               const getActivityLabel = () => {
                 switch (transaction.type) {
-                  case "earning":    return { action: "completed task",  color: "text-success" };
+                  case "earning": return { action: "completed task", color: "text-success" };
                   case "withdrawal": return { action: "requested withdrawal", color: "text-warning" };
-                  case "deposit":    return { action: "made deposit",    color: "text-primary" };
+                  case "deposit": return { action: "made deposit", color: "text-primary" };
                   case "commission": return { action: "earned commission", color: "text-accent-foreground" };
-                  default:           return { action: "performed action", color: "text-muted-foreground" };
+                  default: return { action: "performed action", color: "text-muted-foreground" };
                 }
               };
               const { action, color } = getActivityLabel();
@@ -325,10 +340,10 @@ export function AdminHome() {
         <h3 className="mb-3 font-medium">Quick Admin Actions</h3>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[
-            { icon: Users,        label: "Manage Users",    tab: "users",       bg: "bg-primary/10 text-primary" },
-            { icon: Shield,       label: "Manage Agents",   tab: "agents",      bg: "bg-secondary/10 text-secondary" },
-            { icon: AlertTriangle,label: "Fraud Monitor",   tab: "fraud",       bg: "bg-destructive/10 text-destructive" },
-            { icon: ScanLine,     label: "KYC Review",      tab: "kyc-review",  bg: "bg-info/10 text-info" },
+            { icon: Users, label: "Manage Users", tab: "users", bg: "bg-primary/10 text-primary" },
+            { icon: Shield, label: "Manage Agents", tab: "agents", bg: "bg-secondary/10 text-secondary" },
+            { icon: AlertTriangle, label: "Fraud Monitor", tab: "fraud", bg: "bg-destructive/10 text-destructive" },
+            { icon: ScanLine, label: "KYC Review", tab: "kyc-review", bg: "bg-info/10 text-info" },
           ].map((action) => {
             const Icon = action.icon;
             return (

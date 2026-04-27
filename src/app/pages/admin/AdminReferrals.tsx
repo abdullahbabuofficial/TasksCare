@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Users, DollarSign, TrendingUp, Save } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -9,14 +9,78 @@ import { Progress } from "../../components/ui/progress";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { toast } from "sonner";
+import { useApp } from "../../contexts/AppContext";
+import {
+  saveReferralCommissionSettings,
+  loadReferralCommissionSettings,
+} from "@/lib/api/mutationApi";
 
 export function AdminReferrals() {
+  const { referrals, transactions, profiles } = useApp();
+
   // ✅ FIX #24: Fully controlled commission inputs
   const [commissions, setCommissions] = useState({ level1: "20", level2: "5", level3: "2" });
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [switchSettings, setSwitchSettings] = useState({
+    enableReferral: true,
+    enableLevel2: true,
+    enableLevel3: true,
+    fraudDetection: true,
+  });
 
-  const handleSave = () => {
-    toast.success(`Referral settings saved — L1: ${commissions.level1}%, L2: ${commissions.level2}%, L3: ${commissions.level3}%`);
+  // Load persisted commission settings on mount
+  useEffect(() => {
+    loadReferralCommissionSettings()
+      .then((s) => {
+        setCommissions({
+          level1: String(s.level1_pct),
+          level2: String(s.level2_pct),
+          level3: String(s.level3_pct),
+        });
+      })
+      .catch(() => { /* fallback to defaults already in state */ });
+  }, []);
+
+  // Real KPI stats
+  const totalReferrals = referrals.length;
+  const activeReferrers = new Set(referrals.map((r) => r.referrerId)).size;
+  const commissionPaid = transactions
+    .filter((t) => t.type === "commission")
+    .reduce((s, t) => s + t.amountUSD, 0);
+
+  // Real top referrers
+  const referrerCounts = referrals.reduce((acc, r) => {
+    acc[r.referrerId] = (acc[r.referrerId] ?? 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const topReferrers = Object.entries(referrerCounts)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 10)
+    .map(([referrerId, count]) => {
+      const profile = profiles.find((p) => p.id === referrerId);
+      const earnings = transactions
+        .filter((t) => t.userId === referrerId && t.type === "commission")
+        .reduce((s, t) => s + t.amountUSD, 0);
+      return {
+        name: profile?.name ?? `User ${referrerId.slice(0, 6)}`,
+        referrals: count,
+        earnings,
+        avatar: profile?.name?.charAt(0) ?? "?",
+      };
+    });
+
+  const handleSave = async () => {
+    try {
+      await saveReferralCommissionSettings({
+        level1_pct: parseFloat(commissions.level1) || 0,
+        level2_pct: parseFloat(commissions.level2) || 0,
+        level3_pct: parseFloat(commissions.level3) || 0,
+      });
+      toast.success(`Referral settings saved — L1: ${commissions.level1}%, L2: ${commissions.level2}%, L3: ${commissions.level3}%`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save settings");
+    }
   };
 
   const handleConfirmReset = () => {
@@ -25,30 +89,24 @@ export function AdminReferrals() {
     setShowResetConfirm(false);
   };
 
-  const topReferrers = [
-    { name: "Abdullah Mamun", referrals: 12, earnings: 8.4, avatar: "A" },
-    { name: "Rakib Hasan", referrals: 8, earnings: 5.2, avatar: "R" },
-    { name: "Yasin Ahmed", referrals: 6, earnings: 4.1, avatar: "Y" },
-  ];
-
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4">
           <div className="flex items-center justify-between">
-            <div><p className="text-xs text-muted-foreground">Total Referrals</p><p className="mt-2 text-2xl font-semibold">247</p></div>
+            <div><p className="text-xs text-muted-foreground">Total Referrals</p><p className="mt-2 text-2xl font-semibold">{totalReferrals}</p></div>
             <Users className="size-8 text-primary" />
           </div>
         </Card>
         <Card className="p-4">
           <div className="flex items-center justify-between">
-            <div><p className="text-xs text-muted-foreground">Active Referrers</p><p className="mt-2 text-2xl font-semibold">68</p></div>
+            <div><p className="text-xs text-muted-foreground">Active Referrers</p><p className="mt-2 text-2xl font-semibold">{activeReferrers}</p></div>
             <TrendingUp className="size-8 text-success" />
           </div>
         </Card>
         <Card className="p-4">
           <div className="flex items-center justify-between">
-            <div><p className="text-xs text-muted-foreground">Commission Paid</p><p className="mt-2 text-2xl font-semibold">$342.50</p></div>
+            <div><p className="text-xs text-muted-foreground">Commission Paid</p><p className="mt-2 text-2xl font-semibold">${commissionPaid.toFixed(2)}</p></div>
             <DollarSign className="size-8 text-accent" />
           </div>
         </Card>
@@ -90,18 +148,21 @@ export function AdminReferrals() {
       <Card className="p-6">
         <div className="mb-6"><h3 className="font-medium">Referral Settings</h3></div>
         <div className="space-y-4">
-          {[
-            { label: "Enable Referral Program", desc: "Allow users to invite and earn commission" },
-            { label: "Level 2 Referrals", desc: "Enable sub-referral commission" },
-            { label: "Level 3 Referrals", desc: "Enable third-level referral commission" },
-            { label: "Fraud Detection", desc: "Block fake referral accounts" },
-          ].map((item) => (
+          {([
+            { key: "enableReferral" as const, label: "Enable Referral Program", desc: "Allow users to invite and earn commission" },
+            { key: "enableLevel2" as const, label: "Level 2 Referrals", desc: "Enable sub-referral commission" },
+            { key: "enableLevel3" as const, label: "Level 3 Referrals", desc: "Enable third-level referral commission" },
+            { key: "fraudDetection" as const, label: "Fraud Detection", desc: "Block fake referral accounts" },
+          ]).map((item) => (
             <div key={item.label} className="flex items-center justify-between">
               <div>
                 <p className="font-medium">{item.label}</p>
                 <p className="text-sm text-muted-foreground">{item.desc}</p>
               </div>
-              <Switch defaultChecked />
+              <Switch
+                checked={switchSettings[item.key]}
+                onCheckedChange={(v) => setSwitchSettings({ ...switchSettings, [item.key]: v })}
+              />
             </div>
           ))}
         </div>
