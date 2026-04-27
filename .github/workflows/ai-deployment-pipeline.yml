@@ -104,6 +104,7 @@ jobs:
   ai-code-review:
     name: "🤖 AI Code Review (GPT-4o)"
     runs-on: ubuntu-latest
+    needs: [quality-gate]
     if: ${{ github.event.inputs.skip_ai_review != 'true' }}
     permissions:
       contents: read
@@ -210,6 +211,7 @@ jobs:
   ai-security-audit:
     name: "🛡️ AI Security Audit (Llama 3.1)"
     runs-on: ubuntu-latest
+    needs: [quality-gate]
     if: ${{ github.event.inputs.skip_ai_review != 'true' }}
     permissions:
       contents: read
@@ -280,6 +282,7 @@ jobs:
   ai-accessibility-review:
     name: "♿ AI Accessibility Review (Mistral)"
     runs-on: ubuntu-latest
+    needs: [quality-gate]
     if: ${{ github.event.inputs.skip_ai_review != 'true' }}
     permissions:
       contents: read
@@ -347,6 +350,7 @@ jobs:
   ai-production-readiness:
     name: "🚀 AI Production Readiness (GPT-4o-mini)"
     runs-on: ubuntu-latest
+    needs: [quality-gate]
     if: ${{ github.event.inputs.skip_ai_review != 'true' }}
     permissions:
       contents: read
@@ -445,6 +449,7 @@ jobs:
   ai-database-review:
     name: "🗄️ AI Database Review (Phi-3)"
     runs-on: ubuntu-latest
+    needs: [quality-gate]
     if: ${{ github.event.inputs.skip_ai_review != 'true' }}
     permissions:
       contents: read
@@ -501,6 +506,7 @@ jobs:
   ai-copilot-suggestions:
     name: "💡 GitHub Copilot CLI Suggestions"
     runs-on: ubuntu-latest
+    needs: [quality-gate]
     if: ${{ github.event.inputs.skip_ai_review != 'true' }}
     permissions:
       contents: read
@@ -653,10 +659,10 @@ jobs:
         run: |
           if [[ "$PLAYWRIGHT_BASE_URL" == *"localhost"* ]]; then
             # Build was not deployed — run against local preview
-            npm run build \
-              VITE_SUPABASE_URL='https://placeholder.supabase.co' \
+            VITE_SUPABASE_URL='https://placeholder.supabase.co' \
               VITE_SUPABASE_ANON_KEY='placeholder' \
-              VITE_USE_SUPABASE_DATA='false' || true
+              VITE_USE_SUPABASE_DATA='false' \
+              npm run build || true
             npx vite preview --port 4173 &
             sleep 5
           fi
@@ -824,6 +830,9 @@ jobs:
     if: >
       always() &&
       needs.quality-gate.result == 'success' &&
+      (needs.ai-security-audit.result == 'success' || needs.ai-security-audit.result == 'skipped') &&
+      (needs.ai-consolidated-report.result == 'success' || needs.ai-consolidated-report.result == 'skipped') &&
+      needs.e2e-smoke.result == 'success' &&
       (
         github.event.inputs.target_environment == 'production' ||
         github.ref == 'refs/heads/main' ||
