@@ -13,5 +13,6 @@ export const publicSiteOrigin = (
  */
 export function isAdminSubdomain(): boolean {
   if (typeof window === "undefined") return false;
-  return window.location.hostname === "admin.taskscare.com";
+  const h = window.location.hostname;
+  return h === "admin.taskscare.com" || h === "admin.taskscare.local";
 }
