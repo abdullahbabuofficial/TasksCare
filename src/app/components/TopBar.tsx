@@ -49,7 +49,7 @@ export function TopBar({
 }: TopBarProps) {
   return (
     <header className={cn("sticky top-0 z-40 border-b bg-card/95 backdrop-blur", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 py-3 sm:gap-3">
+      <div className="flex h-16 flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           {showMenu && (
             <Button variant="ghost" size="icon" onClick={onMenuClick} className="md:hidden" aria-label="Open menu">

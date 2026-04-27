@@ -124,19 +124,19 @@ export function DesktopSidebar({ role, activeTab, onTabChange, onLogout }: Deskt
 
   return (
     <aside className="hidden md:flex w-64 flex-col border-r bg-card">
-      <div className="p-6">
+      <div className="flex h-16 shrink-0 items-center border-b px-4">
         <div className="flex items-center gap-2">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground">
-            <Shield className="size-6" />
+          <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground">
+            <Shield className="size-5" />
           </div>
           <div>
-            <h1 className="font-semibold">EarnTask Pro</h1>
+            <h1 className="font-semibold leading-tight">EarnTask Pro</h1>
             <p className="text-xs text-muted-foreground capitalize">{role}</p>
           </div>
         </div>
       </div>
 
-      <nav className="flex-1 space-y-6 px-3 pb-4">
+      <nav className="flex-1 overflow-y-auto space-y-6 px-3 py-4">
         {sections.map((section, idx) => (
           <div key={idx}>
             {section.title && (
