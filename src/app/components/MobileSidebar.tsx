@@ -21,6 +21,7 @@ import {
   ScanLine,
   BarChart2,
   Activity,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -30,7 +31,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 interface NavItem {
   id: string;
   label: string;
-  icon: any;
+  icon: LucideIcon;
   badge?: number;
 }
 

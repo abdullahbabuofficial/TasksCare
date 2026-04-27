@@ -84,6 +84,6 @@ What is still missing or incomplete:
 ## References
 
 - Frontend audit: `docs/FRONTEND_UI_AUDIT_2026-04-27.md`
-- Historical UI issue track: `AUDIT_COMPLETE_SUMMARY.md`
-- Status snapshot: `FINAL_STATUS_REPORT.md`
+- Historical UI issue track: `docs/history/AUDIT_COMPLETE_SUMMARY.md`
+- Status snapshot: `docs/history/FINAL_STATUS_REPORT.md`
 - In-app backend checklist screen: `src/app/components/SupabaseTODODashboard.tsx`

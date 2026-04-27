@@ -1,9 +1,9 @@
-import { Home, Briefcase, Wallet, Gift, User, Users, DollarSign, MoreHorizontal, ClipboardList, TrendingUp, Trophy } from "lucide-react";
+import { Home, Briefcase, Wallet, Gift, User, Users, DollarSign, MoreHorizontal, ClipboardList, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type UserRole = "user" | "agent" | "admin";
 
-interface NavItem { id: string; label: string; icon: any; }
+interface NavItem { id: string; label: string; icon: LucideIcon; }
 interface BottomNavProps { role: UserRole; activeTab: string; onTabChange: (tab: string) => void; }
 
 // User bottom nav: Home, Tasks, Earn, Leaderboard, Refer

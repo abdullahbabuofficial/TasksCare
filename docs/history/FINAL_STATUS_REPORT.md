@@ -94,4 +94,4 @@ Still missing for launch:
 
 - Frontend functional audit: `docs/FRONTEND_UI_AUDIT_2026-04-27.md`
 - Project-wide roadmap: `docs/PROJECT_AUDIT_2026.md`
-- Historical UI polish milestone: `AUDIT_COMPLETE_SUMMARY.md`
+- Historical UI polish milestone: `docs/history/AUDIT_COMPLETE_SUMMARY.md`
