@@ -25,6 +25,7 @@ TasksCare/
 ├── .github/workflows/     # CI/CD pipelines
 ├── docs/                  # Architecture docs, audit reports
 ├── e2e/                   # Playwright E2E tests
+├── guidelines/            # Development guidelines (AI context)
 ├── scripts/               # Helper scripts (deploy, e2e-smoke)
 ├── src/
 │   ├── app/
@@ -155,4 +156,9 @@ Detailed docs in `/docs/`:
 - `BACKEND_CHECKLIST.md` — Backend integration checklist
 - `EDGE_ARCHITECTURE.md` — Edge function design
 - `COMPLETE_AUDIT_REPORT.md` — Full codebase audit
+- `FRONTEND_UI_AUDIT_2026-04-27.md` — UI/UX audit report
 - `PROJECT_AUDIT_2026.md` — Project audit and roadmap
+
+Other key files:
+- `SECURITY.md` — Security policy and vulnerability reporting
+- `guidelines/Guidelines.md` — Design system and AI generation rules
