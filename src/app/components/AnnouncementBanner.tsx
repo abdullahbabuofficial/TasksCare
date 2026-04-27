@@ -2,14 +2,18 @@ import { useState } from "react";
 import { X, Megaphone, AlertTriangle, Gift, Info, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./ui/button";
 import { useApp } from "../contexts/AppContext";
-import { mockAnnouncements } from "../lib/mockData";
+import { cn } from "@/lib/utils";
 
-export function AnnouncementBanner() {
-  const { setActiveTab } = useApp();
+interface AnnouncementBannerProps {
+  className?: string;
+}
+
+export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
+  const { announcements, setActiveTab } = useApp();
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
 
-  const unread = mockAnnouncements.filter((a) => !a.isRead && !dismissed.includes(a.id));
+  const unread = announcements.filter((a) => !a.isRead && !dismissed.includes(a.id));
 
   if (unread.length === 0) return null;
 
@@ -44,8 +48,9 @@ export function AnnouncementBanner() {
   const handleNext = () => setCurrentIdx((i) => Math.min(unread.length - 1, i + 1));
 
   return (
-    <div className={`mx-4 mt-3 rounded-xl border p-3 ${styles[ann.type]}`}>
-      <div className="flex items-start gap-3">
+    <div className={cn("pt-3 sm:pt-4", className)}>
+      <div className={cn("rounded-xl border px-3 py-3 sm:px-4", styles[ann.type])}>
+        <div className="flex items-start gap-3">
         <Icon className="size-5 shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium leading-tight">{ann.title}</p>
@@ -55,7 +60,10 @@ export function AnnouncementBanner() {
               variant="link"
               className="h-auto p-0 text-xs mt-1 opacity-90 hover:opacity-100"
               onClick={() => {
-                setActiveTab(ann.actionTab!);
+                if (!ann.actionTab) {
+                  return;
+                }
+                setActiveTab(ann.actionTab);
                 setDismissed((d) => [...d, ann.id]);
               }}
             >
@@ -96,6 +104,7 @@ export function AnnouncementBanner() {
             <X className="size-4" />
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

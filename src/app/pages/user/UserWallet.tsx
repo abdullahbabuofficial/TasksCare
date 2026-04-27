@@ -7,12 +7,12 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { useApp } from "../../contexts/AppContext";
-import { mockTransactions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 
 export function UserWallet() {
-  const { user, currency, setActiveTab } = useApp();
+  const { user, currency, setActiveTab, transactions } = useApp();
 
-  const userTransactions = mockTransactions.filter((t) => t.userId === user.id);
+  const userTransactions = transactions.filter((t) => t.userId === user.id);
   const pendingBalance = userTransactions
     .filter((t) => t.status === "pending")
     .reduce((sum, t) => sum + t.amountUSD, 0);
@@ -35,9 +35,9 @@ export function UserWallet() {
       />
 
       <Card className="p-4">
-        <div className="flex items-center justify-between mb-4">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-medium">Transaction History</h3>
-          <Button variant="outline" size="sm" onClick={() => {
+          <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => {
             const csvContent = "data:text/csv;charset=utf-8," +
               "Date,Type,Amount,Status\n" +
               userTransactions.map(t => `${t.date},${t.type},${t.amountUSD},${t.status}`).join("\n");
@@ -54,11 +54,11 @@ export function UserWallet() {
         </div>
 
         <Tabs defaultValue="all">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="earning">Earning</TabsTrigger>
-            <TabsTrigger value="commission">Commission</TabsTrigger>
-            <TabsTrigger value="withdrawal">Withdrawal</TabsTrigger>
+          <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
+            <TabsTrigger value="all" className="whitespace-nowrap">All</TabsTrigger>
+            <TabsTrigger value="earning" className="whitespace-nowrap">Earning</TabsTrigger>
+            <TabsTrigger value="commission" className="whitespace-nowrap">Commission</TabsTrigger>
+            <TabsTrigger value="withdrawal" className="whitespace-nowrap">Withdrawal</TabsTrigger>
           </TabsList>
 
           <TabsContent value="all" className="mt-4 space-y-2">

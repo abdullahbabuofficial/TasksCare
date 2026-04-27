@@ -3,6 +3,7 @@ import {
   Send, Megaphone, Users, Shield, Globe, Bell, MessageSquare,
   Smartphone, Mail, Clock, CheckCircle, Eye, Trash2, Plus, X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -20,7 +21,7 @@ import {
   Dialog, DialogContent, DialogDescription,
   DialogHeader, DialogTitle, DialogFooter,
 } from "../../components/ui/dialog";
-import { mockUsers } from "../../lib/mockData";
+import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 
 type BroadcastChannel = "push" | "email" | "sms" | "in-app";
@@ -40,19 +41,11 @@ interface BroadcastRecord {
   scheduledAt?: string;
 }
 
-const channelConfig: Record<BroadcastChannel, { icon: any; label: string; color: string }> = {
+const channelConfig: Record<BroadcastChannel, { icon: LucideIcon; label: string; color: string }> = {
   push:    { icon: Bell,          label: "Push Notification", color: "text-primary bg-primary/10" },
   email:   { icon: Mail,          label: "Email",             color: "text-info bg-info/10" },
   sms:     { icon: Smartphone,    label: "SMS",               color: "text-success bg-success/10" },
   "in-app":{ icon: MessageSquare, label: "In-App Banner",     color: "text-accent-foreground bg-accent/10" },
-};
-
-const audienceConfig: Record<TargetAudience, { label: string; icon: any; count: number }> = {
-  all:         { label: "Everyone",     icon: Globe,  count: mockUsers.filter((u) => u.status === "active").length },
-  users:       { label: "Users Only",   icon: Users,  count: mockUsers.filter((u) => u.role === "user").length },
-  agents:      { label: "Agents Only",  icon: Shield, count: mockUsers.filter((u) => u.role === "agent").length },
-  active:      { label: "Active Users", icon: CheckCircle, count: mockUsers.filter((u) => u.status === "active" && u.role === "user").length },
-  "kyc-pending": { label: "KYC Pending", icon: Clock, count: mockUsers.filter((u) => u.kycStatus === "pending").length },
 };
 
 const initialBroadcasts: BroadcastRecord[] = [
@@ -88,6 +81,7 @@ const templateMessages = [
 ];
 
 export function AdminBroadcast() {
+  const { profiles } = useApp();
   const [broadcasts, setBroadcasts] = useState<BroadcastRecord[]>(initialBroadcasts);
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
@@ -103,6 +97,22 @@ export function AdminBroadcast() {
   const totalDelivered = broadcasts.filter((b) => b.status === "sent").reduce((s, b) => s + b.delivered, 0);
   const avgOpenRate = broadcasts.filter((b) => b.status === "sent" && b.totalSent > 0)
     .reduce((s, b) => s + (b.opened / b.totalSent) * 100, 0) / Math.max(1, broadcasts.filter((b) => b.status === "sent").length);
+
+  const audienceConfig: Record<TargetAudience, { label: string; icon: LucideIcon; count: number }> = {
+    all: { label: "Everyone", icon: Globe, count: profiles.filter((profile) => profile.status === "active").length },
+    users: { label: "Users Only", icon: Users, count: profiles.filter((profile) => profile.role === "user").length },
+    agents: { label: "Agents Only", icon: Shield, count: profiles.filter((profile) => profile.role === "agent").length },
+    active: {
+      label: "Active Users",
+      icon: CheckCircle,
+      count: profiles.filter((profile) => profile.status === "active" && profile.role === "user").length,
+    },
+    "kyc-pending": {
+      label: "KYC Pending",
+      icon: Clock,
+      count: profiles.filter((profile) => profile.kycStatus === "pending").length,
+    },
+  };
 
   const toggleChannel = (ch: BroadcastChannel) => {
     setChannels((prev) => prev.includes(ch) ? prev.filter((c) => c !== ch) : [...prev, ch]);

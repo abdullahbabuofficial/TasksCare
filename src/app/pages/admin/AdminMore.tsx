@@ -3,18 +3,18 @@ import {
   AlertTriangle, Globe, Lock, Settings, ChevronRight, Activity,
   Download, RefreshCw, Megaphone, Wallet, Send, ScanLine, Database,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { useApp } from "../../contexts/AppContext";
-import { mockUsers, mockTransactions, mockTasks, mockSubmissions } from "../../lib/mockData";
 import { toast } from "sonner";
 
 interface QuickLink {
   id: string;
   label: string;
   description: string;
-  icon: any;
+  icon: LucideIcon;
   color: string;
   badge?: string | number;
   badgeColor?: string;
@@ -44,16 +44,16 @@ const quickLinks: QuickLink[] = [
 ];
 
 export function AdminMore() {
-  const { setActiveTab } = useApp();
+  const { setActiveTab, profiles, transactions, tasks, submissions } = useApp();
 
   // Live stats
-  const pendingSubmissions = mockSubmissions.filter((s) => s.status === "pending").length;
-  const pendingDeposits = mockTransactions.filter((t) => t.type === "deposit" && t.status === "pending").length;
-  const pendingWithdrawals = mockTransactions.filter((t) => t.type === "withdrawal" && (t.status === "pending" || t.status === "processing")).length;
-  const pendingKYC = mockUsers.filter((u) => u.kycStatus === "pending").length;
-  const totalUsers = mockUsers.filter((u) => u.role === "user").length;
-  const totalAgents = mockUsers.filter((u) => u.role === "agent").length;
-  const activeTasks = mockTasks.filter((t) => t.status === "available").length;
+  const pendingSubmissions = submissions.filter((submission) => submission.status === "pending").length;
+  const pendingDeposits = transactions.filter((transaction) => transaction.type === "deposit" && transaction.status === "pending").length;
+  const pendingWithdrawals = transactions.filter((transaction) => transaction.type === "withdrawal" && (transaction.status === "pending" || transaction.status === "processing")).length;
+  const pendingKYC = profiles.filter((profile) => profile.kycStatus === "pending").length;
+  const totalUsers = profiles.filter((profile) => profile.role === "user").length;
+  const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
+  const activeTasks = tasks.filter((task) => task.status === "available").length;
 
   const handleExportReport = () => {
     toast.success("Platform report exported successfully");

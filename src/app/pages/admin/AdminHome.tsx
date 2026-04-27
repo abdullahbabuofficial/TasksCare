@@ -4,43 +4,39 @@ import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { useApp } from "../../contexts/AppContext";
-import { mockUsers, mockTasks, mockTransactions, mockSubmissions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { Progress } from "../../components/ui/progress";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 export function AdminHome() {
-  const { currency, setActiveTab } = useApp();
+  const { currency, setActiveTab, user, profiles, tasks, transactions, submissions, dailyStats } = useApp();
 
-  const totalUsers = mockUsers.filter((u) => u.role === "user").length;
-  const totalAgents = mockUsers.filter((u) => u.role === "agent").length;
-  const totalDeposits = mockTransactions
+  const totalUsers = profiles.filter((profile) => profile.role === "user").length;
+  const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
+  const totalDeposits = transactions
     .filter((t) => t.type === "deposit")
     .reduce((sum, t) => sum + t.amountUSD, 0);
-  const totalWithdrawals = mockTransactions
+  const totalWithdrawals = transactions
     .filter((t) => t.type === "withdrawal")
     .reduce((sum, t) => sum + t.amountUSD, 0);
-  const totalTaskVolume = mockTasks.length;
-
-  const adminUser = mockUsers.find((u) => u.role === "admin");
-  const systemBalance = adminUser ? adminUser.walletUSD : 0;
-
-  const taskPayouts = mockTransactions
+  const totalTaskVolume = tasks.length;
+  const systemBalance = user.walletUSD;
+  const taskPayouts = transactions
     .filter((t) => t.type === "earning" && t.status === "approved")
     .reduce((sum, t) => sum + t.amountUSD, 0);
 
-  const pendingDeposits = mockTransactions.filter(
+  const pendingDeposits = transactions.filter(
     (t) => t.type === "deposit" && t.status === "pending"
   ).length;
 
-  const pendingWithdrawals = mockTransactions.filter(
+  const pendingWithdrawals = transactions.filter(
     (t) => t.type === "withdrawal" && (t.status === "pending" || t.status === "processing")
   ).length;
 
-  const pendingSubmissions = mockSubmissions.filter((s) => s.status === "pending").length;
-  const flaggedSubmissions = mockSubmissions.filter((s) => s.status === "flagged").length;
-  const pendingKYC = mockUsers.filter((u) => u.kycStatus === "pending").length;
-  const suspendedUsers = mockUsers.filter((u) => u.status === "suspended").length;
-  const activeUsers = mockUsers.filter((u) => u.role === "user" && u.status === "active").length;
+  const pendingSubmissions = submissions.filter((s) => s.status === "pending").length;
+  const flaggedSubmissions = submissions.filter((s) => s.status === "flagged").length;
+  const pendingKYC = profiles.filter((profile) => profile.kycStatus === "pending").length;
+  const activeUsers = profiles.filter((profile) => profile.role === "user" && profile.status === "active").length;
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
@@ -53,21 +49,20 @@ export function AdminHome() {
     10
   );
 
-  const platformGrowth = [
-    { date: "Apr 20", users: 45, agents: 3, tasks: 12, revenue: 85 },
-    { date: "Apr 21", users: 52, agents: 4, tasks: 18, revenue: 120 },
-    { date: "Apr 22", users: 68, agents: 5, tasks: 24, revenue: 165 },
-    { date: "Apr 23", users: 71, agents: 5, tasks: 28, revenue: 185 },
-    { date: "Apr 24", users: 83, agents: 6, tasks: 35, revenue: 220 },
-    { date: "Apr 25", users: 94, agents: 7, tasks: 42, revenue: 275 },
-    { date: "Apr 26", users: 102, agents: 8, tasks: 48, revenue: 310 },
-  ];
+  // Build last-7-days platform growth chart from dailyStats (last 7 entries)
+  const platformGrowth = dailyStats.slice(-7).map((s) => ({
+    date: new Date(s.stat_date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    users: s.new_users,
+    agents: s.new_agents,
+    tasks: s.new_tasks,
+    revenue: Number(s.revenue_usd.toFixed(2)),
+  }));
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
 
       {/* ── KPI Stats Row ── */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={Users}
           label="Total Users"
@@ -153,7 +148,7 @@ export function AdminHome() {
 
         {/* Action Required Items */}
         <Card className="p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <div className="flex size-9 items-center justify-center rounded-xl bg-warning/10">
                 <Zap className="size-5 text-warning" />
@@ -221,7 +216,7 @@ export function AdminHome() {
 
       {/* ── Platform Growth Chart ── */}
       <Card className="p-4">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-medium">Platform Growth (Last 7 Days)</h3>
           <Button size="sm" variant="ghost" onClick={() => setActiveTab("reports")}>
             Full Report <ArrowRight className="ml-1 size-3.5" />
@@ -291,8 +286,8 @@ export function AdminHome() {
         <Card className="p-4">
           <h3 className="mb-4 font-medium">Recent Activity</h3>
           <div className="space-y-3">
-            {mockTransactions.slice(0, 5).map((transaction) => {
-              const txUser = mockUsers.find((u) => u.id === transaction.userId);
+            {transactions.slice(0, 5).map((transaction) => {
+              const txUser = profiles.find((profile) => profile.id === transaction.userId);
               const getActivityLabel = () => {
                 switch (transaction.type) {
                   case "earning":    return { action: "completed task",  color: "text-success" };
@@ -304,7 +299,7 @@ export function AdminHome() {
               };
               const { action, color } = getActivityLabel();
               return (
-                <div key={transaction.id} className="flex items-center gap-3 rounded-lg border p-3">
+                <div key={transaction.id} className="flex items-start gap-3 rounded-lg border p-3 sm:items-center">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
                     {txUser ? txUser.name.charAt(0) : "U"}
                   </div>
@@ -328,7 +323,7 @@ export function AdminHome() {
       {/* ── Quick Admin Actions ── */}
       <Card className="p-4">
         <h3 className="mb-3 font-medium">Quick Admin Actions</h3>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[
             { icon: Users,        label: "Manage Users",    tab: "users",       bg: "bg-primary/10 text-primary" },
             { icon: Shield,       label: "Manage Agents",   tab: "agents",      bg: "bg-secondary/10 text-secondary" },
@@ -340,7 +335,7 @@ export function AdminHome() {
               <button
                 key={action.tab}
                 onClick={() => setActiveTab(action.tab)}
-                className="flex flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all hover:shadow-sm hover:border-primary/20"
+                className="flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all hover:shadow-sm hover:border-primary/20 sm:p-4"
               >
                 <div className={`flex size-10 items-center justify-center rounded-xl ${action.bg}`}>
                   <Icon className="size-5" />

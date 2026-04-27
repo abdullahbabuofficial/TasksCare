@@ -4,13 +4,13 @@ import { StatCard } from "../../components/StatCard";
 import { TransactionItem } from "../../components/TransactionItem";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { useApp } from "../../contexts/AppContext";
-import { mockTransactions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 export function UserEarnings() {
-  const { user, currency } = useApp();
+  const { user, currency, transactions } = useApp();
 
-  const earnings = mockTransactions.filter(
+  const earnings = transactions.filter(
     (t) => t.userId === user.id && (t.type === "earning" || t.type === "commission")
   );
 

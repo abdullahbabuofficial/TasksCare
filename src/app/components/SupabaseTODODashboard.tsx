@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CheckCircle2, Circle, AlertCircle, ChevronDown, ChevronRight, Database, Lock, Server, Upload, Zap, Code, TestTube } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 interface TodoItem {
   id: string;
@@ -13,7 +14,7 @@ interface TodoItem {
 interface TodoCategory {
   id: string;
   title: string;
-  icon: any;
+  icon: LucideIcon;
   description: string;
   items: TodoItem[];
 }

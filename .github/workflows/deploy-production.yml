@@ -1,0 +1,309 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Full Production Deployment Workflow
+#
+# Deploys both the frontend (Vercel) and backend (Supabase DB migrations +
+# Edge Functions) with VITE_USE_SUPABASE_DATA=true so the app uses real data.
+#
+# Required repository secrets:
+#   VITE_SUPABASE_URL          – Supabase project URL
+#   VITE_SUPABASE_ANON_KEY     – Supabase public anon key
+#   VITE_PUBLIC_SITE_URL       – Canonical site URL
+#   VERCEL_TOKEN               – Vercel deployment token
+#   VERCEL_ORG_ID              – Vercel organisation ID
+#   VERCEL_PROJECT_ID          – Vercel project ID
+#   SUPABASE_ACCESS_TOKEN      – Supabase Management API token
+#   SUPABASE_PROJECT_REF       – Supabase project reference (e.g. zrkulovinrubcegrnxwv)
+#   SUPABASE_DB_PASSWORD       – Supabase database password
+#
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Deploy — Frontend + Backend (Production)
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_db_migration:
+        description: "Skip Supabase DB migration"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+      skip_edge_deploy:
+        description: "Skip Supabase Edge Function deployment"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+# ─────────────────────────────────────────────────────────────────────────────
+# JOBS
+# ─────────────────────────────────────────────────────────────────────────────
+
+jobs:
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 1. QUALITY GATE — lint, type-check, unit tests
+  # ───────────────────────────────────────────────────────────────────────────
+  quality-gate:
+    name: "🔍 Quality Gate"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test -- --reporter=verbose
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 2. BACKEND — Apply Supabase DB migrations
+  # ───────────────────────────────────────────────────────────────────────────
+  deploy-database:
+    name: "🗄️ Apply DB Migrations (Supabase)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs: [quality-gate]
+    if: ${{ github.event.inputs.skip_db_migration != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Run DB migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::warning::SUPABASE_ACCESS_TOKEN not configured — skipping DB migration"
+            exit 0
+          fi
+          PROJECT_REF="${{ secrets.SUPABASE_PROJECT_REF }}"
+          if [ -z "$PROJECT_REF" ]; then
+            echo "::warning::SUPABASE_PROJECT_REF not configured — skipping DB migration"
+            exit 0
+          fi
+          supabase db push --project-ref "$PROJECT_REF"
+
+      - name: Verify migration summary
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          PROJECT_REF="${{ secrets.SUPABASE_PROJECT_REF }}"
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$PROJECT_REF" ]; then
+            echo "Skipping migration verification (secrets not configured)"
+            exit 0
+          fi
+          echo "✅ Migrations applied for project: $PROJECT_REF"
+          supabase migration list --project-ref "$PROJECT_REF" || true
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 3. BACKEND — Deploy Supabase Edge Functions
+  # ───────────────────────────────────────────────────────────────────────────
+  deploy-edge-functions:
+    name: "⚡ Deploy Edge Functions (Supabase)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs: [deploy-database]
+    if: ${{ always() && needs.deploy-database.result != 'failure' && github.event.inputs.skip_edge_deploy != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Deploy Edge Functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::warning::SUPABASE_ACCESS_TOKEN not configured — skipping Edge deployment"
+            exit 0
+          fi
+          PROJECT_REF="${{ secrets.SUPABASE_PROJECT_REF }}"
+          if [ -z "$PROJECT_REF" ]; then
+            echo "::warning::SUPABASE_PROJECT_REF not configured — skipping Edge deployment"
+            exit 0
+          fi
+          # Deploy all edge functions in supabase/functions/
+          for fn_dir in supabase/functions/*/; do
+            fn_name=$(basename "$fn_dir")
+            # Skip shared utilities directories (no index.ts)
+            if [ -f "${fn_dir}index.ts" ]; then
+              echo "Deploying edge function: $fn_name"
+              supabase functions deploy "$fn_name" --project-ref "$PROJECT_REF" || \
+                echo "::warning::Failed to deploy $fn_name — continuing"
+            fi
+          done
+          echo "✅ Edge functions deployed"
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 4. FRONTEND — Build with VITE_USE_SUPABASE_DATA=true
+  # ───────────────────────────────────────────────────────────────────────────
+  build-frontend:
+    name: "🔨 Build Frontend (Supabase Data Enabled)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs: [quality-gate]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build with real Supabase data
+        id: build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}
+          VITE_USE_SUPABASE_DATA: "true"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-production
+          path: dist/
+          retention-days: 7
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 5. FRONTEND — Deploy to Vercel Production
+  # ───────────────────────────────────────────────────────────────────────────
+  deploy-frontend:
+    name: "🌐 Deploy Frontend to Vercel (Production)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs: [build-frontend, deploy-database]
+    if: always() && needs.build-frontend.result == 'success'
+    environment:
+      name: production
+      url: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-production
+          path: dist/
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+
+      - name: Deploy to Vercel Production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}
+          VITE_USE_SUPABASE_DATA: "true"
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::warning::Vercel secrets not configured — skipping production deployment"
+            exit 0
+          fi
+          vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"
+
+      - name: Production health check
+        run: |
+          SITE="${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}"
+          echo "Checking: ${SITE}"
+          for i in 1 2 3; do
+            STATUS=$(curl -sf -o /dev/null -w "%{http_code}" "${SITE}" || echo "000")
+            echo "Attempt ${i}: HTTP ${STATUS}"
+            if [ "$STATUS" = "200" ]; then
+              echo "✅ Production site is healthy"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::Health check could not confirm 200 OK — manual verification recommended"
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 6. SUMMARY — Post deployment summary as PR/commit comment
+  # ───────────────────────────────────────────────────────────────────────────
+  deployment-summary:
+    name: "📋 Deployment Summary"
+    runs-on: ubuntu-latest
+    permissions: {}  # no token access needed
+    needs: [deploy-frontend, deploy-edge-functions]
+    if: always()
+    steps:
+      - name: Generate summary
+        run: |
+          DB_STATUS="${{ needs.deploy-database.result || 'skipped' }}"
+          EDGE_STATUS="${{ needs.deploy-edge-functions.result || 'skipped' }}"
+          FE_STATUS="${{ needs.deploy-frontend.result || 'skipped' }}"
+          SITE="${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}"
+
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          # 🚀 Production Deployment Summary
+
+          | Component | Status |
+          |-----------|--------|
+          | DB Migrations | ${DB_STATUS} |
+          | Edge Functions | ${EDGE_STATUS} |
+          | Frontend (Vercel) | ${FE_STATUS} |
+
+          ## Configuration
+          - \`VITE_USE_SUPABASE_DATA=true\` — All mock data replaced with real Supabase backend
+          - Site URL: [${SITE}](${SITE})
+
+          ## Post-Deployment Checklist
+          - [ ] Verify site loads correctly at ${SITE}
+          - [ ] Confirm admin login works and dashboard shows real data
+          - [ ] Check Supabase logs for any RLS or RPC errors
+          - [ ] Verify Edge Function \`send-otp\` responds to auth requests
+          - [ ] Confirm platform analytics charts display live data
+          EOF

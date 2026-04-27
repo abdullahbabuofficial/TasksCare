@@ -3,6 +3,7 @@ import {
   CheckCircle, DollarSign, UserPlus, ArrowUpRight, Gift,
   Clock, Filter, Download, Calendar, Briefcase, Star, TrendingUp,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -10,7 +11,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 import { StatCard } from "../../components/StatCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { useApp } from "../../contexts/AppContext";
-import { mockTransactions, mockReferrals, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 type ActivityType = "all" | "tasks" | "referrals" | "financial";
@@ -25,18 +26,18 @@ interface ActivityEntry {
   date: string;
   time: string;
   status: "approved" | "pending" | "completed" | "processing";
-  icon: any;
+  icon: LucideIcon;
   iconBg: string;
   iconColor: string;
 }
 
 export function UserActivity() {
-  const { user, currency } = useApp();
+  const { user, currency, transactions, referrals } = useApp();
   const [period, setPeriod] = useState("7d");
   const [filterType, setFilterType] = useState<ActivityType>("all");
 
-  const userTransactions = mockTransactions.filter((t) => t.userId === user.id);
-  const userReferrals = mockReferrals.filter((r) => r.referrerId === user.id);
+  const userTransactions = transactions.filter((t) => t.userId === user.id);
+  const userReferrals = referrals.filter((r) => r.referrerId === user.id);
 
   // Build activity entries from real data
   const activityEntries: ActivityEntry[] = [

@@ -9,7 +9,7 @@ This is the current frontend audit after a second deep reread of the UI code. It
 - Re-read global app state in `src/app/contexts/AppContext.tsx`
 - Re-read major shared frontend components in `src/app/components`
 - Re-read the current remote data layer in `src/lib/api/*`
-- Cross-checked findings against `AUDIT_COMPLETE_SUMMARY.md`, `FINAL_STATUS_REPORT.md`, and `docs/PROJECT_AUDIT_2026.md`
+- Cross-checked findings against `docs/history/AUDIT_COMPLETE_SUMMARY.md`, `docs/history/FINAL_STATUS_REPORT.md`, and `docs/PROJECT_AUDIT_2026.md`
 
 ## Evidence snapshot
 
@@ -328,6 +328,6 @@ These are the pieces that look most reusable or closest to production once the m
 
 ## Cross-document correction
 
-- `AUDIT_COMPLETE_SUMMARY.md` should be read as a completed UI/demo issue track, not as proof of full frontend production readiness
-- `FINAL_STATUS_REPORT.md` should not be read as “the entire frontend is production-complete”
+- `docs/history/AUDIT_COMPLETE_SUMMARY.md` should be read as a completed UI/demo issue track, not as proof of full frontend production readiness
+- `docs/history/FINAL_STATUS_REPORT.md` should not be read as “the entire frontend is production-complete”
 - `docs/PROJECT_AUDIT_2026.md` remains the broader project-level roadmap, but this file is the source of truth for current frontend completeness

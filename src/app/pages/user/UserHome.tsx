@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Progress } from "../../components/ui/progress";
 import { Badge } from "../../components/ui/badge";
 import { useApp } from "../../contexts/AppContext";
-import { mockTasks, mockTransactions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { Card } from "../../components/ui/card";
 
 // ─── Level Thresholds ─────────────────────────────────────────────────────────
@@ -39,10 +39,10 @@ const DAILY_GOAL = 5;
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function UserHome() {
-  const { user, currency, setActiveTab, setSelectedTaskId } = useApp();
+  const { user, currency, setActiveTab, setSelectedTaskId, tasks, transactions, userStreak } = useApp();
 
-  const availableTasks = mockTasks.filter((t) => t.status === "available");
-  const allUserTransactions = mockTransactions.filter((t) => t.userId === user.id);
+  const availableTasks = tasks.filter((task) => task.status === "available");
+  const allUserTransactions = transactions.filter((transaction) => transaction.userId === user.id);
   const userTransactions = allUserTransactions.slice(0, 3);
 
   const today = new Date().toISOString().split("T")[0];
@@ -71,9 +71,6 @@ export function UserHome() {
   // Daily goal progress
   const dailyGoalPct = Math.min(100, Math.round((todayTasksDone / DAILY_GOAL) * 100));
   const dailyGoalDone = todayTasksDone >= DAILY_GOAL;
-
-  // Mock streak — in production this would come from backend
-  const MOCK_STREAK = 7;
 
   // Featured task — highest reward task
   const featuredTask = [...availableTasks].sort((a, b) => b.rewardUSD - a.rewardUSD)[0];
@@ -155,7 +152,7 @@ export function UserHome() {
             {/* Streak Badge */}
             <div className="flex items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1.5">
               <Flame className="size-4 text-warning" />
-              <span className="text-sm font-semibold text-warning">{MOCK_STREAK} day streak</span>
+              <span className="text-sm font-semibold text-warning">{userStreak} day streak</span>
             </div>
           </div>
 

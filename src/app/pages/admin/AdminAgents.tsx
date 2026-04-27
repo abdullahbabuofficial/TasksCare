@@ -23,26 +23,13 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { mockUsers, mockTasks, mockTransactions, User } from "../../lib/mockData";
+import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 
-// Agent performance metrics
-function getAgentMetrics(agentId: string) {
-  const tasks = mockTasks.filter((t) => t.createdBy === agentId);
-  const activeTasks = tasks.filter((t) => t.status === "available").length;
-  const deposits = mockTransactions.filter((t) => t.userId === agentId && t.type === "deposit");
-  const totalDeposited = deposits.reduce((s, t) => s + t.amountUSD, 0);
-  const totalSlots = tasks.reduce((s, t) => s + t.totalSlots, 0);
-  const filledSlots = tasks.reduce((s, t) => s + (t.totalSlots - t.slotsAvailable), 0);
-  const totalPayout = tasks.reduce((s, t) => s + t.rewardUSD * (t.totalSlots - t.slotsAvailable), 0);
-  const successRate = totalSlots > 0 ? Math.round((filledSlots / totalSlots) * 100) : 0;
-  return { tasks: tasks.length, activeTasks, totalDeposited, totalSlots, filledSlots, totalPayout, successRate };
-}
-
 export function AdminAgents() {
-  const { currency } = useApp();
+  const { currency, profiles, tasks, transactions } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<User | null>(null);
@@ -50,7 +37,19 @@ export function AdminAgents() {
   const [approveTarget, setApproveTarget] = useState<string | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all" });
 
-  const agents = mockUsers.filter((u) => u.role === "agent");
+  const getAgentMetrics = (agentId: string) => {
+    const agentTasks = tasks.filter((task) => task.createdBy === agentId);
+    const activeTasks = agentTasks.filter((task) => task.status === "available").length;
+    const deposits = transactions.filter((transaction) => transaction.userId === agentId && transaction.type === "deposit");
+    const totalDeposited = deposits.reduce((sum, transaction) => sum + transaction.amountUSD, 0);
+    const totalSlots = agentTasks.reduce((sum, task) => sum + task.totalSlots, 0);
+    const filledSlots = agentTasks.reduce((sum, task) => sum + (task.totalSlots - task.slotsAvailable), 0);
+    const totalPayout = agentTasks.reduce((sum, task) => sum + task.rewardUSD * (task.totalSlots - task.slotsAvailable), 0);
+    const successRate = totalSlots > 0 ? Math.round((filledSlots / totalSlots) * 100) : 0;
+    return { tasks: agentTasks.length, activeTasks, totalDeposited, totalSlots, filledSlots, totalPayout, successRate };
+  };
+
+  const agents = profiles.filter((profile) => profile.role === "agent");
   const filteredAgents = agents.filter((agent) => {
     const matchesSearch =
       agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -60,15 +59,15 @@ export function AdminAgents() {
     return matchesSearch && matchesStatus && matchesKYC;
   });
 
-  const totalDeposited = mockTransactions
+  const totalDeposited = transactions
     .filter((t) => t.type === "deposit" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
   const totalAgents = agents.length;
   const activeAgents = agents.filter((a) => a.status === "active").length;
-  const totalActiveTasks = mockTasks.filter((t) => t.status === "available").length;
+  const totalActiveTasks = tasks.filter((task) => task.status === "available").length;
 
   const handleViewAgent = (agentId: string) => {
-    const agent = mockUsers.find((u) => u.id === agentId);
+    const agent = agents.find((profile) => profile.id === agentId);
     if (agent) setSelectedAgent(agent);
   };
 
@@ -99,7 +98,7 @@ export function AdminAgents() {
       {/* Header */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-secondary to-primary p-5 text-white">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
                 <Award className="size-6" />
@@ -112,26 +111,26 @@ export function AdminAgents() {
             <Button
               size="sm"
               variant="outline"
-              className="bg-white/10 border-white/20 text-white hover:bg-white/20 gap-1.5"
+              className="w-full gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
               onClick={() => toast.success("Agent report exported")}
             >
               <Download className="size-4" />Export
             </Button>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-4">
-            <div className="text-center">
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm xl:grid-cols-4">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{totalAgents}</p>
               <p className="text-xs opacity-80">Total Agents</p>
             </div>
-            <div className="text-center border-x border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{activeAgents}</p>
               <p className="text-xs opacity-80">Active</p>
             </div>
-            <div className="text-center border-r border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{totalActiveTasks}</p>
               <p className="text-xs opacity-80">Live Tasks</p>
             </div>
-            <div className="text-center">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">${totalDeposited.toFixed(0)}</p>
               <p className="text-xs opacity-80">Deposited</p>
             </div>
@@ -140,7 +139,7 @@ export function AdminAgents() {
       </Card>
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Award} label="Total Agents" value={totalAgents.toString()} iconColor="text-secondary" iconBgColor="bg-secondary/10" />
         <StatCard icon={CheckCircle} label="Active Agents" value={activeAgents.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
         <StatCard icon={Briefcase} label="Active Tasks" value={totalActiveTasks.toString()} iconColor="text-primary" iconBgColor="bg-primary/10" />
@@ -148,21 +147,21 @@ export function AdminAgents() {
       </div>
 
       {/* Search & Filter */}
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search agents by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
-        <Button variant="outline" size="icon" onClick={() => setShowFilter(true)} aria-label="Filter agents">
+        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => setShowFilter(true)} aria-label="Filter agents">
           <Filter className="size-4" />
         </Button>
       </div>
 
       {/* Tabs: Agents / Upgrade Requests */}
       <Tabs defaultValue="agents">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="agents">Agent Roster ({agents.length})</TabsTrigger>
-          <TabsTrigger value="upgrades">
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 sm:grid sm:grid-cols-2">
+          <TabsTrigger value="agents" className="whitespace-nowrap">Agent Roster ({agents.length})</TabsTrigger>
+          <TabsTrigger value="upgrades" className="whitespace-nowrap">
             Upgrade Requests
             {upgradeRequests.length > 0 && (
               <Badge className="ml-2 bg-warning text-warning-foreground border-0 text-xs">{upgradeRequests.length}</Badge>
@@ -176,7 +175,7 @@ export function AdminAgents() {
           <div className="hidden md:block">
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full min-w-[900px]">
                   <thead className="border-b bg-muted/50">
                     <tr>
                       <th className="p-3 text-left text-sm font-medium">Agent</th>
@@ -259,7 +258,7 @@ export function AdminAgents() {
               const m = getAgentMetrics(agent.id);
               return (
                 <Card key={agent.id} className="p-4">
-                  <div className="flex items-start justify-between">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex items-center gap-3">
                       <Avatar>
                         <AvatarFallback className="bg-secondary/10 text-secondary">{agent.name.charAt(0)}</AvatarFallback>
@@ -279,7 +278,7 @@ export function AdminAgents() {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
                     <div className="rounded-lg bg-muted/50 p-2">
                       <p className="text-sm font-semibold">{m.activeTasks}</p>
                       <p className="text-xs text-muted-foreground">Live Tasks</p>
@@ -308,8 +307,8 @@ export function AdminAgents() {
         {/* Upgrade Requests Tab */}
         <TabsContent value="upgrades" className="mt-4 space-y-3">
           {upgradeRequests.map((request, idx) => (
-            <Card key={idx} className="p-4 border-l-4 border-l-warning">
-              <div className="flex items-start justify-between gap-3">
+              <Card key={idx} className="border-l-4 border-l-warning p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex size-10 items-center justify-center rounded-xl bg-warning/10 text-warning font-semibold">
                     {request.name.charAt(0)}
@@ -451,7 +450,7 @@ export function AdminAgents() {
                 {/* Performance */}
                 <div>
                   <Label className="text-sm font-medium">Performance Metrics</Label>
-                  <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="mt-2 grid grid-cols-2 gap-3 xl:grid-cols-4">
                     {[
                       { label: "Tasks Created", val: m.tasks, icon: Briefcase, color: "text-primary" },
                       { label: "Active Tasks", val: m.activeTasks, icon: TrendingUp, color: "text-success" },
@@ -492,7 +491,7 @@ export function AdminAgents() {
                     ].map((item, i) => {
                       const Icon = item.icon;
                       return (
-                        <div key={`account-${i}-${item.label}`} className="flex items-center justify-between rounded-lg border p-3">
+                        <div key={`account-${i}-${item.label}`} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex items-center gap-2"><Icon className="size-4 text-muted-foreground" /><span className="text-sm">{item.label}</span></div>
                           <span className="text-sm text-muted-foreground">{item.val}</span>
                         </div>
@@ -505,7 +504,7 @@ export function AdminAgents() {
                 <div>
                   <Label className="text-sm font-medium">Recent Tasks Created</Label>
                   <div className="mt-2 space-y-2">
-                    {mockTasks.filter((t) => t.createdBy === selectedAgent.id).slice(0, 4).map((task) => {
+                    {tasks.filter((task) => task.createdBy === selectedAgent.id).slice(0, 4).map((task) => {
                       const fillPct = Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100);
                       return (
                         <div key={task.id} className="rounded-lg border p-3">
@@ -531,8 +530,8 @@ export function AdminAgents() {
                 <div>
                   <Label className="text-sm font-medium">Deposit History</Label>
                   <div className="mt-2 space-y-2">
-                    {mockTransactions.filter((t) => t.userId === selectedAgent.id && t.type === "deposit").slice(0, 3).map((tx) => (
-                      <div key={tx.id} className="flex items-center justify-between rounded-lg border p-3">
+                    {transactions.filter((transaction) => transaction.userId === selectedAgent.id && transaction.type === "deposit").slice(0, 3).map((tx) => (
+                      <div key={tx.id} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <p className="text-sm font-medium">{tx.description}</p>
                           <p className="text-xs text-muted-foreground">{tx.date}</p>
@@ -543,7 +542,7 @@ export function AdminAgents() {
                         </div>
                       </div>
                     ))}
-                    {mockTransactions.filter((t) => t.userId === selectedAgent.id && t.type === "deposit").length === 0 && (
+                    {transactions.filter((transaction) => transaction.userId === selectedAgent.id && transaction.type === "deposit").length === 0 && (
                       <p className="py-4 text-center text-sm text-muted-foreground">No deposits yet</p>
                     )}
                   </div>

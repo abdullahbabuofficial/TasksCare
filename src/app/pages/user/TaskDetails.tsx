@@ -10,7 +10,6 @@ import { Textarea } from "../../components/ui/textarea";
 import { Label } from "../../components/ui/label";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
-import { mockTasks } from "../../lib/mockData";
 import { toast } from "sonner";
 
 interface TaskDetailsProps {
@@ -19,13 +18,13 @@ interface TaskDetailsProps {
 
 // ✅ FIX #5/#27: Read selectedTaskId from context, look up real task
 export function TaskDetails({ onBack }: TaskDetailsProps) {
-  const { currency, selectedTaskId } = useApp();
+  const { currency, selectedTaskId, tasks } = useApp();
   const [taskStatus, setTaskStatus] = useState<"view" | "started" | "submitting">("view");
   const [proof, setProof] = useState<string | undefined>();
   const [note, setNote] = useState("");
 
   // Look up real task from context ID, fall back to first mock task
-  const foundTask = selectedTaskId ? mockTasks.find(t => t.id === selectedTaskId) : null;
+  const foundTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : null;
 
   // ✅ FIX: Use REAL task requirements from mockData — don't override with generics
   const fallbackTask = {

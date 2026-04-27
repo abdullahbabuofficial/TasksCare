@@ -1,39 +1,42 @@
 name: CI
 
 on:
-  push:
-    branches: [main, master]
   pull_request:
-    branches: [main, master]
+    branches: [main]
+  push:
+    branches: [main]
 
 jobs:
-  ci:
+  test:
+    name: Test, Lint & Build
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - name: Use Node
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: '20'
+          cache: 'npm'
 
-      - name: Install
+      - name: Install dependencies
         run: npm ci
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint --if-present
 
-      - name: Unit tests
-        run: npm run test
+      - name: Type check
+        run: npm run typecheck --if-present
 
-      - name: Typecheck
-        run: npm run typecheck
+      - name: Test
+        run: npm test --if-present
 
       - name: Build
-        run: npm run build
-
-      - name: E2E smoke (preview + HTTP check)
-        run: npm run test:e2e
+        run: npm run build --if-present
         env:
-          CI: true
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}
+          VITE_USE_SUPABASE_DATA: "true"

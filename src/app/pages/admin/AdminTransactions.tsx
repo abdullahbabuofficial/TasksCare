@@ -4,6 +4,7 @@ import {
   DollarSign, CheckCircle, Clock, ArrowUpRight, ArrowDownRight,
   Gift, Eye, RefreshCw,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
@@ -22,11 +23,11 @@ import { StatCard } from "../../components/StatCard";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
-import { mockTransactions, mockUsers, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 
-const typeConfig: Record<string, { icon: any; label: string; color: string; bg: string; sign: string }> = {
+const typeConfig: Record<string, { icon: LucideIcon; label: string; color: string; bg: string; sign: string }> = {
   deposit:    { icon: ArrowDownRight, label: "Deposit",    color: "text-success",     bg: "bg-success/10",     sign: "+" },
   withdrawal: { icon: ArrowUpRight,   label: "Withdrawal", color: "text-warning",     bg: "bg-warning/10",     sign: "-" },
   earning:    { icon: DollarSign,     label: "Earning",    color: "text-primary",     bg: "bg-primary/10",     sign: "+" },
@@ -53,7 +54,7 @@ const volumeChartData = [
 ];
 
 export function AdminTransactions() {
-  const { currency } = useApp();
+  const { currency, transactions, profiles } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -63,16 +64,16 @@ export function AdminTransactions() {
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
   // Stats
-  const totalVolumeUSD = mockTransactions.reduce((s, t) => s + t.amountUSD, 0);
-  const totalDepositsUSD = mockTransactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawalsUSD = mockTransactions.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0);
-  const totalPayoutsUSD = mockTransactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
-  const totalCommissionsUSD = mockTransactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
-  const pendingCount = mockTransactions.filter((t) => t.status === "pending" || t.status === "processing").length;
+  const totalVolumeUSD = transactions.reduce((s, t) => s + t.amountUSD, 0);
+  const totalDepositsUSD = transactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
+  const totalWithdrawalsUSD = transactions.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0);
+  const totalPayoutsUSD = transactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+  const totalCommissionsUSD = transactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+  const pendingCount = transactions.filter((t) => t.status === "pending" || t.status === "processing").length;
 
-  const filteredTx = mockTransactions.filter((t) => {
+  const filteredTx = transactions.filter((t) => {
     const matchesSearch = t.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (mockUsers.find((u) => u.id === t.userId)?.name.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
+      (profiles.find((profile) => profile.id === t.userId)?.name.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
     const matchesType = typeFilter === "all" || t.type === typeFilter;
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
     return matchesSearch && matchesType && matchesStatus;
@@ -81,7 +82,7 @@ export function AdminTransactions() {
   const handleExport = () => {
     const headers = "ID,User,Type,Amount USD,Status,Date,Description\n";
     const rows = filteredTx.map((t) => {
-      const user = mockUsers.find((u) => u.id === t.userId);
+      const user = profiles.find((profile) => profile.id === t.userId);
       return `${t.id},${user?.name ?? "Unknown"},${t.type},${t.amountUSD},${t.status},${t.date},"${t.description}"`;
     }).join("\n");
     const csv = "data:text/csv;charset=utf-8," + headers + rows;
@@ -92,8 +93,8 @@ export function AdminTransactions() {
     toast.success(`Exported ${filteredTx.length} transactions`);
   };
 
-  const TxRow = ({ tx }: { tx: any }) => {
-    const user = mockUsers.find((u) => u.id === tx.userId);
+    const TxRow = ({ tx }: { tx: any }) => {
+     const user = profiles.find((profile) => profile.id === tx.userId);
     const tc = typeConfig[tx.type] ?? typeConfig.earning;
     const sc = statusConfig[tx.status] ?? statusConfig.pending;
     const Icon = tc.icon;
@@ -137,8 +138,8 @@ export function AdminTransactions() {
     );
   };
 
-  const TxCard = ({ tx }: { tx: any }) => {
-    const user = mockUsers.find((u) => u.id === tx.userId);
+    const TxCard = ({ tx }: { tx: any }) => {
+     const user = profiles.find((profile) => profile.id === tx.userId);
     const tc = typeConfig[tx.type] ?? typeConfig.earning;
     const sc = statusConfig[tx.status] ?? statusConfig.pending;
     const Icon = tc.icon;
@@ -152,7 +153,7 @@ export function AdminTransactions() {
             <Icon className={`size-5 ${tc.color}`} />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-medium">{tc.label}</p>
@@ -161,7 +162,7 @@ export function AdminTransactions() {
                 <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{tx.description}</p>
                 <p className="text-xs text-muted-foreground mt-1">{user?.name ?? "Unknown"} • {tx.date}</p>
               </div>
-              <p className={`ml-3 font-semibold shrink-0 ${tc.color}`}>{tc.sign}{fmt(tx.amountUSD)}</p>
+              <p className={`font-semibold shrink-0 sm:ml-3 ${tc.color}`}>{tc.sign}{fmt(tx.amountUSD)}</p>
             </div>
           </div>
         </div>
@@ -174,7 +175,7 @@ export function AdminTransactions() {
       {/* Header */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
                 <BarChart2 className="size-6" />
@@ -184,24 +185,24 @@ export function AdminTransactions() {
                 <p className="text-sm opacity-90">Complete platform transaction history</p>
               </div>
             </div>
-            <Button onClick={handleExport} variant="outline" size="sm" className="gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20">
+            <Button onClick={handleExport} variant="outline" size="sm" className="w-full gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 sm:w-auto">
               <Download className="size-4" /> Export CSV
             </Button>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-4">
-            <div className="text-center">
-              <p className="text-lg font-semibold">{mockTransactions.length}</p>
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm xl:grid-cols-4">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
+                <p className="text-lg font-semibold">{transactions.length}</p>
               <p className="text-xs opacity-80">Total Tx</p>
             </div>
-            <div className="text-center sm:border-x border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-lg font-semibold">{fmt(totalVolumeUSD)}</p>
               <p className="text-xs opacity-80">Total Volume</p>
             </div>
-            <div className="text-center sm:border-r border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-lg font-semibold">{pendingCount}</p>
               <p className="text-xs opacity-80">Pending</p>
             </div>
-            <div className="text-center">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-lg font-semibold">{fmt(totalPayoutsUSD)}</p>
               <p className="text-xs opacity-80">Task Payouts</p>
             </div>
@@ -210,7 +211,7 @@ export function AdminTransactions() {
       </Card>
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={ArrowDownRight} label="Total Deposits" value={fmt(totalDepositsUSD)} iconColor="text-success" iconBgColor="bg-success/10" />
         <StatCard icon={ArrowUpRight} label="Total Withdrawals" value={fmt(totalWithdrawalsUSD)} iconColor="text-warning" iconBgColor="bg-warning/10" />
         <StatCard icon={DollarSign} label="Task Payouts" value={fmt(totalPayoutsUSD)} iconColor="text-primary" iconBgColor="bg-primary/10" />
@@ -252,13 +253,13 @@ export function AdminTransactions() {
       </Card>
 
       {/* Filters */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search by user or description..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
         <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-36"><SelectValue placeholder="Type" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="Type" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Types</SelectItem>
             <SelectItem value="deposit">Deposits</SelectItem>
@@ -268,7 +269,7 @@ export function AdminTransactions() {
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-32"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-32"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Status</SelectItem>
             <SelectItem value="approved">Approved</SelectItem>
@@ -278,7 +279,7 @@ export function AdminTransactions() {
             <SelectItem value="rejected">Rejected</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="outline" size="icon" onClick={() => { setSearchQuery(""); setTypeFilter("all"); setStatusFilter("all"); toast.info("Filters cleared"); }}>
+        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => { setSearchQuery(""); setTypeFilter("all"); setStatusFilter("all"); toast.info("Filters cleared"); }}>
           <RefreshCw className="size-4" />
         </Button>
       </div>
@@ -290,7 +291,7 @@ export function AdminTransactions() {
       <div className="hidden md:block">
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-[760px]">
               <thead className="border-b bg-muted/50">
                 <tr>
                   <th className="p-3 text-left text-sm font-medium">Transaction</th>
@@ -348,7 +349,7 @@ export function AdminTransactions() {
                   </div>
                   <Badge variant="outline" className={`ml-auto ${sc.color}`}>{sc.label}</Badge>
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="grid gap-3 text-sm sm:grid-cols-2">
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">Amount (USD)</p>
                     <p className={`font-semibold ${tc.color}`}>{tc.sign}${selectedTx.amountUSD.toFixed(2)}</p>

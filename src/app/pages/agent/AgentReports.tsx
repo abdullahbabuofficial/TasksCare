@@ -4,20 +4,25 @@ import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { StatCard } from "../../components/StatCard";
 import { useApp } from "../../contexts/AppContext";
-import { mockTasks, mockTransactions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 
 export function AgentReports() {
-  const { currency, user } = useApp();
+  const { currency, user, tasks, submissions } = useApp();
   const [dateRange, setDateRange] = useState("7d");
 
   // ✅ FIX #23: Dynamic stats calculated from real data
-  const agentTasks = mockTasks.filter(t => t.createdBy === user.id);
+  const agentTasks = tasks.filter((task) => task.createdBy === user.id);
   const activeTasks = agentTasks.filter(t => t.status === "available").length;
   const totalSpendingUSD = agentTasks.reduce((sum, t) => sum + t.rewardUSD * (t.totalSlots - t.slotsAvailable), 0);
   const totalCompleted = agentTasks.reduce((sum, t) => sum + (t.totalSlots - t.slotsAvailable), 0);
   const fmt = (usd: number) => currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+  const agentTaskIds = new Set(agentTasks.map((task) => task.id));
+  const agentSubmissions = submissions.filter((submission) => agentTaskIds.has(submission.taskId));
+  const approvedCount = agentSubmissions.filter((submission) => submission.status === "approved").length;
+  const pendingCount = agentSubmissions.filter((submission) => submission.status === "pending").length;
+  const rejectedCount = agentSubmissions.filter((submission) => submission.status === "rejected").length;
 
   // ✅ FIX #16: Functional export
   const handleExport = () => {
@@ -55,9 +60,9 @@ export function AgentReports() {
   ];
 
   const submissionData = [
-    { status: "Approved", count: totalCompleted, color: "hsl(var(--success))" },
-    { status: "Pending", count: 12, color: "hsl(var(--warning))" },
-    { status: "Rejected", count: 8, color: "hsl(var(--destructive))" },
+    { status: "Approved", count: approvedCount, color: "hsl(var(--success))" },
+    { status: "Pending", count: pendingCount, color: "hsl(var(--warning))" },
+    { status: "Rejected", count: rejectedCount, color: "hsl(var(--destructive))" },
   ];
 
   return (
@@ -83,7 +88,7 @@ export function AgentReports() {
         <StatCard icon={TrendingUp} label="Total Spending" value={fmt(totalSpendingUSD)} trend={{ value: "12%", positive: true }} iconColor="text-primary" iconBgColor="bg-primary/10" />
         <StatCard icon={Briefcase} label="Active Tasks" value={activeTasks.toString()} iconColor="text-info" iconBgColor="bg-info/10" />
         <StatCard icon={CheckCircle} label="Completed" value={totalCompleted.toString()} trend={{ value: "today", positive: true }} iconColor="text-success" iconBgColor="bg-success/10" />
-        <StatCard icon={XCircle} label="Rejected" value="8" iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+        <StatCard icon={XCircle} label="Rejected" value={rejectedCount.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
       </div>
 
       <Card className="p-4">

@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { useApp } from "../../contexts/AppContext";
-import { mockLeaderboard, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 
 const rankColors = [
   "from-yellow-400 to-yellow-600",   // 1st
@@ -31,8 +31,8 @@ function LeaderRow({
   const RankIcon = rank <= 3 ? rankIcons[rank - 1] : null;
 
   return (
-    <div
-      className={`flex items-center gap-3 rounded-xl p-3 transition-colors ${
+      <div
+        className={`flex items-start gap-3 rounded-xl p-3 transition-colors sm:items-center ${
         isCurrentUser
           ? "border border-primary/30 bg-primary/5"
           : "hover:bg-muted/50"
@@ -60,10 +60,10 @@ function LeaderRow({
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">
-        <p className="truncate text-sm font-medium">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
           {name}
           {isCurrentUser && (
-            <Badge variant="outline" className="ml-2 py-0 text-xs text-primary border-primary/40">
+            <Badge variant="outline" className="py-0 text-xs text-primary border-primary/40">
               You
             </Badge>
           )}
@@ -80,13 +80,13 @@ function LeaderRow({
 }
 
 export function UserLeaderboard() {
-  const { user, currency } = useApp();
+  const { user, currency, leaderboard } = useApp();
   const [period, setPeriod] = useState<"all" | "weekly" | "monthly">("all");
 
   // Find current user's ranks
-  const myEarnerRank = mockLeaderboard.topEarners.findIndex((u) => u.id === user.id) + 1;
-  const myReferrerRank = mockLeaderboard.topReferrers.findIndex((u) => u.id === user.id) + 1;
-  const myCompleterRank = mockLeaderboard.topCompleters.findIndex((u) => u.id === user.id) + 1;
+  const myEarnerRank = leaderboard.topEarners.findIndex((u) => u.id === user.id) + 1;
+  const myReferrerRank = leaderboard.topReferrers.findIndex((u) => u.id === user.id) + 1;
+  const myCompleterRank = leaderboard.topCompleters.findIndex((u) => u.id === user.id) + 1;
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
@@ -104,20 +104,20 @@ export function UserLeaderboard() {
           </div>
 
           {/* Your Stats */}
-          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
-            <div className="text-center">
+          <div className="mt-4 grid gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-xs opacity-80">Earner Rank</p>
               <p className="mt-0.5 font-semibold">
                 {myEarnerRank > 0 ? `#${myEarnerRank}` : "Unranked"}
               </p>
             </div>
-            <div className="text-center border-x border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-xs opacity-80">Referrer Rank</p>
               <p className="mt-0.5 font-semibold">
                 {myReferrerRank > 0 ? `#${myReferrerRank}` : "Unranked"}
               </p>
             </div>
-            <div className="text-center">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-xs opacity-80">Completer Rank</p>
               <p className="mt-0.5 font-semibold">
                 {myCompleterRank > 0 ? `#${myCompleterRank}` : "Unranked"}
@@ -128,12 +128,12 @@ export function UserLeaderboard() {
       </Card>
 
       {/* Period Filter */}
-      <div className="flex gap-2">
+      <div className="flex gap-2 overflow-x-auto pb-1">
         {(["all", "weekly", "monthly"] as const).map((p) => (
           <button
             key={p}
             onClick={() => setPeriod(p)}
-            className={`rounded-lg px-4 py-2 text-sm capitalize transition-colors ${
+            className={`shrink-0 rounded-lg px-4 py-2 text-sm capitalize transition-colors ${
               period === p
                 ? "bg-primary text-primary-foreground"
                 : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -146,16 +146,16 @@ export function UserLeaderboard() {
 
       {/* Leaderboard Tabs */}
       <Tabs defaultValue="earners">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="earners" className="gap-2">
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 md:grid md:grid-cols-3">
+          <TabsTrigger value="earners" className="gap-2 whitespace-nowrap">
             <TrendingUp className="size-4" />
             Earners
           </TabsTrigger>
-          <TabsTrigger value="referrers" className="gap-2">
+          <TabsTrigger value="referrers" className="gap-2 whitespace-nowrap">
             <Users className="size-4" />
             Referrers
           </TabsTrigger>
-          <TabsTrigger value="completers" className="gap-2">
+          <TabsTrigger value="completers" className="gap-2 whitespace-nowrap">
             <Briefcase className="size-4" />
             Tasks
           </TabsTrigger>
@@ -164,12 +164,12 @@ export function UserLeaderboard() {
         {/* Top Earners */}
         <TabsContent value="earners" className="mt-4">
           <Card className="p-4">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="font-medium">Top Earners</h3>
-              <Badge variant="outline" className="text-xs">{mockLeaderboard.topEarners.length} users</Badge>
-            </div>
-            <div className="space-y-2">
-              {mockLeaderboard.topEarners.map((u) => (
+                <Badge variant="outline" className="text-xs">{leaderboard.topEarners.length} users</Badge>
+              </div>
+              <div className="space-y-2">
+               {leaderboard.topEarners.map((u) => (
                 <LeaderRow
                   key={u.id}
                   rank={u.rank}
@@ -190,12 +190,12 @@ export function UserLeaderboard() {
         {/* Top Referrers */}
         <TabsContent value="referrers" className="mt-4">
           <Card className="p-4">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="font-medium">Top Referrers</h3>
-              <Badge variant="outline" className="text-xs">{mockLeaderboard.topReferrers.length} users</Badge>
-            </div>
-            <div className="space-y-2">
-              {mockLeaderboard.topReferrers.map((u) => (
+                <Badge variant="outline" className="text-xs">{leaderboard.topReferrers.length} users</Badge>
+              </div>
+              <div className="space-y-2">
+               {leaderboard.topReferrers.map((u) => (
                 <LeaderRow
                   key={u.id}
                   rank={u.rank}
@@ -216,12 +216,12 @@ export function UserLeaderboard() {
         {/* Top Task Completers */}
         <TabsContent value="completers" className="mt-4">
           <Card className="p-4">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="font-medium">Top Task Completers</h3>
-              <Badge variant="outline" className="text-xs">{mockLeaderboard.topCompleters.length} users</Badge>
-            </div>
-            <div className="space-y-2">
-              {mockLeaderboard.topCompleters.map((u) => (
+                <Badge variant="outline" className="text-xs">{leaderboard.topCompleters.length} users</Badge>
+              </div>
+              <div className="space-y-2">
+               {leaderboard.topCompleters.map((u) => (
                 <LeaderRow
                   key={u.id}
                   rank={u.rank}
@@ -248,7 +248,7 @@ export function UserLeaderboard() {
             { level: 8, tasks: "61–100", bonus: "+12%", color: "bg-warning/10 text-warning" },
             { level: 10, tasks: "100+", bonus: "+15%", color: "bg-accent/10 text-accent-foreground" },
           ].map((tier) => (
-            <div key={tier.level} className="flex items-center justify-between rounded-lg border p-3">
+            <div key={tier.level} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <div className={`flex size-8 items-center justify-center rounded-lg ${tier.color}`}>
                   <span className="text-xs font-semibold">L{tier.level}</span>

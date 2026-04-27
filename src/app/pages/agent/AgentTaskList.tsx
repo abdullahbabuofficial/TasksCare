@@ -14,12 +14,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MoreVertical } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
-import { mockTasks, convertCurrency, Task } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
+import type { Task } from "@/lib/models";
 import { toast } from "sonner";
 
 export function AgentTaskList() {
   // ✅ FIX #42: Destructure user for agent filter
-  const { currency, setActiveTab, user } = useApp();
+  const { currency, setActiveTab, user, tasks } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -32,13 +33,13 @@ export function AgentTaskList() {
   });
 
   // ✅ FIX #4: Filter by agent's own tasks + search + status
-  const agentTasks = mockTasks.filter((t) => {
+  const agentTasks = tasks.filter((t) => {
     const isOwn = t.createdBy === user.id;
     const matchesSearch = searchQuery ? t.title.toLowerCase().includes(searchQuery.toLowerCase()) : true;
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
     return isOwn && matchesSearch && matchesStatus;
   });
-  const allAgentTasks = mockTasks.filter(t => t.createdBy === user.id);
+  const allAgentTasks = tasks.filter((t) => t.createdBy === user.id);
 
   const handlePauseResume = (_taskId: string, isPaused: boolean) => {
     toast.success(isPaused ? "Task resumed" : "Task paused");
@@ -75,7 +76,7 @@ export function AgentTaskList() {
     const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
     return (
       <Card className="p-4">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-medium">{task.title}</h3>
@@ -90,7 +91,7 @@ export function AgentTaskList() {
                 <span className="font-medium">{completionRate.toFixed(0)}%</span>
               </div>
               <Progress value={completionRate} />
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
                 <span>{task.totalSlots - task.slotsAvailable} / {task.totalSlots} completed</span>
                 <span>{currency === "USD" ? `$${(task.rewardUSD * task.totalSlots).toFixed(2)}` : `৳${convertCurrency(task.rewardUSD * task.totalSlots, "USD", "BDT").toFixed(0)}`} budget</span>
               </div>
@@ -122,22 +123,22 @@ export function AgentTaskList() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search tasks..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
         {/* ✅ FIX #30: Filter button */}
-        <Button variant="outline" size="icon" onClick={() => setShowFilter(true)} aria-label="Filter"><Filter className="size-4" /></Button>
-        <Button className="gap-2" onClick={() => setActiveTab("create-task")}><Plus className="size-4" /><span className="hidden sm:inline">Create Task</span></Button>
+        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => setShowFilter(true)} aria-label="Filter"><Filter className="size-4" /></Button>
+        <Button className="w-full gap-2 sm:w-auto" onClick={() => setActiveTab("create-task")}><Plus className="size-4" /><span className="hidden sm:inline">Create Task</span><span className="sm:hidden">Create</span></Button>
       </div>
 
       <Tabs defaultValue="all">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="all">All ({allAgentTasks.length})</TabsTrigger>
-          <TabsTrigger value="active">Active ({allAgentTasks.filter(t => t.status === "available").length})</TabsTrigger>
-          <TabsTrigger value="paused">Paused ({allAgentTasks.filter(t => t.status === "paused").length})</TabsTrigger>
-          <TabsTrigger value="completed">Completed ({allAgentTasks.filter(t => t.status === "approved").length})</TabsTrigger>
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
+          <TabsTrigger value="all" className="whitespace-nowrap">All ({allAgentTasks.length})</TabsTrigger>
+          <TabsTrigger value="active" className="whitespace-nowrap">Active ({allAgentTasks.filter(t => t.status === "available").length})</TabsTrigger>
+          <TabsTrigger value="paused" className="whitespace-nowrap">Paused ({allAgentTasks.filter(t => t.status === "paused").length})</TabsTrigger>
+          <TabsTrigger value="completed" className="whitespace-nowrap">Completed ({allAgentTasks.filter(t => t.status === "approved").length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-4 space-y-3">

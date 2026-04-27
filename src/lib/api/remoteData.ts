@@ -1,7 +1,53 @@
-import type { Task, User } from "@/app/lib/mockData";
+import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import { getSupabaseBrowserClient } from "./supabaseClient";
 import { useSupabaseRemoteData } from "../supabase/config";
-import { mapProfileToUser, mapTaskRow, type ProfileRow, type TaskRow } from "./mappers";
+import {
+  mapAnnouncementRow,
+  mapLeaderboardRows,
+  mapProfileToUser,
+  mapReferralNodeRow,
+  mapSubmissionRow,
+  mapTaskRow,
+  mapTransactionRow,
+  type AnnouncementRow,
+  type LeaderboardRow,
+  type ProfileRow,
+  type ReferralNodeRow,
+  type SubmissionRow,
+  type TaskRow,
+  type TransactionRow,
+} from "./mappers";
+
+// Local type matching AppNotification shape (avoids circular import with AppContext)
+type AppNotification = {
+  id: string;
+  type: "task" | "earning" | "referral" | "system" | "withdrawal" | "announcement" | "promotion";
+  title: string;
+  message: string;
+  time: string;
+  timeAgo: string;
+  read: boolean;
+  date: string;
+  amount?: number;
+  actionLabel?: string;
+  actionTab?: string;
+};
+
+function formatTimeAgo(date: Date): string {
+  const diff = Date.now() - date.getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs > 1 ? "s" : ""} ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days > 1 ? "s" : ""} ago`;
+}
+
+async function getSessionUserId() {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  return session.session?.user?.id ?? null;
+}
 
 /**
  * Fetches the logged-in user profile. Returns null if no session, error, or flag off.
@@ -52,3 +98,248 @@ export async function fetchWalletFromProfile(): Promise<{ usd: number; bdt: numb
 }
 
 export { useSupabaseRemoteData };
+
+/** Fetches notifications for the current user */
+export async function fetchNotificationsRemote(): Promise<AppNotification[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  if (!session.session?.user) return null;
+
+  const { data, error } = await sb
+    .from("notifications")
+    .select("*")
+    .eq("user_id", session.session.user.id)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) { console.warn("[remoteData] notifications:", error.message); return null; }
+  return (data ?? []).map((n: Record<string, unknown>) => ({
+    id: n.id as string,
+    type: n.n_type as AppNotification["type"],
+    title: n.title as string,
+    message: n.body as string,
+    time: new Date(n.created_at as string).toLocaleString(),
+    timeAgo: formatTimeAgo(new Date(n.created_at as string)),
+    read: n.read as boolean,
+    date: (n.created_at as string).split("T")[0],
+    amount: (n.data as Record<string, unknown> | null)?.amount as number | undefined,
+    actionLabel: (n.data as Record<string, unknown> | null)?.actionLabel as string | undefined,
+    actionTab: (n.data as Record<string, unknown> | null)?.actionTab as string | undefined,
+  }));
+}
+
+/** Fetches transactions for the current user */
+export async function fetchTransactionsRemote(): Promise<Transaction[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+
+  const { data, error } = await sb
+    .from("transactions")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) { console.warn("[remoteData] transactions:", error.message); return null; }
+  return (data as TransactionRow[] | null)?.map(mapTransactionRow) ?? [];
+}
+
+export async function fetchScopedTransactionsRemote(
+  scope: "user" | "agent" | "admin",
+): Promise<Transaction[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+
+  const query = sb.from("transactions").select("*").order("created_at", { ascending: false }).limit(250);
+  const { data, error } =
+    scope === "admin" ? await query : await query.eq("user_id", userId);
+
+  if (error) {
+    console.warn("[remoteData] scoped transactions:", error.message);
+    return null;
+  }
+
+  return (data as TransactionRow[] | null)?.map(mapTransactionRow) ?? [];
+}
+
+/** Fetches referrals for the current user */
+export async function fetchReferralsRemote(): Promise<ReferralNode[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+
+  const { data, error } = await sb.rpc("referral_network", { root_referrer: userId });
+
+  if (error) { console.warn("[remoteData] referrals:", error.message); return null; }
+  return (data as ReferralNodeRow[] | null)?.map(mapReferralNodeRow) ?? [];
+}
+
+/** Fetches active announcements for the shell banner */
+export async function fetchAnnouncementsRemote(): Promise<Announcement[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("announcements")
+    .select("id, title, body, type, created_at, data")
+    .eq("active", true)
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  if (error) {
+    console.warn("[remoteData] announcements:", error.message);
+    return null;
+  }
+
+  return (data as AnnouncementRow[] | null)?.map(mapAnnouncementRow) ?? [];
+}
+
+export async function fetchProfilesRemote(scope: "user" | "agent" | "admin"): Promise<User[] | null> {
+  if (!useSupabaseRemoteData || scope !== "admin") {
+    return null;
+  }
+
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.from("profiles").select("*").order("created_at", { ascending: false }).limit(500);
+  if (error) {
+    console.warn("[remoteData] profiles:", error.message);
+    return null;
+  }
+
+  return (data as ProfileRow[] | null)?.map(mapProfileToUser) ?? [];
+}
+
+/** Fetches public leaderboard data via a security-definer RPC */
+export async function fetchLeaderboardRemote(): Promise<LeaderboardData | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+
+  const { data, error } = await sb.rpc("public_leaderboard", { limit_count: 10 });
+  if (error) {
+    console.warn("[remoteData] leaderboard:", error.message);
+    return null;
+  }
+
+  return mapLeaderboardRows((data as LeaderboardRow[] | null) ?? []);
+}
+
+export async function fetchSubmissionsRemote(
+  scope: "user" | "agent" | "admin",
+): Promise<Submission[] | null> {
+  if (!useSupabaseRemoteData || scope === "user") {
+    return null;
+  }
+
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("task_submissions")
+    .select(`
+      id,
+      task_id,
+      proof_url,
+      note,
+      status,
+      reward_usd,
+      submitted_at,
+      rejection_reason,
+      task:tasks(title, created_by),
+      user:profiles(full_name, avatar_url)
+    `)
+    .order("submitted_at", { ascending: false })
+    .limit(250);
+
+  if (error) {
+    console.warn("[remoteData] submissions:", error.message);
+    return null;
+  }
+
+  return (data as SubmissionRow[] | null)?.map(mapSubmissionRow) ?? [];
+}
+
+export type DailyStatRow = {
+  stat_date: string;
+  new_users: number;
+  new_agents: number;
+  new_tasks: number;
+  submissions: number;
+  revenue_usd: number;
+  withdrawals_usd: number;
+};
+
+export type DailyStat = DailyStatRow;
+
+/** Fetches per-day platform stats for the last N days (admin only) */
+export async function fetchAdminDailyStatsRemote(daysBack = 7): Promise<DailyStat[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("admin_daily_stats", { days_back: daysBack });
+  if (error) {
+    console.warn("[remoteData] admin_daily_stats:", error.message);
+    return null;
+  }
+  return (data as DailyStatRow[] | null)?.map((r) => ({
+    stat_date: r.stat_date,
+    new_users: Number(r.new_users),
+    new_agents: Number(r.new_agents),
+    new_tasks: Number(r.new_tasks),
+    submissions: Number(r.submissions),
+    revenue_usd: Number(r.revenue_usd),
+    withdrawals_usd: Number(r.withdrawals_usd),
+  })) ?? [];
+}
+
+export type AuditLogEntry = {
+  id: string;
+  actorId: string | null;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  targetTable: string | null;
+  targetId: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
+};
+
+/** Fetches the most recent audit log entries (admin only) */
+export async function fetchAuditLogsRemote(limitCount = 50): Promise<AuditLogEntry[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("admin_audit_logs", { limit_count: limitCount });
+  if (error) {
+    console.warn("[remoteData] admin_audit_logs:", error.message);
+    return null;
+  }
+  return (data as Array<Record<string, unknown>> | null)?.map((r) => ({
+    id: r.id as string,
+    actorId: r.actor_id as string | null,
+    actorName: r.actor_name as string,
+    actorRole: r.actor_role as string,
+    action: r.action as string,
+    targetTable: r.target_table as string | null,
+    targetId: r.target_id as string | null,
+    details: (r.details as Record<string, unknown>) ?? {},
+    createdAt: r.created_at as string,
+  })) ?? [];
+}
+
+/** Fetches the current user's activity streak in days */
+export async function fetchUserStreakRemote(): Promise<number | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+  const { data, error } = await sb.rpc("user_current_streak", { target_user: userId });
+  if (error) {
+    console.warn("[remoteData] user_current_streak:", error.message);
+    return null;
+  }
+  return typeof data === "number" ? data : null;
+}

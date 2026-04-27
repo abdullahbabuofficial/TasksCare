@@ -11,29 +11,29 @@ import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { useApp } from "../../contexts/AppContext";
-import { mockTransactions, mockReferrals, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 export function UserReferral() {
-  const { user, currency } = useApp();
+  const { user, currency, referrals, transactions } = useApp();
   const [showQR, setShowQR] = useState(false);
 
   const referralLink = `https://earntaskpro.com/ref/${user.id}`;
-  const referralCommissions = mockTransactions.filter(
+  const referralCommissions = transactions.filter(
     (t) => t.userId === user.id && t.type === "commission"
   );
 
   const totalCommission = referralCommissions.reduce((sum, t) => sum + t.amountUSD, 0);
 
-  // Referral network from mockReferrals
-  const myNetwork = mockReferrals.filter((r) => r.referrerId === user.id);
+  // Referral network derived from the loaded referral tree
+  const myNetwork = referrals.filter((r) => r.referrerId === user.id);
   const l1Referrals = myNetwork.filter((r) => r.level === 1);
   // Level 2: people referred by my L1 referrals
-  const l2Referrals = mockReferrals.filter(
+  const l2Referrals = referrals.filter(
     (r) => l1Referrals.some((l1) => l1.userId === r.referrerId) && r.level === 2
   );
   // Level 3: people referred by L2 referrals
-  const l3Referrals = mockReferrals.filter(
+  const l3Referrals = referrals.filter(
     (r) => l2Referrals.some((l2) => l2.userId === r.referrerId) && r.level === 3
   );
 

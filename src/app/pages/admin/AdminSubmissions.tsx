@@ -69,7 +69,7 @@ export function AdminSubmissions() {
         )}
         <Avatar><AvatarFallback>{submission.userAvatar}</AvatarFallback></Avatar>
         <div className="flex-1">
-          <div className="flex items-start justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="font-medium">{submission.userName}</p>
               <p className="text-sm text-muted-foreground">{submission.taskTitle}</p>
@@ -117,9 +117,9 @@ export function AdminSubmissions() {
 
       {selectedSubmissions.length > 0 && (
         <Card className="p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-sm font-medium">{selectedSubmissions.length} submissions selected</span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={handleBulkApprove}><CheckCircle className="mr-1 size-3.5" />Approve All</Button>
               <Button size="sm" variant="destructive" onClick={() => setShowBulkRejectConfirm(true)}><XCircle className="mr-1 size-3.5" />Reject All</Button>
             </div>
@@ -128,11 +128,11 @@ export function AdminSubmissions() {
       )}
 
       <Tabs defaultValue="pending">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="pending">Pending ({pendingList.length})</TabsTrigger>
-          <TabsTrigger value="approved">Approved ({approvedList.length})</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected ({rejectedList.length})</TabsTrigger>
-          <TabsTrigger value="flagged">Flagged ({flaggedList.length})</TabsTrigger>
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
+          <TabsTrigger value="pending" className="whitespace-nowrap">Pending ({pendingList.length})</TabsTrigger>
+          <TabsTrigger value="approved" className="whitespace-nowrap">Approved ({approvedList.length})</TabsTrigger>
+          <TabsTrigger value="rejected" className="whitespace-nowrap">Rejected ({rejectedList.length})</TabsTrigger>
+          <TabsTrigger value="flagged" className="whitespace-nowrap">Flagged ({flaggedList.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pending" className="mt-4 space-y-3">
@@ -149,7 +149,7 @@ export function AdminSubmissions() {
           ) : (
             approvedList.map((s) => (
               <Card key={s.id} className="p-4">
-                <div className="flex items-start justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex items-center gap-3">
                     <Avatar><AvatarFallback>{s.userAvatar}</AvatarFallback></Avatar>
                     <div>

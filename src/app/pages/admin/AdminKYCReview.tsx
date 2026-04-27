@@ -168,7 +168,7 @@ export function AdminKYCReview() {
           <AvatarFallback className={`text-lg ${app.role === "agent" ? "bg-secondary/20 text-secondary" : "bg-primary/10 text-primary"}`}>{app.avatar}</AvatarFallback>
         </Avatar>
         <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-medium">{app.name}</p>
@@ -192,7 +192,7 @@ export function AdminKYCReview() {
                 </div>
               )}
             </div>
-            <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-col gap-2 sm:items-end">
               {app.status === "pending" && (
                 <div className="w-20">
                   <Progress value={app.riskScore} className="h-1.5" />
@@ -238,16 +238,16 @@ export function AdminKYCReview() {
               <p className="text-sm opacity-90">Verify identity documents and approve accounts</p>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
-            <div className="text-center">
+          <div className="mt-4 grid gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-lg font-semibold">{pending.length}</p>
               <p className="text-xs opacity-80">Pending</p>
             </div>
-            <div className="text-center border-x border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-lg font-semibold">{approved.length}</p>
               <p className="text-xs opacity-80">Approved</p>
             </div>
-            <div className="text-center">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-lg font-semibold">{rejected.length}</p>
               <p className="text-xs opacity-80">Rejected</p>
             </div>
@@ -256,20 +256,20 @@ export function AdminKYCReview() {
       </Card>
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard icon={Clock} label="Pending Review" value={pending.length.toString()} trend={{ value: "~24h SLA", positive: true }} iconColor="text-warning" iconBgColor="bg-warning/10" />
         <StatCard icon={CheckCircle} label="Approved" value={approved.length.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
         <StatCard icon={XCircle} label="Rejected" value={rejected.length.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
       </div>
 
       {/* Search & Filter */}
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search by name or NID..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
         <Select value={roleFilter} onValueChange={setRoleFilter}>
-          <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-32"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
             <SelectItem value="user">Users</SelectItem>
@@ -280,10 +280,10 @@ export function AdminKYCReview() {
 
       {/* Tabs */}
       <Tabs defaultValue="pending">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="pending">Pending ({pending.length})</TabsTrigger>
-          <TabsTrigger value="approved">Approved ({approved.length})</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected ({rejected.length})</TabsTrigger>
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 md:grid md:grid-cols-3">
+          <TabsTrigger value="pending" className="whitespace-nowrap">Pending ({pending.length})</TabsTrigger>
+          <TabsTrigger value="approved" className="whitespace-nowrap">Approved ({approved.length})</TabsTrigger>
+          <TabsTrigger value="rejected" className="whitespace-nowrap">Rejected ({rejected.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pending" className="mt-4 space-y-3">
@@ -326,7 +326,7 @@ export function AdminKYCReview() {
                   <User className="size-4 text-muted-foreground" />
                   <h3 className="font-medium">Personal Information</h3>
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="grid gap-3 text-sm sm:grid-cols-2">
                   <div><p className="text-xs text-muted-foreground">Full Name</p><p className="font-medium">{selectedApp.name}</p></div>
                   <div><p className="text-xs text-muted-foreground">Email</p><p className="font-medium">{selectedApp.email}</p></div>
                   <div><p className="text-xs text-muted-foreground">NID Number</p><p className="font-mono">{selectedApp.nidNumber}</p></div>

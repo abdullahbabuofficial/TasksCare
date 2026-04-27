@@ -19,6 +19,7 @@ import { OTPVerification } from "./pages/auth/OTPVerification";
 import { RoleSelection } from "./pages/auth/RoleSelection";
 import { KYCForm } from "./pages/auth/KYCForm";
 import { ForgotPassword } from "./pages/auth/ForgotPassword";
+import { PasswordResetVerify } from "./pages/auth/PasswordResetVerify";
 
 // User Pages
 import { UserHome } from "./pages/user/UserHome";
@@ -78,15 +79,37 @@ import { toast } from "sonner";
 function AuthFlow() {
   const { authStep, setAuthStep, beginRegistration, completeOnboarding, handleRegister, handleSkipAuth } = useApp();
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [showPasswordResetVerify, setShowPasswordResetVerify] = useState(false);
+  const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
   const [registeredEmail, setRegisteredEmail] = useState<string>("");
+
+  if (showPasswordResetVerify) {
+    return (
+      <PasswordResetVerify
+        email={forgotPasswordEmail}
+        onBack={() => {
+          setShowPasswordResetVerify(false);
+          setShowForgotPassword(true);
+        }}
+        onComplete={() => {
+          setShowPasswordResetVerify(false);
+          setAuthStep("login");
+          toast.success("Password updated successfully. Please sign in with your new password.", {
+            duration: 5000,
+          });
+        }}
+      />
+    );
+  }
 
   if (showForgotPassword) {
     return (
       <ForgotPassword
         onBack={() => setShowForgotPassword(false)}
-        onSent={() => {
+        onSent={(email) => {
+          setForgotPasswordEmail(email);
           setShowForgotPassword(false);
-          setAuthStep("login");
+          setShowPasswordResetVerify(true);
         }}
       />
     );
@@ -172,6 +195,7 @@ function AuthFlow() {
 function AppContent() {
   const { role, activeTab, setActiveTab, currency, toggleCurrency, switchRole, user, authStep, handleLogout } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
 
   // Show auth flow if not authenticated
   if (authStep !== "app") {
@@ -183,35 +207,35 @@ function AppContent() {
 
   const renderUserPage = () => {
     switch (activeTab) {
-      case "home":         return <UserHome />;
-      case "tasks":        return <UserTasks />;
+      case "home": return <UserHome />;
+      case "tasks": return <UserTasks />;
       case "task-details": return <TaskDetails onBack={() => setActiveTab("tasks")} />;
-      case "earnings":     return <UserEarnings />;
-      case "wallet":       return <UserWallet />;
-      case "withdraw":     return <UserWithdraw />;
-      case "referral":     return <UserReferral />;
-      case "profile":      return <UserProfile />;
-      case "notifications":return <UserNotifications />;
-      case "agent-upgrade":return <AgentUpgrade />;
-      case "leaderboard":  return <UserLeaderboard />;
-      case "help":         return <UserHelp />;
-      case "activity":     return <UserActivity />;
-      default:             return <UserHome />;
+      case "earnings": return <UserEarnings />;
+      case "wallet": return <UserWallet />;
+      case "withdraw": return <UserWithdraw />;
+      case "referral": return <UserReferral />;
+      case "profile": return <UserProfile />;
+      case "notifications": return <UserNotifications />;
+      case "agent-upgrade": return <AgentUpgrade />;
+      case "leaderboard": return <UserLeaderboard />;
+      case "help": return <UserHelp />;
+      case "activity": return <UserActivity />;
+      default: return <UserHome />;
     }
   };
 
   const renderAgentPage = () => {
     switch (activeTab) {
-      case "home":        return <AgentHome />;
-      case "deposit":     return <AgentDeposit />;
-      case "tasks":       return <AgentTaskList />;
+      case "home": return <AgentHome />;
+      case "deposit": return <AgentDeposit />;
+      case "tasks": return <AgentTaskList />;
       case "create-task": return <CreateTask />;
-      case "reviews":     return <AgentReviews />;
-      case "wallet":      return <AgentWallet />;
-      case "reports":     return <AgentReports />;
-      case "settings":    return <AgentSettings />;
-      case "profile":     return <UserProfile />;
-      default:            return <AgentHome />;
+      case "reviews": return <AgentReviews />;
+      case "wallet": return <AgentWallet />;
+      case "reports": return <AgentReports />;
+      case "settings": return <AgentSettings />;
+      case "profile": return <UserProfile />;
+      default: return <AgentHome />;
     }
   };
 
@@ -231,34 +255,34 @@ function AppContent() {
 
   const renderAdminPage = () => {
     switch (activeTab) {
-      case "home":          return <AdminHome />;
-      case "users":         return <AdminUsers />;
-      case "agents":        return <AdminAgents />;
-      case "tasks":         return <AdminTasks />;
-      case "submissions":   return <AdminSubmissions />;
-      case "deposits":      return <AdminDeposits />;
-      case "withdrawals":   return <AdminWithdrawals />;
-      case "transactions":  return <AdminTransactions />;
-      case "referrals":     return <AdminReferrals />;
-      case "fraud":         return <AdminFraud />;
-      case "currency":      return <AdminCurrency />;
-      case "settings":      return <AdminSettings />;
-      case "role-access":   return <AdminRoleAccess />;
-      case "money":         return <AdminMoneyPage />;
-      case "more":          return <AdminMore />;
+      case "home": return <AdminHome />;
+      case "users": return <AdminUsers />;
+      case "agents": return <AdminAgents />;
+      case "tasks": return <AdminTasks />;
+      case "submissions": return <AdminSubmissions />;
+      case "deposits": return <AdminDeposits />;
+      case "withdrawals": return <AdminWithdrawals />;
+      case "transactions": return <AdminTransactions />;
+      case "referrals": return <AdminReferrals />;
+      case "fraud": return <AdminFraud />;
+      case "currency": return <AdminCurrency />;
+      case "settings": return <AdminSettings />;
+      case "role-access": return <AdminRoleAccess />;
+      case "money": return <AdminMoneyPage />;
+      case "more": return <AdminMore />;
       case "announcements": return <AdminAnnouncements />;
       case "wallet-adjust": return <AdminWalletAdjust />;
-      case "kyc-review":    return <AdminKYCReview />;
-      case "broadcast":     return <AdminBroadcast />;
-      case "reports":       return <AdminReports />;
-      case "system-logs":   return <AdminSystemLogs />;
+      case "kyc-review": return <AdminKYCReview />;
+      case "broadcast": return <AdminBroadcast />;
+      case "reports": return <AdminReports />;
+      case "system-logs": return <AdminSystemLogs />;
       case "supabase-todo": return <SupabaseTODODashboard />;
-      default:              return <AdminHome />;
+      default: return <AdminHome />;
     }
   };
 
   const renderPage = () => {
-    if (role === "user")  return renderUserPage();
+    if (role === "user") return renderUserPage();
     if (role === "agent") return renderAgentPage();
     return renderAdminPage();
   };
@@ -268,7 +292,7 @@ function AppContent() {
       <DesktopSidebar role={role} activeTab={activeTab} onTabChange={setActiveTab} onLogout={handleLogout} />
       <MobileSidebar role={role} activeTab={activeTab} onTabChange={setActiveTab} onLogout={handleLogout} open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
 
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar
           showSearch={activeTab === "tasks" || activeTab === "users"}
           showFilter={activeTab === "tasks" || activeTab === "users"}
@@ -283,12 +307,13 @@ function AppContent() {
           onLogout={handleLogout}
           onNavigateToProfile={handleNavigateToProfile}
           onNavigateToSettings={handleNavigateToSettings}
+          className={shellGutters}
         />
 
-        <main className="flex-1 overflow-y-auto">
+        <main className="min-w-0 flex-1 overflow-y-auto">
           {/* Announcement Banner shown only for users */}
-          {role === "user" && <AnnouncementBanner />}
-          <div className="container max-w-7xl px-4 py-6">{renderPage()}</div>
+          {role === "user" && <AnnouncementBanner className={shellGutters} />}
+          <div className={`${shellGutters} py-4 sm:py-5 lg:py-6`}>{renderPage()}</div>
         </main>
 
         <BottomNav role={role} activeTab={activeTab} onTabChange={setActiveTab} />

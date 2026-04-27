@@ -1,0 +1,10 @@
+{
+    "git.allowForcePush": true,
+    "git.allowNoVerifyCommit": true,
+    "git.alwaysShowStagedChangesResourceGroup": true,
+    "git.alwaysSignOff": true,
+    "git.autofetch": "all",
+    "git.autoStash": true,
+    "git.blame.editorDecoration.disableHover": true,
+    "git.blame.editorDecoration.enabled": true
+}

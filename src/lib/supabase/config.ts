@@ -1,37 +1,73 @@
 /**
- * Supabase client config from Vite env, with dev fallbacks (never use service role here).
- * Set VITE_SUPABASE_URL or VITE_SUPABASE_PROJECT_ID + VITE_SUPABASE_ANON_KEY in .env
+ * Supabase client config from Vite env.
+ *
+ * Production builds MUST set both VITE_SUPABASE_URL (or VITE_SUPABASE_PROJECT_ID)
+ * and VITE_SUPABASE_ANON_KEY. Missing values throw at module load so a
+ * misconfigured deploy fails loudly instead of silently talking to the wrong project.
+ *
+ * In dev (`import.meta.env.DEV === true`) we fall back to documented defaults so
+ * a fresh `npm run dev` works out of the box. Never set the service-role key here.
  */
 
-const DEFAULT_PROJECT_ID = "zrkulovinrubcegrnxwv";
-const DEFAULT_ANON_KEY =
+const DEV_FALLBACK_PROJECT_ID = "zrkulovinrubcegrnxwv";
+const DEV_FALLBACK_ANON_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpya3Vsb3ZpbnJ1YmNlZ3JueHd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMzQ5MjYsImV4cCI6MjA5MjgxMDkyNn0.mxIn3fVbCbqj4OrG8RbUT1fvXUmuDm6UxurAqTHs_U0";
+
+const isDev = import.meta.env.DEV === true;
 
 function normalizeBaseUrl(url: string): string {
   return url.replace(/\/$/, "");
 }
 
+function requireEnv(name: string, value: string | undefined, devFallback?: string): string {
+  if (value && value.length > 0) {
+    return value;
+  }
+  if (isDev && devFallback) {
+    console.warn(
+      `[supabase/config] ${name} is not set; using dev fallback. Set it in .env for any non-dev build.`,
+    );
+    return devFallback;
+  }
+  throw new Error(
+    `[supabase/config] Missing required env var ${name}. ` +
+      `Set it in your hosting environment (e.g. Vercel → Project Settings → Environment Variables).`,
+  );
+}
+
 function resolveSupabaseUrl(): string {
-  const fromEnv = import.meta.env.VITE_SUPABASE_URL;
-  if (fromEnv) {
+  const fromEnv = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  if (fromEnv && fromEnv.length > 0) {
     return normalizeBaseUrl(fromEnv);
   }
-  const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID || DEFAULT_PROJECT_ID;
+  const projectIdEnv = import.meta.env.VITE_SUPABASE_PROJECT_ID as string | undefined;
+  const projectId = requireEnv(
+    "VITE_SUPABASE_URL or VITE_SUPABASE_PROJECT_ID",
+    projectIdEnv,
+    isDev ? DEV_FALLBACK_PROJECT_ID : undefined,
+  );
   return `https://${projectId}.supabase.co`;
 }
 
 export const supabaseUrl = resolveSupabaseUrl();
-export const projectId =
-  import.meta.env.VITE_SUPABASE_PROJECT_ID ||
-  (() => {
-    try {
-      return new URL(supabaseUrl).hostname.split(".")[0] || DEFAULT_PROJECT_ID;
-    } catch {
-      return DEFAULT_PROJECT_ID;
-    }
-  })();
 
-export const publicAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || DEFAULT_ANON_KEY;
+export const projectId = (() => {
+  const fromEnv = import.meta.env.VITE_SUPABASE_PROJECT_ID as string | undefined;
+  if (fromEnv && fromEnv.length > 0) {
+    return fromEnv;
+  }
+  try {
+    return new URL(supabaseUrl).hostname.split(".")[0] || "";
+  } catch {
+    return "";
+  }
+})();
+
+export const publicAnonKey = requireEnv(
+  "VITE_SUPABASE_ANON_KEY",
+  import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
+  isDev ? DEV_FALLBACK_ANON_KEY : undefined,
+);
 
 const EDGE_SLUG = "make-server-83992acc";
 

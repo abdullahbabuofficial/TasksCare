@@ -6,9 +6,7 @@ import { Input } from "../../components/ui/input";
 import { FilterDrawer, TaskFilters } from "../../components/FilterDrawer";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { useApp } from "../../contexts/AppContext";
-import { mockTasks, convertCurrency } from "../../lib/mockData";
-import { listTasksRemote, useSupabaseRemoteData } from "@/lib/api/remoteData";
-import type { Task } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 
 const defaultFilters: TaskFilters = {
   taskTypes: [],
@@ -18,24 +16,12 @@ const defaultFilters: TaskFilters = {
 };
 
 export function UserTasks() {
-  const { currency, setActiveTab, setSelectedTaskId } = useApp();
+  const { currency, setActiveTab, setSelectedTaskId, tasks } = useApp();
 
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
   const [filters, setFilters] = useState<TaskFilters>(defaultFilters);
-  const [taskSource, setTaskSource] = useState<Task[]>(mockTasks);
-
-  useEffect(() => {
-    if (!useSupabaseRemoteData) {
-      return;
-    }
-    void listTasksRemote().then((tasks) => {
-      if (tasks !== null) {
-        setTaskSource(tasks);
-      }
-    });
-  }, []);
 
   // Debounce search input
   useEffect(() => {
@@ -46,7 +32,7 @@ export function UserTasks() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const filteredTasks = taskSource.filter((task) => {
+  const filteredTasks = tasks.filter((task) => {
     const matchesSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesTabFilter =

@@ -23,13 +23,13 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { mockUsers, mockTransactions, User } from "../../lib/mockData";
+import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 
 export function AdminUsers() {
-  const { currency, setActiveTab } = useApp();
+  const { currency, setActiveTab, profiles, transactions } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -38,7 +38,7 @@ export function AdminUsers() {
   const [bulkAction, setBulkAction] = useState<string | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all", level: "all" });
 
-  const users = mockUsers.filter((u) => u.role === "user");
+  const users = profiles.filter((profile) => profile.role === "user");
   const filteredUsers = users.filter((user) => {
     const matchesSearch =
       user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -53,10 +53,18 @@ export function AdminUsers() {
   const activeCount = users.filter((u) => u.status === "active").length;
   const kycPending = users.filter((u) => u.kycStatus === "pending").length;
   const suspendedCount = users.filter((u) => u.status === "suspended").length;
-  const avgEarnings = users.reduce((s, u) => s + (u.totalEarnings ?? 0), 0) / Math.max(1, users.length);
+  const getUserApprovedEarnings = (userId: string) =>
+    transactions
+      .filter((transaction) => transaction.userId === userId && (transaction.type === "earning" || transaction.type === "commission") && transaction.status === "approved")
+      .reduce((sum, transaction) => sum + transaction.amountUSD, 0);
+
+  const getCompletedTasks = (userId: string) =>
+    transactions.filter((transaction) => transaction.userId === userId && transaction.type === "earning" && transaction.status === "approved").length;
+
+  const avgEarnings = users.reduce((sum, profile) => sum + getUserApprovedEarnings(profile.id), 0) / Math.max(1, users.length);
 
   const handleViewUser = (userId: string) => {
-    const user = mockUsers.find((u) => u.id === userId);
+    const user = users.find((profile) => profile.id === userId);
     if (user) setSelectedUser(user);
   };
 
@@ -96,7 +104,7 @@ export function AdminUsers() {
       {/* Header */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
                 <Users className="size-6" />
@@ -106,31 +114,31 @@ export function AdminUsers() {
                 <p className="text-sm opacity-90">Manage accounts, KYC, balances & access</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <Button
                 size="sm"
                 variant="outline"
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 gap-1.5"
+                className="w-full gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
                 onClick={() => toast.success("User report exported")}
               >
                 <Download className="size-4" />Export
               </Button>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-4">
-            <div className="text-center">
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm xl:grid-cols-4">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{totalUsers}</p>
               <p className="text-xs opacity-80">Total Users</p>
             </div>
-            <div className="text-center border-x border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{activeCount}</p>
               <p className="text-xs opacity-80">Active</p>
             </div>
-            <div className="text-center border-r border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">{kycPending}</p>
               <p className="text-xs opacity-80">KYC Pending</p>
             </div>
-            <div className="text-center">
+            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
               <p className="text-xl font-semibold">${avgEarnings.toFixed(1)}</p>
               <p className="text-xs opacity-80">Avg Earnings</p>
             </div>
@@ -139,7 +147,7 @@ export function AdminUsers() {
       </Card>
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Users} label="Total Users" value={totalUsers.toString()} trend={{ value: "12%", positive: true }} iconColor="text-primary" iconBgColor="bg-primary/10" />
         <StatCard icon={CheckCircle} label="Active" value={activeCount.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
         <StatCard icon={Clock} label="KYC Pending" value={kycPending.toString()} iconColor="text-warning" iconBgColor="bg-warning/10" />
@@ -162,24 +170,24 @@ export function AdminUsers() {
       )}
 
       {/* Search & Filter */}
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search users by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
-        <Button variant="outline" size="icon" onClick={() => setShowFilter(true)} aria-label="Filter users">
+        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => setShowFilter(true)} aria-label="Filter users">
           <Filter className="size-4" />
         </Button>
-        <Button variant="outline" size="icon" onClick={() => toast.success("Refreshed")} aria-label="Refresh user list">
+        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => toast.success("Refreshed")} aria-label="Refresh user list">
           <RefreshCw className="size-4" />
         </Button>
       </div>
 
       {/* Bulk Actions Bar */}
       {selectedIds.length > 0 && (
-        <Card className="flex items-center gap-3 border-primary/30 bg-primary/5 p-3">
+        <Card className="flex flex-col gap-3 border-primary/30 bg-primary/5 p-3 lg:flex-row lg:items-center">
           <p className="text-sm font-medium">{selectedIds.length} selected</p>
-          <div className="flex flex-wrap gap-2 ml-2">
+          <div className="flex flex-wrap gap-2 lg:ml-2">
             <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setBulkAction("email")}>
               <Send className="size-3.5" />Email All
             </Button>
@@ -193,7 +201,7 @@ export function AdminUsers() {
               <Download className="size-3.5" />Export
             </Button>
           </div>
-          <Button size="sm" variant="ghost" className="ml-auto text-xs" onClick={() => setSelectedIds([])}>
+          <Button size="sm" variant="ghost" className="text-xs lg:ml-auto" onClick={() => setSelectedIds([])}>
             Clear
           </Button>
         </Card>
@@ -203,7 +211,7 @@ export function AdminUsers() {
       <div className="hidden md:block">
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-[980px]">
               <thead className="border-b bg-muted/50">
                 <tr>
                   <th className="p-3 w-10">
@@ -250,9 +258,9 @@ export function AdminUsers() {
                       {formatCurrency(currency === "USD" ? user.walletUSD : user.walletBDT, currency)}
                     </td>
                     <td className="p-3 text-sm text-success font-medium">
-                      ${(user.totalEarnings ?? 0).toFixed(2)}
-                    </td>
-                    <td className="p-3 text-sm">{user.completedTasks ?? 0}</td>
+                        ${getUserApprovedEarnings(user.id).toFixed(2)}
+                      </td>
+                     <td className="p-3 text-sm">{getCompletedTasks(user.id)}</td>
                     <td className="p-3">
                       <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
                         {user.status}
@@ -304,7 +312,7 @@ export function AdminUsers() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
+          <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>Showing {filteredUsers.length} of {users.length} users</span>
             <Button variant="ghost" size="sm" onClick={() => toast.success("All users exported")}>
               <Download className="size-3.5 mr-1.5" />Export All
@@ -317,7 +325,7 @@ export function AdminUsers() {
       <div className="space-y-3 md:hidden">
         {filteredUsers.map((user) => (
           <Card key={user.id} className={`p-4 ${selectedIds.includes(user.id) ? "border-primary/40 bg-primary/5" : ""}`}>
-            <div className="flex items-start justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex items-center gap-3">
                 <Checkbox
                   checked={selectedIds.includes(user.id)}
@@ -343,7 +351,7 @@ export function AdminUsers() {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
               <div className="rounded-lg bg-muted/50 p-2">
                 <p className="text-sm font-semibold">{formatCurrency(currency === "USD" ? user.walletUSD : user.walletBDT, currency)}</p>
                 <p className="text-xs text-muted-foreground">Balance</p>
@@ -357,7 +365,7 @@ export function AdminUsers() {
                 <p className="text-xs text-muted-foreground">Tasks</p>
               </div>
             </div>
-            <div className="mt-3 flex items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
                 {user.status}
               </Badge>
@@ -471,7 +479,7 @@ export function AdminUsers() {
               </div>
 
               {/* Performance Stats */}
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid gap-3 sm:grid-cols-3">
                 {[
                   { label: "Total Earned", val: `$${(selectedUser.totalEarnings ?? 0).toFixed(2)}`, color: "text-success" },
                   { label: "Completed Tasks", val: selectedUser.completedTasks ?? 0, color: "text-primary" },
@@ -495,7 +503,7 @@ export function AdminUsers() {
                   ].map((item, i) => {
                     const Icon = item.icon;
                     return (
-                      <div key={`detail-${i}-${item.label}`} className="flex items-center justify-between rounded-lg border p-3">
+                      <div key={`detail-${i}-${item.label}`} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-2"><Icon className="size-4 text-muted-foreground" /><span className="text-sm">{item.label}</span></div>
                         <span className="text-sm text-muted-foreground">{item.val}</span>
                       </div>
@@ -508,8 +516,8 @@ export function AdminUsers() {
               <div>
                 <Label className="text-sm font-medium">Recent Transactions</Label>
                 <div className="mt-2 space-y-2">
-                  {mockTransactions.filter((t) => t.userId === selectedUser.id).slice(0, 4).map((tx) => (
-                    <div key={tx.id} className="flex items-center justify-between rounded-lg border p-3">
+                  {transactions.filter((transaction) => transaction.userId === selectedUser.id).slice(0, 4).map((tx) => (
+                    <div key={tx.id} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <p className="text-sm font-medium capitalize">{tx.type}</p>
                         <p className="text-xs text-muted-foreground truncate max-w-[200px]">{tx.description}</p>
@@ -523,7 +531,7 @@ export function AdminUsers() {
                       </div>
                     </div>
                   ))}
-                  {mockTransactions.filter((t) => t.userId === selectedUser.id).length === 0 && (
+                  {transactions.filter((transaction) => transaction.userId === selectedUser.id).length === 0 && (
                     <p className="py-4 text-center text-sm text-muted-foreground">No transactions yet</p>
                   )}
                 </div>
