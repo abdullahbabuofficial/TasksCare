@@ -16,7 +16,8 @@
     "test:e2e:playwright": "playwright test",
     "edge:args": "node scripts/write-edge-mcp-args.mjs",
     "edge:deploy": "npx supabase@latest functions deploy make-server-83992acc --project-ref zrkulovinrubcegrnxwv",
-    "edge:deploy:api": "node scripts/deploy-edge-supabase-api.mjs"
+    "edge:deploy:api": "node scripts/deploy-edge-supabase-api.mjs",
+    "push:gitlab": "bash scripts/push-gitlab.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.49.8",
