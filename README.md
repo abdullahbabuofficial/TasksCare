@@ -67,7 +67,8 @@ Edge function secrets (set via Supabase Dashboard → Edge Functions → Secrets
 |---|---|---|
 | `RESEND_API_KEY` | yes | From [resend.com/api-keys](https://resend.com/api-keys) |
 | `EMAIL_FROM` | optional | Defaults to `TaskCare <noreply@taskscare.com>` |
-| `CORS_ALLOWED_ORIGINS` | yes in prod | Comma-separated allowed origins |
+| `CORS_ALLOWED_ORIGINS` | yes in prod | Comma-separated allowed origins (e.g. `https://taskscare.com,https://www.taskscare.com`). If unset in a deployed edge environment the function **refuses all origins** (fail-closed). Only falls back to `*` in local dev. |
+| `OTP_HMAC_SECRET` | yes in prod | Cryptographically random secret used to HMAC-SHA256 OTP codes before storage. Must be set in production — omitting it in a deployed edge environment causes the function to throw at startup. |
 
 ### Dev Server
 

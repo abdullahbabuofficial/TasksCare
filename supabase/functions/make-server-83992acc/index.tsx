@@ -49,10 +49,16 @@ function generateOTP(): string {
 
 // HMAC-SHA256 of the OTP code so we never store plaintext OTPs in the KV store.
 async function hmacOtp(code: string): Promise<string> {
-  const secret = Deno.env.get("OTP_HMAC_SECRET") ?? "dev-fallback-secret-change-in-prod";
+  const secret = Deno.env.get("OTP_HMAC_SECRET");
+  if (!secret) {
+    if (isDeployedEdge) {
+      throw new Error("[otp] OTP_HMAC_SECRET is not set in deployed edge — refusing to operate without a secret");
+    }
+    console.warn("[otp] OTP_HMAC_SECRET not set — using insecure dev fallback");
+  }
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
-    "raw", encoder.encode(secret),
+    "raw", encoder.encode(secret ?? "dev-fallback-secret-change-in-prod"),
     { name: "HMAC", hash: "SHA-256" },
     false, ["sign"]
   );
