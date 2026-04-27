@@ -8,10 +8,9 @@ import { TopBar } from "./components/TopBar";
 import { BottomNav } from "./components/BottomNav";
 import { DesktopSidebar } from "./components/DesktopSidebar";
 import { MobileSidebar } from "./components/MobileSidebar";
-import { AuditTracker } from "./components/AuditTracker";
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { Button } from "./components/ui/button";
-import { Moon, Sun, RefreshCw } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 
 // Auth Pages
 import { Splash } from "./pages/auth/Splash";
@@ -69,17 +68,13 @@ import { AdminKYCReview } from "./pages/admin/AdminKYCReview";
 import { AdminBroadcast } from "./pages/admin/AdminBroadcast";
 import { AdminReports } from "./pages/admin/AdminReports";
 import { AdminSystemLogs } from "./pages/admin/AdminSystemLogs";
-import { SupabaseTODODashboard } from "./components/SupabaseTODODashboard";
-
-import { UserRole } from "./components/BottomNav";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
-import { demoToolsEnabled } from "@/lib/appConfig";
 import { toast } from "sonner";
 
 // ─── Auth Flow ────────────────────────────────────────────────────────────────
 
 function AuthFlow() {
-  const { authStep, setAuthStep, beginRegistration, completeOnboarding, handleRegister, handleSkipAuth } = useApp();
+  const { authStep, setAuthStep, beginRegistration, completeOnboarding, handleRegister } = useApp();
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [showPasswordResetVerify, setShowPasswordResetVerify] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
@@ -134,14 +129,6 @@ function AuthFlow() {
       return (
         <div className="relative">
           <Splash onComplete={() => setAuthStep("login")} />
-          {demoToolsEnabled && (
-            <button
-              onClick={handleSkipAuth}
-              className="absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full border border-white/30 bg-white/10 px-6 py-2 text-sm text-white backdrop-blur hover:bg-white/20 transition-colors"
-            >
-              Skip to Demo →
-            </button>
-          )}
         </div>
       );
 
@@ -207,7 +194,7 @@ function AuthFlow() {
 // ─── Main App Content ─────────────────────────────────────────────────────────
 
 function AppContent() {
-  const { role, activeTab, setActiveTab, currency, toggleCurrency, switchRole, user, authStep, handleLogout } = useApp();
+  const { role, activeTab, setActiveTab, currency, toggleCurrency, user, authStep, handleLogout } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
 
@@ -303,8 +290,7 @@ function AppContent() {
       case "reports": return <AdminReports />;
       case "system-logs": return <AdminSystemLogs />;
       case "supabase-todo":
-        if (!demoToolsEnabled) return <AdminHome />;
-        return <SupabaseTODODashboard />;
+        return <AdminHome />;
       default: return <AdminHome />;
     }
   };
@@ -345,41 +331,13 @@ function AppContent() {
         </main>
 
         <BottomNav role={role} activeTab={activeTab} onTabChange={setActiveTab} />
-        {demoToolsEnabled ? (
-          <RoleSwitcher currentRole={role} onRoleChange={switchRole} />
-        ) : (
-          <DarkModeToggle />
-        )}
+        <DarkModeToggle />
       </div>
-
-      {demoToolsEnabled && <AuditTracker />}
     </div>
   );
 }
 
-// ─── Role Switcher (Demo Tool) ────────────────────────────────────────────────
-
-function RoleSwitcher({ currentRole, onRoleChange }: { currentRole: UserRole; onRoleChange: (role: UserRole) => void }) {
-  return (
-    <div className="fixed bottom-20 right-4 z-50 flex flex-col gap-2 md:bottom-4">
-      <Button
-        size="sm"
-        variant="outline"
-        className="gap-2 bg-card shadow-lg"
-        onClick={() => {
-          const roles: UserRole[] = ["user", "agent", "admin"];
-          const currentIndex = roles.indexOf(currentRole);
-          const nextRole = roles[(currentIndex + 1) % roles.length];
-          onRoleChange(nextRole);
-        }}
-      >
-        <RefreshCw className="size-3.5" />
-        <span className="capitalize">{currentRole}</span>
-      </Button>
-      <DarkModeToggle />
-    </div>
-  );
-}
+// ─── Dark Mode Toggle ─────────────────────────────────────────────────────────
 
 function DarkModeToggle() {
   return (

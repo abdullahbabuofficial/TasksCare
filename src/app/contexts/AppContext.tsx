@@ -20,7 +20,6 @@ import {
   type DailyStat,
 } from "@/lib/api/remoteData";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
-import { demoToolsEnabled } from "@/lib/appConfig";
 import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import {
   completeSupabaseOnboarding,
@@ -105,11 +104,11 @@ function normalizeRole(value: unknown): UserRole | null {
 
 function buildFallbackUser(role: UserRole): User {
   return {
-    id: demoToolsEnabled ? `demo-${role}` : "",
-    name: role === "admin" ? "Admin Demo" : role === "agent" ? "Agent Demo" : "User Demo",
-    email: role === "admin" ? "admin@demo.local" : role === "agent" ? "agent@demo.local" : "user@demo.local",
+    id: "",
+    name: role === "admin" ? "Admin" : role === "agent" ? "Agent" : "User",
+    email: "",
     role,
-    walletUSD: role === "agent" ? 50 : role === "user" ? 12.5 : 0,
+    walletUSD: 0,
     walletBDT: 0,
     kycStatus: "approved",
     status: "active",
@@ -127,7 +126,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pendingRole, setPendingRole] = useState<"user" | "agent" | null>(null);
   const [pendingRegistration, setPendingRegistration] = useState<PendingRegistrationDraft | null>(null);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   // ✅ FIX #36: Single source of truth for notifications
   const [notifications, setNotifications] = useState<AppNotification[]>(initialNotifications);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -160,14 +158,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!session?.user) {
         setRemoteUser(null);
         setIsAuthenticated(false);
-        if (!isDemoMode) {
-          setAuthStep((prev) => (prev === "app" ? "login" : prev));
-        }
+        setAuthStep((prev) => (prev === "app" ? "login" : prev));
         return;
       }
 
       setIsAuthenticated(true);
-      setIsDemoMode(false);
       if (!pendingRegistration) {
         setAuthStep("app");
       }
@@ -210,7 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isActive = false;
       subscription.unsubscribe();
     };
-  }, [isDemoMode, pendingRegistration]);
+  }, [pendingRegistration]);
 
   // Fetch remote app data from Supabase when remote data is enabled
   useEffect(() => {
@@ -244,12 +239,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCurrency((prev) => (prev === "USD" ? "BDT" : "USD"));
   };
 
-  const switchRole = (newRole: UserRole) => {
-    if (!demoToolsEnabled && !isDemoMode) {
-      return;
-    }
-    setRole(newRole);
-    setActiveTab("home");
+  const switchRole = (_newRole: UserRole) => {
+    // Role switching is disabled in production
   };
 
   const markNotificationRead = (id: string) => {
@@ -293,7 +284,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     setPendingRegistration(null);
     setPendingRole(null);
-    setIsDemoMode(false);
     setIsAuthenticated(true);
     setSelectedTaskId(null);
     setActiveTab("home");
@@ -306,18 +296,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const handleSkipAuth = () => {
-    if (!demoToolsEnabled) {
-      return;
-    }
-    if (pendingRole) {
-      setRole(pendingRole);
-    }
-    setPendingRegistration(null);
-    setIsDemoMode(true);
-    setIsAuthenticated(true);
-    setSelectedTaskId(null);
-    setActiveTab("home");
-    setAuthStep("app");
+    // Skip auth is disabled in production
   };
 
   const handleLogout = async () => {
@@ -330,7 +309,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setRole("user");
       setPendingRegistration(null);
       setPendingRole(null);
-      setIsDemoMode(false);
       setIsAuthenticated(false);
       setSelectedTaskId(null);
       setActiveTab("home");
