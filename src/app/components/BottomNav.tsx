@@ -1,0 +1,60 @@
+import { Home, Briefcase, Wallet, Gift, User, Users, DollarSign, MoreHorizontal, ClipboardList, TrendingUp, Trophy } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export type UserRole = "user" | "agent" | "admin";
+
+interface NavItem { id: string; label: string; icon: any; }
+interface BottomNavProps { role: UserRole; activeTab: string; onTabChange: (tab: string) => void; }
+
+// User bottom nav: Home, Tasks, Earn, Leaderboard, Refer
+const userNavItems: NavItem[] = [
+  { id: "home",        label: "Home",    icon: Home },
+  { id: "tasks",       label: "Tasks",   icon: Briefcase },
+  { id: "earnings",    label: "Earn",    icon: TrendingUp },
+  { id: "leaderboard", label: "Rank",    icon: Trophy },
+  { id: "referral",    label: "Refer",   icon: Gift },
+];
+
+const agentNavItems: NavItem[] = [
+  { id: "home",    label: "Home",    icon: Home },
+  { id: "tasks",   label: "Tasks",   icon: Briefcase },
+  { id: "deposit", label: "Deposit", icon: DollarSign },
+  { id: "reviews", label: "Reviews", icon: ClipboardList },
+  { id: "profile", label: "Profile", icon: User },
+];
+
+const adminNavItems: NavItem[] = [
+  { id: "home",  label: "Home",    icon: Home },
+  { id: "users", label: "Users",   icon: Users },
+  { id: "tasks", label: "Tasks",   icon: Briefcase },
+  { id: "money", label: "Finance", icon: DollarSign },
+  { id: "more",  label: "More",    icon: MoreHorizontal },
+];
+
+export function BottomNav({ role, activeTab, onTabChange }: BottomNavProps) {
+  const navItems = role === "user" ? userNavItems : role === "agent" ? agentNavItems : adminNavItems;
+
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-card md:hidden">
+      <div className="flex items-center justify-around">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => onTabChange(item.id)}
+              className={cn(
+                "flex flex-1 flex-col items-center gap-1 py-2 transition-colors",
+                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className={cn("size-5", isActive && "fill-primary/20")} />
+              <span className="text-xs">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

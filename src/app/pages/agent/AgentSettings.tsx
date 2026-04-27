@@ -1,0 +1,447 @@
+import { useState } from "react";
+import { Building, Phone, Mail, MapPin, Save, Upload, X } from "lucide-react";
+import { Card } from "../../components/ui/card";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Textarea } from "../../components/ui/textarea";
+import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { Separator } from "../../components/ui/separator";
+import { Switch } from "../../components/ui/switch";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
+import { useApp } from "../../contexts/AppContext";
+import { toast } from "sonner";
+
+export function AgentSettings() {
+  const { user } = useApp();
+  const [activeDialog, setActiveDialog] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [bkashNumber, setBkashNumber] = useState("01712345678");
+  const [bankForm, setBankForm] = useState({
+    bankName: "",
+    accountNumber: "",
+    accountName: "",
+    branchName: "",
+  });
+
+  // ✅ FIX: Controlled inputs for profile form
+  const [businessName, setBusinessName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const [phone, setPhone] = useState("01712345678");
+  const [website, setWebsite] = useState("");
+  const [address, setAddress] = useState("");
+  const [description, setDescription] = useState("");
+
+  const handleSave = () => {
+    toast.success("Settings saved successfully");
+  };
+
+  const handleChangeAvatar = () => {
+    setActiveDialog("avatar");
+    setAvatarFile(null);
+    setAvatarPreview(null);
+  };
+
+  const handleAvatarFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith("image/")) {
+        toast.error("Please select an image file");
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        toast.error("File size must be less than 2MB");
+        return;
+      }
+      setAvatarFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setAvatarPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSaveAvatar = () => {
+    if (!avatarFile) {
+      toast.error("Please select an image");
+      return;
+    }
+    toast.success("Avatar updated successfully");
+    setActiveDialog(null);
+  };
+
+  const handleEditBkash = () => {
+    setBkashNumber("01712345678");
+    setActiveDialog("bkash");
+  };
+
+  const handleSaveBkash = () => {
+    if (!bkashNumber || bkashNumber.length !== 11) {
+      toast.error("Please enter a valid 11-digit bKash number");
+      return;
+    }
+    toast.success("bKash account updated successfully");
+    setActiveDialog(null);
+  };
+
+  const handleAddBank = () => {
+    setBankForm({ bankName: "", accountNumber: "", accountName: "", branchName: "" });
+    setActiveDialog("bank");
+  };
+
+  const handleSaveBank = () => {
+    if (!bankForm.bankName || !bankForm.accountNumber || !bankForm.accountName) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+    toast.success("Bank account added successfully");
+    setActiveDialog(null);
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+      <Card className="p-6">
+        <div className="mb-6">
+          <h2 className="font-semibold">Agent Profile</h2>
+          <p className="text-sm text-muted-foreground">Manage your business information</p>
+        </div>
+
+        <div className="space-y-6">
+          <div className="flex items-center gap-4">
+            <Avatar className="size-20">
+              <AvatarFallback className="bg-primary text-2xl text-primary-foreground">
+                {user.name.charAt(0)}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <Button variant="outline" size="sm" onClick={handleChangeAvatar}>
+                Change Avatar
+              </Button>
+              <p className="mt-2 text-xs text-muted-foreground">
+                JPG, PNG or GIF. Max 2MB.
+              </p>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="businessName">Business/Company Name</Label>
+              <div className="relative mt-2">
+                <Building className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="businessName"
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="email">Email Address</Label>
+              <div className="relative mt-2">
+                <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="phone">Contact Number</Label>
+              <div className="relative mt-2">
+                <Phone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="phone"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="website">Website (Optional)</Label>
+              <Input
+                id="website"
+                placeholder="https://example.com"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                className="mt-2"
+              />
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="address">Business Address</Label>
+            <div className="relative mt-2">
+              <MapPin className="absolute left-3 top-3 size-4 text-muted-foreground" />
+              <Textarea
+                id="address"
+                placeholder="Enter full address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="pl-10"
+                rows={3}
+              />
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="description">Business Description</Label>
+            <Textarea
+              id="description"
+              placeholder="Describe your business..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="mt-2"
+              rows={4}
+            />
+          </div>
+        </div>
+      </Card>
+
+      <Card className="p-6">
+        <div className="mb-6">
+          <h3 className="font-medium">Payment Methods</h3>
+          <p className="text-sm text-muted-foreground">Manage your withdrawal methods</p>
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="font-medium">bKash</p>
+              <p className="text-sm text-muted-foreground">01712345678</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleEditBkash}>
+              Edit
+            </Button>
+          </div>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="font-medium">Bank Account</p>
+              <p className="text-sm text-muted-foreground">Not configured</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleAddBank}>
+              Add
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card className="p-6">
+        <div className="mb-6">
+          <h3 className="font-medium">Notification Preferences</h3>
+          <p className="text-sm text-muted-foreground">Manage how you receive notifications</p>
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">Task Submissions</p>
+              <p className="text-sm text-muted-foreground">
+                Notify when users submit task proofs
+              </p>
+            </div>
+            <Switch defaultChecked />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">Low Budget Alert</p>
+              <p className="text-sm text-muted-foreground">Alert when wallet balance is low</p>
+            </div>
+            <Switch defaultChecked />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">Task Completion</p>
+              <p className="text-sm text-muted-foreground">
+                Notify when tasks reach completion
+              </p>
+            </div>
+            <Switch defaultChecked />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">Email Notifications</p>
+              <p className="text-sm text-muted-foreground">Receive updates via email</p>
+            </div>
+            <Switch />
+          </div>
+        </div>
+      </Card>
+
+      <div className="flex gap-3">
+        <Button variant="outline" className="flex-1">
+          Cancel
+        </Button>
+        <Button className="flex-1 gap-2" onClick={handleSave}>
+          <Save className="size-4" />
+          Save Changes
+        </Button>
+      </div>
+
+      <Dialog open={activeDialog === "avatar"} onOpenChange={() => setActiveDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change Avatar</DialogTitle>
+            <DialogDescription>Upload a new profile picture</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {avatarPreview ? (
+              <div className="relative">
+                <img
+                  src={avatarPreview}
+                  alt="Avatar preview"
+                  className="mx-auto size-40 rounded-full object-cover"
+                />
+                <Button
+                  size="icon"
+                  variant="destructive"
+                  className="absolute right-20 top-0"
+                  onClick={() => {
+                    setAvatarFile(null);
+                    setAvatarPreview(null);
+                  }}
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+            ) : (
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary">
+                <Upload className="size-12 text-muted-foreground" />
+                <p className="mt-2 font-medium">Click to upload</p>
+                <p className="text-sm text-muted-foreground">JPG, PNG or GIF. Max 2MB.</p>
+                <input
+                  type="file"
+                  className="hidden"
+                  accept="image/*"
+                  onChange={handleAvatarFileSelect}
+                />
+              </label>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setActiveDialog(null)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveAvatar} disabled={!avatarFile}>
+              <Save className="mr-1 size-3.5" />
+              Save Avatar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={activeDialog === "bkash"} onOpenChange={() => setActiveDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit bKash Account</DialogTitle>
+            <DialogDescription>Update your bKash mobile number</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="bkashNumber">bKash Mobile Number</Label>
+              <Input
+                id="bkashNumber"
+                placeholder="01XXXXXXXXX"
+                value={bkashNumber}
+                onChange={(e) => setBkashNumber(e.target.value)}
+                maxLength={11}
+                className="mt-2"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Enter 11-digit mobile number
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setActiveDialog(null)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveBkash}>
+              <Save className="mr-1 size-3.5" />
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={activeDialog === "bank"} onOpenChange={() => setActiveDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Bank Account</DialogTitle>
+            <DialogDescription>Enter your bank account details</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="bankName">
+                Bank Name <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bankName"
+                placeholder="e.g., Dutch Bangla Bank"
+                value={bankForm.bankName}
+                onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })}
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <Label htmlFor="accountNumber">
+                Account Number <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="accountNumber"
+                placeholder="Enter account number"
+                value={bankForm.accountNumber}
+                onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value })}
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <Label htmlFor="accountName">
+                Account Holder Name <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="accountName"
+                placeholder="Name as per bank records"
+                value={bankForm.accountName}
+                onChange={(e) => setBankForm({ ...bankForm, accountName: e.target.value })}
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <Label htmlFor="branchName">Branch Name (Optional)</Label>
+              <Input
+                id="branchName"
+                placeholder="e.g., Gulshan Branch"
+                value={bankForm.branchName}
+                onChange={(e) => setBankForm({ ...bankForm, branchName: e.target.value })}
+                className="mt-2"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setActiveDialog(null)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveBank}>
+              <Save className="mr-1 size-3.5" />
+              Add Account
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

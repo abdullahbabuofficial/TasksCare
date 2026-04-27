@@ -1,0 +1,135 @@
+import { useState } from "react";
+import { TrendingUp, Briefcase, CheckCircle, XCircle, Download, Calendar } from "lucide-react";
+import { Card } from "../../components/ui/card";
+import { Button } from "../../components/ui/button";
+import { StatCard } from "../../components/StatCard";
+import { useApp } from "../../contexts/AppContext";
+import { mockTasks, mockTransactions, convertCurrency } from "../../lib/mockData";
+import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { toast } from "sonner";
+
+export function AgentReports() {
+  const { currency, user } = useApp();
+  const [dateRange, setDateRange] = useState("7d");
+
+  // ✅ FIX #23: Dynamic stats calculated from real data
+  const agentTasks = mockTasks.filter(t => t.createdBy === user.id);
+  const activeTasks = agentTasks.filter(t => t.status === "available").length;
+  const totalSpendingUSD = agentTasks.reduce((sum, t) => sum + t.rewardUSD * (t.totalSlots - t.slotsAvailable), 0);
+  const totalCompleted = agentTasks.reduce((sum, t) => sum + (t.totalSlots - t.slotsAvailable), 0);
+  const fmt = (usd: number) => currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+
+  // ✅ FIX #16: Functional export
+  const handleExport = () => {
+    const csvContent = "data:text/csv;charset=utf-8,Date,Task,Slots Completed,Budget\n" +
+      agentTasks.map(t => `${t.createdAt},${t.title},${t.totalSlots - t.slotsAvailable},${t.rewardUSD * (t.totalSlots - t.slotsAvailable)}`).join("\n");
+    const link = document.createElement("a");
+    link.setAttribute("href", encodeURI(csvContent));
+    link.setAttribute("download", `agent_report_${new Date().toISOString().split("T")[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success("Report exported successfully");
+  };
+
+  const handleDateRange = (range: string) => {
+    setDateRange(range);
+    toast.info(`Date range changed to ${range === "7d" ? "Last 7 days" : range === "30d" ? "Last 30 days" : "This month"}`);
+  };
+
+  const performanceData = [
+    { date: "Apr 20", spent: 25, completed: 18, roi: 72 },
+    { date: "Apr 21", spent: 35, completed: 28, roi: 80 },
+    { date: "Apr 22", spent: 42, completed: 35, roi: 83 },
+    { date: "Apr 23", spent: 38, completed: 30, roi: 79 },
+    { date: "Apr 24", spent: 50, completed: 42, roi: 84 },
+    { date: "Apr 25", spent: 45, completed: 38, roi: 84 },
+    { date: "Apr 26", spent: 40, completed: 32, roi: 80 },
+  ];
+
+  const taskTypeData = [
+    { name: "App Install", value: 45, color: "hsl(var(--primary))" },
+    { name: "Social Follow", value: 30, color: "hsl(var(--secondary))" },
+    { name: "YouTube", value: 15, color: "hsl(var(--accent))" },
+    { name: "Survey", value: 10, color: "hsl(var(--info))" },
+  ];
+
+  const submissionData = [
+    { status: "Approved", count: totalCompleted, color: "hsl(var(--success))" },
+    { status: "Pending", count: 12, color: "hsl(var(--warning))" },
+    { status: "Rejected", count: 8, color: "hsl(var(--destructive))" },
+  ];
+
+  return (
+    <div className="space-y-6 pb-20 md:pb-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="font-semibold">Agent Reports</h2>
+          <p className="text-sm text-muted-foreground">Performance analytics and insights</p>
+        </div>
+        <div className="flex gap-2">
+          {/* ✅ FIX #16: Functional date filter */}
+          <Button variant={dateRange === "7d" ? "default" : "outline"} size="sm" className="gap-2" onClick={() => handleDateRange("7d")}>
+            <Calendar className="size-3.5" />7 Days
+          </Button>
+          <Button variant={dateRange === "30d" ? "default" : "outline"} size="sm" onClick={() => handleDateRange("30d")}>30 Days</Button>
+          <Button variant="outline" size="sm" className="gap-2" onClick={handleExport}>
+            <Download className="size-3.5" />Export
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={TrendingUp} label="Total Spending" value={fmt(totalSpendingUSD)} trend={{ value: "12%", positive: true }} iconColor="text-primary" iconBgColor="bg-primary/10" />
+        <StatCard icon={Briefcase} label="Active Tasks" value={activeTasks.toString()} iconColor="text-info" iconBgColor="bg-info/10" />
+        <StatCard icon={CheckCircle} label="Completed" value={totalCompleted.toString()} trend={{ value: "today", positive: true }} iconColor="text-success" iconBgColor="bg-success/10" />
+        <StatCard icon={XCircle} label="Rejected" value="8" iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+      </div>
+
+      <Card className="p-4">
+        <h3 className="mb-4 font-medium">Performance Overview</h3>
+        <ResponsiveContainer width="100%" height={300}>
+          <LineChart data={performanceData}>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+            <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }} />
+            <Legend />
+            <Line key="line-spent" type="monotone" dataKey="spent" stroke="hsl(var(--primary))" strokeWidth={2} name="Spent ($)" />
+            <Line key="line-completed" type="monotone" dataKey="completed" stroke="hsl(var(--success))" strokeWidth={2} name="Completed" />
+            <Line key="line-roi" type="monotone" dataKey="roi" stroke="hsl(var(--accent))" strokeWidth={2} name="ROI (%)" />
+          </LineChart>
+        </ResponsiveContainer>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-4">
+          <h3 className="mb-4 font-medium">Task Distribution</h3>
+          <ResponsiveContainer width="100%" height={250}>
+            <PieChart>
+              <Pie data={taskTypeData} cx="50%" cy="50%" labelLine={false} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} outerRadius={80} dataKey="value">
+                {taskTypeData.map((entry, index) => <Cell key={`ar-cell-type-${index}`} fill={entry.color} />)}
+              </Pie>
+              <Tooltip />
+            </PieChart>
+          </ResponsiveContainer>
+        </Card>
+
+        <Card className="p-4">
+          <h3 className="mb-4 font-medium">Submission Status</h3>
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={submissionData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="status" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }} />
+              <Bar key="bar-count" dataKey="count" name="Submissions" radius={[8, 8, 0, 0]}>
+                {submissionData.map((entry, index) => <Cell key={`ar-cell-sub-${index}`} fill={entry.color} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>
+      </div>
+    </div>
+  );
+}

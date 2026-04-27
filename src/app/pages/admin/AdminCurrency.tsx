@@ -1,0 +1,241 @@
+import { useState } from "react";
+import { Globe, DollarSign, RefreshCw, Save, TrendingUp } from "lucide-react";
+import { Card } from "../../components/ui/card";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Switch } from "../../components/ui/switch";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { toast } from "sonner";
+
+export function AdminCurrency() {
+  // ✅ FIX: Controlled inputs for currency settings
+  const [baseCurrency] = useState("USD"); // Locked, cannot change
+  const [displayCurrency, setDisplayCurrency] = useState("BDT");
+  const [exchangeRate, setExchangeRate] = useState("120.00");
+  const [updateFrequency, setUpdateFrequency] = useState("6");
+
+  const handleSave = () => {
+    toast.success("Currency settings saved successfully");
+  };
+
+  const handleFetchRate = () => {
+    setExchangeRate("120.50"); // Simulate fetching live rate
+    toast.success("Exchange rate updated from API");
+  };
+
+  const handleReset = () => {
+    setDisplayCurrency("BDT");
+    setExchangeRate("120.00");
+    setUpdateFrequency("6");
+    toast.success("Currency settings reset to default values");
+  };
+
+  const rateHistory = [
+    { date: "Apr 20", rate: 118 },
+    { date: "Apr 21", rate: 119 },
+    { date: "Apr 22", rate: 120 },
+    { date: "Apr 23", rate: 119.5 },
+    { date: "Apr 24", rate: 120 },
+    { date: "Apr 25", rate: 121 },
+    { date: "Apr 26", rate: 120 },
+  ];
+
+  // ✅ FIX #18: Controlled currency toggles
+  const [supportedCurrencies, setSupportedCurrencies] = useState([
+    { code: "USD", name: "US Dollar", symbol: "$", enabled: true, locked: true },
+    { code: "BDT", name: "Bangladeshi Taka", symbol: "৳", enabled: true, locked: true },
+    { code: "EUR", name: "Euro", symbol: "€", enabled: false, locked: false },
+    { code: "GBP", name: "British Pound", symbol: "£", enabled: false, locked: false },
+  ]);
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground">Current Rate</p>
+              <p className="mt-2 text-2xl font-semibold">120.00</p>
+              <p className="text-xs text-muted-foreground">USD to BDT</p>
+            </div>
+            <Globe className="size-8 text-primary" />
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground">24h Change</p>
+              <p className="mt-2 text-2xl font-semibold text-success">+0.50</p>
+              <p className="text-xs text-muted-foreground">+0.42%</p>
+            </div>
+            <TrendingUp className="size-8 text-success" />
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground">Last Updated</p>
+              <p className="mt-2 text-sm font-semibold">2 hours ago</p>
+              <p className="text-xs text-muted-foreground">Manual update</p>
+            </div>
+            <RefreshCw className="size-8 text-info" />
+          </div>
+        </Card>
+      </div>
+
+      <Card className="p-6">
+        <div className="mb-6">
+          <h3 className="font-medium">Exchange Rate Configuration</h3>
+          <p className="text-sm text-muted-foreground">
+            Configure currency conversion settings
+          </p>
+        </div>
+
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="baseCurrency">Base Currency</Label>
+              <div className="relative mt-2">
+                <DollarSign className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="baseCurrency"
+                  value={baseCurrency}
+                  disabled
+                  className="pl-10"
+                />
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Cannot be changed (system default)
+              </p>
+            </div>
+
+            <div>
+              <Label htmlFor="displayCurrency">Display Currency</Label>
+              <div className="relative mt-2">
+                <Globe className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="displayCurrency"
+                  value={displayCurrency}
+                  onChange={(e) => setDisplayCurrency(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Secondary currency for display
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="exchangeRate">Manual Exchange Rate (USD to BDT)</Label>
+            <div className="mt-2 flex gap-2">
+              <Input
+                id="exchangeRate"
+                type="number"
+                step="0.01"
+                value={exchangeRate}
+                onChange={(e) => setExchangeRate(e.target.value)}
+              />
+              <Button onClick={handleFetchRate} variant="outline" className="gap-2">
+                <RefreshCw className="size-4" />
+                Fetch Live Rate
+              </Button>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Current rate: 1 USD = 120 BDT
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border p-4">
+            <div>
+              <p className="font-medium">Auto Update Rate</p>
+              <p className="text-sm text-muted-foreground">
+                Automatically fetch latest rates from API
+              </p>
+            </div>
+            <Switch />
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border p-4">
+            <div>
+              <p className="font-medium">Update Frequency</p>
+              <p className="text-sm text-muted-foreground">How often to update rates</p>
+            </div>
+            <Input
+              type="number"
+              value={updateFrequency}
+              onChange={(e) => setUpdateFrequency(e.target.value)}
+              className="w-20"
+            />
+            <span className="text-sm text-muted-foreground">hours</span>
+          </div>
+        </div>
+      </Card>
+
+      <Card className="p-6">
+        <div className="mb-4">
+          <h3 className="font-medium">Rate History (Last 7 Days)</h3>
+        </div>
+
+        <ResponsiveContainer width="100%" height={200}>
+          <LineChart data={rateHistory}>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+            <YAxis domain={[115, 125]} stroke="hsl(var(--muted-foreground))" fontSize={12} />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: "hsl(var(--card))",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "8px",
+              }}
+            />
+            <Line type="monotone" dataKey="rate" stroke="hsl(var(--primary))" strokeWidth={2} />
+          </LineChart>
+        </ResponsiveContainer>
+      </Card>
+
+      <Card className="p-6">
+        <div className="mb-4">
+          <h3 className="font-medium">Supported Currencies</h3>
+        </div>
+
+        <div className="space-y-3">
+          {supportedCurrencies.map((currency, idx) => (
+            <div key={idx} className="flex items-center justify-between rounded-lg border p-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 font-semibold text-primary">
+                  {currency.symbol}
+                </div>
+                <div>
+                  <p className="font-medium">{currency.name}</p>
+                  <p className="text-xs text-muted-foreground">{currency.code}</p>
+                </div>
+              </div>
+              <Switch
+                checked={currency.enabled}
+                disabled={currency.locked}
+                onCheckedChange={(checked) => {
+                  setSupportedCurrencies(prev =>
+                    prev.map((c, i) => i === idx ? { ...c, enabled: checked } : c)
+                  );
+                  toast.success(`${currency.name} ${checked ? "enabled" : "disabled"}`);
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <div className="flex gap-3">
+        <Button variant="outline" className="flex-1" onClick={handleReset}>
+          Reset to Default
+        </Button>
+        <Button className="flex-1 gap-2" onClick={handleSave}>
+          <Save className="size-4" />
+          Save Settings
+        </Button>
+      </div>
+    </div>
+  );
+}

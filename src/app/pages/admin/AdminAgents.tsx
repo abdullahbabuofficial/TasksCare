@@ -1,0 +1,566 @@
+import { useState } from "react";
+import {
+  Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
+  DollarSign, Briefcase, CheckCircle, TrendingUp, Download,
+  UserCheck, Send, Award, ChevronRight, BarChart2, Clock,
+} from "lucide-react";
+import { Card } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
+import { Button } from "../../components/ui/button";
+import { Badge } from "../../components/ui/badge";
+import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { StatCard } from "../../components/StatCard";
+import { Progress } from "../../components/ui/progress";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "../../components/ui/dialog";
+import { Label } from "../../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import { Separator } from "../../components/ui/separator";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { mockUsers, mockTasks, mockTransactions, User } from "../../lib/mockData";
+import { useApp } from "../../contexts/AppContext";
+import { formatCurrency } from "../../components/CurrencyToggle";
+import { toast } from "sonner";
+
+// Agent performance metrics
+function getAgentMetrics(agentId: string) {
+  const tasks = mockTasks.filter((t) => t.createdBy === agentId);
+  const activeTasks = tasks.filter((t) => t.status === "available").length;
+  const deposits = mockTransactions.filter((t) => t.userId === agentId && t.type === "deposit");
+  const totalDeposited = deposits.reduce((s, t) => s + t.amountUSD, 0);
+  const totalSlots = tasks.reduce((s, t) => s + t.totalSlots, 0);
+  const filledSlots = tasks.reduce((s, t) => s + (t.totalSlots - t.slotsAvailable), 0);
+  const totalPayout = tasks.reduce((s, t) => s + t.rewardUSD * (t.totalSlots - t.slotsAvailable), 0);
+  const successRate = totalSlots > 0 ? Math.round((filledSlots / totalSlots) * 100) : 0;
+  return { tasks: tasks.length, activeTasks, totalDeposited, totalSlots, filledSlots, totalPayout, successRate };
+}
+
+export function AdminAgents() {
+  const { currency } = useApp();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showFilter, setShowFilter] = useState(false);
+  const [selectedAgent, setSelectedAgent] = useState<User | null>(null);
+  const [suspendTarget, setSuspendTarget] = useState<User | null>(null);
+  const [approveTarget, setApproveTarget] = useState<string | null>(null);
+  const [filters, setFilters] = useState({ status: "all", kycStatus: "all" });
+
+  const agents = mockUsers.filter((u) => u.role === "agent");
+  const filteredAgents = agents.filter((agent) => {
+    const matchesSearch =
+      agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      agent.email.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = filters.status === "all" || agent.status === filters.status;
+    const matchesKYC = filters.kycStatus === "all" || agent.kycStatus === filters.kycStatus;
+    return matchesSearch && matchesStatus && matchesKYC;
+  });
+
+  const totalDeposited = mockTransactions
+    .filter((t) => t.type === "deposit" && t.status === "approved")
+    .reduce((s, t) => s + t.amountUSD, 0);
+  const totalAgents = agents.length;
+  const activeAgents = agents.filter((a) => a.status === "active").length;
+  const totalActiveTasks = mockTasks.filter((t) => t.status === "available").length;
+
+  const handleViewAgent = (agentId: string) => {
+    const agent = mockUsers.find((u) => u.id === agentId);
+    if (agent) setSelectedAgent(agent);
+  };
+
+  const handleConfirmSuspend = () => {
+    if (suspendTarget) {
+      toast.success(`Agent ${suspendTarget.name} suspended successfully`);
+      setSuspendTarget(null);
+    }
+  };
+
+  const handleApproveUpgrade = () => {
+    if (approveTarget) {
+      toast.success(`Agent upgrade approved for ${approveTarget}`);
+      setApproveTarget(null);
+    }
+  };
+
+  const handleApplyFilters = () => { setShowFilter(false); toast.success("Filters applied"); };
+  const handleResetFilters = () => { setFilters({ status: "all", kycStatus: "all" }); };
+
+  const upgradeRequests = [
+    { name: "Nazmul Hasan", business: "Marketing Solutions BD", date: "2026-04-26", tasksPlanned: 5, depositReady: "$500" },
+    { name: "Arafat Islam", business: "Digital Growth Agency", date: "2026-04-25", tasksPlanned: 8, depositReady: "$800" },
+  ];
+
+  return (
+    <div className="space-y-5 pb-20 md:pb-6">
+      {/* Header */}
+      <Card className="overflow-hidden">
+        <div className="bg-gradient-to-br from-secondary to-primary p-5 text-white">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+                <Award className="size-6" />
+              </div>
+              <div>
+                <h2 className="font-semibold">Agent Management</h2>
+                <p className="text-sm opacity-90">Monitor agents, tasks, deposits & performance</p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="bg-white/10 border-white/20 text-white hover:bg-white/20 gap-1.5"
+              onClick={() => toast.success("Agent report exported")}
+            >
+              <Download className="size-4" />Export
+            </Button>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-4">
+            <div className="text-center">
+              <p className="text-xl font-semibold">{totalAgents}</p>
+              <p className="text-xs opacity-80">Total Agents</p>
+            </div>
+            <div className="text-center border-x border-white/20">
+              <p className="text-xl font-semibold">{activeAgents}</p>
+              <p className="text-xs opacity-80">Active</p>
+            </div>
+            <div className="text-center border-r border-white/20">
+              <p className="text-xl font-semibold">{totalActiveTasks}</p>
+              <p className="text-xs opacity-80">Live Tasks</p>
+            </div>
+            <div className="text-center">
+              <p className="text-xl font-semibold">${totalDeposited.toFixed(0)}</p>
+              <p className="text-xs opacity-80">Deposited</p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Stats */}
+      <div className="grid gap-4 sm:grid-cols-4">
+        <StatCard icon={Award} label="Total Agents" value={totalAgents.toString()} iconColor="text-secondary" iconBgColor="bg-secondary/10" />
+        <StatCard icon={CheckCircle} label="Active Agents" value={activeAgents.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
+        <StatCard icon={Briefcase} label="Active Tasks" value={totalActiveTasks.toString()} iconColor="text-primary" iconBgColor="bg-primary/10" />
+        <StatCard icon={DollarSign} label="Total Deposits" value={`$${totalDeposited.toFixed(0)}`} trend={{ value: "18%", positive: true }} iconColor="text-warning" iconBgColor="bg-warning/10" />
+      </div>
+
+      {/* Search & Filter */}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Search agents by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
+        </div>
+        <Button variant="outline" size="icon" onClick={() => setShowFilter(true)} aria-label="Filter agents">
+          <Filter className="size-4" />
+        </Button>
+      </div>
+
+      {/* Tabs: Agents / Upgrade Requests */}
+      <Tabs defaultValue="agents">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="agents">Agent Roster ({agents.length})</TabsTrigger>
+          <TabsTrigger value="upgrades">
+            Upgrade Requests
+            {upgradeRequests.length > 0 && (
+              <Badge className="ml-2 bg-warning text-warning-foreground border-0 text-xs">{upgradeRequests.length}</Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Agent Roster Tab */}
+        <TabsContent value="agents" className="mt-4">
+          {/* Desktop Table */}
+          <div className="hidden md:block">
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="border-b bg-muted/50">
+                    <tr>
+                      <th className="p-3 text-left text-sm font-medium">Agent</th>
+                      <th className="p-3 text-left text-sm font-medium">Balance</th>
+                      <th className="p-3 text-left text-sm font-medium">Deposited</th>
+                      <th className="p-3 text-left text-sm font-medium">Tasks</th>
+                      <th className="p-3 text-left text-sm font-medium">Fill Rate</th>
+                      <th className="p-3 text-left text-sm font-medium">Status</th>
+                      <th className="p-3 text-left text-sm font-medium">Joined</th>
+                      <th className="p-3 text-left text-sm font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredAgents.map((agent) => {
+                      const m = getAgentMetrics(agent.id);
+                      return (
+                        <tr key={agent.id} className="border-b transition-colors hover:bg-muted/50">
+                          <td className="p-3">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="size-9">
+                                <AvatarFallback className="bg-secondary/10 text-secondary">{agent.name.charAt(0)}</AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <p className="font-medium">{agent.name}</p>
+                                <p className="text-xs text-muted-foreground">{agent.email}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-3 text-sm font-medium">
+                            {formatCurrency(currency === "USD" ? agent.walletUSD : agent.walletBDT, currency)}
+                          </td>
+                          <td className="p-3 text-sm text-success font-medium">${m.totalDeposited.toFixed(0)}</td>
+                          <td className="p-3 text-sm">
+                            <span className="font-medium">{m.activeTasks}</span>
+                            <span className="text-muted-foreground">/{m.tasks}</span>
+                          </td>
+                          <td className="p-3">
+                            <div className="flex items-center gap-2">
+                              <Progress value={m.successRate} className="h-1.5 w-16" />
+                              <span className="text-xs text-muted-foreground">{m.successRate}%</span>
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <Badge variant="outline" className={agent.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+                              {agent.status}
+                            </Badge>
+                          </td>
+                          <td className="p-3 text-sm text-muted-foreground">{agent.joinedDate}</td>
+                          <td className="p-3">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" aria-label="More options"><MoreVertical className="size-4" /></Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}>
+                                  <Eye className="mr-2 size-4" />View Details
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => toast.info(`Email sent to ${agent.name}`)}>
+                                  <Send className="mr-2 size-4" />Send Email
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(agent)}>
+                                  <Ban className="mr-2 size-4" />Suspend Agent
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="space-y-3 md:hidden">
+            {filteredAgents.map((agent) => {
+              const m = getAgentMetrics(agent.id);
+              return (
+                <Card key={agent.id} className="p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <Avatar>
+                        <AvatarFallback className="bg-secondary/10 text-secondary">{agent.name.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium">{agent.name}</p>
+                        <p className="text-xs text-muted-foreground">{agent.email}</p>
+                      </div>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label="More options"><MoreVertical className="size-4" /></Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}><Eye className="mr-2 size-4" />View</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(agent)}><Ban className="mr-2 size-4" />Suspend</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <p className="text-sm font-semibold">{m.activeTasks}</p>
+                      <p className="text-xs text-muted-foreground">Live Tasks</p>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <p className="text-sm font-semibold text-success">${m.totalDeposited.toFixed(0)}</p>
+                      <p className="text-xs text-muted-foreground">Deposited</p>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <p className="text-sm font-semibold">{m.successRate}%</p>
+                      <p className="text-xs text-muted-foreground">Fill Rate</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <Badge variant="outline" className={agent.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+                      {agent.status}
+                    </Badge>
+                    <span className="ml-auto text-xs text-muted-foreground">{agent.joinedDate}</span>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </TabsContent>
+
+        {/* Upgrade Requests Tab */}
+        <TabsContent value="upgrades" className="mt-4 space-y-3">
+          {upgradeRequests.map((request, idx) => (
+            <Card key={idx} className="p-4 border-l-4 border-l-warning">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-warning/10 text-warning font-semibold">
+                    {request.name.charAt(0)}
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium">{request.name}</p>
+                      <Badge variant="outline" className="text-xs text-warning border-warning/30">New Request</Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{request.business}</p>
+                    <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1"><Clock className="size-3" />{request.date}</span>
+                      <span className="flex items-center gap-1"><Briefcase className="size-3" />{request.tasksPlanned} tasks planned</span>
+                      <span className="flex items-center gap-1"><DollarSign className="size-3" />{request.depositReady} deposit ready</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2 shrink-0">
+                  <Button size="sm" className="gap-1.5" onClick={() => setApproveTarget(request.name)}>
+                    <CheckCircle className="size-3.5" />Approve
+                  </Button>
+                  <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => toast.info(`Request from ${request.name} declined`)}>
+                    <Ban className="size-3.5" />Decline
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+          {upgradeRequests.length === 0 && (
+            <Card className="py-16 text-center">
+              <CheckCircle className="mx-auto size-12 text-success" />
+              <p className="mt-4 font-medium">No pending upgrade requests</p>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Approve Upgrade Confirm */}
+      <ConfirmDialog
+        open={approveTarget !== null}
+        onOpenChange={(o) => { if (!o) setApproveTarget(null); }}
+        title="Approve Agent Upgrade?"
+        description={`${approveTarget} will be granted full agent access including task creation, deposits, and reviews. Make sure their KYC is verified.`}
+        confirmLabel="Approve Agent"
+        onConfirm={handleApproveUpgrade}
+      />
+
+      {/* Suspend Confirm */}
+      <ConfirmDialog
+        open={suspendTarget !== null}
+        onOpenChange={(open) => { if (!open) setSuspendTarget(null); }}
+        title={`Suspend ${suspendTarget?.name}?`}
+        description={`Suspending ${suspendTarget?.name} will pause all their active tasks and block account access.`}
+        confirmLabel="Suspend Agent"
+        variant="destructive"
+        onConfirm={handleConfirmSuspend}
+      />
+
+      {/* Filter Dialog */}
+      <Dialog open={showFilter} onOpenChange={setShowFilter}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Filter Agents</DialogTitle>
+            <DialogDescription>Filter agents by status and verification</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Account Status</Label>
+              <Select value={filters.status} onValueChange={(val) => setFilters({ ...filters, status: val })}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="suspended">Suspended</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>KYC Status</Label>
+              <Select value={filters.kycStatus} onValueChange={(val) => setFilters({ ...filters, kycStatus: val })}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All KYC Statuses</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={handleResetFilters}>Reset</Button>
+            <Button onClick={handleApplyFilters}>Apply Filters</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Agent Detail Dialog */}
+      <Dialog open={selectedAgent !== null} onOpenChange={() => setSelectedAgent(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Agent Profile</DialogTitle>
+            <DialogDescription>Performance details and transaction history</DialogDescription>
+          </DialogHeader>
+          {selectedAgent && (() => {
+            const m = getAgentMetrics(selectedAgent.id);
+            return (
+              <div className="space-y-5">
+                <div className="flex items-center gap-4">
+                  <Avatar className="size-16">
+                    <AvatarFallback className="text-xl bg-secondary/10 text-secondary">{selectedAgent.name.charAt(0)}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1">
+                    <h3 className="font-semibold">{selectedAgent.name}</h3>
+                    <p className="text-sm text-muted-foreground">{selectedAgent.email}</p>
+                    <div className="mt-2 flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className={selectedAgent.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+                        {selectedAgent.status}
+                      </Badge>
+                      <Badge variant="outline" className="bg-secondary/10 text-secondary border-secondary/30">Agent</Badge>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Balances */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border p-3">
+                    <div className="flex items-center gap-2 text-muted-foreground mb-1"><Wallet className="size-4" /><p className="text-xs">USD Balance</p></div>
+                    <p className="text-xl font-semibold">${selectedAgent.walletUSD.toFixed(2)}</p>
+                  </div>
+                  <div className="rounded-xl border p-3">
+                    <div className="flex items-center gap-2 text-muted-foreground mb-1"><DollarSign className="size-4" /><p className="text-xs">BDT Balance</p></div>
+                    <p className="text-xl font-semibold">৳{selectedAgent.walletBDT.toFixed(0)}</p>
+                  </div>
+                </div>
+
+                {/* Performance */}
+                <div>
+                  <Label className="text-sm font-medium">Performance Metrics</Label>
+                  <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[
+                      { label: "Tasks Created", val: m.tasks, icon: Briefcase, color: "text-primary" },
+                      { label: "Active Tasks", val: m.activeTasks, icon: TrendingUp, color: "text-success" },
+                      { label: "Total Deposited", val: `$${m.totalDeposited.toFixed(0)}`, icon: DollarSign, color: "text-warning" },
+                      { label: "Task Payouts", val: `$${m.totalPayout.toFixed(1)}`, icon: BarChart2, color: "text-secondary" },
+                    ].map((item, i) => {
+                      const Icon = item.icon;
+                      return (
+                        <div key={`perf-${i}-${item.label}`} className="rounded-xl bg-muted/50 p-3 text-center">
+                          <Icon className={`mx-auto size-4 mb-1 ${item.color}`} />
+                          <p className={`font-semibold ${item.color}`}>{item.val}</p>
+                          <p className="text-xs text-muted-foreground">{item.label}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Task Fill Rate */}
+                <Card className="p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm font-medium">Task Fill Rate</p>
+                    <span className="text-sm font-semibold text-success">{m.successRate}%</span>
+                  </div>
+                  <Progress value={m.successRate} className="h-2" />
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {m.filledSlots} of {m.totalSlots} slots filled across {m.tasks} tasks
+                  </p>
+                </Card>
+
+                {/* Account Details */}
+                <div>
+                  <Label className="text-sm font-medium">Account Details</Label>
+                  <div className="mt-2 space-y-2">
+                    {[
+                      { icon: Mail, label: "Email", val: selectedAgent.email },
+                      { icon: Calendar, label: "Member Since", val: selectedAgent.joinedDate },
+                    ].map((item, i) => {
+                      const Icon = item.icon;
+                      return (
+                        <div key={`account-${i}-${item.label}`} className="flex items-center justify-between rounded-lg border p-3">
+                          <div className="flex items-center gap-2"><Icon className="size-4 text-muted-foreground" /><span className="text-sm">{item.label}</span></div>
+                          <span className="text-sm text-muted-foreground">{item.val}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Tasks Created */}
+                <div>
+                  <Label className="text-sm font-medium">Recent Tasks Created</Label>
+                  <div className="mt-2 space-y-2">
+                    {mockTasks.filter((t) => t.createdBy === selectedAgent.id).slice(0, 4).map((task) => {
+                      const fillPct = Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100);
+                      return (
+                        <div key={task.id} className="rounded-lg border p-3">
+                          <div className="flex items-center justify-between">
+                            <p className="text-sm font-medium">{task.title}</p>
+                            <span className="text-sm font-semibold text-success">${task.rewardUSD.toFixed(2)}</span>
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <Progress value={fillPct} className="h-1.5 flex-1" />
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">{fillPct}% filled</span>
+                          </div>
+                          <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
+                            <span className="capitalize">{task.type.replace("_", " ")}</span>
+                            <Badge variant="outline" className="text-xs capitalize">{task.status}</Badge>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Deposit History */}
+                <div>
+                  <Label className="text-sm font-medium">Deposit History</Label>
+                  <div className="mt-2 space-y-2">
+                    {mockTransactions.filter((t) => t.userId === selectedAgent.id && t.type === "deposit").slice(0, 3).map((tx) => (
+                      <div key={tx.id} className="flex items-center justify-between rounded-lg border p-3">
+                        <div>
+                          <p className="text-sm font-medium">{tx.description}</p>
+                          <p className="text-xs text-muted-foreground">{tx.date}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold text-success">${tx.amountUSD.toFixed(2)}</p>
+                          <Badge variant="outline" className="mt-1 text-xs capitalize">{tx.status}</Badge>
+                        </div>
+                      </div>
+                    ))}
+                    {mockTransactions.filter((t) => t.userId === selectedAgent.id && t.type === "deposit").length === 0 && (
+                      <p className="py-4 text-center text-sm text-muted-foreground">No deposits yet</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setSelectedAgent(null)}>Close</Button>
+            {selectedAgent && selectedAgent.status === "active" && (
+              <Button variant="destructive" onClick={() => { setSuspendTarget(selectedAgent); setSelectedAgent(null); }}>
+                <Ban className="size-4 mr-2" />Suspend Agent
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,148 @@
+import { useState } from "react";
+import { Users, DollarSign, TrendingUp, Save } from "lucide-react";
+import { Card } from "../../components/ui/card";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Switch } from "../../components/ui/switch";
+import { Progress } from "../../components/ui/progress";
+import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { toast } from "sonner";
+
+export function AdminReferrals() {
+  // ✅ FIX #24: Fully controlled commission inputs
+  const [commissions, setCommissions] = useState({ level1: "20", level2: "5", level3: "2" });
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+
+  const handleSave = () => {
+    toast.success(`Referral settings saved — L1: ${commissions.level1}%, L2: ${commissions.level2}%, L3: ${commissions.level3}%`);
+  };
+
+  const handleConfirmReset = () => {
+    setCommissions({ level1: "20", level2: "5", level3: "2" });
+    toast.success("Referral settings reset to default");
+    setShowResetConfirm(false);
+  };
+
+  const topReferrers = [
+    { name: "Abdullah Mamun", referrals: 12, earnings: 8.4, avatar: "A" },
+    { name: "Rakib Hasan", referrals: 8, earnings: 5.2, avatar: "R" },
+    { name: "Yasin Ahmed", referrals: 6, earnings: 4.1, avatar: "Y" },
+  ];
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div><p className="text-xs text-muted-foreground">Total Referrals</p><p className="mt-2 text-2xl font-semibold">247</p></div>
+            <Users className="size-8 text-primary" />
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div><p className="text-xs text-muted-foreground">Active Referrers</p><p className="mt-2 text-2xl font-semibold">68</p></div>
+            <TrendingUp className="size-8 text-success" />
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div><p className="text-xs text-muted-foreground">Commission Paid</p><p className="mt-2 text-2xl font-semibold">$342.50</p></div>
+            <DollarSign className="size-8 text-accent" />
+          </div>
+        </Card>
+      </div>
+
+      <Card className="p-6">
+        <div className="mb-6">
+          <h3 className="font-medium">Commission Structure</h3>
+          <p className="text-sm text-muted-foreground">Configure multi-level referral commission rates</p>
+        </div>
+        <div className="space-y-6">
+          {([
+            { key: "level1" as const, label: "Level 1 Commission (%)", desc: "Direct referrals" },
+            { key: "level2" as const, label: "Level 2 Commission (%)", desc: "Referrals of referrals" },
+            { key: "level3" as const, label: "Level 3 Commission (%)", desc: "Extended network" },
+          ]).map(({ key, label, desc }) => (
+            <div key={key}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor={key}>{label}</Label>
+                  <p className="text-xs text-muted-foreground">{desc}</p>
+                </div>
+                <Input
+                  id={key}
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={commissions[key]}
+                  onChange={(e) => setCommissions({ ...commissions, [key]: e.target.value })}
+                  className="w-24"
+                />
+              </div>
+              <Progress value={parseFloat(commissions[key]) || 0} className="mt-2" />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-6">
+        <div className="mb-6"><h3 className="font-medium">Referral Settings</h3></div>
+        <div className="space-y-4">
+          {[
+            { label: "Enable Referral Program", desc: "Allow users to invite and earn commission" },
+            { label: "Level 2 Referrals", desc: "Enable sub-referral commission" },
+            { label: "Level 3 Referrals", desc: "Enable third-level referral commission" },
+            { label: "Fraud Detection", desc: "Block fake referral accounts" },
+          ].map((item) => (
+            <div key={item.label} className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">{item.label}</p>
+                <p className="text-sm text-muted-foreground">{item.desc}</p>
+              </div>
+              <Switch defaultChecked />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-6">
+        <div className="mb-4"><h3 className="font-medium">Top Referrers</h3></div>
+        <div className="space-y-3">
+          {topReferrers.map((referrer, idx) => (
+            <div key={idx} className="flex items-center justify-between rounded-lg border p-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary">#{idx + 1}</div>
+                <Avatar><AvatarFallback>{referrer.avatar}</AvatarFallback></Avatar>
+                <div>
+                  <p className="font-medium">{referrer.name}</p>
+                  <p className="text-xs text-muted-foreground">{referrer.referrals} referrals</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="font-semibold text-success">${referrer.earnings.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">earned</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* ✅ FIX #11: AlertDialog instead of window.confirm */}
+      <ConfirmDialog
+        open={showResetConfirm}
+        onOpenChange={setShowResetConfirm}
+        title="Reset Commission Settings?"
+        description="This will reset all referral commission percentages back to default values (L1: 20%, L2: 5%, L3: 2%). Any custom settings will be lost."
+        confirmLabel="Reset to Default"
+        onConfirm={handleConfirmReset}
+      />
+
+      <div className="flex gap-3">
+        <Button variant="outline" className="flex-1" onClick={() => setShowResetConfirm(true)}>Reset to Default</Button>
+        <Button className="flex-1 gap-2" onClick={handleSave}><Save className="size-4" />Save Settings</Button>
+      </div>
+    </div>
+  );
+}

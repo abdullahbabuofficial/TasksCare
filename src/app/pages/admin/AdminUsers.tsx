@@ -1,0 +1,545 @@
+import { useState } from "react";
+import {
+  Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
+  DollarSign, Users, CheckCircle, XCircle, Clock, Download,
+  RefreshCw, UserX, UserCheck, Send, ChevronRight, ScanLine,
+} from "lucide-react";
+import { Card } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
+import { Button } from "../../components/ui/button";
+import { Badge } from "../../components/ui/badge";
+import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { Checkbox } from "../../components/ui/checkbox";
+import { StatCard } from "../../components/StatCard";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "../../components/ui/dialog";
+import { Label } from "../../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import { Separator } from "../../components/ui/separator";
+import { Progress } from "../../components/ui/progress";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { mockUsers, mockTransactions, User } from "../../lib/mockData";
+import { useApp } from "../../contexts/AppContext";
+import { formatCurrency } from "../../components/CurrencyToggle";
+import { toast } from "sonner";
+
+export function AdminUsers() {
+  const { currency, setActiveTab } = useApp();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showFilter, setShowFilter] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [suspendTarget, setSuspendTarget] = useState<User | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<string | null>(null);
+  const [filters, setFilters] = useState({ status: "all", kycStatus: "all", level: "all" });
+
+  const users = mockUsers.filter((u) => u.role === "user");
+  const filteredUsers = users.filter((user) => {
+    const matchesSearch =
+      user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      user.email.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = filters.status === "all" || user.status === filters.status;
+    const matchesKYC = filters.kycStatus === "all" || user.kycStatus === filters.kycStatus;
+    return matchesSearch && matchesStatus && matchesKYC;
+  });
+
+  // Stats
+  const totalUsers = users.length;
+  const activeCount = users.filter((u) => u.status === "active").length;
+  const kycPending = users.filter((u) => u.kycStatus === "pending").length;
+  const suspendedCount = users.filter((u) => u.status === "suspended").length;
+  const avgEarnings = users.reduce((s, u) => s + (u.totalEarnings ?? 0), 0) / Math.max(1, users.length);
+
+  const handleViewUser = (userId: string) => {
+    const user = mockUsers.find((u) => u.id === userId);
+    if (user) setSelectedUser(user);
+  };
+
+  const handleSelectAll = (checked: boolean) => {
+    setSelectedIds(checked ? filteredUsers.map((u) => u.id) : []);
+  };
+  const handleSelectUser = (id: string, checked: boolean) => {
+    setSelectedIds(checked ? [...selectedIds, id] : selectedIds.filter((i) => i !== id));
+  };
+
+  const handleBulkConfirm = () => {
+    if (bulkAction === "suspend") toast.success(`${selectedIds.length} users suspended`);
+    else if (bulkAction === "activate") toast.success(`${selectedIds.length} users activated`);
+    else if (bulkAction === "email") toast.success(`Email sent to ${selectedIds.length} users`);
+    else if (bulkAction === "export") toast.success(`${selectedIds.length} user records exported`);
+    setSelectedIds([]);
+    setBulkAction(null);
+  };
+
+  const handleConfirmSuspend = () => {
+    if (suspendTarget) {
+      toast.success(`User ${suspendTarget.name} suspended`);
+      setSuspendTarget(null);
+    }
+  };
+
+  const handleApplyFilters = () => { setShowFilter(false); toast.success("Filters applied"); };
+  const handleResetFilters = () => { setFilters({ status: "all", kycStatus: "all", level: "all" }); };
+
+  const kycClass = (s: string) =>
+    s === "approved" ? "bg-success/10 text-success border-success/30"
+    : s === "pending" ? "bg-warning/10 text-warning border-warning/30"
+    : "bg-destructive/10 text-destructive border-destructive/30";
+
+  return (
+    <div className="space-y-5 pb-20 md:pb-6">
+      {/* Header */}
+      <Card className="overflow-hidden">
+        <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+                <Users className="size-6" />
+              </div>
+              <div>
+                <h2 className="font-semibold">User Management</h2>
+                <p className="text-sm opacity-90">Manage accounts, KYC, balances & access</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="bg-white/10 border-white/20 text-white hover:bg-white/20 gap-1.5"
+                onClick={() => toast.success("User report exported")}
+              >
+                <Download className="size-4" />Export
+              </Button>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-4">
+            <div className="text-center">
+              <p className="text-xl font-semibold">{totalUsers}</p>
+              <p className="text-xs opacity-80">Total Users</p>
+            </div>
+            <div className="text-center border-x border-white/20">
+              <p className="text-xl font-semibold">{activeCount}</p>
+              <p className="text-xs opacity-80">Active</p>
+            </div>
+            <div className="text-center border-r border-white/20">
+              <p className="text-xl font-semibold">{kycPending}</p>
+              <p className="text-xs opacity-80">KYC Pending</p>
+            </div>
+            <div className="text-center">
+              <p className="text-xl font-semibold">${avgEarnings.toFixed(1)}</p>
+              <p className="text-xs opacity-80">Avg Earnings</p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Stats */}
+      <div className="grid gap-4 sm:grid-cols-4">
+        <StatCard icon={Users} label="Total Users" value={totalUsers.toString()} trend={{ value: "12%", positive: true }} iconColor="text-primary" iconBgColor="bg-primary/10" />
+        <StatCard icon={CheckCircle} label="Active" value={activeCount.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
+        <StatCard icon={Clock} label="KYC Pending" value={kycPending.toString()} iconColor="text-warning" iconBgColor="bg-warning/10" />
+        <StatCard icon={UserX} label="Suspended" value={suspendedCount.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+      </div>
+
+      {/* KYC Pending Alert */}
+      {kycPending > 0 && (
+        <Card
+          className="flex cursor-pointer items-center gap-3 border-warning/40 bg-warning/5 p-4 transition-colors hover:bg-warning/10"
+          onClick={() => setActiveTab("kyc-review")}
+        >
+          <ScanLine className="size-5 text-warning shrink-0" />
+          <div className="flex-1">
+            <p className="font-medium text-warning">{kycPending} KYC application{kycPending > 1 ? "s" : ""} pending review</p>
+            <p className="text-xs text-muted-foreground">Review and verify identity documents</p>
+          </div>
+          <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+        </Card>
+      )}
+
+      {/* Search & Filter */}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Search users by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
+        </div>
+        <Button variant="outline" size="icon" onClick={() => setShowFilter(true)} aria-label="Filter users">
+          <Filter className="size-4" />
+        </Button>
+        <Button variant="outline" size="icon" onClick={() => toast.success("Refreshed")} aria-label="Refresh user list">
+          <RefreshCw className="size-4" />
+        </Button>
+      </div>
+
+      {/* Bulk Actions Bar */}
+      {selectedIds.length > 0 && (
+        <Card className="flex items-center gap-3 border-primary/30 bg-primary/5 p-3">
+          <p className="text-sm font-medium">{selectedIds.length} selected</p>
+          <div className="flex flex-wrap gap-2 ml-2">
+            <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setBulkAction("email")}>
+              <Send className="size-3.5" />Email All
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setBulkAction("activate")}>
+              <UserCheck className="size-3.5" />Activate
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5 text-xs text-destructive hover:text-destructive" onClick={() => setBulkAction("suspend")}>
+              <Ban className="size-3.5" />Suspend
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setBulkAction("export")}>
+              <Download className="size-3.5" />Export
+            </Button>
+          </div>
+          <Button size="sm" variant="ghost" className="ml-auto text-xs" onClick={() => setSelectedIds([])}>
+            Clear
+          </Button>
+        </Card>
+      )}
+
+      {/* Desktop Table */}
+      <div className="hidden md:block">
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="border-b bg-muted/50">
+                <tr>
+                  <th className="p-3 w-10">
+                    <Checkbox
+                      checked={selectedIds.length === filteredUsers.length && filteredUsers.length > 0}
+                      onCheckedChange={handleSelectAll}
+                    />
+                  </th>
+                  <th className="p-3 text-left text-sm font-medium">User</th>
+                  <th className="p-3 text-left text-sm font-medium">Wallet</th>
+                  <th className="p-3 text-left text-sm font-medium">Earnings</th>
+                  <th className="p-3 text-left text-sm font-medium">Tasks</th>
+                  <th className="p-3 text-left text-sm font-medium">Status</th>
+                  <th className="p-3 text-left text-sm font-medium">KYC</th>
+                  <th className="p-3 text-left text-sm font-medium">Level</th>
+                  <th className="p-3 text-left text-sm font-medium">Joined</th>
+                  <th className="p-3 text-left text-sm font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user) => (
+                  <tr
+                    key={user.id}
+                    className={`border-b transition-colors hover:bg-muted/50 ${selectedIds.includes(user.id) ? "bg-primary/5" : ""}`}
+                  >
+                    <td className="p-3">
+                      <Checkbox
+                        checked={selectedIds.includes(user.id)}
+                        onCheckedChange={(c) => handleSelectUser(user.id, !!c)}
+                      />
+                    </td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-8">
+                          <AvatarFallback className="bg-primary/10 text-primary">{user.name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="font-medium">{user.name}</p>
+                          <p className="text-xs text-muted-foreground">{user.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-3 text-sm font-medium">
+                      {formatCurrency(currency === "USD" ? user.walletUSD : user.walletBDT, currency)}
+                    </td>
+                    <td className="p-3 text-sm text-success font-medium">
+                      ${(user.totalEarnings ?? 0).toFixed(2)}
+                    </td>
+                    <td className="p-3 text-sm">{user.completedTasks ?? 0}</td>
+                    <td className="p-3">
+                      <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+                        {user.status}
+                      </Badge>
+                    </td>
+                    <td className="p-3">
+                      <Badge variant="outline" className={kycClass(user.kycStatus)}>{user.kycStatus}</Badge>
+                    </td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-1.5">
+                        <div className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                          {user.level ?? 1}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-3 text-sm text-muted-foreground">{user.joinedDate}</td>
+                    <td className="p-3">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label="More options"><MoreVertical className="size-4" /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleViewUser(user.id)}>
+                            <Eye className="mr-2 size-4" />View Profile
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => toast.info(`Email sent to ${user.name}`)}>
+                            <Send className="mr-2 size-4" />Send Email
+                          </DropdownMenuItem>
+                          {user.kycStatus === "pending" && (
+                            <DropdownMenuItem onClick={() => setActiveTab("kyc-review")}>
+                              <ScanLine className="mr-2 size-4" />Review KYC
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuSeparator />
+                          {user.status === "active" ? (
+                            <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(user)}>
+                              <Ban className="mr-2 size-4" />Suspend User
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem className="text-success" onClick={() => toast.success(`${user.name} reactivated`)}>
+                              <UserCheck className="mr-2 size-4" />Reactivate
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
+            <span>Showing {filteredUsers.length} of {users.length} users</span>
+            <Button variant="ghost" size="sm" onClick={() => toast.success("All users exported")}>
+              <Download className="size-3.5 mr-1.5" />Export All
+            </Button>
+          </div>
+        </Card>
+      </div>
+
+      {/* Mobile Cards */}
+      <div className="space-y-3 md:hidden">
+        {filteredUsers.map((user) => (
+          <Card key={user.id} className={`p-4 ${selectedIds.includes(user.id) ? "border-primary/40 bg-primary/5" : ""}`}>
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <Checkbox
+                  checked={selectedIds.includes(user.id)}
+                  onCheckedChange={(c) => handleSelectUser(user.id, !!c)}
+                />
+                <Avatar>
+                  <AvatarFallback className="bg-primary/10 text-primary">{user.name.charAt(0)}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="font-medium">{user.name}</p>
+                  <p className="text-xs text-muted-foreground">{user.email}</p>
+                </div>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon"><MoreVertical className="size-4" /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => handleViewUser(user.id)}><Eye className="mr-2 size-4" />View Profile</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => toast.info(`Email sent to ${user.name}`)}><Send className="mr-2 size-4" />Send Email</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(user)}><Ban className="mr-2 size-4" />Suspend</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg bg-muted/50 p-2">
+                <p className="text-sm font-semibold">{formatCurrency(currency === "USD" ? user.walletUSD : user.walletBDT, currency)}</p>
+                <p className="text-xs text-muted-foreground">Balance</p>
+              </div>
+              <div className="rounded-lg bg-muted/50 p-2">
+                <p className="text-sm font-semibold text-success">${(user.totalEarnings ?? 0).toFixed(1)}</p>
+                <p className="text-xs text-muted-foreground">Earned</p>
+              </div>
+              <div className="rounded-lg bg-muted/50 p-2">
+                <p className="text-sm font-semibold">{user.completedTasks ?? 0}</p>
+                <p className="text-xs text-muted-foreground">Tasks</p>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+                {user.status}
+              </Badge>
+              <Badge variant="outline" className={kycClass(user.kycStatus)}>{user.kycStatus}</Badge>
+              <span className="ml-auto text-xs text-muted-foreground">Lv.{user.level}</span>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Bulk Action Confirm */}
+      <ConfirmDialog
+        open={bulkAction !== null}
+        onOpenChange={(o) => { if (!o) setBulkAction(null); }}
+        title={`Bulk ${bulkAction ? bulkAction.charAt(0).toUpperCase() + bulkAction.slice(1) : ""}?`}
+        description={`This will apply "${bulkAction}" to ${selectedIds.length} selected users. Continue?`}
+        confirmLabel="Confirm"
+        variant={bulkAction === "suspend" ? "destructive" : "default"}
+        onConfirm={handleBulkConfirm}
+      />
+
+      {/* Suspend Confirm */}
+      <ConfirmDialog
+        open={suspendTarget !== null}
+        onOpenChange={(open) => { if (!open) setSuspendTarget(null); }}
+        title={`Suspend ${suspendTarget?.name}?`}
+        description={`This will suspend ${suspendTarget?.name}'s account. They will lose access until manually reinstated.`}
+        confirmLabel="Suspend User"
+        variant="destructive"
+        onConfirm={handleConfirmSuspend}
+      />
+
+      {/* Filter Dialog */}
+      <Dialog open={showFilter} onOpenChange={setShowFilter}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Filter Users</DialogTitle>
+            <DialogDescription>Filter users by status and KYC verification</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Account Status</Label>
+              <Select value={filters.status} onValueChange={(val) => setFilters({ ...filters, status: val })}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="suspended">Suspended</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>KYC Status</Label>
+              <Select value={filters.kycStatus} onValueChange={(val) => setFilters({ ...filters, kycStatus: val })}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All KYC Statuses</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={handleResetFilters}>Reset</Button>
+            <Button onClick={handleApplyFilters}>Apply Filters</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* User Detail Dialog */}
+      <Dialog open={selectedUser !== null} onOpenChange={() => setSelectedUser(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>User Profile</DialogTitle>
+            <DialogDescription>Full account details and transaction history</DialogDescription>
+          </DialogHeader>
+          {selectedUser && (
+            <div className="space-y-5">
+              {/* Avatar + Info */}
+              <div className="flex items-center gap-4">
+                <Avatar className="size-16">
+                  <AvatarFallback className="text-xl bg-primary/10 text-primary">{selectedUser.name.charAt(0)}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1">
+                  <h3 className="font-semibold">{selectedUser.name}</h3>
+                  <p className="text-sm text-muted-foreground">{selectedUser.email}</p>
+                  <div className="mt-2 flex items-center gap-2 flex-wrap">
+                    <Badge variant="outline" className={selectedUser.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+                      {selectedUser.status}
+                    </Badge>
+                    <Badge variant="outline" className={kycClass(selectedUser.kycStatus)}>{selectedUser.kycStatus} KYC</Badge>
+                    <Badge variant="outline">Level {selectedUser.level}</Badge>
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Wallet Balances */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border p-3">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1"><Wallet className="size-4" /><p className="text-xs">USD Balance</p></div>
+                  <p className="text-xl font-semibold">${selectedUser.walletUSD.toFixed(2)}</p>
+                </div>
+                <div className="rounded-xl border p-3">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1"><DollarSign className="size-4" /><p className="text-xs">BDT Balance</p></div>
+                  <p className="text-xl font-semibold">৳{selectedUser.walletBDT.toFixed(0)}</p>
+                </div>
+              </div>
+
+              {/* Performance Stats */}
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: "Total Earned", val: `$${(selectedUser.totalEarnings ?? 0).toFixed(2)}`, color: "text-success" },
+                  { label: "Completed Tasks", val: selectedUser.completedTasks ?? 0, color: "text-primary" },
+                  { label: "Referrals", val: selectedUser.totalReferrals ?? 0, color: "text-secondary" },
+                ].map((s, i) => (
+                  <div key={`stat-${i}-${s.label}`} className="rounded-xl bg-muted/50 p-3 text-center">
+                    <p className={`font-semibold ${s.color}`}>{s.val}</p>
+                    <p className="text-xs text-muted-foreground">{s.label}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Account Info */}
+              <div>
+                <Label className="text-sm font-medium">Account Details</Label>
+                <div className="mt-2 space-y-2">
+                  {[
+                    { icon: Mail, label: "Email", val: selectedUser.email },
+                    { icon: Calendar, label: "Member Since", val: selectedUser.joinedDate },
+                    { icon: Users, label: "Referred By", val: selectedUser.referredBy ? `User ${selectedUser.referredBy}` : "Direct signup" },
+                  ].map((item, i) => {
+                    const Icon = item.icon;
+                    return (
+                      <div key={`detail-${i}-${item.label}`} className="flex items-center justify-between rounded-lg border p-3">
+                        <div className="flex items-center gap-2"><Icon className="size-4 text-muted-foreground" /><span className="text-sm">{item.label}</span></div>
+                        <span className="text-sm text-muted-foreground">{item.val}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Recent Transactions */}
+              <div>
+                <Label className="text-sm font-medium">Recent Transactions</Label>
+                <div className="mt-2 space-y-2">
+                  {mockTransactions.filter((t) => t.userId === selectedUser.id).slice(0, 4).map((tx) => (
+                    <div key={tx.id} className="flex items-center justify-between rounded-lg border p-3">
+                      <div>
+                        <p className="text-sm font-medium capitalize">{tx.type}</p>
+                        <p className="text-xs text-muted-foreground truncate max-w-[200px]">{tx.description}</p>
+                        <p className="text-xs text-muted-foreground">{tx.date}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className={`font-semibold ${tx.type === "withdrawal" ? "text-destructive" : "text-success"}`}>
+                          {tx.type === "withdrawal" ? "-" : "+"}${tx.amountUSD.toFixed(2)}
+                        </p>
+                        <Badge variant="outline" className="mt-1 text-xs capitalize">{tx.status}</Badge>
+                      </div>
+                    </div>
+                  ))}
+                  {mockTransactions.filter((t) => t.userId === selectedUser.id).length === 0 && (
+                    <p className="py-4 text-center text-sm text-muted-foreground">No transactions yet</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setSelectedUser(null)}>Close</Button>
+            {selectedUser && selectedUser.status === "active" && (
+              <Button variant="destructive" onClick={() => { setSuspendTarget(selectedUser); setSelectedUser(null); }}>
+                <Ban className="size-4 mr-2" />Suspend User
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,306 @@
+import { useState } from "react";
+import { Search, Filter, CheckCircle, XCircle, Eye, Pause, Play, DollarSign, Users } from "lucide-react";
+import { Card } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
+import { Button } from "../../components/ui/button";
+import { Badge } from "../../components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+import { Progress } from "../../components/ui/progress";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
+import { Label } from "../../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import { Separator } from "../../components/ui/separator";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
+import { MoreVertical } from "lucide-react";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { mockTasks, mockUsers, Task } from "../../lib/mockData";
+import { useApp } from "../../contexts/AppContext";
+import { formatCurrency } from "../../components/CurrencyToggle";
+import { toast } from "sonner";
+
+export function AdminTasks() {
+  const { currency } = useApp();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
+  const [showFilter, setShowFilter] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<string | null>(null);
+  const [filters, setFilters] = useState({ status: "all", type: "all", difficulty: "all" });
+
+  // ✅ FIX #3: Apply search + filters
+  const filteredTasks = mockTasks.filter((task) => {
+    const matchesSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = filters.status === "all" || task.status === filters.status;
+    const matchesType = filters.type === "all" || task.type === filters.type;
+    const matchesDifficulty = filters.difficulty === "all" || task.difficulty === filters.difficulty;
+    return matchesSearch && matchesStatus && matchesType && matchesDifficulty;
+  });
+
+  const getCreatorName = (createdBy: string) => {
+    const user = mockUsers.find((u) => u.id === createdBy);
+    return user ? user.name : createdBy;
+  };
+
+  const handleSelectAll = (checked: boolean) => {
+    setSelectedTasks(checked ? filteredTasks.map((t) => t.id) : []);
+  };
+  const handleSelectTask = (taskId: string, checked: boolean) => {
+    setSelectedTasks(checked ? [...selectedTasks, taskId] : selectedTasks.filter((id) => id !== taskId));
+  };
+  const handleBulkAction = (action: string) => {
+    toast.success(`${action} applied to ${selectedTasks.length} tasks`);
+    setSelectedTasks([]);
+  };
+  const handleViewTask = (taskId: string) => {
+    const task = mockTasks.find((t) => t.id === taskId);
+    if (task) setSelectedTask(task);
+  };
+  const handleApproveTask = (_taskId: string) => toast.success("Task approved successfully");
+  const handlePauseTask = (_taskId: string) => toast.success("Task paused successfully");
+  const handleConfirmReject = () => {
+    toast.success("Task rejected successfully");
+    setRejectTarget(null);
+  };
+  const handleApplyFilters = () => { setShowFilter(false); toast.success("Filters applied"); };
+  const handleResetFilters = () => { setFilters({ status: "all", type: "all", difficulty: "all" }); toast.success("Filters reset"); };
+
+  const TaskCardItem = ({ task }: { task: Task }) => {
+    const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
+    return (
+      <Card key={task.id} className="p-4">
+        <div className="flex items-start gap-3">
+          <Checkbox checked={selectedTasks.includes(task.id)} onCheckedChange={(checked) => handleSelectTask(task.id, checked as boolean)} />
+          <div className="flex-1">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-medium">{task.title}</h3>
+                  <Badge variant="outline" className={task.status === "available" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}>{task.status}</Badge>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">By: {getCreatorName(task.createdBy)} • {task.createdAt}</p>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => handleViewTask(task.id)}><Eye className="mr-2 size-4" />View Details</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleApproveTask(task.id)}><CheckCircle className="mr-2 size-4" />Approve</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handlePauseTask(task.id)}><Pause className="mr-2 size-4" />Pause</DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive" onClick={() => setRejectTarget(task.id)}><XCircle className="mr-2 size-4" />Reject/Delete</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <div className="mt-4 space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Progress</span>
+                <span className="font-medium">{completionRate.toFixed(0)}%</span>
+              </div>
+              <Progress value={completionRate} />
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">{task.totalSlots - task.slotsAvailable} / {task.totalSlots} completed</span>
+                <span className="font-medium">{formatCurrency(task.rewardUSD * task.totalSlots, currency)} total</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Card>
+    );
+  };
+
+  return (
+    <div className="space-y-4 pb-20 md:pb-6">
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Search tasks..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
+        </div>
+        <Button variant="outline" size="icon" onClick={() => setShowFilter(true)} aria-label="Filter tasks"><Filter className="size-4" /></Button>
+      </div>
+
+      {selectedTasks.length > 0 && (
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium">{selectedTasks.length} tasks selected</span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => handleBulkAction("Approved")}><CheckCircle className="mr-1 size-3.5" />Approve All</Button>
+              <Button size="sm" variant="outline" onClick={() => handleBulkAction("Paused")}><Pause className="mr-1 size-3.5" />Pause All</Button>
+              <Button size="sm" variant="destructive" onClick={() => handleBulkAction("Rejected")}><XCircle className="mr-1 size-3.5" />Reject All</Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <Tabs defaultValue="all">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="all">All Tasks ({filteredTasks.length})</TabsTrigger>
+          <TabsTrigger value="active">Active ({filteredTasks.filter(t => t.status === "available").length})</TabsTrigger>
+          <TabsTrigger value="pending">Pending Review (0)</TabsTrigger>
+          <TabsTrigger value="flagged">Flagged (0)</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="all" className="mt-4 space-y-3">
+          {filteredTasks.length > 0 && (
+            <div className="flex items-center gap-3 rounded-lg border bg-muted/50 p-3">
+              <Checkbox checked={selectedTasks.length === filteredTasks.length && filteredTasks.length > 0} onCheckedChange={handleSelectAll} />
+              <span className="text-sm font-medium">Select All ({filteredTasks.length})</span>
+            </div>
+          )}
+          {filteredTasks.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No tasks match your search</p>
+          ) : (
+            filteredTasks.map((task) => <TaskCardItem key={task.id} task={task} />)
+          )}
+        </TabsContent>
+
+        <TabsContent value="active" className="mt-4 space-y-3">
+          {filteredTasks.filter(t => t.status === "available").length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No active tasks</p>
+          ) : (
+            filteredTasks.filter(t => t.status === "available").map((task) => {
+              const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
+              return (
+                <Card key={task.id} className="p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1">
+                      <h3 className="font-medium">{task.title}</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">By: {getCreatorName(task.createdBy)}</p>
+                      <div className="mt-3 space-y-2">
+                        <Progress value={completionRate} />
+                        <p className="text-xs text-muted-foreground">{task.totalSlots - task.slotsAvailable} / {task.totalSlots} completed</p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => handlePauseTask(task.id)}><Pause className="mr-1 size-3.5" />Pause</Button>
+                  </div>
+                </Card>
+              );
+            })
+          )}
+        </TabsContent>
+
+        <TabsContent value="pending" className="mt-4">
+          <p className="py-8 text-center text-sm text-muted-foreground">No tasks pending review</p>
+        </TabsContent>
+        <TabsContent value="flagged" className="mt-4">
+          <p className="py-8 text-center text-sm text-muted-foreground">No flagged tasks</p>
+        </TabsContent>
+      </Tabs>
+
+      {/* Reject Confirm */}
+      <ConfirmDialog
+        open={rejectTarget !== null}
+        onOpenChange={(open) => { if (!open) setRejectTarget(null); }}
+        title="Reject & Delete Task?"
+        description="This will permanently remove the task. Any users currently working on it will be notified. This action cannot be undone."
+        confirmLabel="Reject & Delete"
+        onConfirm={handleConfirmReject}
+      />
+
+      {/* Filter Dialog */}
+      <Dialog open={showFilter} onOpenChange={setShowFilter}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Filter Tasks</DialogTitle>
+            <DialogDescription>Filter tasks by status, type, and difficulty</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Task Status</Label>
+              <Select value={filters.status} onValueChange={(val) => setFilters({ ...filters, status: val })}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="available">Available</SelectItem>
+                  <SelectItem value="paused">Paused</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Task Type</Label>
+              <Select value={filters.type} onValueChange={(val) => setFilters({ ...filters, type: val })}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="app_install">App Install</SelectItem>
+                  <SelectItem value="youtube_subscribe">YouTube Subscribe</SelectItem>
+                  <SelectItem value="social_follow">Social Follow</SelectItem>
+                  <SelectItem value="survey">Survey</SelectItem>
+                  <SelectItem value="review">Review</SelectItem>
+                  <SelectItem value="data_entry">Data Entry</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Difficulty</Label>
+              <Select value={filters.difficulty} onValueChange={(val) => setFilters({ ...filters, difficulty: val })}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Difficulties</SelectItem>
+                  <SelectItem value="easy">Easy</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="hard">Hard</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={handleResetFilters}>Reset</Button>
+            <Button onClick={handleApplyFilters}>Apply Filters</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Task Detail Dialog */}
+      <Dialog open={selectedTask !== null} onOpenChange={() => setSelectedTask(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Task Details</DialogTitle>
+            <DialogDescription>View complete task information and progress</DialogDescription>
+          </DialogHeader>
+          {selectedTask && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="font-semibold">{selectedTask.title}</h3>
+                <p className="text-sm text-muted-foreground capitalize">{selectedTask.type.replace("_", " ")}</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="rounded-lg border p-3">
+                  <div className="flex items-center gap-2 text-muted-foreground"><DollarSign className="size-4" /><p className="text-xs">Reward</p></div>
+                  <p className="mt-1 font-semibold">{formatCurrency(currency === "USD" ? selectedTask.rewardUSD : selectedTask.rewardUSD * 120, currency)}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <div className="flex items-center gap-2 text-muted-foreground"><Users className="size-4" /><p className="text-xs">Slots</p></div>
+                  <p className="mt-1 font-semibold">{selectedTask.totalSlots - selectedTask.slotsAvailable} / {selectedTask.totalSlots}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-xs text-muted-foreground mb-1">Difficulty</p>
+                  <Badge variant="outline" className="capitalize">{selectedTask.difficulty}</Badge>
+                </div>
+              </div>
+              <Separator />
+              <div>
+                <Label>Description</Label>
+                <p className="mt-2 text-sm text-muted-foreground">{selectedTask.description}</p>
+              </div>
+              <div>
+                <Label>Progress</Label>
+                <div className="mt-2 space-y-2">
+                  <Progress value={((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100} />
+                  <p className="text-xs text-muted-foreground">{(((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100).toFixed(0)}% complete</p>
+                </div>
+              </div>
+              <div className="rounded-lg bg-muted p-3 space-y-2">
+                <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Created</span><span>{selectedTask.createdAt}</span></div>
+                <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Expires</span><span>{selectedTask.expiresAt}</span></div>
+                <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Status</span><Badge variant="outline" className="capitalize">{selectedTask.status}</Badge></div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedTask(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

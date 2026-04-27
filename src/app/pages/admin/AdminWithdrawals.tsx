@@ -1,0 +1,514 @@
+import { useState } from "react";
+import {
+  CheckCircle, XCircle, Eye, TrendingUp, Search, Download, Filter,
+  Clock, AlertTriangle, Smartphone, Building, Send, RefreshCw, Banknote,
+} from "lucide-react";
+import { Card } from "../../components/ui/card";
+import { Button } from "../../components/ui/button";
+import { Badge } from "../../components/ui/badge";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Textarea } from "../../components/ui/textarea";
+import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Progress } from "../../components/ui/progress";
+import {
+  Dialog, DialogContent, DialogDescription,
+  DialogHeader, DialogTitle, DialogFooter,
+} from "../../components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "../../components/ui/select";
+import { StatCard } from "../../components/StatCard";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { useApp } from "../../contexts/AppContext";
+import { convertCurrency } from "../../lib/mockData";
+import { toast } from "sonner";
+
+type WStatus = "pending" | "processing" | "completed" | "rejected";
+
+interface Withdrawal {
+  id: string;
+  userName: string;
+  userEmail: string;
+  userAvatar: string;
+  amountUSD: number;
+  walletBalance: number;
+  method: string;
+  accountNumber: string;
+  submittedAt: string;
+  status: WStatus;
+  fraudRisk: "low" | "medium" | "high";
+  adminNote?: string;
+  processedAt?: string;
+  completedTasksCount?: number;
+}
+
+const initialWithdrawals: Withdrawal[] = [
+  {
+    id: "w1", userName: "Abdullah Mamun", userEmail: "abdullah@example.com", userAvatar: "A",
+    amountUSD: 10.0, walletBalance: 24.5, method: "bKash", accountNumber: "01712345678",
+    submittedAt: "2026-04-24 11:00 AM", status: "pending", fraudRisk: "low", completedTasksCount: 34,
+  },
+  {
+    id: "w2", userName: "Rakib Hasan", userEmail: "rakib@example.com", userAvatar: "R",
+    amountUSD: 8.0, walletBalance: 18.75, method: "Nagad", accountNumber: "01798765432",
+    submittedAt: "2026-04-25 03:45 PM", status: "pending", fraudRisk: "medium", completedTasksCount: 27,
+  },
+  {
+    id: "w3", userName: "Nazmul Hasan", userEmail: "nazmul@example.com", userAvatar: "N",
+    amountUSD: 5.0, walletBalance: 9.8, method: "bKash", accountNumber: "01756789012",
+    submittedAt: "2026-04-26 09:00 AM", status: "pending", fraudRisk: "high", completedTasksCount: 12,
+  },
+  {
+    id: "w4", userName: "Yasin Ahmed", userEmail: "yasin@example.com", userAvatar: "Y",
+    amountUSD: 8.0, walletBalance: 32.0, method: "bKash", accountNumber: "01856789012",
+    submittedAt: "2026-04-23 09:00 AM", status: "processing", fraudRisk: "low",
+    adminNote: "Processing via bKash API", processedAt: "2026-04-23 10:00 AM",
+  },
+  {
+    id: "w5", userName: "Tanvir Islam", userEmail: "tanvir@example.com", userAvatar: "T",
+    amountUSD: 5.0, walletBalance: 15.25, method: "bKash", accountNumber: "01987654321",
+    submittedAt: "2026-04-21 11:00 AM", status: "completed", fraudRisk: "low", processedAt: "2026-04-21 02:00 PM",
+  },
+  {
+    id: "w6", userName: "Sifat Hossain", userEmail: "sifat@example.com", userAvatar: "S",
+    amountUSD: 20.0, walletBalance: 42.0, method: "Bank Transfer", accountNumber: "DBBL1234567890",
+    submittedAt: "2026-04-18 02:00 PM", status: "completed", fraudRisk: "low", processedAt: "2026-04-18 06:00 PM",
+  },
+  {
+    id: "w7", userName: "Karim Uddin", userEmail: "karim@example.com", userAvatar: "K",
+    amountUSD: 30.0, walletBalance: 61.0, method: "bKash", accountNumber: "01678901234",
+    submittedAt: "2026-04-12 12:00 PM", status: "completed", fraudRisk: "low", processedAt: "2026-04-12 04:00 PM",
+  },
+  {
+    id: "w8", userName: "Arafat Hossain", userEmail: "arafat@example.com", userAvatar: "A",
+    amountUSD: 7.5, walletBalance: 7.5, method: "Nagad", accountNumber: "01634567890",
+    submittedAt: "2026-04-19 05:00 PM", status: "rejected", fraudRisk: "high",
+    adminNote: "Account suspended due to fraudulent submissions", processedAt: "2026-04-19 06:00 PM",
+  },
+];
+
+const riskConfig = {
+  low: { label: "Low Risk", color: "bg-success/10 text-success border-success/30" },
+  medium: { label: "Med Risk", color: "bg-warning/10 text-warning border-warning/30" },
+  high: { label: "HIGH RISK", color: "bg-destructive/10 text-destructive border-destructive/30" },
+};
+
+const methodIcon = (method: string) => {
+  if (method === "bKash") return <Smartphone className="size-4 text-pink-500" />;
+  if (method === "Nagad") return <Smartphone className="size-4 text-orange-500" />;
+  return <Building className="size-4 text-blue-500" />;
+};
+
+export function AdminWithdrawals() {
+  const { currency } = useApp();
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>(initialWithdrawals);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [riskFilter, setRiskFilter] = useState("all");
+  const [selectedW, setSelectedW] = useState<Withdrawal | null>(null);
+  const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
+  const [adminNote, setAdminNote] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
+
+  const fmt = (usd: number) =>
+    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+
+  const filterW = (status: WStatus) =>
+    withdrawals.filter(
+      (w) =>
+        w.status === status &&
+        (searchQuery ? w.userName.toLowerCase().includes(searchQuery.toLowerCase()) || w.accountNumber.includes(searchQuery) : true) &&
+        (riskFilter === "all" || w.fraudRisk === riskFilter)
+    );
+
+  const pending = filterW("pending");
+  const processing = filterW("processing");
+  const completed = filterW("completed");
+  const rejected = filterW("rejected");
+
+  const totalPendingUSD = pending.reduce((s, w) => s + w.amountUSD, 0);
+  const totalProcessingUSD = processing.reduce((s, w) => s + w.amountUSD, 0);
+  const totalCompletedUSD = completed.reduce((s, w) => s + w.amountUSD, 0);
+  const highRiskPending = pending.filter((w) => w.fraudRisk === "high").length;
+
+  const handleReview = () => {
+    if (!selectedW || !reviewAction) return;
+    if (reviewAction === "reject" && !adminNote.trim()) {
+      toast.error("Please provide a rejection reason");
+      return;
+    }
+    const newStatus: WStatus = reviewAction === "approve" ? "processing" : "rejected";
+    setWithdrawals((prev) =>
+      prev.map((w) =>
+        w.id === selectedW.id ? { ...w, status: newStatus, adminNote, processedAt: new Date().toLocaleString() } : w
+      )
+    );
+    toast.success(
+      reviewAction === "approve"
+        ? `Withdrawal of ${fmt(selectedW.amountUSD)} approved — moved to processing`
+        : "Withdrawal rejected — user notified"
+    );
+    setSelectedW(null);
+    setReviewAction(null);
+    setAdminNote("");
+  };
+
+  const handleMarkCompleted = (id: string) => {
+    setWithdrawals((prev) =>
+      prev.map((w) => w.id === id ? { ...w, status: "completed", processedAt: new Date().toLocaleString() } : w)
+    );
+    toast.success("Withdrawal marked as completed");
+  };
+
+  const handleBulkApprove = () => {
+    setWithdrawals((prev) =>
+      prev.map((w) => selected.includes(w.id) ? { ...w, status: "processing", processedAt: new Date().toLocaleString() } : w)
+    );
+    toast.success(`${selected.length} withdrawals approved — moved to processing`);
+    setSelected([]);
+    setBulkAction(null);
+  };
+
+  const handleBulkReject = () => {
+    setWithdrawals((prev) =>
+      prev.map((w) => selected.includes(w.id) ? { ...w, status: "rejected", adminNote: "Bulk rejected by admin", processedAt: new Date().toLocaleString() } : w)
+    );
+    toast.success(`${selected.length} withdrawals rejected`);
+    setSelected([]);
+    setBulkAction(null);
+  };
+
+  const handleExport = () => {
+    const csv = "data:text/csv;charset=utf-8,ID,User,Amount,Method,Account,Status,Risk,Submitted\n" +
+      withdrawals.map((w) => `${w.id},${w.userName},${w.amountUSD},${w.method},${w.accountNumber},${w.status},${w.fraudRisk},${w.submittedAt}`).join("\n");
+    const link = document.createElement("a");
+    link.setAttribute("href", encodeURI(csv));
+    link.setAttribute("download", `withdrawals_${new Date().toISOString().split("T")[0]}.csv`);
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    toast.success("Withdrawal report exported");
+  };
+
+  const WithdrawalCard = ({ w, showCheckbox = false, showComplete = false }: { w: Withdrawal; showCheckbox?: boolean; showComplete?: boolean }) => {
+    const risk = riskConfig[w.fraudRisk];
+    const pct = Math.min(100, (w.amountUSD / w.walletBalance) * 100);
+    return (
+      <Card className={`p-4 border-l-4 ${w.fraudRisk === "high" ? "border-l-destructive" : w.fraudRisk === "medium" ? "border-l-warning" : "border-l-border"}`}>
+        <div className="flex items-start gap-3">
+          {showCheckbox && (
+            <Checkbox
+              checked={selected.includes(w.id)}
+              onCheckedChange={(chk) =>
+                setSelected(chk ? [...selected, w.id] : selected.filter((id) => id !== w.id))
+              }
+              className="mt-1"
+            />
+          )}
+          <Avatar className="size-10">
+            <AvatarFallback className="bg-primary/10 text-primary">{w.userAvatar}</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-medium">{w.userName}</p>
+                  <Badge variant="outline" className={`text-xs ${risk.color}`}>
+                    {w.fraudRisk === "high" && <AlertTriangle className="mr-1 size-3" />}
+                    {risk.label}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">{w.userEmail}</p>
+                <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+                  {methodIcon(w.method)}
+                  <span>{w.method}</span>
+                  <span>{w.accountNumber}</span>
+                </div>
+                {w.completedTasksCount !== undefined && (
+                  <p className="mt-1 text-xs text-muted-foreground">{w.completedTasksCount} tasks completed</p>
+                )}
+                <div className="mt-2">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                    <span>Withdrawing {Math.round(pct)}% of balance</span>
+                    <span>Bal: {fmt(w.walletBalance)}</span>
+                  </div>
+                  <Progress value={pct} className="h-1.5" />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">{w.submittedAt}</p>
+                {w.adminNote && (
+                  <div className={`mt-2 rounded-lg px-3 py-1.5 text-xs ${w.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive" : "bg-info/5 border border-info/20 text-info"}`}>
+                    {w.adminNote}
+                  </div>
+                )}
+              </div>
+              <div className="text-right shrink-0">
+                <p className="text-lg font-semibold">{fmt(w.amountUSD)}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {currency === "USD" ? `≈ ৳${convertCurrency(w.amountUSD, "USD", "BDT").toFixed(0)}` : `≈ $${w.amountUSD.toFixed(2)}`}
+                </p>
+              </div>
+            </div>
+
+            {w.status === "pending" && (
+              <div className="mt-3 flex gap-2 flex-wrap">
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setSelectedW(w)}>
+                  <Eye className="size-3.5" /> Details
+                </Button>
+                <Button size="sm" className="gap-1.5 bg-success hover:bg-success/90" onClick={() => { setSelectedW(w); setReviewAction("approve"); }}>
+                  <CheckCircle className="size-3.5" /> Approve
+                </Button>
+                <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => { setSelectedW(w); setReviewAction("reject"); }}>
+                  <XCircle className="size-3.5" /> Reject
+                </Button>
+              </div>
+            )}
+            {showComplete && w.status === "processing" && (
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" className="gap-1.5" onClick={() => handleMarkCompleted(w.id)}>
+                  <Send className="size-3.5" /> Mark Completed
+                </Button>
+              </div>
+            )}
+            {w.processedAt && w.status !== "pending" && (
+              <p className="mt-2 text-xs text-muted-foreground capitalize">{w.status === "completed" ? "Completed" : w.status === "processing" ? "Processing since" : "Rejected"}: {w.processedAt}</p>
+            )}
+          </div>
+        </div>
+      </Card>
+    );
+  };
+
+  return (
+    <div className="space-y-6 pb-20 md:pb-6">
+      {/* Header */}
+      <Card className="overflow-hidden">
+        <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+                <Banknote className="size-6" />
+              </div>
+              <div>
+                <h2 className="font-semibold">Withdrawal Management</h2>
+                <p className="text-sm opacity-90">Process user withdrawal requests</p>
+              </div>
+            </div>
+            <Button onClick={handleExport} variant="outline" size="sm" className="gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20">
+              <Download className="size-4" /> Export
+            </Button>
+          </div>
+
+          {highRiskPending > 0 && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl bg-destructive/30 px-3 py-2 text-sm backdrop-blur">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>{highRiskPending} high-risk pending withdrawal(s) — review carefully</span>
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
+            <div className="text-center">
+              <p className="text-lg font-semibold">{pending.length}</p>
+              <p className="text-xs opacity-80">Pending</p>
+            </div>
+            <div className="text-center border-x border-white/20">
+              <p className="text-lg font-semibold">{fmt(totalPendingUSD)}</p>
+              <p className="text-xs opacity-80">Pending Value</p>
+            </div>
+            <div className="text-center">
+              <p className="text-lg font-semibold">{fmt(totalCompletedUSD)}</p>
+              <p className="text-xs opacity-80">Paid Out</p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Stats */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard icon={Clock} label="Pending" value={`${pending.length} (${fmt(totalPendingUSD)})`} iconColor="text-warning" iconBgColor="bg-warning/10" />
+        <StatCard icon={RefreshCw} label="Processing" value={`${processing.length} (${fmt(totalProcessingUSD)})`} iconColor="text-info" iconBgColor="bg-info/10" />
+        <StatCard icon={CheckCircle} label="Completed" value={fmt(totalCompletedUSD)} iconColor="text-success" iconBgColor="bg-success/10" />
+      </div>
+
+      {/* Search & Filter */}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Search by user or account..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
+        </div>
+        <Select value={riskFilter} onValueChange={setRiskFilter}>
+          <SelectTrigger className="w-32">
+            <Filter className="mr-2 size-4" /><SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Risk</SelectItem>
+            <SelectItem value="low">Low Risk</SelectItem>
+            <SelectItem value="medium">Medium</SelectItem>
+            <SelectItem value="high">High Risk</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Bulk actions */}
+      {selected.length > 0 && (
+        <Card className="p-3 border-primary/30 bg-primary/5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-medium">{selected.length} withdrawal(s) selected</p>
+            <div className="flex gap-2">
+              <Button size="sm" className="gap-1.5 bg-success hover:bg-success/90" onClick={() => setBulkAction("approve")}>
+                <CheckCircle className="size-3.5" /> Approve
+              </Button>
+              <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => setBulkAction("reject")}>
+                <XCircle className="size-3.5" /> Reject
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear</Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Tabs */}
+      <Tabs defaultValue="pending">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="pending">Pending ({pending.length})</TabsTrigger>
+          <TabsTrigger value="processing">Processing ({processing.length})</TabsTrigger>
+          <TabsTrigger value="completed">Completed ({completed.length})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejected ({rejected.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="pending" className="mt-4 space-y-3">
+          {pending.length === 0 ? (
+            <Card className="p-10 text-center">
+              <CheckCircle className="mx-auto size-12 text-success" />
+              <p className="mt-4 font-medium">All caught up!</p>
+              <p className="mt-1 text-sm text-muted-foreground">No pending withdrawals</p>
+            </Card>
+          ) : (
+            pending.map((w) => <WithdrawalCard key={w.id} w={w} showCheckbox />)
+          )}
+        </TabsContent>
+
+        <TabsContent value="processing" className="mt-4 space-y-3">
+          {processing.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No withdrawals in processing</p>
+          ) : (
+            processing.map((w) => <WithdrawalCard key={w.id} w={w} showComplete />)
+          )}
+        </TabsContent>
+
+        <TabsContent value="completed" className="mt-4 space-y-3">
+          {completed.map((w) => <WithdrawalCard key={w.id} w={w} />)}
+        </TabsContent>
+
+        <TabsContent value="rejected" className="mt-4 space-y-3">
+          {rejected.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No rejected withdrawals</p>
+          ) : (
+            rejected.map((w) => <WithdrawalCard key={w.id} w={w} />)
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Detail / Review Dialogs */}
+      <Dialog open={selectedW !== null && reviewAction === null} onOpenChange={() => setSelectedW(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Withdrawal Details</DialogTitle>
+            <DialogDescription>Review user and transaction details</DialogDescription>
+          </DialogHeader>
+          {selectedW && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <Avatar className="size-12"><AvatarFallback className="text-lg">{selectedW.userAvatar}</AvatarFallback></Avatar>
+                <div>
+                  <p className="font-semibold">{selectedW.userName}</p>
+                  <p className="text-sm text-muted-foreground">{selectedW.userEmail}</p>
+                  <Badge variant="outline" className={`mt-1 text-xs ${riskConfig[selectedW.fraudRisk].color}`}>
+                    {selectedW.fraudRisk === "high" && <AlertTriangle className="mr-1 size-3" />}
+                    {riskConfig[selectedW.fraudRisk].label}
+                  </Badge>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Amount</p><p className="font-semibold">{fmt(selectedW.amountUSD)}</p></div>
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wallet Balance</p><p className="font-semibold">{fmt(selectedW.walletBalance)}</p></div>
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Method</p><p className="font-medium flex items-center gap-1">{methodIcon(selectedW.method)}{selectedW.method}</p></div>
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Account</p><p className="font-mono text-sm">{selectedW.accountNumber}</p></div>
+              </div>
+              {selectedW.completedTasksCount !== undefined && (
+                <div className="rounded-lg border p-3 text-sm"><p className="text-xs text-muted-foreground">Tasks Completed</p><p className="font-medium">{selectedW.completedTasksCount} tasks</p></div>
+              )}
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setSelectedW(null)}>Close</Button>
+            <Button variant="destructive" onClick={() => setReviewAction("reject")}><XCircle className="mr-1 size-4" />Reject</Button>
+            <Button className="bg-success hover:bg-success/90" onClick={() => setReviewAction("approve")}><CheckCircle className="mr-1 size-4" />Approve</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={reviewAction !== null} onOpenChange={() => { setReviewAction(null); setAdminNote(""); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{reviewAction === "approve" ? "✅ Approve Withdrawal" : "❌ Reject Withdrawal"}</DialogTitle>
+            <DialogDescription>
+              {reviewAction === "approve"
+                ? `Move ${fmt(selectedW?.amountUSD ?? 0)} withdrawal to processing queue`
+                : "Reject and notify the user"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {reviewAction === "approve" ? (
+              <div className="rounded-xl border border-success/30 bg-success/5 p-4 space-y-2 text-sm">
+                <div className="flex justify-between"><span className="text-muted-foreground">User</span><span className="font-medium">{selectedW?.userName}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold text-success">{fmt(selectedW?.amountUSD ?? 0)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Method</span><span>{selectedW?.method}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Account</span><span className="font-mono">{selectedW?.accountNumber}</span></div>
+              </div>
+            ) : (
+              <div>
+                <Label>Rejection Reason <span className="text-destructive">*</span></Label>
+                <Textarea placeholder="e.g., Suspicious activity detected..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={3} />
+              </div>
+            )}
+            {reviewAction === "approve" && (
+              <div>
+                <Label>Admin Note (Optional)</Label>
+                <Textarea placeholder="Internal note..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={2} />
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setReviewAction(null); setAdminNote(""); }}>Cancel</Button>
+            <Button
+              variant={reviewAction === "approve" ? "default" : "destructive"}
+              className={reviewAction === "approve" ? "bg-success hover:bg-success/90" : ""}
+              onClick={handleReview}
+            >
+              Confirm {reviewAction === "approve" ? "Approval" : "Rejection"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={bulkAction === "approve"}
+        onOpenChange={(o) => { if (!o) setBulkAction(null); }}
+        title={`Approve ${selected.length} Withdrawals?`}
+        description={`${selected.length} withdrawal(s) will be moved to processing. Total: ${fmt(withdrawals.filter((w) => selected.includes(w.id)).reduce((s, w) => s + w.amountUSD, 0))}`}
+        confirmLabel="Approve All"
+        onConfirm={handleBulkApprove}
+      />
+      <ConfirmDialog
+        open={bulkAction === "reject"}
+        onOpenChange={(o) => { if (!o) setBulkAction(null); }}
+        title={`Reject ${selected.length} Withdrawals?`}
+        description="All selected withdrawals will be rejected and users notified. Funds remain in their wallets."
+        confirmLabel="Reject All"
+        variant="destructive"
+        onConfirm={handleBulkReject}
+      />
+    </div>
+  );
+}
