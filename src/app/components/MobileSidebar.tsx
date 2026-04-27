@@ -140,7 +140,7 @@ export function MobileSidebar({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="flex w-64 flex-col p-0">
-        <SheetHeader className="flex h-16 shrink-0 flex-row items-center border-b px-4 space-y-0">
+        <SheetHeader className="flex h-16 shrink-0 flex-row items-center border-b p-0 px-4">
           <div className="flex items-center gap-2">
             <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground">
               <Shield className="size-5" />
