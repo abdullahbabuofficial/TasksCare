@@ -2,8 +2,9 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import type { Session } from "@supabase/supabase-js";
 import { Currency } from "../components/CurrencyToggle";
 import { UserRole } from "../components/BottomNav";
-import { currentUser, currentAgent, currentAdmin, User } from "../lib/mockData";
-import { fetchSessionProfile, useSupabaseRemoteData } from "@/lib/api/remoteData";
+import { currentUser, currentAgent, currentAdmin, User, mockTasks } from "../lib/mockData";
+import type { Task } from "../lib/mockData";
+import { fetchSessionProfile, listTasksRemote, fetchNotificationsRemote, useSupabaseRemoteData } from "@/lib/api/remoteData";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { demoToolsEnabled } from "@/lib/appConfig";
 import {
@@ -117,6 +118,7 @@ interface AppContextType {
   setActiveTab: (tab: string) => void;
   selectedTaskId: string | null;
   setSelectedTaskId: (id: string | null) => void;
+  tasks: Task[];
   // Auth flow
   authStep: AuthStep;
   setAuthStep: (step: AuthStep) => void;
@@ -157,6 +159,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isDemoMode, setIsDemoMode] = useState(false);
   // ✅ FIX #36: Single source of truth for notifications
   const [notifications, setNotifications] = useState<AppNotification[]>(initialNotifications);
+  const [tasks, setTasks] = useState<Task[]>(mockTasks);
   /** Set when VITE_USE_SUPABASE_DATA=true and a Supabase session + profile load succeeds. */
   const [remoteUser, setRemoteUser] = useState<User | null>(null);
 
@@ -223,6 +226,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
     };
   }, [isDemoMode, pendingRegistration]);
+
+  // Fetch tasks and notifications from Supabase when remote data is enabled
+  useEffect(() => {
+    if (!useSupabaseRemoteData) return;
+    let active = true;
+
+    void listTasksRemote().then((result) => {
+      if (active && result !== null) setTasks(result);
+    });
+
+    void fetchNotificationsRemote().then((result) => {
+      if (active && result !== null) setNotifications(result as AppNotification[]);
+    });
+
+    return () => { active = false; };
+  }, [remoteUser]);
 
   const user =
     remoteUser ?? (role === "admin" ? currentAdmin : role === "agent" ? currentAgent : currentUser);
@@ -324,6 +343,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSelectedTaskId(null);
       setActiveTab("home");
       setNotifications(initialNotifications);
+      setTasks(mockTasks);
       setAuthStep("login");
     }
   };
@@ -340,6 +360,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setActiveTab,
         selectedTaskId,
         setSelectedTaskId,
+        tasks,
         authStep,
         setAuthStep,
         isAuthenticated,
