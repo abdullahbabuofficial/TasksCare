@@ -1,91 +1,9 @@
-import { TaskStatus, TransactionStatus } from "../components/StatusBadge";
-import { TaskType } from "../components/TaskCard";
-import { TransactionType } from "../components/TransactionItem";
-import { Currency } from "../components/CurrencyToggle";
-
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: "user" | "agent" | "admin";
-  avatar?: string;
-  walletUSD: number;
-  walletBDT: number;
-  kycStatus: "pending" | "approved" | "rejected";
-  status: "active" | "suspended";
-  joinedDate: string;
-  referredBy?: string;
-  totalEarnings?: number;
-  totalReferrals?: number;
-  completedTasks?: number;
-  level?: number;
-}
-
-export interface Task {
-  id: string;
-  title: string;
-  type: TaskType;
-  description: string;
-  rewardUSD: number;
-  status: TaskStatus;
-  difficulty: "easy" | "medium" | "hard";
-  slotsAvailable: number;
-  totalSlots: number;
-  timeLeft: string;
-  createdBy: string;
-  createdAt: string;
-  expiresAt: string;
-  requirements?: string[];
-}
-
-export interface Transaction {
-  id: string;
-  userId: string;
-  type: TransactionType;
-  amountUSD: number;
-  status: TransactionStatus;
-  description: string;
-  date: string;
-}
-
-export interface Submission {
-  id: string;
-  taskId: string;
-  taskTitle: string;
-  userId: string;
-  userName: string;
-  userAvatar: string;
-  agentName: string;
-  rewardUSD: number;
-  submittedAt: string;
-  proof: string;
-  note: string;
-  status: "pending" | "approved" | "rejected" | "flagged";
-  fraudRisk: "low" | "medium" | "high";
-  rejectionReason?: string;
-}
-
-export interface ReferralNode {
-  id: string;
-  userId: string;
-  userName: string;
-  referrerId: string;
-  level: number;
-  joinedDate: string;
-  earningsFromUser: number;
-  commissionsEarned: number;
-}
-
-export interface Announcement {
-  id: string;
-  title: string;
-  message: string;
-  type: "info" | "warning" | "success" | "promotion";
-  date: string;
-  isRead: boolean;
-  actionLabel?: string;
-  actionTab?: string;
-}
+import type { Task } from "@/lib/models";
+import type { Transaction } from "@/lib/models";
+import type { User } from "@/lib/models";
+import type { Submission } from "@/lib/models";
+import type { ReferralNode } from "@/lib/models";
+import type { Announcement } from "@/lib/models";
 
 // ─── Users ────────────────────────────────────────────────────────────────────
 
@@ -866,9 +784,4 @@ export const currentAdmin = mockUsers[13]; // Admin
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
 
-export function convertCurrency(amount: number, from: Currency, to: Currency): number {
-  const USD_TO_BDT = 120;
-  if (from === to) return amount;
-  if (from === "USD") return amount * USD_TO_BDT;
-  return amount / USD_TO_BDT;
-}
+export { convertCurrency } from "@/lib/money";

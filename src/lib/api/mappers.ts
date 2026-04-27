@@ -1,5 +1,4 @@
-import type { User } from "@/app/lib/mockData";
-import type { Task } from "@/app/lib/mockData";
+import type { Task, User } from "@/lib/models";
 import type { TaskType } from "@/app/components/TaskCard";
 import type { TaskStatus } from "@/app/components/StatusBadge";
 

@@ -1,4 +1,4 @@
-import type { Task, User } from "@/app/lib/mockData";
+import type { Task, User } from "@/lib/models";
 import { getSupabaseBrowserClient } from "./supabaseClient";
 import { useSupabaseRemoteData } from "../supabase/config";
 import { mapProfileToUser, mapTaskRow, type ProfileRow, type TaskRow } from "./mappers";
