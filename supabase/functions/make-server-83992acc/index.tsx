@@ -270,8 +270,11 @@ app.post("/auth/verify-otp", async (c) => {
       return c.json(verification.error, verification.status);
     }
 
-    // OTP is valid - delete it
-    await kv.del(verification.otpKey);
+    // For password resets, keep OTP until /auth/reset-password succeeds.
+    // For other purposes, consume OTP immediately after successful verification.
+    if (purpose !== "password-reset") {
+      await kv.del(verification.otpKey);
+    }
 
     return c.json({
       success: true,

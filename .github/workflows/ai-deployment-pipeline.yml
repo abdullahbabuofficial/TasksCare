@@ -905,7 +905,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Deploy Edge function via Supabase API
+      - name: Deploy Edge function via Supabase CLI
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
@@ -913,7 +913,8 @@ jobs:
             echo "::warning::SUPABASE_ACCESS_TOKEN not set — skipping Edge function deployment"
             exit 0
           fi
-          npm run edge:deploy:api
+          npx supabase@latest functions deploy make-server-83992acc \
+            --project-ref zrkulovinrubcegrnxwv
 
       - name: Verify Edge function health
         env:
