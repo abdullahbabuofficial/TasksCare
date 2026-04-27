@@ -289,8 +289,6 @@ function AppContent() {
       case "broadcast": return <AdminBroadcast />;
       case "reports": return <AdminReports />;
       case "system-logs": return <AdminSystemLogs />;
-      case "supabase-todo":
-        return <AdminHome />;
       default: return <AdminHome />;
     }
   };

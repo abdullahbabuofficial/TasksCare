@@ -58,7 +58,6 @@ interface AppContextType {
   role: UserRole;
   currency: Currency;
   toggleCurrency: () => void;
-  switchRole: (role: UserRole) => void;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   selectedTaskId: string | null;
@@ -81,7 +80,6 @@ interface AppContextType {
   beginRegistration: (registration: PendingRegistrationDraft) => void;
   completeOnboarding: (kyc?: KYCSubmissionDraft) => Promise<void>;
   handleRegister: (role: "user" | "agent") => void;
-  handleSkipAuth: () => void;
   handleLogout: () => Promise<void>;
   pendingRole: "user" | "agent" | null;
   // ✅ FIX #36: Shared notification state — synced across dropdown + full page
@@ -239,10 +237,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCurrency((prev) => (prev === "USD" ? "BDT" : "USD"));
   };
 
-  const switchRole = (_newRole: UserRole) => {
-    // Role switching is disabled in production
-  };
-
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
@@ -295,10 +289,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAuthStep("kyc");
   };
 
-  const handleSkipAuth = () => {
-    // Skip auth is disabled in production
-  };
-
   const handleLogout = async () => {
     try {
       await getSupabaseBrowserClient().auth.signOut();
@@ -338,7 +328,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         role,
         currency,
         toggleCurrency,
-        switchRole,
         activeTab,
         setActiveTab,
         selectedTaskId,
@@ -360,7 +349,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         beginRegistration,
         completeOnboarding,
         handleRegister,
-        handleSkipAuth,
         handleLogout,
         pendingRole,
         notifications,
