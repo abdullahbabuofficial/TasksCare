@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppProvider, useApp } from "./contexts/AppContext";
 import { ThemeProvider, useTheme } from "next-themes";
 import { Toaster } from "./components/ui/sonner";
@@ -84,6 +85,13 @@ function AuthFlow() {
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
   const [registeredEmail, setRegisteredEmail] = useState<string>("");
 
+  // Fix P1-7: Move setState out of render body to avoid state update during render
+  useEffect(() => {
+    if (isAdminSubdomain() && authStep === "splash") {
+      setAuthStep("login");
+    }
+  }, [authStep, setAuthStep]);
+
   if (showPasswordResetVerify) {
     return (
       <PasswordResetVerify
@@ -116,9 +124,8 @@ function AuthFlow() {
     );
   }
 
-  // On admin subdomain, skip splash and go straight to login
+  // On admin subdomain, skip splash and go straight to login (guard while effect fires)
   if (isAdminSubdomain() && authStep === "splash") {
-    setAuthStep("login");
     return null;
   }
 
@@ -295,7 +302,9 @@ function AppContent() {
       case "broadcast": return <AdminBroadcast />;
       case "reports": return <AdminReports />;
       case "system-logs": return <AdminSystemLogs />;
-      case "supabase-todo": return <SupabaseTODODashboard />;
+      case "supabase-todo":
+        if (!demoToolsEnabled) return <AdminHome />;
+        return <SupabaseTODODashboard />;
       default: return <AdminHome />;
     }
   };
@@ -401,7 +410,9 @@ export default function App() {
   return (
     <ThemeProvider attribute="class" defaultTheme="light">
       <AppProvider>
-        <AppContent />
+        <ErrorBoundary>
+          <AppContent />
+        </ErrorBoundary>
         <Toaster />
       </AppProvider>
     </ThemeProvider>

@@ -61,10 +61,10 @@ export function UserReferral() {
         <div className="p-4">
           <div className="flex gap-2">
             <Input value={hasReferralLink ? referralLink : ""} readOnly className="flex-1" placeholder="Sign in to get your referral link" />
-            <Button onClick={handleCopy} size="icon" disabled={!hasReferralLink}>
+            <Button onClick={handleCopy} size="icon" disabled={!hasReferralLink} aria-label="Copy referral link">
               <Copy className="size-4" />
             </Button>
-            <Button variant="outline" size="icon" onClick={() => setShowQR(true)} disabled={!hasReferralLink}>
+            <Button variant="outline" size="icon" onClick={() => setShowQR(true)} disabled={!hasReferralLink} aria-label="Show QR code">
               <QrCode className="size-4" />
             </Button>
           </div>

@@ -233,12 +233,29 @@ export async function fetchLeaderboardRemote(): Promise<LeaderboardData | null> 
 
 export async function fetchSubmissionsRemote(
   scope: "user" | "agent" | "admin",
+  userId?: string,
 ): Promise<Submission[] | null> {
-  if (!useSupabaseRemoteData || scope === "user") {
-    return null;
-  }
+  if (!useSupabaseRemoteData) return null;
 
   const sb = getSupabaseBrowserClient();
+
+  // User scope: return only that user's own submissions
+  if (scope === "user") {
+    if (!userId) return null;
+    const { data, error } = await sb
+      .from("task_submissions")
+      .select("id, task_id, user_id, proof_url, note, status, reward_usd, submitted_at, rejection_reason")
+      .eq("user_id", userId)
+      .order("submitted_at", { ascending: false })
+      .limit(250);
+    if (error) {
+      console.warn("[remoteData] submissions:", error.message);
+      return null;
+    }
+    return (data as SubmissionRow[] | null)?.map(mapSubmissionRow) ?? [];
+  }
+
+  // Admin / agent scope: full listing with joins
   const { data, error } = await sb
     .from("task_submissions")
     .select(`

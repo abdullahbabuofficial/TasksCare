@@ -11,15 +11,17 @@ import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
+import { submitDepositRemote } from "@/lib/api/mutationApi";
 
 const MIN_DEPOSIT_USD = 10;
 
 export function AgentDeposit() {
-  const { currency } = useApp();
+  const { currency, user, transactions } = useApp();
   const [amount, setAmount] = useState("");
   const [amountError, setAmountError] = useState("");
   const [method, setMethod] = useState("bkash");
   const [proof, setProof] = useState<string | undefined>();
+  const [transactionId, setTransactionId] = useState("");
 
   // ✅ FIX #40: Minimum deposit validation
   const validateAmount = (val: string) => {
@@ -35,23 +37,37 @@ export function AgentDeposit() {
     return true;
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validateAmount(amount)) return;
+    if (!transactionId.trim()) { toast.error("Please enter the transaction/reference ID"); return; }
     if (!proof) { toast.error("Please upload payment proof"); return; }
-    toast.success("Deposit request submitted for admin approval");
-    setAmount(""); setAmountError(""); setProof(undefined);
+    const amountUSD = currency === "BDT"
+      ? convertCurrency(parseFloat(amount), "BDT", "USD")
+      : parseFloat(amount);
+    try {
+      await submitDepositRemote({
+        amount_usd: amountUSD,
+        method,
+        transaction_id: transactionId.trim(),
+        proof_url: proof,
+      });
+      toast.success("Deposit request submitted for admin approval");
+      setAmount(""); setAmountError(""); setProof(undefined); setTransactionId("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to submit deposit");
+    }
   };
 
   const convertedAmount = amount
     ? currency === "USD" ? convertCurrency(parseFloat(amount), "USD", "BDT")
-    : convertCurrency(parseFloat(amount), "BDT", "USD")
+      : convertCurrency(parseFloat(amount), "BDT", "USD")
     : 0;
 
-  // ✅ FIX #22: Recent deposits respect currency toggle
-  const recentDeposits = [
-    { amountUSD: 500, status: "approved", date: "2026-04-23" },
-    { amountUSD: 1000, status: "pending", date: "2026-04-26" },
-  ];
+  // ✅ FIX #22: Recent deposits from context transactions
+  const recentDeposits = transactions
+    .filter(t => t.userId === user.id && t.type === "deposit")
+    .slice(0, 5)
+    .map(t => ({ amountUSD: t.amountUSD, status: t.status, date: t.date }));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
@@ -105,6 +121,17 @@ export function AgentDeposit() {
           </div>
 
           <div>
+            <Label>Transaction / Reference ID <span className="text-destructive">*</span></Label>
+            <Input
+              type="text"
+              placeholder="e.g. 8N7A2XB3K1"
+              value={transactionId}
+              onChange={(e) => setTransactionId(e.target.value)}
+              className="mt-2"
+            />
+          </div>
+
+          <div>
             <Label>Payment Proof</Label>
             <div className="mt-2">
               <UploadProof
@@ -119,7 +146,7 @@ export function AgentDeposit() {
             </div>
           </div>
 
-          <Button className="w-full gap-2" onClick={handleSubmit} disabled={!amount || !proof}>
+          <Button className="w-full gap-2" onClick={handleSubmit} disabled={!amount || !transactionId || !proof}>
             <DollarSign className="size-4" />Submit Deposit Request
           </Button>
         </div>

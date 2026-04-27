@@ -37,7 +37,7 @@ export function UserWallet() {
       <Card className="p-4">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-medium">Transaction History</h3>
-          <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => {
+          <Button variant="outline" size="sm" className="w-full sm:w-auto" aria-label="Export transactions" onClick={() => {
             const csvContent = "data:text/csv;charset=utf-8," +
               "Date,Type,Amount,Status\n" +
               userTransactions.map(t => `${t.date},${t.type},${t.amountUSD},${t.status}`).join("\n");

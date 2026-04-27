@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { CheckCircle, XCircle, Eye, User } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -16,73 +16,53 @@ import {
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { toast } from "sonner";
+import { useApp } from "../../contexts/AppContext";
+import { fetchSubmissionsForAgent, approveSubmissionRemote, rejectSubmissionRemote } from "@/lib/api/mutationApi";
+import type { Submission } from "@/lib/models";
 
 export function AgentReviews() {
-  const [selectedSubmission, setSelectedSubmission] = useState<any>(null);
+  const { user } = useApp();
+  const [localSubmissions, setLocalSubmissions] = useState<Submission[]>([]);
+  const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
 
-  const submissions = [
-    {
-      id: "s1",
-      taskTitle: "Install CashFlow App",
-      userName: "Abdullah Mamun",
-      userAvatar: "A",
-      submittedAt: "2026-04-26 10:30 AM",
-      proof: "https://placehold.co/600x400/3d8bff/white?text=Screenshot",
-      note: "Completed all steps as required",
-      status: "pending",
-    },
-    {
-      id: "s2",
-      taskTitle: "YouTube Subscribe",
-      userName: "Rakib Hasan",
-      userAvatar: "R",
-      submittedAt: "2026-04-26 09:15 AM",
-      proof: "https://placehold.co/600x400/10b981/white?text=Screenshot",
-      note: "",
-      status: "pending",
-    },
-    {
-      id: "s3",
-      taskTitle: "Facebook Page Like",
-      userName: "Yasin Ahmed",
-      userAvatar: "Y",
-      submittedAt: "2026-04-25 03:20 PM",
-      proof: "https://placehold.co/600x400/34d399/white?text=Screenshot",
-      note: "Done successfully",
-      status: "approved",
-    },
-    {
-      id: "s4",
-      taskTitle: "Instagram Follow",
-      userName: "Tanvir Islam",
-      userAvatar: "T",
-      submittedAt: "2026-04-25 02:10 PM",
-      proof: "https://placehold.co/600x400/f59e0b/white?text=Screenshot",
-      note: "Please check",
-      status: "rejected",
-      rejectionReason: "Screenshot does not show completion",
-    },
-  ];
+  useEffect(() => {
+    if (!user.id) return;
+    void fetchSubmissionsForAgent(user.id).then((data) => setLocalSubmissions(data));
+  }, [user.id]);
 
-  const pendingList = submissions.filter(s => s.status === "pending");
-  const approvedList = submissions.filter(s => s.status === "approved");
-  const rejectedList = submissions.filter(s => s.status === "rejected");
+  const pendingList = localSubmissions.filter(s => s.status === "pending");
+  const approvedList = localSubmissions.filter(s => s.status === "approved");
+  const rejectedList = localSubmissions.filter(s => s.status === "rejected");
 
-  const handleReview = () => {
+  const handleReview = async () => {
+    if (!selectedSubmission) return;
     if (reviewAction === "reject" && !rejectionReason) {
       toast.error("Please provide rejection reason");
       return;
     }
-    toast.success(
-      reviewAction === "approve"
-        ? "Submission approved! Reward credited to user."
-        : "Submission rejected. User notified."
-    );
-    setSelectedSubmission(null);
-    setReviewAction(null);
-    setRejectionReason("");
+    try {
+      if (reviewAction === "approve") {
+        await approveSubmissionRemote(selectedSubmission.id);
+        setLocalSubmissions((prev) =>
+          prev.map((s) => s.id === selectedSubmission.id ? { ...s, status: "approved" as const } : s)
+        );
+        toast.success("Submission approved! Reward credited to user.");
+      } else {
+        await rejectSubmissionRemote(selectedSubmission.id, rejectionReason);
+        setLocalSubmissions((prev) =>
+          prev.map((s) => s.id === selectedSubmission.id ? { ...s, status: "rejected" as const, rejectionReason } : s)
+        );
+        toast.success("Submission rejected. User notified.");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    } finally {
+      setSelectedSubmission(null);
+      setReviewAction(null);
+      setRejectionReason("");
+    }
   };
 
   return (
@@ -286,6 +266,7 @@ export function AgentReviews() {
         open={reviewAction !== null}
         onOpenChange={() => {
           setReviewAction(null);
+          setSelectedSubmission(null);
           setRejectionReason("");
         }}
       >

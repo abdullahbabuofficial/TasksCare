@@ -74,6 +74,7 @@ interface AppContextType {
   auditLogs: AuditLogEntry[];
   dailyStats: DailyStat[];
   userStreak: number;
+  isDataLoading: boolean;
   // Auth flow
   authStep: AuthStep;
   setAuthStep: (step: AuthStep) => void;
@@ -104,13 +105,13 @@ function normalizeRole(value: unknown): UserRole | null {
 
 function buildFallbackUser(role: UserRole): User {
   return {
-    id: "",
-    name: role === "admin" ? "Admin" : role === "agent" ? "Agent" : "User",
-    email: "",
+    id: demoToolsEnabled ? `demo-${role}` : "",
+    name: role === "admin" ? "Admin Demo" : role === "agent" ? "Agent Demo" : "User Demo",
+    email: role === "admin" ? "admin@demo.local" : role === "agent" ? "agent@demo.local" : "user@demo.local",
     role,
-    walletUSD: 0,
+    walletUSD: role === "agent" ? 50 : role === "user" ? 12.5 : 0,
     walletBDT: 0,
-    kycStatus: "pending",
+    kycStatus: "approved",
     status: "active",
     joinedDate: new Date().toISOString().slice(0, 10),
     level: 1,
@@ -143,6 +144,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [dailyStats, setDailyStats] = useState<DailyStat[]>([]);
   const [userStreak, setUserStreak] = useState(0);
+  const [isDataLoading, setIsDataLoading] = useState(false);
   /** Set when VITE_USE_SUPABASE_DATA=true and a Supabase session + profile load succeeds. */
   const [remoteUser, setRemoteUser] = useState<User | null>(null);
 
@@ -214,73 +216,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!useSupabaseRemoteData) return;
     let active = true;
+    const scope = remoteUser?.role ?? "user";
 
-    void listTasksRemote().then((result) => {
-      if (active && result !== null) setTasks(result);
-    });
-
-    void fetchNotificationsRemote().then((result) => {
-      if (active && result !== null) setNotifications(result as AppNotification[]);
-    });
-
-    const scope = remoteUser?.role ?? role;
-
-    void fetchScopedTransactionsRemote(scope).then((result) => {
-      if (active && result !== null) {
-        setTransactions(result);
-      }
-    });
-
-    void fetchReferralsRemote().then((result) => {
-      if (active && result !== null) {
-        setReferrals(result);
-      }
-    });
-
-    void fetchAnnouncementsRemote().then((result) => {
-      if (active && result !== null) {
-        setAnnouncements(result);
-      }
-    });
-
-    void fetchLeaderboardRemote().then((result) => {
-      if (active && result !== null) {
-        setLeaderboard(result);
-      }
-    });
-
-    void fetchProfilesRemote(scope).then((result) => {
-      if (active && result !== null) {
-        setProfiles(result);
-      }
-    });
-
-    void fetchSubmissionsRemote(scope).then((result) => {
-      if (active && result !== null) {
-        setSubmissions(result);
-      }
-    });
-
-    void fetchAuditLogsRemote().then((result) => {
-      if (active && result !== null) {
-        setAuditLogs(result);
-      }
-    });
-
-    void fetchAdminDailyStatsRemote(30).then((result) => {
-      if (active && result !== null) {
-        setDailyStats(result);
-      }
-    });
-
-    void fetchUserStreakRemote().then((result) => {
-      if (active && result !== null) {
-        setUserStreak(result);
-      }
-    });
+    setIsDataLoading(true);
+    Promise.all([
+      listTasksRemote().then((r) => { if (active && r !== null) setTasks(r); }),
+      fetchNotificationsRemote().then((r) => { if (active && r !== null) setNotifications(r as AppNotification[]); }),
+      fetchScopedTransactionsRemote(scope).then((r) => { if (active && r !== null) setTransactions(r); }),
+      fetchReferralsRemote().then((r) => { if (active && r !== null) setReferrals(r); }),
+      fetchAnnouncementsRemote().then((r) => { if (active && r !== null) setAnnouncements(r); }),
+      fetchLeaderboardRemote().then((r) => { if (active && r !== null) setLeaderboard(r); }),
+      fetchProfilesRemote(scope).then((r) => { if (active && r !== null) setProfiles(r); }),
+      fetchSubmissionsRemote(scope, remoteUser?.id).then((r) => { if (active && r !== null) setSubmissions(r); }),
+      fetchAuditLogsRemote().then((r) => { if (active && r !== null) setAuditLogs(r); }),
+      fetchAdminDailyStatsRemote(30).then((r) => { if (active && r !== null) setDailyStats(r); }),
+      fetchUserStreakRemote().then((r) => { if (active && r !== null) setUserStreak(r); }),
+    ]).finally(() => { if (active) setIsDataLoading(false); });
 
     return () => { active = false; };
-  }, [remoteUser, role]);
+  }, [remoteUser]);
 
   const user = remoteUser ?? buildFallbackUser(role);
 
@@ -421,6 +375,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         auditLogs,
         dailyStats,
         userStreak,
+        isDataLoading,
         authStep,
         setAuthStep,
         isAuthenticated,

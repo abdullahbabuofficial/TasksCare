@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Search, Plus, Pause, Play, Edit, Trash, Eye, Save, DollarSign, Users, Clock, Filter } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -17,6 +17,7 @@ import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import type { Task } from "@/lib/models";
 import { toast } from "sonner";
+import { updateTaskStatusRemote, deleteTaskRemote, editTaskRemote } from "@/lib/api/mutationApi";
 
 export function AgentTaskList() {
   // ✅ FIX #42: Destructure user for agent filter
@@ -31,23 +32,41 @@ export function AgentTaskList() {
     title: "", description: "", rewardUSD: "", totalSlots: "",
     difficulty: "easy" as "easy" | "medium" | "hard",
   });
+  const [localTasks, setLocalTasks] = useState<Task[]>(tasks);
+
+  useEffect(() => { setLocalTasks(tasks); }, [tasks]);
 
   // ✅ FIX #4: Filter by agent's own tasks + search + status
-  const agentTasks = tasks.filter((t) => {
+  const agentTasks = localTasks.filter((t) => {
     const isOwn = t.createdBy === user.id;
     const matchesSearch = searchQuery ? t.title.toLowerCase().includes(searchQuery.toLowerCase()) : true;
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
     return isOwn && matchesSearch && matchesStatus;
   });
-  const allAgentTasks = tasks.filter((t) => t.createdBy === user.id);
+  const allAgentTasks = localTasks.filter((t) => t.createdBy === user.id);
 
-  const handlePauseResume = (_taskId: string, isPaused: boolean) => {
-    toast.success(isPaused ? "Task resumed" : "Task paused");
+  const handlePauseResume = async (task: Task) => {
+    const newStatus = task.status === "paused" ? "available" : "paused";
+    try {
+      await updateTaskStatusRemote(task.id, newStatus);
+      setLocalTasks((prev) => prev.map((t) => t.id === task.id ? { ...t, status: newStatus } : t));
+      toast.success(newStatus === "paused" ? "Task paused" : "Task resumed");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    }
   };
 
-  const handleConfirmDelete = () => {
-    toast.success("Task deleted successfully");
-    setDeleteTarget(null);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteTaskRemote(deleteTarget);
+      setLocalTasks((prev) => prev.filter((t) => t.id !== deleteTarget));
+      toast.success("Task deleted successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    } finally {
+      setDeleteTarget(null);
+    }
   };
 
   const handleViewDetails = (taskId: string) => {
@@ -64,12 +83,24 @@ export function AgentTaskList() {
     }
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editForm.title || !editForm.description || !editForm.rewardUSD || !editForm.totalSlots) {
       toast.error("Please fill all fields"); return;
     }
-    toast.success("Task updated successfully");
-    setActiveDialog(null);
+    if (!selectedTask) return;
+    try {
+      const updated = await editTaskRemote(selectedTask.id, {
+        title: editForm.title,
+        description: editForm.description,
+        reward_usd: parseFloat(editForm.rewardUSD),
+        slots_available: parseInt(editForm.totalSlots),
+      });
+      setLocalTasks((prev) => prev.map((t) => t.id === updated.id ? updated : t));
+      toast.success("Task updated successfully");
+      setActiveDialog(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    }
   };
 
   const TaskRow = ({ task }: { task: Task }) => {
@@ -105,12 +136,12 @@ export function AgentTaskList() {
             </div>
           </div>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Task options"><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {/* ✅ FIX #14: Proper onClick handlers on all dropdown items */}
               <DropdownMenuItem onClick={() => handleViewDetails(task.id)}><Eye className="mr-2 size-4" />View Details</DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleEditTask(task.id)}><Edit className="mr-2 size-4" />Edit Task</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handlePauseResume(task.id, task.status === "paused")}>
+              <DropdownMenuItem onClick={() => handlePauseResume(task)}>
                 {task.status === "paused" ? <><Play className="mr-2 size-4" />Resume</> : <><Pause className="mr-2 size-4" />Pause</>}
               </DropdownMenuItem>
               <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(task.id)}><Trash className="mr-2 size-4" />Delete</DropdownMenuItem>

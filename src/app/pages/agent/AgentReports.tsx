@@ -9,11 +9,12 @@ import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Cart
 import { toast } from "sonner";
 
 export function AgentReports() {
-  const { currency, user, tasks, submissions } = useApp();
+  const { currency, user, tasks, transactions, submissions } = useApp();
   const [dateRange, setDateRange] = useState("7d");
 
   // ✅ FIX #23: Dynamic stats calculated from real data
   const agentTasks = tasks.filter((task) => task.createdBy === user.id);
+  const agentTransactions = transactions.filter((t) => t.userId === user.id);
   const activeTasks = agentTasks.filter(t => t.status === "available").length;
   const totalSpendingUSD = agentTasks.reduce((sum, t) => sum + t.rewardUSD * (t.totalSlots - t.slotsAvailable), 0);
   const totalCompleted = agentTasks.reduce((sum, t) => sum + (t.totalSlots - t.slotsAvailable), 0);
@@ -23,6 +24,37 @@ export function AgentReports() {
   const approvedCount = agentSubmissions.filter((submission) => submission.status === "approved").length;
   const pendingCount = agentSubmissions.filter((submission) => submission.status === "pending").length;
   const rejectedCount = agentSubmissions.filter((submission) => submission.status === "rejected").length;
+
+  const daysToShow = dateRange === "30d" ? 30 : 7;
+
+  const performanceData = Array.from({ length: daysToShow }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (daysToShow - 1 - i));
+    const dateStr = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const spent = agentTransactions
+      .filter(t => t.date?.startsWith(dateStr))
+      .reduce((s, t) => s + t.amountUSD, 0);
+    const completed = agentTasks.filter(t => t.createdAt?.startsWith(dateStr)).length;
+    return { date: label, spent, completed };
+  });
+
+  const typeCounts = agentTasks.reduce((acc, t) => {
+    acc[t.type] = (acc[t.type] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+  const taskTypeData = agentTasks.length > 0
+    ? Object.entries(typeCounts).map(([name, value]) => ({
+      name: name.replace(/_/g, " "),
+      value,
+      color: "hsl(var(--primary))",
+    }))
+    : [{ name: "No tasks", value: 1, color: "hsl(var(--muted))" }];
+
+  const handleDateRange = (range: string) => {
+    setDateRange(range);
+    toast.info(`Date range changed to ${range === "7d" ? "Last 7 days" : "Last 30 days"}`);
+  };
 
   // ✅ FIX #16: Functional export
   const handleExport = () => {
@@ -36,28 +68,6 @@ export function AgentReports() {
     document.body.removeChild(link);
     toast.success("Report exported successfully");
   };
-
-  const handleDateRange = (range: string) => {
-    setDateRange(range);
-    toast.info(`Date range changed to ${range === "7d" ? "Last 7 days" : range === "30d" ? "Last 30 days" : "This month"}`);
-  };
-
-  const performanceData = [
-    { date: "Apr 20", spent: 25, completed: 18, roi: 72 },
-    { date: "Apr 21", spent: 35, completed: 28, roi: 80 },
-    { date: "Apr 22", spent: 42, completed: 35, roi: 83 },
-    { date: "Apr 23", spent: 38, completed: 30, roi: 79 },
-    { date: "Apr 24", spent: 50, completed: 42, roi: 84 },
-    { date: "Apr 25", spent: 45, completed: 38, roi: 84 },
-    { date: "Apr 26", spent: 40, completed: 32, roi: 80 },
-  ];
-
-  const taskTypeData = [
-    { name: "App Install", value: 45, color: "hsl(var(--primary))" },
-    { name: "Social Follow", value: 30, color: "hsl(var(--secondary))" },
-    { name: "YouTube", value: 15, color: "hsl(var(--accent))" },
-    { name: "Survey", value: 10, color: "hsl(var(--info))" },
-  ];
 
   const submissionData = [
     { status: "Approved", count: approvedCount, color: "hsl(var(--success))" },
@@ -102,7 +112,6 @@ export function AgentReports() {
             <Legend />
             <Line key="line-spent" type="monotone" dataKey="spent" stroke="hsl(var(--primary))" strokeWidth={2} name="Spent ($)" />
             <Line key="line-completed" type="monotone" dataKey="completed" stroke="hsl(var(--success))" strokeWidth={2} name="Completed" />
-            <Line key="line-roi" type="monotone" dataKey="roi" stroke="hsl(var(--accent))" strokeWidth={2} name="ROI (%)" />
           </LineChart>
         </ResponsiveContainer>
       </Card>

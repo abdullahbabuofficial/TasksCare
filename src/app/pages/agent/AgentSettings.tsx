@@ -11,6 +11,7 @@ import { Switch } from "../../components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
+import { updateProfileRemote } from "@/lib/api/mutationApi";
 
 export function AgentSettings() {
   const { user } = useApp();
@@ -33,8 +34,18 @@ export function AgentSettings() {
   const [address, setAddress] = useState("");
   const [description, setDescription] = useState("");
 
-  const handleSave = () => {
-    toast.success("Settings saved successfully");
+  const [notifySubmissions, setNotifySubmissions] = useState(true);
+  const [notifyLowBudget, setNotifyLowBudget] = useState(true);
+  const [notifyCompletion, setNotifyCompletion] = useState(true);
+  const [notifyEmail, setNotifyEmail] = useState(false);
+
+  const handleSave = async () => {
+    try {
+      await updateProfileRemote({ full_name: businessName, phone, website, address, description });
+      toast.success("Settings saved successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save settings");
+    }
   };
 
   const handleChangeAvatar = () => {
@@ -253,14 +264,14 @@ export function AgentSettings() {
                 Notify when users submit task proofs
               </p>
             </div>
-            <Switch defaultChecked />
+            <Switch checked={notifySubmissions} onCheckedChange={setNotifySubmissions} />
           </div>
           <div className="flex items-center justify-between">
             <div>
               <p className="font-medium">Low Budget Alert</p>
               <p className="text-sm text-muted-foreground">Alert when wallet balance is low</p>
             </div>
-            <Switch defaultChecked />
+            <Switch checked={notifyLowBudget} onCheckedChange={setNotifyLowBudget} />
           </div>
           <div className="flex items-center justify-between">
             <div>
@@ -269,14 +280,14 @@ export function AgentSettings() {
                 Notify when tasks reach completion
               </p>
             </div>
-            <Switch defaultChecked />
+            <Switch checked={notifyCompletion} onCheckedChange={setNotifyCompletion} />
           </div>
           <div className="flex items-center justify-between">
             <div>
               <p className="font-medium">Email Notifications</p>
               <p className="text-sm text-muted-foreground">Receive updates via email</p>
             </div>
-            <Switch />
+            <Switch checked={notifyEmail} onCheckedChange={setNotifyEmail} />
           </div>
         </div>
       </Card>
@@ -308,7 +319,7 @@ export function AgentSettings() {
                 <Button
                   size="icon"
                   variant="destructive"
-                  className="absolute right-20 top-0"
+                  className="absolute -right-1 -top-1"
                   onClick={() => {
                     setAvatarFile(null);
                     setAvatarPreview(null);

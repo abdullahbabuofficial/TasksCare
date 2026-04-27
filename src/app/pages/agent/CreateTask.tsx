@@ -16,6 +16,7 @@ import { Badge } from "../../components/ui/badge";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
+import { createTaskRemote } from "@/lib/api/mutationApi";
 
 const defaultRequirements = [""];
 
@@ -76,7 +77,7 @@ const TASK_TYPE_HINTS: Record<string, string[]> = {
 };
 
 export function CreateTask() {
-  const { currency } = useApp();
+  const { currency, user, setActiveTab } = useApp();
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
@@ -163,21 +164,45 @@ export function CreateTask() {
     }
     const totalBudget = reward * slots;
 
-    setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
+    if (user.walletUSD < totalBudget) {
+      toast.error("Insufficient wallet balance — top up first.");
+      return;
+    }
 
-    toast.success(`Task created! Total budget: $${totalBudget.toFixed(2)} locked from wallet`);
-    setFormData({
-      title: "",
-      type: "",
-      description: "",
-      rewardUSD: "",
-      totalSlots: "",
-      difficulty: "easy",
-      durationDays: "",
-    });
-    setRequirements(defaultRequirements);
+    const expiresAt = formData.durationDays
+      ? new Date(Date.now() + parseInt(formData.durationDays) * 86400000).toISOString()
+      : null;
+
+    setIsLoading(true);
+    try {
+      await createTaskRemote({
+        title: formData.title,
+        type: formData.type,
+        description: formData.description,
+        reward_usd: reward,
+        difficulty: formData.difficulty,
+        slots_available: slots,
+        total_slots: slots,
+        requirements: filledReqs,
+        expires_at: expiresAt,
+      });
+      toast.success(`Task created! Total budget: $${totalBudget.toFixed(2)} locked from wallet`);
+      setFormData({
+        title: "",
+        type: "",
+        description: "",
+        rewardUSD: "",
+        totalSlots: "",
+        difficulty: "easy",
+        durationDays: "",
+      });
+      setRequirements(defaultRequirements);
+      setActiveTab("tasks");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to create task");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleSaveDraft = () => {
@@ -396,6 +421,7 @@ export function CreateTask() {
                 className="flex-1"
               />
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 className="mt-0.5 shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
@@ -408,6 +434,7 @@ export function CreateTask() {
         </div>
 
         <Button
+          type="button"
           variant="outline"
           className="mt-3 w-full gap-2"
           onClick={addRequirement}
@@ -421,6 +448,7 @@ export function CreateTask() {
       {/* Actions */}
       <div className="flex gap-3">
         <Button
+          type="button"
           variant="outline"
           className="flex-1"
           onClick={handleSaveDraft}

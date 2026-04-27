@@ -18,6 +18,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Login({ onLogin, onNavigateToRegister, onNavigateToForgotPassword }: LoginProps) {
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailError, setEmailError] = useState("");
@@ -154,7 +155,7 @@ export function Login({ onLogin, onNavigateToRegister, onNavigateToForgotPasswor
 
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <Checkbox id="remember" />
+              <Checkbox id="remember" checked={rememberMe} onCheckedChange={(v) => setRememberMe(!!v)} />
               <label htmlFor="remember" className="text-sm text-muted-foreground cursor-pointer">
                 Remember me
               </label>

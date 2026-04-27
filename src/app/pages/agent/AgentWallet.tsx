@@ -96,7 +96,7 @@ export function AgentWallet() {
       <Card className="p-4">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-medium">Transaction History</h3>
-          <Button variant="outline" size="sm" className="gap-2" onClick={handleExport}>
+          <Button variant="outline" size="sm" className="gap-2" aria-label="Export transactions" onClick={handleExport}>
             <Download className="size-3.5" />Export
           </Button>
         </div>
