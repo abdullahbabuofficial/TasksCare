@@ -259,6 +259,7 @@ export function mapLeaderboardRows(rows: LeaderboardRow[]): LeaderboardData {
 export type SubmissionRow = {
   id: string;
   task_id: string;
+  user_id?: string;
   proof_url: string | null;
   note: string | null;
   status: string;
@@ -278,8 +279,8 @@ export type SubmissionRow = {
 export function mapSubmissionRow(row: SubmissionRow): Submission {
   const status =
     row.status === "approved" ||
-    row.status === "rejected" ||
-    row.status === "flagged"
+      row.status === "rejected" ||
+      row.status === "flagged"
       ? row.status
       : "pending";
 
@@ -290,7 +291,7 @@ export function mapSubmissionRow(row: SubmissionRow): Submission {
     id: row.id,
     taskId: row.task_id,
     taskTitle: row.task?.title || "Task",
-    userId: "",
+    userId: row.user_id || "",
     userName: row.user?.full_name || "User",
     userAvatar: row.user?.full_name?.charAt(0).toUpperCase() || "U",
     agentName: row.task?.created_by || "",

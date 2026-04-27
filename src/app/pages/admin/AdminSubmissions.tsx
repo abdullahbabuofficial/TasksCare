@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Search, CheckCircle, XCircle, Eye, AlertTriangle } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
@@ -12,26 +12,38 @@ import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { toast } from "sonner";
+import { useApp } from "../../contexts/AppContext";
+import {
+  approveSubmissionRemote,
+  rejectSubmissionRemote,
+  fetchSubmissionsForAdmin,
+} from "@/lib/api/mutationApi";
+import type { Submission } from "@/lib/models";
 
 export function AdminSubmissions() {
+  const { submissions: contextSubmissions } = useApp();
+  const [localSubmissions, setLocalSubmissions] = useState<Submission[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubmissions, setSelectedSubmissions] = useState<string[]>([]);
-  const [selectedSubmission, setSelectedSubmission] = useState<any>(null);
+  const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
   const [note, setNote] = useState("");
   const [showBulkRejectConfirm, setShowBulkRejectConfirm] = useState(false);
 
-  const submissions = [
-    { id: "s1", taskTitle: "Install CashFlow App", userName: "Abdullah Mamun", userAvatar: "A", agentName: "Agent One BD", reward: 0.5, submittedAt: "2026-04-26 10:30 AM", proof: "https://placehold.co/600x400/3d8bff/white?text=Screenshot", note: "Completed all steps", status: "pending", fraudRisk: "low" },
-    { id: "s2", taskTitle: "YouTube Subscribe", userName: "Rakib Hasan", userAvatar: "R", agentName: "Digital Task Hub", reward: 0.3, submittedAt: "2026-04-26 09:15 AM", proof: "https://placehold.co/600x400/10b981/white?text=Screenshot", note: "", status: "pending", fraudRisk: "medium" },
-    { id: "s3", taskTitle: "Facebook Page Like", userName: "Yasin Ahmed", userAvatar: "Y", agentName: "Agent One BD", reward: 0.25, submittedAt: "2026-04-25 03:20 PM", proof: "https://placehold.co/600x400/34d399/white?text=Screenshot", note: "Done successfully", status: "approved", fraudRisk: "low" },
-    { id: "s4", taskTitle: "Instagram Follow", userName: "Tanvir Islam", userAvatar: "T", agentName: "Digital Task Hub", reward: 0.3, submittedAt: "2026-04-25 02:10 PM", proof: "https://placehold.co/600x400/f59e0b/white?text=Screenshot", note: "Please check", status: "rejected", fraudRisk: "low", rejectionReason: "Screenshot does not show completion" },
-    { id: "s5", taskTitle: "Survey Completion", userName: "Nazmul Hasan", userAvatar: "N", agentName: "Agent One BD", reward: 1.5, submittedAt: "2026-04-24 11:00 AM", proof: "https://placehold.co/600x400/ef4444/white?text=Flagged", note: "Completed", status: "flagged", fraudRisk: "high" },
-  ];
+  useEffect(() => {
+    setIsLoading(true);
+    fetchSubmissionsForAdmin()
+      .then((data) => setLocalSubmissions(data))
+      .catch(() => {
+        // Fall back to context submissions if fetch fails
+        setLocalSubmissions(contextSubmissions);
+      })
+      .finally(() => setIsLoading(false));
+  }, [contextSubmissions]);
 
-  // ✅ FIX #1: Apply search + proper tab filtering
   const filtered = (status: string) =>
-    submissions.filter((s) => {
+    localSubmissions.filter((s) => {
       const matchesStatus = s.status === status;
       const matchesSearch = searchQuery
         ? s.userName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -45,16 +57,74 @@ export function AdminSubmissions() {
   const rejectedList = filtered("rejected");
   const flaggedList = filtered("flagged");
 
-  const handleBulkApprove = () => { toast.success(`${selectedSubmissions.length} submissions approved`); setSelectedSubmissions([]); };
-  const handleBulkReject = () => { toast.success(`${selectedSubmissions.length} submissions rejected`); setSelectedSubmissions([]); setShowBulkRejectConfirm(false); };
-  const handleReview = () => {
-    toast.success(reviewAction === "approve" ? "Submission approved" : "Submission rejected");
+  const handleBulkApprove = async () => {
+    const ids = [...selectedSubmissions];
+    setSelectedSubmissions([]);
+    let failed = 0;
+    await Promise.all(
+      ids.map((id) =>
+        approveSubmissionRemote(id)
+          .then(() =>
+            setLocalSubmissions((prev) =>
+              prev.map((s) => (s.id === id ? { ...s, status: "approved" as const } : s))
+            )
+          )
+          .catch(() => { failed++; })
+      )
+    );
+    if (failed > 0) toast.error(`${failed} approval(s) failed`);
+    else toast.success(`${ids.length} submissions approved`);
+  };
+
+  const handleBulkReject = async () => {
+    const ids = [...selectedSubmissions];
+    setSelectedSubmissions([]);
+    setShowBulkRejectConfirm(false);
+    let failed = 0;
+    await Promise.all(
+      ids.map((id) =>
+        rejectSubmissionRemote(id, "Bulk rejected by admin")
+          .then(() =>
+            setLocalSubmissions((prev) =>
+              prev.map((s) => (s.id === id ? { ...s, status: "rejected" as const } : s))
+            )
+          )
+          .catch(() => { failed++; })
+      )
+    );
+    if (failed > 0) toast.error(`${failed} rejection(s) failed`);
+    else toast.success(`${ids.length} submissions rejected`);
+  };
+
+  const handleReview = async () => {
+    if (!selectedSubmission || !reviewAction) return;
+    try {
+      if (reviewAction === "approve") {
+        await approveSubmissionRemote(selectedSubmission.id);
+        setLocalSubmissions((prev) =>
+          prev.map((s) => (s.id === selectedSubmission.id ? { ...s, status: "approved" as const } : s))
+        );
+        toast.success("Submission approved");
+      } else {
+        await rejectSubmissionRemote(selectedSubmission.id, note || "Rejected by admin");
+        setLocalSubmissions((prev) =>
+          prev.map((s) =>
+            s.id === selectedSubmission.id
+              ? { ...s, status: "rejected" as const, rejectionReason: note || "Rejected by admin" }
+              : s
+          )
+        );
+        toast.success("Submission rejected");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    }
     setSelectedSubmission(null);
     setReviewAction(null);
     setNote("");
   };
 
-  const SubmissionCard = ({ submission, showCheckbox = false }: { submission: any; showCheckbox?: boolean }) => (
+  const SubmissionCard = ({ submission, showCheckbox = false }: { submission: Submission; showCheckbox?: boolean }) => (
     <Card className="p-4">
       <div className="flex items-start gap-3">
         {showCheckbox && (
@@ -76,7 +146,7 @@ export function AdminSubmissions() {
               <p className="mt-1 text-xs text-muted-foreground">Agent: {submission.agentName} • {submission.submittedAt}</p>
             </div>
             <div className="text-right">
-              <p className="font-semibold text-success">${submission.reward.toFixed(2)}</p>
+              <p className="font-semibold text-success">${submission.rewardUSD.toFixed(2)}</p>
               {submission.fraudRisk !== "low" && (
                 <Badge variant="outline" className="mt-1 bg-warning/10 text-warning">
                   <AlertTriangle className="mr-1 size-3" />{submission.fraudRisk} risk
@@ -159,7 +229,7 @@ export function AdminSubmissions() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="font-semibold text-success">${s.reward.toFixed(2)}</p>
+                    <p className="font-semibold text-success">${s.rewardUSD.toFixed(2)}</p>
                     <Badge variant="outline" className="mt-1 bg-success/10 text-success">Approved</Badge>
                   </div>
                 </div>

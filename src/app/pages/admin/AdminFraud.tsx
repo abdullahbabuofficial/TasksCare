@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AlertTriangle, Ban, Eye, Users, Smartphone, MapPin, CheckCircle, X } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -6,18 +6,47 @@ import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { toast } from "sonner";
+import { fetchFlaggedSubmissions, banUserRemote, unbanUserRemote } from "@/lib/api/mutationApi";
+import type { Submission } from "@/lib/models";
+
+interface FraudAlert {
+  id: string;
+  type: string;
+  severity: "low" | "medium" | "high";
+  users: string[];
+  userIds: string[];
+  details: string;
+  deviceId?: string;
+  ipAddress?: string;
+  rate?: string;
+  date: string;
+  status: "active" | "investigating" | "resolved";
+  resolution?: string;
+}
+
+function mapSubmissionToFraudAlert(sub: Submission): FraudAlert {
+  return {
+    id: sub.id,
+    type: "flagged_submission",
+    severity: sub.fraudRisk,
+    users: [sub.userName],
+    userIds: [sub.userId],
+    details: sub.note || `Flagged task: ${sub.taskTitle}`,
+    date: sub.submittedAt,
+    status: "active",
+  };
+}
 
 export function AdminFraud() {
-  const [fraudAlerts, setFraudAlerts] = useState([
-    { id: "f1", type: "duplicate_device", severity: "high", users: ["Abdullah Mamun", "Rakib Hasan", "Yasin Ahmed"], details: "3 accounts detected from same device ID", deviceId: "ABC123XYZ", date: "2026-04-26", status: "active" },
-    { id: "f2", type: "same_ip", severity: "medium", users: ["Tanvir Islam", "Nazmul Hasan"], details: "Multiple accounts from IP 192.168.1.100", ipAddress: "192.168.1.100", date: "2026-04-25", status: "active" },
-    { id: "f3", type: "suspicious_earning", severity: "high", users: ["Sifat Hasan"], details: "Completed 15 tasks in 30 minutes", rate: "15 tasks/30min", date: "2026-04-24", status: "active" },
-    { id: "f4", type: "same_ip", severity: "medium", users: ["Arafat Islam"], details: "Investigating IP pattern anomalies", ipAddress: "192.168.2.50", date: "2026-04-23", status: "investigating" },
-    { id: "f5", type: "duplicate_device", severity: "low", users: ["Karim Uddin", "Jahid Hasan"], details: "False alarm - Family members confirmed", deviceId: "DEF456ABC", date: "2026-04-20", status: "resolved", resolution: "Verified as legitimate family sharing" },
-  ]);
-
-  const [banTarget, setBanTarget] = useState<string[] | null>(null);
+  const [fraudAlerts, setFraudAlerts] = useState<FraudAlert[]>([]);
+  const [banTarget, setBanTarget] = useState<{ names: string[]; ids: string[] } | null>(null);
   const [resolveTarget, setResolveTarget] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchFlaggedSubmissions()
+      .then((data: Submission[]) => setFraudAlerts(data.map(mapSubmissionToFraudAlert)))
+      .catch(console.error);
+  }, []);
 
   const activeAlerts = fraudAlerts.filter(a => a.status === "active");
   const investigatingAlerts = fraudAlerts.filter(a => a.status === "investigating");
@@ -28,15 +57,34 @@ export function AdminFraud() {
   const mediumRiskCount = activeAlerts.filter(a => a.severity === "medium").length;
 
   const handleInvestigate = (alertId: string) => {
-    setFraudAlerts(prev => prev.map(a => a.id === alertId ? { ...a, status: "investigating" } : a));
+    setFraudAlerts(prev => prev.map(a => a.id === alertId ? { ...a, status: "investigating" as const } : a));
     toast.info("Case moved to Investigating");
   };
 
-  const handleConfirmBan = () => {
-    if (banTarget) {
-      toast.success(`Banned: ${banTarget.join(", ")}`);
-      setBanTarget(null);
-    }
+  const handleConfirmBan = async () => {
+    if (!banTarget) return;
+    const { names, ids } = banTarget;
+    setBanTarget(null);
+    let failed = 0;
+    await Promise.all(
+      ids.map((id) =>
+        id
+          ? banUserRemote(id)
+              .then(() =>
+                setFraudAlerts((prev) =>
+                  prev.map((a) =>
+                    a.userIds.includes(id)
+                      ? { ...a, status: "resolved" as const, resolution: "User banned by admin" }
+                      : a
+                  )
+                )
+              )
+              .catch(() => { failed++; })
+          : Promise.resolve()
+      )
+    );
+    if (failed > 0) toast.error(`${failed} ban(s) failed`);
+    else toast.success(`Banned: ${names.join(", ")}`);
   };
 
   const handleConfirmResolve = () => {
@@ -44,9 +92,9 @@ export function AdminFraud() {
       setFraudAlerts((prev) =>
         prev.map((a) =>
           a.id === resolveTarget
-            ? { ...a, status: "resolved", resolution: "Manually resolved by admin" }
+            ? { ...a, status: "resolved" as const, resolution: "Manually resolved by admin" }
             : a,
-        ) as typeof prev,
+        ),
       );
       toast.success("Case resolved successfully");
       setResolveTarget(null);
@@ -101,7 +149,7 @@ export function AdminFraud() {
             )}
             {(alert.status === "active" || alert.status === "investigating") && (
               <>
-                <Button size="sm" variant="destructive" className="gap-2" onClick={() => setBanTarget(alert.users)}>
+                <Button size="sm" variant="destructive" className="gap-2" onClick={() => setBanTarget({ names: alert.users, ids: alert.userIds })}>
                   <Ban className="size-3.5" />Ban Users
                 </Button>
                 <Button size="sm" variant="outline" className="gap-2 text-success border-success/30 hover:bg-success/10" onClick={() => setResolveTarget(alert.id)}>
@@ -204,7 +252,7 @@ export function AdminFraud() {
         open={banTarget !== null}
         onOpenChange={(open) => { if (!open) setBanTarget(null); }}
         title="Ban Users?"
-        description={`This will permanently ban ${banTarget?.join(", ")} from the platform. All their active tasks and earnings will be forfeited.`}
+        description={`This will permanently ban ${banTarget?.names.join(", ")} from the platform. All their active tasks and earnings will be forfeited.`}
         confirmLabel="Ban All Users"
         onConfirm={handleConfirmBan}
       />

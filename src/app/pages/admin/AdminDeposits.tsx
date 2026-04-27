@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   CheckCircle, XCircle, Eye, DollarSign, Search, Download, Filter,
   TrendingUp, Clock, AlertTriangle, Banknote, Building, Smartphone,
@@ -26,6 +26,12 @@ import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
+import {
+  fetchDepositsForAdmin,
+  approveDepositRemote,
+  rejectDepositRemote,
+} from "@/lib/api/mutationApi";
+import type { Transaction } from "@/lib/models";
 
 interface Deposit {
   id: string;
@@ -97,9 +103,34 @@ const methodIcon = (method: string) => {
   return <Building className="size-4 text-blue-500" />;
 };
 
+function mapTransactionToDeposit(t: Transaction): Deposit {
+  const desc = t.description ?? "";
+  let method = "Bank Transfer";
+  if (desc.toLowerCase().includes("bkash")) method = "bKash";
+  else if (desc.toLowerCase().includes("nagad")) method = "Nagad";
+
+  const status: Deposit["status"] =
+    t.status === "approved" || t.status === "rejected" ? t.status : "pending";
+
+  return {
+    id: t.id,
+    agentName: t.userId,
+    agentEmail: "",
+    agentAvatar: t.userId.charAt(0).toUpperCase(),
+    amountUSD: t.amountUSD,
+    method,
+    accountNumber: "",
+    transactionRef: t.id,
+    proof: "",
+    submittedAt: t.date,
+    status,
+  };
+}
+
 export function AdminDeposits() {
   const { currency } = useApp();
-  const [deposits, setDeposits] = useState<Deposit[]>(initialDeposits);
+  const [deposits, setDeposits] = useState<Deposit[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [methodFilter, setMethodFilter] = useState("all");
   const [selectedDeposit, setSelectedDeposit] = useState<Deposit | null>(null);
@@ -107,6 +138,14 @@ export function AdminDeposits() {
   const [adminNote, setAdminNote] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
+
+  useEffect(() => {
+    setIsLoading(true);
+    fetchDepositsForAdmin()
+      .then((data) => setDeposits(data.map(mapTransactionToDeposit)))
+      .catch(console.error)
+      .finally(() => setIsLoading(false));
+  }, []);
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
@@ -124,45 +163,88 @@ export function AdminDeposits() {
   const totalApproved = approved.reduce((s, d) => s + d.amountUSD, 0);
   const totalVolume = deposits.reduce((s, d) => s + d.amountUSD, 0);
 
-  const handleReview = () => {
+  const handleReview = async () => {
     if (!selectedDeposit || !reviewAction) return;
     if (reviewAction === "reject" && !adminNote.trim()) {
       toast.error("Please provide a rejection reason");
       return;
     }
-    setDeposits((prev) =>
-      prev.map((d) =>
-        d.id === selectedDeposit.id
-          ? { ...d, status: reviewAction === "approve" ? "approved" : "rejected", adminNote, processedAt: new Date().toLocaleString() }
-          : d
-      )
-    );
-    toast.success(reviewAction === "approve" ? `$${selectedDeposit.amountUSD} deposit approved — wallet credited` : "Deposit rejected — agent notified");
+    try {
+      if (reviewAction === "approve") {
+        await approveDepositRemote(selectedDeposit.id, selectedDeposit.agentName, selectedDeposit.amountUSD);
+        setDeposits((prev) =>
+          prev.map((d) =>
+            d.id === selectedDeposit.id
+              ? { ...d, status: "approved" as const, adminNote, processedAt: new Date().toLocaleString() }
+              : d
+          )
+        );
+        toast.success(`$${selectedDeposit.amountUSD} deposit approved — wallet credited`);
+      } else {
+        await rejectDepositRemote(selectedDeposit.id, adminNote);
+        setDeposits((prev) =>
+          prev.map((d) =>
+            d.id === selectedDeposit.id
+              ? { ...d, status: "rejected" as const, adminNote, processedAt: new Date().toLocaleString() }
+              : d
+          )
+        );
+        toast.success("Deposit rejected — agent notified");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    }
     setSelectedDeposit(null);
     setReviewAction(null);
     setAdminNote("");
   };
 
-  const handleBulkApprove = () => {
-    setDeposits((prev) =>
-      prev.map((d) =>
-        selected.includes(d.id) ? { ...d, status: "approved", processedAt: new Date().toLocaleString() } : d
-      )
-    );
-    toast.success(`${selected.length} deposits approved`);
+  const handleBulkApprove = async () => {
+    const ids = [...selected];
     setSelected([]);
     setBulkAction(null);
+    let failed = 0;
+    await Promise.all(
+      ids.map((id) => {
+        const deposit = deposits.find((d) => d.id === id);
+        if (!deposit) return Promise.resolve();
+        return approveDepositRemote(id, deposit.agentName, deposit.amountUSD)
+          .then(() =>
+            setDeposits((prev) =>
+              prev.map((d) =>
+                d.id === id ? { ...d, status: "approved" as const, processedAt: new Date().toLocaleString() } : d
+              )
+            )
+          )
+          .catch(() => { failed++; });
+      })
+    );
+    if (failed > 0) toast.error(`${failed} approval(s) failed`);
+    else toast.success(`${ids.length} deposits approved`);
   };
 
-  const handleBulkReject = () => {
-    setDeposits((prev) =>
-      prev.map((d) =>
-        selected.includes(d.id) ? { ...d, status: "rejected", adminNote: "Bulk rejected by admin", processedAt: new Date().toLocaleString() } : d
-      )
-    );
-    toast.success(`${selected.length} deposits rejected`);
+  const handleBulkReject = async () => {
+    const ids = [...selected];
     setSelected([]);
     setBulkAction(null);
+    let failed = 0;
+    await Promise.all(
+      ids.map((id) =>
+        rejectDepositRemote(id, "Bulk rejected by admin")
+          .then(() =>
+            setDeposits((prev) =>
+              prev.map((d) =>
+                d.id === id
+                  ? { ...d, status: "rejected" as const, adminNote: "Bulk rejected by admin", processedAt: new Date().toLocaleString() }
+                  : d
+              )
+            )
+          )
+          .catch(() => { failed++; })
+      )
+    );
+    if (failed > 0) toast.error(`${failed} rejection(s) failed`);
+    else toast.success(`${ids.length} deposits rejected`);
   };
 
   const handleExport = () => {

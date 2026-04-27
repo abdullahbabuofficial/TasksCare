@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Shield, CheckCircle, XCircle, Eye, Clock, User, AlertTriangle,
   FileText, Camera, CreditCard, Download, Search, RefreshCw,
@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { StatCard } from "../../components/StatCard";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { toast } from "sonner";
+import { approveKYCRemote, rejectKYCRemote, fetchKYCApplications } from "@/lib/api/mutationApi";
 
 type KYCStatus = "pending" | "approved" | "rejected";
 
@@ -32,13 +33,13 @@ interface KYCApplication {
   role: "user" | "agent";
   submittedAt: string;
   status: KYCStatus;
-  nidNumber: string;
-  dob: string;
-  address: string;
-  phone: string;
   nidFront: string;
   nidBack: string;
   selfie: string;
+  nidNumber?: string;
+  dob?: string;
+  address?: string;
+  phone?: string;
   businessName?: string;
   businessType?: string;
   reviewedAt?: string;
@@ -46,66 +47,35 @@ interface KYCApplication {
   riskScore: number;
 }
 
-const mockKYC: KYCApplication[] = [
-  {
-    id: "kyc1", userId: "u3", name: "Yasin Ahmed", email: "yasin@example.com", avatar: "Y", role: "user",
-    submittedAt: "2026-04-25 02:30 PM", status: "pending",
-    nidNumber: "1234567890", dob: "1995-06-15",
-    address: "House 12, Road 5, Mirpur-10, Dhaka", phone: "01876543210",
-    nidFront: "https://placehold.co/600x380/3d8bff/white?text=NID+Front",
-    nidBack: "https://placehold.co/600x380/2a6bdd/white?text=NID+Back",
-    selfie: "https://placehold.co/400x500/34d399/white?text=Selfie+Photo",
-    riskScore: 82,
-  },
-  {
-    id: "kyc2", userId: "u7", name: "Arafat Hossain", email: "arafat@example.com", avatar: "A", role: "user",
-    submittedAt: "2026-04-24 10:00 AM", status: "pending",
-    nidNumber: "9876543210", dob: "1998-11-20",
-    address: "Flat 3B, Block C, Uttara, Dhaka", phone: "01634567890",
-    nidFront: "https://placehold.co/600x380/f59e0b/white?text=NID+Front",
-    nidBack: "https://placehold.co/600x380/d97706/white?text=NID+Back",
-    selfie: "https://placehold.co/400x500/f59e0b/white?text=Selfie",
-    riskScore: 45,
-  },
-  {
-    id: "kyc3", userId: "a1", name: "Agent One BD", email: "agent1@example.com", avatar: "A", role: "agent",
-    submittedAt: "2026-02-01 09:00 AM", status: "approved",
-    nidNumber: "5544332211", dob: "1990-03-10",
-    address: "Office Suite 4, Banani, Dhaka", phone: "01712345678",
-    nidFront: "https://placehold.co/600x380/10b981/white?text=NID+Front",
-    nidBack: "https://placehold.co/600x380/059669/white?text=NID+Back",
-    selfie: "https://placehold.co/400x500/10b981/white?text=Selfie",
-    businessName: "Agent One BD", businessType: "Digital Marketing",
-    reviewedAt: "2026-02-02 11:00 AM",
-    reviewNote: "All documents verified. Business registration checked.",
-    riskScore: 95,
-  },
-  {
-    id: "kyc4", userId: "a2", name: "Digital Task Hub", email: "digitaltask@example.com", avatar: "D", role: "agent",
-    submittedAt: "2026-01-15 11:30 AM", status: "approved",
-    nidNumber: "7788996655", dob: "1988-07-25",
-    address: "Level 8, FCA Building, Gulshan 2, Dhaka", phone: "01856789012",
-    nidFront: "https://placehold.co/600x380/8b5cf6/white?text=NID+Front",
-    nidBack: "https://placehold.co/600x380/7c3aed/white?text=NID+Back",
-    selfie: "https://placehold.co/400x500/8b5cf6/white?text=Selfie",
-    businessName: "Digital Task Hub", businessType: "Task Distribution",
-    reviewedAt: "2026-01-16 09:00 AM",
-    reviewNote: "Verified. Company registration confirmed.",
-    riskScore: 98,
-  },
-  {
-    id: "kyc5", userId: "u5x", name: "Zahid Alam", email: "zahid@example.com", avatar: "Z", role: "user",
-    submittedAt: "2026-04-22 04:00 PM", status: "rejected",
-    nidNumber: "0011223344", dob: "2005-09-01",
-    address: "Village Kanda, Narsingdi", phone: "01900123456",
-    nidFront: "https://placehold.co/600x380/ef4444/white?text=Blurry+NID",
-    nidBack: "https://placehold.co/600x380/dc2626/white?text=Unreadable",
-    selfie: "https://placehold.co/400x500/ef4444/white?text=Low+Quality",
-    reviewedAt: "2026-04-23 10:00 AM",
-    reviewNote: "NID documents are blurry and unreadable. Selfie does not match NID photo. Please resubmit.",
-    riskScore: 22,
-  },
-];
+function mapKYCRow(row: {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  kyc_status: string | null;
+  kyc_nid_url: string | null;
+  kyc_selfie_url: string | null;
+  created_at: string | null;
+}): KYCApplication {
+  const name = row.full_name || row.email || "User";
+  const status: KYCStatus =
+    row.kyc_status === "approved" || row.kyc_status === "rejected"
+      ? row.kyc_status
+      : "pending";
+  return {
+    id: row.id,
+    userId: row.id,
+    name,
+    email: row.email || "",
+    avatar: name.charAt(0).toUpperCase(),
+    role: "user",
+    submittedAt: row.created_at ? new Date(row.created_at).toLocaleString() : "",
+    status,
+    nidFront: row.kyc_nid_url || "",
+    nidBack: "",
+    selfie: row.kyc_selfie_url || "",
+    riskScore: 50,
+  };
+}
 
 const riskColor = (score: number) => {
   if (score >= 80) return "text-success";
@@ -120,7 +90,8 @@ const riskLabel = (score: number) => {
 };
 
 export function AdminKYCReview() {
-  const [applications, setApplications] = useState<KYCApplication[]>(mockKYC);
+  const [applications, setApplications] = useState<KYCApplication[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [selectedApp, setSelectedApp] = useState<KYCApplication | null>(null);
@@ -129,33 +100,55 @@ export function AdminKYCReview() {
   const [proofImage, setProofImage] = useState<string | null>(null);
   const [proofLabel, setProofLabel] = useState("");
 
+  useEffect(() => {
+    setIsLoading(true);
+    fetchKYCApplications()
+      .then((data) => setApplications(data.map(mapKYCRow)))
+      .catch(console.error)
+      .finally(() => setIsLoading(false));
+  }, []);
+
   const pending = applications.filter(
     (a) =>
       a.status === "pending" &&
-      (searchQuery ? a.name.toLowerCase().includes(searchQuery.toLowerCase()) || a.nidNumber.includes(searchQuery) : true) &&
+      (searchQuery ? a.name.toLowerCase().includes(searchQuery.toLowerCase()) || (a.nidNumber ?? "").includes(searchQuery) : true) &&
       (roleFilter === "all" || a.role === roleFilter)
   );
   const approved = applications.filter((a) => a.status === "approved");
   const rejected = applications.filter((a) => a.status === "rejected");
 
-  const handleReview = () => {
+  const handleReview = async () => {
     if (!selectedApp || !reviewAction) return;
     if (reviewAction === "reject" && !reviewNote.trim()) {
       toast.error("Please provide a rejection reason");
       return;
     }
-    setApplications((prev) =>
-      prev.map((a) =>
-        a.id === selectedApp.id
-          ? { ...a, status: reviewAction === "approve" ? "approved" : "rejected", reviewNote, reviewedAt: new Date().toLocaleString() }
-          : a
-      )
-    );
-    toast.success(
-      reviewAction === "approve"
-        ? `✅ KYC approved for ${selectedApp.name}`
-        : `❌ KYC rejected for ${selectedApp.name}`
-    );
+    try {
+      if (reviewAction === "approve") {
+        await approveKYCRemote(selectedApp.userId);
+      } else {
+        await rejectKYCRemote(selectedApp.userId, reviewNote);
+      }
+      setApplications((prev) =>
+        prev.map((a) =>
+          a.id === selectedApp.id
+            ? {
+                ...a,
+                status: reviewAction === "approve" ? "approved" : "rejected",
+                reviewNote,
+                reviewedAt: new Date().toLocaleString(),
+              }
+            : a
+        )
+      );
+      toast.success(
+        reviewAction === "approve"
+          ? `✅ KYC approved for ${selectedApp.name}`
+          : `❌ KYC rejected for ${selectedApp.name}`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    }
     setSelectedApp(null);
     setReviewAction(null);
     setReviewNote("");
@@ -180,8 +173,14 @@ export function AdminKYCReview() {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">{app.email}</p>
-              <p className="mt-1 text-xs text-muted-foreground">NID: {app.nidNumber} • DOB: {app.dob}</p>
-              <p className="text-xs text-muted-foreground truncate">{app.address}</p>
+              {(app.nidNumber || app.dob) && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {app.nidNumber ? `NID: ${app.nidNumber}` : ""}
+                  {app.nidNumber && app.dob ? " • " : ""}
+                  {app.dob ? `DOB: ${app.dob}` : ""}
+                </p>
+              )}
+              {app.address && <p className="text-xs text-muted-foreground truncate">{app.address}</p>}
               {app.businessName && (
                 <p className="mt-1 text-xs text-muted-foreground">Business: {app.businessName} ({app.businessType})</p>
               )}
@@ -329,11 +328,11 @@ export function AdminKYCReview() {
                 <div className="grid gap-3 text-sm sm:grid-cols-2">
                   <div><p className="text-xs text-muted-foreground">Full Name</p><p className="font-medium">{selectedApp.name}</p></div>
                   <div><p className="text-xs text-muted-foreground">Email</p><p className="font-medium">{selectedApp.email}</p></div>
-                  <div><p className="text-xs text-muted-foreground">NID Number</p><p className="font-mono">{selectedApp.nidNumber}</p></div>
-                  <div><p className="text-xs text-muted-foreground">Date of Birth</p><p className="font-medium">{selectedApp.dob}</p></div>
-                  <div><p className="text-xs text-muted-foreground">Phone</p><p className="font-medium">{selectedApp.phone}</p></div>
+                  {selectedApp.nidNumber && <div><p className="text-xs text-muted-foreground">NID Number</p><p className="font-mono">{selectedApp.nidNumber}</p></div>}
+                  {selectedApp.dob && <div><p className="text-xs text-muted-foreground">Date of Birth</p><p className="font-medium">{selectedApp.dob}</p></div>}
+                  {selectedApp.phone && <div><p className="text-xs text-muted-foreground">Phone</p><p className="font-medium">{selectedApp.phone}</p></div>}
                   <div><p className="text-xs text-muted-foreground">Role</p><p className="capitalize font-medium">{selectedApp.role}</p></div>
-                  <div className="col-span-2"><p className="text-xs text-muted-foreground">Address</p><p className="font-medium">{selectedApp.address}</p></div>
+                  {selectedApp.address && <div className="col-span-2"><p className="text-xs text-muted-foreground">Address</p><p className="font-medium">{selectedApp.address}</p></div>}
                 </div>
                 {selectedApp.businessName && (
                   <div className="mt-3 rounded-lg border border-secondary/20 bg-secondary/5 p-3">

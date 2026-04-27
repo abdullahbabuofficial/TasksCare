@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   CheckCircle, XCircle, Eye, TrendingUp, Search, Download, Filter,
   Clock, AlertTriangle, Smartphone, Building, Send, RefreshCw, Banknote,
@@ -25,6 +25,12 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
+import {
+  fetchWithdrawalsForAdmin,
+  approveWithdrawalRemote,
+  rejectWithdrawalRemote,
+} from "@/lib/api/mutationApi";
+import type { Transaction } from "@/lib/models";
 
 type WStatus = "pending" | "processing" | "completed" | "rejected";
 
@@ -45,51 +51,6 @@ interface Withdrawal {
   completedTasksCount?: number;
 }
 
-const initialWithdrawals: Withdrawal[] = [
-  {
-    id: "w1", userName: "Abdullah Mamun", userEmail: "abdullah@example.com", userAvatar: "A",
-    amountUSD: 10.0, walletBalance: 24.5, method: "bKash", accountNumber: "01712345678",
-    submittedAt: "2026-04-24 11:00 AM", status: "pending", fraudRisk: "low", completedTasksCount: 34,
-  },
-  {
-    id: "w2", userName: "Rakib Hasan", userEmail: "rakib@example.com", userAvatar: "R",
-    amountUSD: 8.0, walletBalance: 18.75, method: "Nagad", accountNumber: "01798765432",
-    submittedAt: "2026-04-25 03:45 PM", status: "pending", fraudRisk: "medium", completedTasksCount: 27,
-  },
-  {
-    id: "w3", userName: "Nazmul Hasan", userEmail: "nazmul@example.com", userAvatar: "N",
-    amountUSD: 5.0, walletBalance: 9.8, method: "bKash", accountNumber: "01756789012",
-    submittedAt: "2026-04-26 09:00 AM", status: "pending", fraudRisk: "high", completedTasksCount: 12,
-  },
-  {
-    id: "w4", userName: "Yasin Ahmed", userEmail: "yasin@example.com", userAvatar: "Y",
-    amountUSD: 8.0, walletBalance: 32.0, method: "bKash", accountNumber: "01856789012",
-    submittedAt: "2026-04-23 09:00 AM", status: "processing", fraudRisk: "low",
-    adminNote: "Processing via bKash API", processedAt: "2026-04-23 10:00 AM",
-  },
-  {
-    id: "w5", userName: "Tanvir Islam", userEmail: "tanvir@example.com", userAvatar: "T",
-    amountUSD: 5.0, walletBalance: 15.25, method: "bKash", accountNumber: "01987654321",
-    submittedAt: "2026-04-21 11:00 AM", status: "completed", fraudRisk: "low", processedAt: "2026-04-21 02:00 PM",
-  },
-  {
-    id: "w6", userName: "Sifat Hossain", userEmail: "sifat@example.com", userAvatar: "S",
-    amountUSD: 20.0, walletBalance: 42.0, method: "Bank Transfer", accountNumber: "DBBL1234567890",
-    submittedAt: "2026-04-18 02:00 PM", status: "completed", fraudRisk: "low", processedAt: "2026-04-18 06:00 PM",
-  },
-  {
-    id: "w7", userName: "Karim Uddin", userEmail: "karim@example.com", userAvatar: "K",
-    amountUSD: 30.0, walletBalance: 61.0, method: "bKash", accountNumber: "01678901234",
-    submittedAt: "2026-04-12 12:00 PM", status: "completed", fraudRisk: "low", processedAt: "2026-04-12 04:00 PM",
-  },
-  {
-    id: "w8", userName: "Arafat Hossain", userEmail: "arafat@example.com", userAvatar: "A",
-    amountUSD: 7.5, walletBalance: 7.5, method: "Nagad", accountNumber: "01634567890",
-    submittedAt: "2026-04-19 05:00 PM", status: "rejected", fraudRisk: "high",
-    adminNote: "Account suspended due to fraudulent submissions", processedAt: "2026-04-19 06:00 PM",
-  },
-];
-
 const riskConfig = {
   low: { label: "Low Risk", color: "bg-success/10 text-success border-success/30" },
   medium: { label: "Med Risk", color: "bg-warning/10 text-warning border-warning/30" },
@@ -102,9 +63,37 @@ const methodIcon = (method: string) => {
   return <Building className="size-4 text-blue-500" />;
 };
 
+function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
+  const desc = t.description ?? "";
+  let method = "Bank Transfer";
+  if (desc.toLowerCase().includes("bkash")) method = "bKash";
+  else if (desc.toLowerCase().includes("nagad")) method = "Nagad";
+
+  const txStatus = t.status as string;
+  let status: WStatus = "pending";
+  if (txStatus === "processing") status = "processing";
+  else if (txStatus === "completed" || txStatus === "approved") status = "completed";
+  else if (txStatus === "rejected") status = "rejected";
+
+  return {
+    id: t.id,
+    userName: t.userId,
+    userEmail: "",
+    userAvatar: t.userId.charAt(0).toUpperCase(),
+    amountUSD: t.amountUSD,
+    walletBalance: 0,
+    method,
+    accountNumber: "",
+    submittedAt: t.date,
+    status,
+    fraudRisk: "low",
+  };
+}
+
 export function AdminWithdrawals() {
   const { currency } = useApp();
-  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>(initialWithdrawals);
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [riskFilter, setRiskFilter] = useState("all");
   const [selectedW, setSelectedW] = useState<Withdrawal | null>(null);
@@ -112,6 +101,14 @@ export function AdminWithdrawals() {
   const [adminNote, setAdminNote] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
+
+  useEffect(() => {
+    setIsLoading(true);
+    fetchWithdrawalsForAdmin()
+      .then((data) => setWithdrawals(data.map(mapTransactionToWithdrawal)))
+      .catch(console.error)
+      .finally(() => setIsLoading(false));
+  }, []);
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
@@ -134,51 +131,98 @@ export function AdminWithdrawals() {
   const totalCompletedUSD = completed.reduce((s, w) => s + w.amountUSD, 0);
   const highRiskPending = pending.filter((w) => w.fraudRisk === "high").length;
 
-  const handleReview = () => {
+  const handleReview = async () => {
     if (!selectedW || !reviewAction) return;
     if (reviewAction === "reject" && !adminNote.trim()) {
       toast.error("Please provide a rejection reason");
       return;
     }
-    const newStatus: WStatus = reviewAction === "approve" ? "processing" : "rejected";
-    setWithdrawals((prev) =>
-      prev.map((w) =>
-        w.id === selectedW.id ? { ...w, status: newStatus, adminNote, processedAt: new Date().toLocaleString() } : w
-      )
-    );
-    toast.success(
-      reviewAction === "approve"
-        ? `Withdrawal of ${fmt(selectedW.amountUSD)} approved — moved to processing`
-        : "Withdrawal rejected — user notified"
-    );
+    try {
+      if (reviewAction === "approve") {
+        await approveWithdrawalRemote(selectedW.id);
+        setWithdrawals((prev) =>
+          prev.map((w) =>
+            w.id === selectedW.id
+              ? { ...w, status: "processing" as WStatus, adminNote, processedAt: new Date().toLocaleString() }
+              : w
+          )
+        );
+        toast.success(`Withdrawal of ${fmt(selectedW.amountUSD)} approved — moved to processing`);
+      } else {
+        await rejectWithdrawalRemote(selectedW.id, adminNote);
+        setWithdrawals((prev) =>
+          prev.map((w) =>
+            w.id === selectedW.id
+              ? { ...w, status: "rejected" as WStatus, adminNote, processedAt: new Date().toLocaleString() }
+              : w
+          )
+        );
+        toast.success("Withdrawal rejected — user notified");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    }
     setSelectedW(null);
     setReviewAction(null);
     setAdminNote("");
   };
 
-  const handleMarkCompleted = (id: string) => {
-    setWithdrawals((prev) =>
-      prev.map((w) => w.id === id ? { ...w, status: "completed", processedAt: new Date().toLocaleString() } : w)
-    );
-    toast.success("Withdrawal marked as completed");
+  const handleMarkCompleted = async (id: string) => {
+    try {
+      await approveWithdrawalRemote(id);
+      setWithdrawals((prev) =>
+        prev.map((w) => w.id === id ? { ...w, status: "completed" as WStatus, processedAt: new Date().toLocaleString() } : w)
+      );
+      toast.success("Withdrawal marked as completed");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Operation failed");
+    }
   };
 
-  const handleBulkApprove = () => {
-    setWithdrawals((prev) =>
-      prev.map((w) => selected.includes(w.id) ? { ...w, status: "processing", processedAt: new Date().toLocaleString() } : w)
-    );
-    toast.success(`${selected.length} withdrawals approved — moved to processing`);
+  const handleBulkApprove = async () => {
+    const ids = [...selected];
     setSelected([]);
     setBulkAction(null);
+    let failed = 0;
+    await Promise.all(
+      ids.map((id) =>
+        approveWithdrawalRemote(id)
+          .then(() =>
+            setWithdrawals((prev) =>
+              prev.map((w) =>
+                w.id === id ? { ...w, status: "processing" as WStatus, processedAt: new Date().toLocaleString() } : w
+              )
+            )
+          )
+          .catch(() => { failed++; })
+      )
+    );
+    if (failed > 0) toast.error(`${failed} approval(s) failed`);
+    else toast.success(`${ids.length} withdrawals approved — moved to processing`);
   };
 
-  const handleBulkReject = () => {
-    setWithdrawals((prev) =>
-      prev.map((w) => selected.includes(w.id) ? { ...w, status: "rejected", adminNote: "Bulk rejected by admin", processedAt: new Date().toLocaleString() } : w)
-    );
-    toast.success(`${selected.length} withdrawals rejected`);
+  const handleBulkReject = async () => {
+    const ids = [...selected];
     setSelected([]);
     setBulkAction(null);
+    let failed = 0;
+    await Promise.all(
+      ids.map((id) =>
+        rejectWithdrawalRemote(id, "Bulk rejected by admin")
+          .then(() =>
+            setWithdrawals((prev) =>
+              prev.map((w) =>
+                w.id === id
+                  ? { ...w, status: "rejected" as WStatus, adminNote: "Bulk rejected by admin", processedAt: new Date().toLocaleString() }
+                  : w
+              )
+            )
+          )
+          .catch(() => { failed++; })
+      )
+    );
+    if (failed > 0) toast.error(`${failed} rejection(s) failed`);
+    else toast.success(`${ids.length} withdrawals rejected`);
   };
 
   const handleExport = () => {
