@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import {
   Activity, AlertTriangle, CheckCircle, Info, Shield, User, DollarSign,
-  Briefcase, Search, Filter, Download, RefreshCw, Clock, Lock, Globe,
+  Briefcase, Search, Download, RefreshCw, Clock, Lock, Globe,
   Trash2, ChevronDown, ChevronUp, XCircle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -13,6 +13,8 @@ import { StatCard } from "../../components/StatCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { toast } from "sonner";
+import { useApp } from "../../contexts/AppContext";
+import type { AuditLogEntry } from "@/lib/api/remoteData";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -32,130 +34,42 @@ interface SystemLog {
   metadata?: Record<string, string | number>;
 }
 
-// ─── Mock Log Data ────────────────────────────────────────────────────────────
+// ─── Map audit log entries to the SystemLog shape ─────────────────────────────
 
-const mockLogs: SystemLog[] = [
-  {
-    id: "log001", level: "success", category: "auth", actor: "Abdullah Mamun", actorRole: "user",
-    action: "User Login", details: "Successful login via email + OTP verification",
-    ip: "103.47.182.91", timestamp: "2026-04-26 10:32:41",
-    metadata: { device: "Android 13", browser: "Chrome 124", country: "Bangladesh" },
-  },
-  {
-    id: "log002", level: "success", category: "transaction", actor: "Agent One BD", actorRole: "agent",
-    action: "Deposit Approved", details: "Deposit of $1,000 via bKash approved by admin",
-    ip: "192.168.10.5", timestamp: "2026-04-26 10:15:22",
-    metadata: { amount: "$1000.00", method: "bKash", transactionId: "BK20260426001" },
-  },
-  {
-    id: "log003", level: "warning", category: "security", actor: "System", actorRole: "system",
-    action: "Duplicate Device Detected", details: "3 accounts detected sharing device ID ABC123XYZ",
-    ip: "103.47.200.12", timestamp: "2026-04-26 09:58:11",
-    metadata: { deviceId: "ABC123XYZ", accountCount: 3, riskScore: 87 },
-  },
-  {
-    id: "log004", level: "info", category: "task", actor: "Rakib Hasan", actorRole: "user",
-    action: "Task Submitted", details: "Task 'YouTube Subscribe' proof submitted for review",
-    ip: "116.68.105.30", timestamp: "2026-04-26 09:45:33",
-    metadata: { taskId: "t2", reward: "$0.30", submissionId: "s2" },
-  },
-  {
-    id: "log005", level: "error", category: "transaction", actor: "Nazmul Hasan", actorRole: "user",
-    action: "Withdrawal Failed", details: "Withdrawal attempt rejected — insufficient balance after pending",
-    ip: "103.100.200.45", timestamp: "2026-04-26 09:30:15",
-    metadata: { requestedAmount: "$15.00", available: "$9.80", deficit: "$5.20" },
-  },
-  {
-    id: "log006", level: "success", category: "user", actor: "Admin", actorRole: "admin",
-    action: "KYC Approved", details: "KYC application of Yasin Ahmed approved after document verification",
-    ip: "192.168.1.1", timestamp: "2026-04-26 09:15:00",
-    metadata: { userId: "u3", kycId: "kyc1", riskScore: 82 },
-  },
-  {
-    id: "log007", level: "warning", category: "system", actor: "System", actorRole: "system",
-    action: "Rate Limit Triggered", details: "Task submission rate limit hit by Sifat Hasan (15 submissions in 30 minutes)",
-    ip: "203.0.113.55", timestamp: "2026-04-26 08:55:21",
-    metadata: { userId: "u6", submissionsCount: 15, timeWindow: "30min", threshold: 10 },
-  },
-  {
-    id: "log008", level: "success", category: "task", actor: "Digital Task Hub", actorRole: "agent",
-    action: "Task Created", details: "New task 'Market Research Survey' created with 40 slots and $2.50 reward",
-    ip: "192.168.10.20", timestamp: "2026-04-25 03:30:00",
-    metadata: { taskId: "t14", slots: 40, reward: "$2.50", type: "survey" },
-  },
-  {
-    id: "log009", level: "security", category: "security", actor: "System", actorRole: "system",
-    action: "Brute Force Blocked", details: "IP 185.234.44.120 blocked after 5 failed login attempts",
-    ip: "185.234.44.120", timestamp: "2026-04-25 11:22:45",
-    metadata: { attempts: 5, blockedUntil: "2026-04-25 12:22:45", riskLevel: "high" },
-  },
-  {
-    id: "log010", level: "info", category: "user", actor: "Admin", actorRole: "admin",
-    action: "User Suspended", details: "User Arafat Hossain suspended due to rejected KYC + policy violation",
-    ip: "192.168.1.1", timestamp: "2026-04-25 10:00:00",
-    metadata: { userId: "u7", reason: "KYC rejected + ToS violation" },
-  },
-  {
-    id: "log011", level: "success", category: "transaction", actor: "Sifat Hossain", actorRole: "user",
-    action: "Withdrawal Completed", details: "Withdrawal of $20.00 to DBBL bank account processed successfully",
-    ip: "203.0.113.55", timestamp: "2026-04-25 09:45:00",
-    metadata: { amount: "$20.00", method: "Bank Transfer", bank: "DBBL", status: "completed" },
-  },
-  {
-    id: "log012", level: "warning", category: "auth", actor: "Tanvir Islam", actorRole: "user",
-    action: "OTP Resend Requested", details: "OTP resend requested 3 times within 10 minutes",
-    ip: "116.68.105.88", timestamp: "2026-04-25 08:30:00",
-    metadata: { resendCount: 3, timeWindow: "10min" },
-  },
-  {
-    id: "log013", level: "info", category: "system", actor: "Admin", actorRole: "admin",
-    action: "Broadcast Sent", details: "Platform broadcast 'Weekend Bonus Tasks' sent to 10 users via push + in-app",
-    ip: "192.168.1.1", timestamp: "2026-04-26 10:00:00",
-    metadata: { recipients: 10, channels: "push, in-app", broadcastId: "b1" },
-  },
-  {
-    id: "log014", level: "success", category: "auth", actor: "PromoWave BD", actorRole: "agent",
-    action: "Agent Login", details: "Agent login successful from new device — 2FA verified",
-    ip: "192.168.20.5", timestamp: "2026-04-24 09:00:00",
-    metadata: { device: "Windows 11", browser: "Firefox 125", newDevice: "true" },
-  },
-  {
-    id: "log015", level: "error", category: "system", actor: "System", actorRole: "system",
-    action: "Payment Gateway Timeout", details: "bKash payment gateway timed out after 30s on deposit request",
-    ip: "internal", timestamp: "2026-04-24 07:15:00",
-    metadata: { gateway: "bKash", timeout: "30s", retries: 3 },
-  },
-  {
-    id: "log016", level: "security", category: "security", actor: "System", actorRole: "system",
-    action: "Suspicious IP Flagged", details: "Multiple accounts accessed from IP 192.168.1.100 — geo mismatch detected",
-    ip: "192.168.1.100", timestamp: "2026-04-23 14:22:30",
-    metadata: { accountsFromIP: 2, geoMismatch: "true", riskScore: 72 },
-  },
-  {
-    id: "log017", level: "info", category: "transaction", actor: "Admin", actorRole: "admin",
-    action: "Wallet Adjusted", details: "Manual wallet credit of $5.00 applied to Karim Uddin's account",
-    ip: "192.168.1.1", timestamp: "2026-04-23 11:00:00",
-    metadata: { userId: "u8", amount: "+$5.00", reason: "Compensation for failed task payout" },
-  },
-  {
-    id: "log018", level: "success", category: "task", actor: "Admin", actorRole: "admin",
-    action: "Task Approved", details: "Task submission by Karim Uddin for 'App Install CPA' approved — $5.00 paid",
-    ip: "192.168.1.1", timestamp: "2026-04-23 10:30:00",
-    metadata: { submissionId: "s7", reward: "$5.00", userId: "u8" },
-  },
-  {
-    id: "log019", level: "warning", category: "transaction", actor: "System", actorRole: "system",
-    action: "Large Withdrawal Flagged", details: "Withdrawal request of $200 flagged for manual review (exceeds daily limit)",
-    ip: "103.47.182.91", timestamp: "2026-04-22 16:00:00",
-    metadata: { amount: "$200.00", dailyLimit: "$100.00", userId: "u1" },
-  },
-  {
-    id: "log020", level: "info", category: "user", actor: "Nazmul Hasan", actorRole: "user",
-    action: "KYC Submitted", details: "KYC application submitted with NID and selfie documents",
-    ip: "116.68.100.20", timestamp: "2026-04-22 14:00:00",
-    metadata: { kycId: "kyc_new", documentsCount: 3 },
-  },
-];
+function mapAuditToSystemLog(entry: AuditLogEntry): SystemLog {
+  const details = entry.details as Record<string, unknown>;
+  const level = (["info", "warning", "error", "success", "security"].includes(String(details.level))
+    ? String(details.level)
+    : "info") as LogLevel;
+  const category = (["auth", "transaction", "task", "user", "system", "security"].includes(String(details.category))
+    ? String(details.category)
+    : "system") as LogCategory;
+  const actorRole = (["user", "agent", "admin"].includes(entry.actorRole)
+    ? entry.actorRole
+    : "system") as SystemLog["actorRole"];
+  const rawMeta = details.metadata as Record<string, unknown> | undefined;
+  const metadata: Record<string, string | number> | undefined = rawMeta
+    ? Object.fromEntries(
+        Object.entries(rawMeta).map(([k, v]) => [k, typeof v === "number" ? v : String(v)])
+      )
+    : undefined;
+  return {
+    id: entry.id,
+    level,
+    category,
+    actor: entry.actorName,
+    actorRole,
+    action: entry.action,
+    details: typeof details.message === "string" ? details.message : entry.action,
+    ip: typeof details.ip === "string" ? details.ip : "—",
+    timestamp: new Date(entry.createdAt).toLocaleString(),
+    metadata,
+  };
+}
+
+// ─── Mock Log Data (fallback when Supabase data is not enabled) ───────────────
+
+const mockLogs: SystemLog[] = [];
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -248,6 +162,7 @@ function LogRow({ log }: { log: SystemLog }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function AdminSystemLogs() {
+  const { auditLogs } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [levelFilter, setLevelFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -255,8 +170,14 @@ export function AdminSystemLogs() {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 8;
 
+  // Convert audit log entries to SystemLog shape; fall back to empty mockLogs when no remote data
+  const allLogs: SystemLog[] = useMemo(
+    () => (auditLogs.length > 0 ? auditLogs.map(mapAuditToSystemLog) : mockLogs),
+    [auditLogs],
+  );
+
   const filteredLogs = useMemo(() => {
-    return mockLogs.filter((log) => {
+    return allLogs.filter((log) => {
       const q = searchQuery.toLowerCase();
       const matchesSearch = !q || log.action.toLowerCase().includes(q) || log.details.toLowerCase().includes(q) || log.actor.toLowerCase().includes(q) || log.ip.includes(q);
       const matchesLevel = levelFilter === "all" || log.level === levelFilter;
@@ -264,18 +185,18 @@ export function AdminSystemLogs() {
       const matchesActor = actorFilter === "all" || log.actorRole === actorFilter;
       return matchesSearch && matchesLevel && matchesCat && matchesActor;
     });
-  }, [searchQuery, levelFilter, categoryFilter, actorFilter]);
+  }, [allLogs, searchQuery, levelFilter, categoryFilter, actorFilter]);
 
   const totalPages = Math.ceil(filteredLogs.length / PAGE_SIZE);
   const pagedLogs = filteredLogs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const counts = {
-    all: mockLogs.length,
-    success: mockLogs.filter((l) => l.level === "success").length,
-    info: mockLogs.filter((l) => l.level === "info").length,
-    warning: mockLogs.filter((l) => l.level === "warning").length,
-    error: mockLogs.filter((l) => l.level === "error").length,
-    security: mockLogs.filter((l) => l.level === "security").length,
+    all: allLogs.length,
+    success: allLogs.filter((l) => l.level === "success").length,
+    info: allLogs.filter((l) => l.level === "info").length,
+    warning: allLogs.filter((l) => l.level === "warning").length,
+    error: allLogs.filter((l) => l.level === "error").length,
+    security: allLogs.filter((l) => l.level === "security").length,
   };
 
   const handleExport = () => toast.success("System logs exported as CSV");
@@ -314,8 +235,6 @@ export function AdminSystemLogs() {
 
           <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-5">
             {Object.entries(counts).filter(([k]) => k !== "all").map(([level, count]) => {
-              const cfg = levelConfig[level as LogLevel];
-              const LIcon = cfg.icon;
               return (
                 <div key={level} className="text-center">
                   <p className="text-lg font-semibold">{count}</p>

@@ -89,7 +89,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
           VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}
-          VITE_USE_SUPABASE_DATA: "false"
+          VITE_USE_SUPABASE_DATA: "true"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -852,6 +852,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL }}
+          VITE_USE_SUPABASE_DATA: "true"
         run: |
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
             echo "::warning::Vercel secrets not configured — skipping production deployment"

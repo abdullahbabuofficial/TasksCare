@@ -39,7 +39,7 @@ const DAILY_GOAL = 5;
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function UserHome() {
-  const { user, currency, setActiveTab, setSelectedTaskId, tasks, transactions } = useApp();
+  const { user, currency, setActiveTab, setSelectedTaskId, tasks, transactions, userStreak } = useApp();
 
   const availableTasks = tasks.filter((task) => task.status === "available");
   const allUserTransactions = transactions.filter((transaction) => transaction.userId === user.id);
@@ -71,9 +71,6 @@ export function UserHome() {
   // Daily goal progress
   const dailyGoalPct = Math.min(100, Math.round((todayTasksDone / DAILY_GOAL) * 100));
   const dailyGoalDone = todayTasksDone >= DAILY_GOAL;
-
-  // Mock streak — in production this would come from backend
-  const MOCK_STREAK = 7;
 
   // Featured task — highest reward task
   const featuredTask = [...availableTasks].sort((a, b) => b.rewardUSD - a.rewardUSD)[0];
@@ -155,7 +152,7 @@ export function UserHome() {
             {/* Streak Badge */}
             <div className="flex items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1.5">
               <Flame className="size-4 text-warning" />
-              <span className="text-sm font-semibold text-warning">{MOCK_STREAK} day streak</span>
+              <span className="text-sm font-semibold text-warning">{userStreak} day streak</span>
             </div>
           </div>
 
