@@ -136,15 +136,15 @@ export function AdminReports() {
   const conversionFunnelData = useMemo(() => {
     const registered = profiles.length;
     const kycOk = kycVerified;
-    const didTask = profiles.filter((p) => (p.completedTasks ?? 0) > 0).length;
+    const didTask = approvedSubmissions;
     const withdrew = transactions.filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed")).length;
     return [
       { stage: "Registered", value: registered, fill: "hsl(var(--primary))" },
       { stage: "KYC Verified", value: kycOk, fill: "hsl(var(--secondary))" },
-      { stage: "First Task", value: didTask, fill: "hsl(var(--success))" },
+      { stage: "Task Completed", value: didTask, fill: "hsl(var(--success))" },
       { stage: "Withdrew", value: withdrew, fill: "hsl(var(--warning))" },
     ].filter((s) => s.value > 0);
-  }, [profiles, transactions, kycVerified]);
+  }, [profiles, transactions, kycVerified, approvedSubmissions]);
 
   const fmt = (val: number) =>
     currency === "USD" ? `$${val.toFixed(2)}` : `৳${convertCurrency(val, "USD", "BDT").toFixed(0)}`;
@@ -628,36 +628,39 @@ export function AdminReports() {
               </Button>
             </div>
             <div className="divide-y">
-              {profiles
-                .filter((profile) => profile.role === "user")
-                .sort((a, b) => {
-                  const aEarn = transactions.filter((t) => t.userId === a.id && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
-                  const bEarn = transactions.filter((t) => t.userId === b.id && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
-                  return bEarn - aEarn;
-                })
-                .slice(0, 5)
-                .map((u, i) => {
-                  const earned = transactions
-                    .filter((t) => t.userId === u.id && (t.type === "earning" || t.type === "commission") && t.status === "approved")
-                    .reduce((s, t) => s + t.amountUSD, 0);
-                  return (
-                    <div key={`earner-${i}`} className="flex items-center gap-3 p-4 hover:bg-muted/30 transition-colors">
-                      <div className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${i === 0 ? "bg-yellow-100 text-yellow-700" : i === 1 ? "bg-gray-100 text-gray-600" : "bg-orange-50 text-orange-600"}`}>
-                        {i + 1}
+              {(() => {
+                // Pre-compute earned amount per user for O(n) sort
+                const earningsMap = new Map<string, number>();
+                transactions.forEach((t) => {
+                  if ((t.type === "earning" || t.type === "commission") && t.status === "approved") {
+                    earningsMap.set(t.userId, (earningsMap.get(t.userId) ?? 0) + t.amountUSD);
+                  }
+                });
+                return profiles
+                  .filter((profile) => profile.role === "user")
+                  .sort((a, b) => (earningsMap.get(b.id) ?? 0) - (earningsMap.get(a.id) ?? 0))
+                  .slice(0, 5)
+                  .map((u, i) => {
+                    const earned = earningsMap.get(u.id) ?? 0;
+                    return (
+                      <div key={`earner-${i}`} className="flex items-center gap-3 p-4 hover:bg-muted/30 transition-colors">
+                        <div className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${i === 0 ? "bg-yellow-100 text-yellow-700" : i === 1 ? "bg-gray-100 text-gray-600" : "bg-orange-50 text-orange-600"}`}>
+                          {i + 1}
+                        </div>
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
+                          {u.name.charAt(0)}
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{u.name}</p>
+                          <p className="text-xs text-muted-foreground">Level {u.level ?? 1}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold text-success">{fmt(earned)}</p>
+                        </div>
                       </div>
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
-                        {u.name.charAt(0)}
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">{u.name}</p>
-                        <p className="text-xs text-muted-foreground">Level {u.level ?? 1}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-success">{fmt(earned)}</p>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  });
+              })()}
             </div>
           </Card>
         </TabsContent>

@@ -51,6 +51,8 @@ jobs:
   quality-gate:
     name: "🔍 Quality Gate"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -78,6 +80,8 @@ jobs:
   deploy-database:
     name: "🗄️ Apply DB Migrations (Supabase)"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [quality-gate]
     if: ${{ github.event.inputs.skip_db_migration != 'true' }}
     steps:
@@ -121,6 +125,8 @@ jobs:
   deploy-edge-functions:
     name: "⚡ Deploy Edge Functions (Supabase)"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [deploy-database]
     if: ${{ always() && needs.deploy-database.result != 'failure' && github.event.inputs.skip_edge_deploy != 'true' }}
     steps:
@@ -171,6 +177,8 @@ jobs:
   build-frontend:
     name: "🔨 Build Frontend (Supabase Data Enabled)"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [quality-gate]
     steps:
       - uses: actions/checkout@v4
@@ -206,6 +214,8 @@ jobs:
   deploy-frontend:
     name: "🌐 Deploy Frontend to Vercel (Production)"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [build-frontend, deploy-database]
     if: always() && needs.build-frontend.result == 'success'
     environment:
@@ -266,6 +276,7 @@ jobs:
   deployment-summary:
     name: "📋 Deployment Summary"
     runs-on: ubuntu-latest
+    permissions: {}  # no token access needed
     needs: [deploy-frontend, deploy-edge-functions]
     if: always()
     steps:
