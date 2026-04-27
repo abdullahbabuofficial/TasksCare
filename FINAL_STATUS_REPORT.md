@@ -16,7 +16,7 @@ Current reality:
 Still missing for launch:
 
 - real route-based navigation
-- full password reset completion and deeper KYC/storage persistence
+- deeper KYC/storage persistence and tighter auth-provider alignment
 - real backend-backed CRUD across most pages
 - persisted uploads
 - removal of demo/debug features from the live shell
@@ -69,8 +69,8 @@ Still missing for launch:
 
 - auth/session integrity
   - selected onboarding role is now persisted through the signup/onboarding path
-  - password reset is incomplete
   - KYC details are only partially persisted and uploads are still preview-only
+  - custom OTP reset is now working, but auth is still split between custom OTP and Supabase native capabilities
 
 - storage and uploads
   - KYC, deposit proof, task proof, and avatar uploads are preview-only

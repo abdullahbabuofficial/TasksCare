@@ -40,7 +40,7 @@ What is genuinely in good shape:
 What is still missing for a production frontend:
 
 - real route-based navigation and deep links
-- full password reset completion and deeper KYC/storage persistence
+- deeper KYC/storage persistence and tighter auth-provider alignment
 - persistent backend-backed CRUD across most workflows
 - persisted file uploads
 - removal of demo/debug features from the live shell
@@ -58,7 +58,7 @@ What is still missing for a production frontend:
   - Notification state lives only in React state
   - Selected onboarding role is now applied and persisted during onboarding completion
   - Optional remote profile loading plus real session restore now exist
-  - The auth flow is still incomplete because password reset and dedicated KYC/storage persistence are unfinished
+  - The auth flow is still incomplete because dedicated KYC/storage persistence and broader backend integration are unfinished
 
 - `src/app/components/AnnouncementBanner.tsx`
   - Reads `mockAnnouncements`
@@ -97,7 +97,7 @@ What is still missing for a production frontend:
 - `src/app/pages/auth/Login.tsx`
   - Now uses real `supabase.auth.signInWithPassword(...)`
   - Session restore/logout paths are now connected
-  - Auth remains only partially complete because password reset and full KYC persistence are still unfinished
+  - Auth remains only partially complete because full KYC/storage persistence and backend integration are still unfinished
 
 - `src/app/pages/auth/Register.tsx`
   - Registration now captures a real onboarding draft instead of simulating account creation
@@ -109,8 +109,8 @@ What is still missing for a production frontend:
   - OTP is still custom and separate from Supabase native email-confirmation mechanics
 
 - `src/app/pages/auth/ForgotPassword.tsx`
-  - Can request and resend reset OTP emails
-  - There is still no completed reset-password screen that lets the user set a new password
+  - Can request, resend, verify, and complete password resets in the UI
+  - Uses the custom OTP service rather than Supabase native recovery links
 
 - `src/app/pages/auth/KYCForm.tsx`
   - Final step now creates the Supabase account and persists role/basic onboarding metadata
@@ -319,7 +319,7 @@ These are the pieces that look most reusable or closest to production once the m
 2. Remove `Skip to Demo`, `RoleSwitcher`, `AuditTracker`, and `SupabaseTODODashboard` from the shipped app shell
 3. Replace simulated login/register flows with real session-based auth
 4. Make OTP verification part of a real auth/account-creation flow
-5. Add a real password reset completion screen
+5. Persist KYC uploads and related onboarding artifacts to real storage
 6. Persist KYC, proofs, avatars, and payment documents to storage
 7. Replace mock-backed user, agent, and admin pages with real CRUD operations
 8. Persist notifications, announcements, referrals, wallet history, deposits, withdrawals, and moderation actions

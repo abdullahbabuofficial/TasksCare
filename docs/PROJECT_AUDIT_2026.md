@@ -15,7 +15,7 @@ This document is the project-level source of truth for what is done in code vers
 ## Important corrections
 
 - “UI complete” is not the same as “production-ready frontend”.
-- The current frontend still has no real route-based navigation, no completed password-reset flow, and no broad CRUD integration.
+- The current frontend still has no real route-based navigation, no durable KYC/storage uploads, and no broad CRUD integration.
 - `docs/FRONTEND_UI_AUDIT_2026-04-27.md` is the source of truth for frontend completeness.
 
 ## Current backend/frontend split
@@ -31,7 +31,6 @@ What already exists:
 What is still missing or incomplete:
 
 - frontend CRUD for submissions, wallet flows, referrals, notifications, deposits, withdrawals, and admin operations
-- completed password reset flow
 - deeper KYC field/storage persistence beyond basic metadata/profile updates
 - storage-backed uploads for KYC, proofs, and avatars
 - cleanup of demo/debug frontend shell features
@@ -51,8 +50,9 @@ What is still missing or incomplete:
    - remove demo-only shell features from the shipped app
 
 2. **Auth completion**
-   - finish password reset completion
    - decide whether OTP should remain custom or be aligned with Supabase native confirmation/recovery
+   - decide whether password recovery should remain custom or be aligned with Supabase native confirmation/recovery
+   - ensure KYC/onboarding metadata is stored in durable product tables or storage
 
 3. **Core data integration**
    - replace mock-backed task, submission, wallet, referral, and notification flows
@@ -74,7 +74,7 @@ What is still missing or incomplete:
   - buildable frontend exists
 
 - **MVP launch-ready**
-  - real registration + auth/session flow, including reset-password completion
+  - real registration + auth/session flow
   - core task lifecycle persisted
   - deposits, withdrawals, submissions, and notifications persisted
   - storage uploads working

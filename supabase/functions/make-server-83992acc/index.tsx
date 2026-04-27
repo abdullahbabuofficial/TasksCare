@@ -1,6 +1,7 @@
 import { Hono } from "npm:hono";
 import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
+import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
 import * as kv from "./kv_store.tsx";
 const app = new Hono();
 
@@ -84,6 +85,17 @@ async function sendEmailWithResend(to: string, subject: string, html: string): P
   }
 }
 
+function getAdminClient() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+  if (!url || !serviceRoleKey) {
+    throw new Error("Supabase admin credentials are not configured");
+  }
+
+  return createClient(url, serviceRoleKey);
+}
+
 function otpBodyCopy(purpose: string, mode: "initial" | "resend"): string {
   if (purpose === "password-reset") {
     return "You requested a password reset. Use the code below to proceed:";
@@ -98,6 +110,55 @@ function buildOtpEmailHtml(otp: string, purpose: string, mode: "initial" | "rese
   const year = new Date().getFullYear();
   const intro = otpBodyCopy(purpose, mode);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TaskCare verification</title></head><body style="margin:0;font-family:system-ui,sans-serif;background:#f8fafc;padding:24px"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.06)"><h1 style="margin:0 0 8px;font-size:22px;color:#1e293b">TaskCare</h1><p style="margin:0 0 20px;color:#64748b;font-size:15px;line-height:1.5">${intro}</p><p style="margin:0 0 8px;font-size:13px;color:#64748b">Your code</p><div style="font-size:36px;font-weight:700;letter-spacing:6px;color:#1e40af;font-family:ui-monospace,monospace;padding:16px 0">${otp}</div><p style="margin:20px 0 0;font-size:13px;color:#64748b">Expires in <strong>10 minutes</strong>. If you did not request this, ignore this email.</p><p style="margin:24px 0 0;font-size:11px;color:#94a3b8">© ${year} TaskCare · Automated message</p></div></body></html>`;
+}
+
+async function loadStoredOtp(email: string, purpose: string) {
+  const otpKey = `otp:${email}:${purpose}`;
+  const storedData = await kv.get(otpKey);
+
+  if (!storedData) {
+    return { error: { error: "OTP not found or expired" }, status: 400, otpKey } as const;
+  }
+
+  if (Date.now() > storedData.expiresAt) {
+    await kv.del(otpKey);
+    return { error: { error: "OTP has expired. Please request a new one" }, status: 400, otpKey } as const;
+  }
+
+  if (storedData.attempts >= 5) {
+    await kv.del(otpKey);
+    return { error: { error: "Too many failed attempts. Please request a new OTP" }, status: 400, otpKey } as const;
+  }
+
+  return { storedData, otpKey } as const;
+}
+
+async function verifyStoredOtp(email: string, otp: string, purpose: string) {
+  const result = await loadStoredOtp(email, purpose);
+  if ("error" in result) {
+    return result;
+  }
+
+  const { storedData, otpKey } = result;
+
+  if (storedData.otp !== otp) {
+    storedData.attempts += 1;
+    await kv.set(otpKey, storedData);
+
+    return {
+      error: {
+        error: "Invalid OTP",
+        attemptsRemaining: 5 - storedData.attempts,
+      },
+      status: 400,
+      otpKey,
+    } as const;
+  }
+
+  return {
+    storedData,
+    otpKey,
+  } as const;
 }
 
 // ─── OTP Routes ──────────────────────────────────────────────────────────────
@@ -165,41 +226,13 @@ app.post("/make-server-83992acc/auth/verify-otp", async (c) => {
       return c.json({ error: "Email and OTP are required" }, 400);
     }
 
-    const otpKey = `otp:${email}:${purpose}`;
-
-    // Get stored OTP data
-    const storedData = await kv.get(otpKey);
-
-    if (!storedData) {
-      return c.json({ error: "OTP not found or expired" }, 400);
-    }
-
-    // Check if OTP is expired
-    if (Date.now() > storedData.expiresAt) {
-      await kv.del(otpKey); // Clean up expired OTP
-      return c.json({ error: "OTP has expired. Please request a new one" }, 400);
-    }
-
-    // Check attempts (max 5 attempts)
-    if (storedData.attempts >= 5) {
-      await kv.del(otpKey);
-      return c.json({ error: "Too many failed attempts. Please request a new OTP" }, 400);
-    }
-
-    // Verify OTP
-    if (storedData.otp !== otp) {
-      // Increment attempts
-      storedData.attempts += 1;
-      await kv.set(otpKey, storedData);
-
-      return c.json({
-        error: "Invalid OTP",
-        attemptsRemaining: 5 - storedData.attempts,
-      }, 400);
+    const verification = await verifyStoredOtp(email, otp, purpose);
+    if ("error" in verification) {
+      return c.json(verification.error, verification.status);
     }
 
     // OTP is valid - delete it
-    await kv.del(otpKey);
+    await kv.del(verification.otpKey);
 
     return c.json({
       success: true,
@@ -210,6 +243,61 @@ app.post("/make-server-83992acc/auth/verify-otp", async (c) => {
   } catch (error) {
     console.error("Error in verify-otp endpoint:", error);
     return c.json({ error: "Internal server error while verifying OTP" }, 500);
+  }
+});
+
+// Reset password using email + verified OTP
+app.post("/make-server-83992acc/auth/reset-password", async (c) => {
+  try {
+    const { email, otp, newPassword } = await c.req.json();
+
+    if (!email || !otp || !newPassword) {
+      return c.json({ error: "Email, OTP, and new password are required" }, 400);
+    }
+
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
+      return c.json({ error: "Password must be at least 8 characters long" }, 400);
+    }
+
+    const verification = await verifyStoredOtp(email, otp, "password-reset");
+    if ("error" in verification) {
+      return c.json(verification.error, verification.status);
+    }
+
+    const admin = getAdminClient();
+    const { data: usersData, error: listError } = await admin.auth.admin.listUsers();
+
+    if (listError) {
+      console.error("Error listing users for password reset:", listError);
+      return c.json({ error: "Unable to look up the account for password reset" }, 500);
+    }
+
+    const matchedUser = usersData.users.find(
+      (user) => user.email?.toLowerCase() === String(email).toLowerCase(),
+    );
+
+    if (!matchedUser) {
+      return c.json({ error: "No account found for that email address" }, 404);
+    }
+
+    const { error: updateError } = await admin.auth.admin.updateUserById(matchedUser.id, {
+      password: newPassword,
+    });
+
+    if (updateError) {
+      console.error("Error updating password:", updateError);
+      return c.json({ error: "Failed to update the password" }, 500);
+    }
+
+    await kv.del(verification.otpKey);
+
+    return c.json({
+      success: true,
+      message: "Password updated successfully",
+    });
+  } catch (error) {
+    console.error("Error in reset-password endpoint:", error);
+    return c.json({ error: "Internal server error while resetting password" }, 500);
   }
 });
 
