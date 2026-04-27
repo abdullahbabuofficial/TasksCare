@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AppProvider, useApp } from "./contexts/AppContext";
 import { ThemeProvider, useTheme } from "next-themes";
 import { Toaster } from "./components/ui/sonner";
+import { isAdminSubdomain } from "@/lib/siteUrl";
 import { TopBar } from "./components/TopBar";
 import { BottomNav } from "./components/BottomNav";
 import { DesktopSidebar } from "./components/DesktopSidebar";
@@ -115,6 +116,12 @@ function AuthFlow() {
     );
   }
 
+  // On admin subdomain, skip splash and go straight to login
+  if (isAdminSubdomain() && authStep === "splash") {
+    setAuthStep("login");
+    return null;
+  }
+
   switch (authStep) {
     case "splash":
       return (
@@ -197,9 +204,21 @@ function AppContent() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
 
+  // On admin subdomain, redirect non-admin users back to the main site
+  useEffect(() => {
+    if (isAdminSubdomain() && authStep === "app" && role !== "admin") {
+      window.location.replace("https://www.taskscare.com");
+    }
+  }, [authStep, role]);
+
   // Show auth flow if not authenticated
   if (authStep !== "app") {
     return <AuthFlow />;
+  }
+
+  // Prevent flash of non-admin content on admin subdomain while redirecting
+  if (isAdminSubdomain() && role !== "admin") {
+    return null;
   }
 
   const handleNavigateToProfile = () => setActiveTab("profile");

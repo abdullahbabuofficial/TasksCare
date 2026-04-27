@@ -6,3 +6,12 @@
 export const publicSiteOrigin = (
   import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined
 )?.replace(/\/$/, "") || "https://www.taskscare.com";
+
+/**
+ * Returns true when the app is running on the admin subdomain (admin.taskscare.com).
+ * Used to enforce admin-only access and skip the splash screen on that domain.
+ */
+export function isAdminSubdomain(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.location.hostname === "admin.taskscare.com";
+}
