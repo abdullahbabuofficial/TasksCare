@@ -1,6 +1,16 @@
-import type { Task, User } from "@/lib/models";
+import type {
+  Announcement,
+  LeaderboardData,
+  LeaderboardEntry,
+  ReferralNode,
+  Submission,
+  Task,
+  Transaction,
+  User,
+} from "@/lib/models";
 import type { TaskType } from "@/app/components/TaskCard";
-import type { TaskStatus } from "@/app/components/StatusBadge";
+import type { TaskStatus, TransactionStatus } from "@/app/components/StatusBadge";
+import type { TransactionType } from "@/app/components/TransactionItem";
 
 export type ProfileRow = {
   id: string;
@@ -103,5 +113,193 @@ export function mapTaskRow(row: TaskRow): Task {
     createdAt: row.created_at,
     expiresAt: row.expires_at || row.created_at,
     requirements: Array.isArray(req) ? req : undefined,
+  };
+}
+
+export type TransactionRow = {
+  id: string;
+  user_id: string;
+  type: string;
+  amount_usd: number;
+  status: string;
+  description: string | null;
+  created_at: string;
+};
+
+const TRANSACTION_TYPES: TransactionType[] = [
+  "earning",
+  "commission",
+  "deposit",
+  "withdrawal",
+  "adjustment",
+  "refund",
+];
+
+const TRANSACTION_STATUSES: TransactionStatus[] = [
+  "pending",
+  "approved",
+  "rejected",
+  "processing",
+  "completed",
+];
+
+function normalizeTransactionType(raw: string): TransactionType {
+  return TRANSACTION_TYPES.includes(raw as TransactionType) ? (raw as TransactionType) : "earning";
+}
+
+function normalizeTransactionStatus(raw: string): TransactionStatus {
+  return TRANSACTION_STATUSES.includes(raw as TransactionStatus)
+    ? (raw as TransactionStatus)
+    : "completed";
+}
+
+export function mapTransactionRow(row: TransactionRow): Transaction {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    type: normalizeTransactionType(row.type),
+    amountUSD: Number(row.amount_usd),
+    status: normalizeTransactionStatus(row.status),
+    description: row.description ?? "Transaction update",
+    date: new Date(row.created_at).toLocaleString(),
+  };
+}
+
+export type ReferralNodeRow = {
+  id: string;
+  user_id: string;
+  user_name: string;
+  referrer_id: string;
+  level: number;
+  joined_date: string;
+  earnings_from_user: number;
+  commissions_earned: number;
+};
+
+export function mapReferralNodeRow(row: ReferralNodeRow): ReferralNode {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    userName: row.user_name,
+    referrerId: row.referrer_id,
+    level: Number(row.level),
+    joinedDate: row.joined_date,
+    earningsFromUser: Number(row.earnings_from_user ?? 0),
+    commissionsEarned: Number(row.commissions_earned ?? 0),
+  };
+}
+
+export type AnnouncementRow = {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  created_at: string;
+  data: Record<string, unknown> | null;
+};
+
+export function mapAnnouncementRow(row: AnnouncementRow): Announcement {
+  return {
+    id: row.id,
+    title: row.title,
+    message: row.body,
+    type:
+      row.type === "warning" || row.type === "success" || row.type === "promotion"
+        ? row.type
+        : "info",
+    date: row.created_at.slice(0, 10),
+    isRead: false,
+    actionLabel: typeof row.data?.actionLabel === "string" ? row.data.actionLabel : undefined,
+    actionTab: typeof row.data?.actionTab === "string" ? row.data.actionTab : undefined,
+  };
+}
+
+export type LeaderboardRow = {
+  category: string;
+  rank: number;
+  user_id: string;
+  full_name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  level: number | null;
+  joined_date: string | null;
+  total_earnings: number | null;
+  total_referrals: number | null;
+  completed_tasks: number | null;
+};
+
+function mapLeaderboardEntry(row: LeaderboardRow): LeaderboardEntry {
+  return {
+    rank: Number(row.rank),
+    id: row.user_id,
+    name: row.full_name || "User",
+    email: row.email || "",
+    avatar: row.avatar_url || undefined,
+    role: "user",
+    walletUSD: 0,
+    walletBDT: 0,
+    kycStatus: "approved",
+    status: "active",
+    joinedDate: row.joined_date?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+    totalEarnings: Number(row.total_earnings ?? 0),
+    totalReferrals: Number(row.total_referrals ?? 0),
+    completedTasks: Number(row.completed_tasks ?? 0),
+    level: row.level ?? 1,
+  };
+}
+
+export function mapLeaderboardRows(rows: LeaderboardRow[]): LeaderboardData {
+  return {
+    topEarners: rows.filter((row) => row.category === "earners").map(mapLeaderboardEntry),
+    topReferrers: rows.filter((row) => row.category === "referrers").map(mapLeaderboardEntry),
+    topCompleters: rows.filter((row) => row.category === "completers").map(mapLeaderboardEntry),
+  };
+}
+
+export type SubmissionRow = {
+  id: string;
+  task_id: string;
+  proof_url: string | null;
+  note: string | null;
+  status: string;
+  reward_usd: number;
+  submitted_at: string;
+  rejection_reason: string | null;
+  task?: {
+    title?: string | null;
+    created_by?: string | null;
+  } | null;
+  user?: {
+    full_name?: string | null;
+    avatar_url?: string | null;
+  } | null;
+};
+
+export function mapSubmissionRow(row: SubmissionRow): Submission {
+  const status =
+    row.status === "approved" ||
+    row.status === "rejected" ||
+    row.status === "flagged"
+      ? row.status
+      : "pending";
+
+  const fraudRisk: Submission["fraudRisk"] =
+    status === "flagged" ? "high" : status === "pending" ? "medium" : "low";
+
+  return {
+    id: row.id,
+    taskId: row.task_id,
+    taskTitle: row.task?.title || "Task",
+    userId: "",
+    userName: row.user?.full_name || "User",
+    userAvatar: row.user?.full_name?.charAt(0).toUpperCase() || "U",
+    agentName: row.task?.created_by || "",
+    rewardUSD: Number(row.reward_usd ?? 0),
+    submittedAt: new Date(row.submitted_at).toLocaleString(),
+    proof: row.proof_url || "",
+    note: row.note || "",
+    status,
+    fraudRisk,
+    rejectionReason: row.rejection_reason || undefined,
   };
 }

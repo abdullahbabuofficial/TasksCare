@@ -22,7 +22,7 @@ import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Separator } from "../../components/ui/separator";
-import { mockUsers, mockTransactions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 
@@ -81,9 +81,9 @@ const reasons = [
 ];
 
 export function AdminWalletAdjust() {
-  const { currency } = useApp();
+  const { currency, profiles } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [selectedUser, setSelectedUser] = useState<(typeof profiles)[number] | null>(null);
   const [adjustType, setAdjustType] = useState<"credit" | "debit">("credit");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -92,7 +92,7 @@ export function AdminWalletAdjust() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [adjustments, setAdjustments] = useState<AdjustmentRecord[]>(mockAdjustments);
 
-  const allUsers = mockUsers.filter((u) => u.role !== "admin");
+  const allUsers = profiles.filter((profile) => profile.role !== "admin");
   const filteredUsers = allUsers.filter(
     (u) =>
       u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -131,6 +131,9 @@ export function AdminWalletAdjust() {
   };
 
   const handleConfirm = () => {
+    if (!selectedUser) {
+      return;
+    }
     const newAdj: AdjustmentRecord = {
       id: `adj${Date.now()}`,
       adminName: "Admin",

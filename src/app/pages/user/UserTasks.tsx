@@ -6,7 +6,7 @@ import { Input } from "../../components/ui/input";
 import { FilterDrawer, TaskFilters } from "../../components/FilterDrawer";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 
 const defaultFilters: TaskFilters = {
   taskTypes: [],

@@ -2,11 +2,22 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import type { Session } from "@supabase/supabase-js";
 import { Currency } from "../components/CurrencyToggle";
 import { UserRole } from "../components/BottomNav";
-import { currentUser, currentAgent, currentAdmin, User, mockTasks } from "../lib/mockData";
-import type { Task } from "../lib/mockData";
-import { fetchSessionProfile, listTasksRemote, fetchNotificationsRemote, useSupabaseRemoteData } from "@/lib/api/remoteData";
+import {
+  fetchAnnouncementsRemote,
+  fetchLeaderboardRemote,
+  fetchNotificationsRemote,
+  fetchProfilesRemote,
+  fetchReferralsRemote,
+  fetchSessionProfile,
+  fetchScopedTransactionsRemote,
+  fetchSubmissionsRemote,
+  fetchTransactionsRemote,
+  listTasksRemote,
+  useSupabaseRemoteData,
+} from "@/lib/api/remoteData";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { demoToolsEnabled } from "@/lib/appConfig";
+import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import {
   completeSupabaseOnboarding,
   type KYCSubmissionDraft,
@@ -37,76 +48,7 @@ export interface AppNotification {
   actionTab?: string;
 }
 
-const initialNotifications: AppNotification[] = [
-  {
-    id: "n1", type: "task",
-    title: "New Task Available",
-    message: "Install CashFlow App — Earn $0.50. 45 slots remaining.",
-    time: "2026-04-26 10:30 AM", timeAgo: "5 min ago", read: false, date: "2026-04-26",
-    actionLabel: "View Task", actionTab: "tasks",
-  },
-  {
-    id: "n2", type: "earning",
-    title: "Payment Approved! 🎉",
-    message: "Your earnings of $2.00 from 'Write Product Review' have been approved.",
-    time: "2026-04-26 09:15 AM", timeAgo: "1 hour ago", read: false, date: "2026-04-26",
-    amount: 2.00, actionLabel: "View Earnings", actionTab: "earnings",
-  },
-  {
-    id: "n3", type: "referral",
-    title: "New Referral Joined!",
-    message: "Sifat Hossain joined EarnTask Pro using your referral link. You earned L1 commission!",
-    time: "2026-04-26 08:00 AM", timeAgo: "2 hours ago", read: false, date: "2026-04-26",
-    amount: 0.15, actionLabel: "View Referrals", actionTab: "referral",
-  },
-  {
-    id: "n4", type: "withdrawal",
-    title: "Withdrawal Processing",
-    message: "Your withdrawal request of $10.00 via bKash is being processed. Expected: 24hrs.",
-    time: "2026-04-24 11:30 AM", timeAgo: "2 days ago", read: false, date: "2026-04-24",
-    amount: 10.00,
-  },
-  {
-    id: "n5", type: "announcement",
-    title: "⚡ Double Commission Weekend!",
-    message: "Earn 2x referral commissions this weekend (Apr 27-28). 40% on L1, 10% on L2!",
-    time: "2026-04-24 09:00 AM", timeAgo: "2 days ago", read: true, date: "2026-04-24",
-    actionLabel: "Share Your Link", actionTab: "referral",
-  },
-  {
-    id: "n6", type: "earning",
-    title: "Commission Earned!",
-    message: "You earned $0.06 L2 commission from Tanvir Islam's task earnings.",
-    time: "2026-04-22 08:30 AM", timeAgo: "4 days ago", read: true, date: "2026-04-22",
-    amount: 0.06,
-  },
-  {
-    id: "n7", type: "task",
-    title: "Task Submitted for Review",
-    message: "Your YouTube Subscribe task has been submitted. Agent will review within 24 hours.",
-    time: "2026-04-25 04:20 PM", timeAgo: "Yesterday", read: true, date: "2026-04-25",
-  },
-  {
-    id: "n8", type: "system",
-    title: "⚠️ Maintenance Scheduled",
-    message: "Platform maintenance on May 1 from 2AM–4AM BDT. No interruption to earnings.",
-    time: "2026-04-23 12:00 PM", timeAgo: "3 days ago", read: true, date: "2026-04-23",
-  },
-  {
-    id: "n9", type: "promotion",
-    title: "🎯 You Reached Level 5!",
-    message: "Congratulations! You've reached Level 5. Unlock bonus tasks and higher rewards!",
-    time: "2026-04-21 03:00 PM", timeAgo: "5 days ago", read: true, date: "2026-04-21",
-    actionLabel: "View Profile", actionTab: "profile",
-  },
-  {
-    id: "n10", type: "earning",
-    title: "Financial Survey Approved",
-    message: "Your $1.50 earning from 'Complete Financial Survey' has been approved and credited.",
-    time: "2026-04-21 02:15 PM", timeAgo: "5 days ago", read: true, date: "2026-04-21",
-    amount: 1.50,
-  },
-];
+const initialNotifications: AppNotification[] = [];
 
 interface AppContextType {
   user: User;
@@ -119,6 +61,12 @@ interface AppContextType {
   selectedTaskId: string | null;
   setSelectedTaskId: (id: string | null) => void;
   tasks: Task[];
+  transactions: Transaction[];
+  referrals: ReferralNode[];
+  announcements: Announcement[];
+  leaderboard: LeaderboardData;
+  profiles: User[];
+  submissions: Submission[];
   // Auth flow
   authStep: AuthStep;
   setAuthStep: (step: AuthStep) => void;
@@ -147,6 +95,21 @@ function normalizeRole(value: unknown): UserRole | null {
   return null;
 }
 
+function buildFallbackUser(role: UserRole): User {
+  return {
+    id: "",
+    name: role === "admin" ? "Admin" : role === "agent" ? "Agent" : "User",
+    email: "",
+    role,
+    walletUSD: 0,
+    walletBDT: 0,
+    kycStatus: "pending",
+    status: "active",
+    joinedDate: new Date().toISOString().slice(0, 10),
+    level: 1,
+  };
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<UserRole>("user");
   const [currency, setCurrency] = useState<Currency>("USD");
@@ -159,7 +122,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isDemoMode, setIsDemoMode] = useState(false);
   // ✅ FIX #36: Single source of truth for notifications
   const [notifications, setNotifications] = useState<AppNotification[]>(initialNotifications);
-  const [tasks, setTasks] = useState<Task[]>(mockTasks);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [referrals, setReferrals] = useState<ReferralNode[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardData>({
+    topEarners: [],
+    topReferrers: [],
+    topCompleters: [],
+  });
+  const [profiles, setProfiles] = useState<User[]>([]);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
   /** Set when VITE_USE_SUPABASE_DATA=true and a Supabase session + profile load succeeds. */
   const [remoteUser, setRemoteUser] = useState<User | null>(null);
 
@@ -227,7 +200,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [isDemoMode, pendingRegistration]);
 
-  // Fetch tasks and notifications from Supabase when remote data is enabled
+  // Fetch remote app data from Supabase when remote data is enabled
   useEffect(() => {
     if (!useSupabaseRemoteData) return;
     let active = true;
@@ -240,11 +213,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (active && result !== null) setNotifications(result as AppNotification[]);
     });
 
-    return () => { active = false; };
-  }, [remoteUser]);
+    const scope = remoteUser?.role ?? role;
 
-  const user =
-    remoteUser ?? (role === "admin" ? currentAdmin : role === "agent" ? currentAgent : currentUser);
+    void fetchScopedTransactionsRemote(scope).then((result) => {
+      if (active && result !== null) {
+        setTransactions(result);
+      }
+    });
+
+    void fetchReferralsRemote().then((result) => {
+      if (active && result !== null) {
+        setReferrals(result);
+      }
+    });
+
+    void fetchAnnouncementsRemote().then((result) => {
+      if (active && result !== null) {
+        setAnnouncements(result);
+      }
+    });
+
+    void fetchLeaderboardRemote().then((result) => {
+      if (active && result !== null) {
+        setLeaderboard(result);
+      }
+    });
+
+    void fetchProfilesRemote(scope).then((result) => {
+      if (active && result !== null) {
+        setProfiles(result);
+      }
+    });
+
+    void fetchSubmissionsRemote(scope).then((result) => {
+      if (active && result !== null) {
+        setSubmissions(result);
+      }
+    });
+
+    return () => { active = false; };
+  }, [remoteUser, role]);
+
+  const user = remoteUser ?? buildFallbackUser(role);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -343,7 +353,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSelectedTaskId(null);
       setActiveTab("home");
       setNotifications(initialNotifications);
-      setTasks(mockTasks);
+      setTasks([]);
+      setTransactions([]);
+      setReferrals([]);
+      setAnnouncements([]);
+      setLeaderboard({
+        topEarners: [],
+        topReferrers: [],
+        topCompleters: [],
+      });
+      setProfiles([]);
+      setSubmissions([]);
       setAuthStep("login");
     }
   };
@@ -361,6 +381,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         selectedTaskId,
         setSelectedTaskId,
         tasks,
+        transactions,
+        referrals,
+        announcements,
+        leaderboard,
+        profiles,
+        submissions,
         authStep,
         setAuthStep,
         isAuthenticated,

@@ -24,7 +24,7 @@ import { StatCard } from "../../components/StatCard";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
-import { convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 interface Deposit {

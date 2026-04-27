@@ -10,11 +10,11 @@ import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { Progress } from "../../components/ui/progress";
 import { useApp } from "../../contexts/AppContext";
-import { mockTransactions, mockReferrals, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 export function UserProfile() {
-  const { user, setActiveTab, currency, handleLogout } = useApp();
+  const { user, setActiveTab, currency, handleLogout, transactions, referrals } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: user.name, email: user.email });
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
@@ -27,7 +27,7 @@ export function UserProfile() {
   });
 
   // Stats from real mock data
-  const userTransactions = mockTransactions.filter((t) => t.userId === user.id);
+  const userTransactions = transactions.filter((t) => t.userId === user.id);
   const totalEarned = userTransactions
     .filter((t) => (t.type === "earning" || t.type === "commission") && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
@@ -37,7 +37,7 @@ export function UserProfile() {
   const totalCommissions = userTransactions
     .filter((t) => t.type === "commission" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
-  const l1Referrals = mockReferrals.filter((r) => r.referrerId === user.id && r.level === 1).length;
+  const l1Referrals = referrals.filter((r) => r.referrerId === user.id && r.level === 1).length;
   const completedTaskCount = userTransactions.filter((t) => t.type === "earning" && t.status === "approved").length;
 
   // Level progress (same logic as UserHome)

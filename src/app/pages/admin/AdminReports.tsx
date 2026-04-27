@@ -16,7 +16,7 @@ import {
   PolarGrid, PolarAngleAxis, Radar,
 } from "recharts";
 import { useApp } from "../../contexts/AppContext";
-import { mockUsers, mockTasks, mockTransactions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 // ─── Mock Analytics Data ──────────────────────────────────────────────────────
@@ -107,20 +107,20 @@ const tooltipStyle = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function AdminReports() {
-  const { currency } = useApp();
+  const { currency, profiles, tasks, transactions } = useApp();
   const [dateRange, setDateRange] = useState("7d");
   const [reportTab, setReportTab] = useState("overview");
 
   // Live stats from mock data
-  const totalUsers = mockUsers.filter((u) => u.role === "user").length;
-  const totalAgents = mockUsers.filter((u) => u.role === "agent").length;
-  const totalDepositsUSD = mockTransactions
+  const totalUsers = profiles.filter((profile) => profile.role === "user").length;
+  const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
+  const totalDepositsUSD = transactions
     .filter((t) => t.type === "deposit" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawalsUSD = mockTransactions
+  const totalWithdrawalsUSD = transactions
     .filter((t) => t.type === "withdrawal" && t.status !== "rejected")
     .reduce((s, t) => s + t.amountUSD, 0);
-  const taskPayoutsUSD = mockTransactions
+  const taskPayoutsUSD = transactions
     .filter((t) => t.type === "earning" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
   const netRevenue = totalDepositsUSD - totalWithdrawalsUSD - taskPayoutsUSD;
@@ -175,7 +175,7 @@ export function AdminReports() {
               <p className="text-xs opacity-80">Total Members</p>
             </div>
             <div className="text-center">
-              <p className="text-xl font-semibold">{mockTasks.length}</p>
+                <p className="text-xl font-semibold">{tasks.length}</p>
               <p className="text-xs opacity-80">Active Tasks</p>
             </div>
           </div>
@@ -488,7 +488,7 @@ export function AdminReports() {
           {/* Task metrics */}
           <div className="grid gap-4 sm:grid-cols-3">
             {[
-              { label: "Total Tasks", value: mockTasks.length.toString(), sub: "All time", icon: Briefcase, color: "text-primary", bg: "bg-primary/10" },
+              { label: "Total Tasks", value: tasks.length.toString(), sub: "All time", icon: Briefcase, color: "text-primary", bg: "bg-primary/10" },
               { label: "Avg Reward", value: "$1.29", sub: "Per task", icon: DollarSign, color: "text-success", bg: "bg-success/10" },
               { label: "Completion Rate", value: "76%", sub: "Approved submissions", icon: Activity, color: "text-secondary", bg: "bg-secondary/10" },
             ].map((item, i) => {
@@ -512,7 +512,7 @@ export function AdminReports() {
               <h3 className="font-medium">Top Performing Tasks</h3>
             </div>
             <div className="divide-y">
-              {mockTasks.slice(0, 6).map((task, i) => {
+              {tasks.slice(0, 6).map((task, i) => {
                 const fillPct = Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100);
                 return (
                   <div key={`task-perf-${i}`} className="flex items-center gap-4 p-4 hover:bg-muted/30 transition-colors">
@@ -656,8 +656,8 @@ export function AdminReports() {
               </Button>
             </div>
             <div className="divide-y">
-              {mockUsers
-                .filter((u) => u.role === "user" && u.totalEarnings)
+              {profiles
+                .filter((profile) => profile.role === "user" && profile.totalEarnings)
                 .sort((a, b) => (b.totalEarnings ?? 0) - (a.totalEarnings ?? 0))
                 .slice(0, 5)
                 .map((u, i) => (

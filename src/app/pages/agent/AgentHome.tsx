@@ -11,16 +11,16 @@ import { Badge } from "../../components/ui/badge";
 import { Progress } from "../../components/ui/progress";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { useApp } from "../../contexts/AppContext";
-import { mockTasks, mockTransactions, mockSubmissions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 
 export function AgentHome() {
-  const { user, currency, setActiveTab } = useApp();
+  const { user, currency, setActiveTab, tasks, transactions, submissions } = useApp();
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
   // Agent's tasks from real data
-  const allAgentTasks = mockTasks.filter((t) => t.createdBy === user.id);
+  const allAgentTasks = tasks.filter((t) => t.createdBy === user.id);
   const agentTasks = allAgentTasks.slice(0, 3);
   const activeTasks = allAgentTasks.filter((t) => t.status === "available").length;
 
@@ -42,9 +42,9 @@ export function AgentHome() {
     0
   );
 
-  // Submissions from real mockSubmissions for this agent's tasks
+  // Submissions for this agent's tasks
   const agentTaskIds = allAgentTasks.map((t) => t.id);
-  const agentSubmissions = mockSubmissions.filter((s) => agentTaskIds.includes(s.taskId));
+  const agentSubmissions = submissions.filter((s) => agentTaskIds.includes(s.taskId));
   const pendingSubmissions = agentSubmissions.filter((s) => s.status === "pending");
   const approvedSubmissions = agentSubmissions.filter((s) => s.status === "approved");
   const rejectedSubmissions = agentSubmissions.filter((s) => s.status === "rejected");
@@ -55,7 +55,7 @@ export function AgentHome() {
   const approvalRate = reviewed > 0 ? Math.round((approvedSubmissions.length / reviewed) * 100) : 0;
 
   // Deposits from real data
-  const agentDeposits = mockTransactions.filter(
+  const agentDeposits = transactions.filter(
     (t) => t.userId === user.id && t.type === "deposit"
   );
   const totalDeposited = agentDeposits

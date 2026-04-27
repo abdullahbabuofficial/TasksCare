@@ -14,13 +14,13 @@ import { Separator } from "../../components/ui/separator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { MoreVertical } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { mockTasks, mockUsers, Task } from "../../lib/mockData";
+import type { Task } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 
 export function AdminTasks() {
-  const { currency } = useApp();
+  const { currency, tasks, profiles } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   const [showFilter, setShowFilter] = useState(false);
@@ -29,7 +29,7 @@ export function AdminTasks() {
   const [filters, setFilters] = useState({ status: "all", type: "all", difficulty: "all" });
 
   // ✅ FIX #3: Apply search + filters
-  const filteredTasks = mockTasks.filter((task) => {
+  const filteredTasks = tasks.filter((task) => {
     const matchesSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = filters.status === "all" || task.status === filters.status;
     const matchesType = filters.type === "all" || task.type === filters.type;
@@ -38,7 +38,7 @@ export function AdminTasks() {
   });
 
   const getCreatorName = (createdBy: string) => {
-    const user = mockUsers.find((u) => u.id === createdBy);
+    const user = profiles.find((profile) => profile.id === createdBy);
     return user ? user.name : createdBy;
   };
 
@@ -53,7 +53,7 @@ export function AdminTasks() {
     setSelectedTasks([]);
   };
   const handleViewTask = (taskId: string) => {
-    const task = mockTasks.find((t) => t.id === taskId);
+    const task = tasks.find((item) => item.id === taskId);
     if (task) setSelectedTask(task);
   };
   const handleApproveTask = (_taskId: string) => toast.success("Task approved successfully");

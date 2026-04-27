@@ -23,7 +23,7 @@ import {
 import { StatCard } from "../../components/StatCard";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 type WStatus = "pending" | "processing" | "completed" | "rejected";

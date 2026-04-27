@@ -11,7 +11,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 import { StatCard } from "../../components/StatCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { useApp } from "../../contexts/AppContext";
-import { mockTransactions, mockReferrals, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 type ActivityType = "all" | "tasks" | "referrals" | "financial";
@@ -32,12 +32,12 @@ interface ActivityEntry {
 }
 
 export function UserActivity() {
-  const { user, currency } = useApp();
+  const { user, currency, transactions, referrals } = useApp();
   const [period, setPeriod] = useState("7d");
   const [filterType, setFilterType] = useState<ActivityType>("all");
 
-  const userTransactions = mockTransactions.filter((t) => t.userId === user.id);
-  const userReferrals = mockReferrals.filter((r) => r.referrerId === user.id);
+  const userTransactions = transactions.filter((t) => t.userId === user.id);
+  const userReferrals = referrals.filter((r) => r.referrerId === user.id);
 
   // Build activity entries from real data
   const activityEntries: ActivityEntry[] = [

@@ -14,7 +14,7 @@ import {
 } from "../../components/ui/select";
 import { Badge } from "../../components/ui/badge";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 const defaultRequirements = [""];

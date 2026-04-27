@@ -7,12 +7,12 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { useApp } from "../../contexts/AppContext";
-import { mockTransactions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 
 export function UserWallet() {
-  const { user, currency, setActiveTab } = useApp();
+  const { user, currency, setActiveTab, transactions } = useApp();
 
-  const userTransactions = mockTransactions.filter((t) => t.userId === user.id);
+  const userTransactions = transactions.filter((t) => t.userId === user.id);
   const pendingBalance = userTransactions
     .filter((t) => t.status === "pending")
     .reduce((sum, t) => sum + t.amountUSD, 0);

@@ -4,43 +4,39 @@ import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { useApp } from "../../contexts/AppContext";
-import { mockUsers, mockTasks, mockTransactions, mockSubmissions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { Progress } from "../../components/ui/progress";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 export function AdminHome() {
-  const { currency, setActiveTab } = useApp();
+  const { currency, setActiveTab, user, profiles, tasks, transactions, submissions } = useApp();
 
-  const totalUsers = mockUsers.filter((u) => u.role === "user").length;
-  const totalAgents = mockUsers.filter((u) => u.role === "agent").length;
-  const totalDeposits = mockTransactions
+  const totalUsers = profiles.filter((profile) => profile.role === "user").length;
+  const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
+  const totalDeposits = transactions
     .filter((t) => t.type === "deposit")
     .reduce((sum, t) => sum + t.amountUSD, 0);
-  const totalWithdrawals = mockTransactions
+  const totalWithdrawals = transactions
     .filter((t) => t.type === "withdrawal")
     .reduce((sum, t) => sum + t.amountUSD, 0);
-  const totalTaskVolume = mockTasks.length;
-
-  const adminUser = mockUsers.find((u) => u.role === "admin");
-  const systemBalance = adminUser ? adminUser.walletUSD : 0;
-
-  const taskPayouts = mockTransactions
+  const totalTaskVolume = tasks.length;
+  const systemBalance = user.walletUSD;
+  const taskPayouts = transactions
     .filter((t) => t.type === "earning" && t.status === "approved")
     .reduce((sum, t) => sum + t.amountUSD, 0);
 
-  const pendingDeposits = mockTransactions.filter(
+  const pendingDeposits = transactions.filter(
     (t) => t.type === "deposit" && t.status === "pending"
   ).length;
 
-  const pendingWithdrawals = mockTransactions.filter(
+  const pendingWithdrawals = transactions.filter(
     (t) => t.type === "withdrawal" && (t.status === "pending" || t.status === "processing")
   ).length;
 
-  const pendingSubmissions = mockSubmissions.filter((s) => s.status === "pending").length;
-  const flaggedSubmissions = mockSubmissions.filter((s) => s.status === "flagged").length;
-  const pendingKYC = mockUsers.filter((u) => u.kycStatus === "pending").length;
-  const suspendedUsers = mockUsers.filter((u) => u.status === "suspended").length;
-  const activeUsers = mockUsers.filter((u) => u.role === "user" && u.status === "active").length;
+  const pendingSubmissions = submissions.filter((s) => s.status === "pending").length;
+  const flaggedSubmissions = submissions.filter((s) => s.status === "flagged").length;
+  const pendingKYC = profiles.filter((profile) => profile.kycStatus === "pending").length;
+  const activeUsers = profiles.filter((profile) => profile.role === "user" && profile.status === "active").length;
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
@@ -291,8 +287,8 @@ export function AdminHome() {
         <Card className="p-4">
           <h3 className="mb-4 font-medium">Recent Activity</h3>
           <div className="space-y-3">
-            {mockTransactions.slice(0, 5).map((transaction) => {
-              const txUser = mockUsers.find((u) => u.id === transaction.userId);
+            {transactions.slice(0, 5).map((transaction) => {
+              const txUser = profiles.find((profile) => profile.id === transaction.userId);
               const getActivityLabel = () => {
                 switch (transaction.type) {
                   case "earning":    return { action: "completed task",  color: "text-success" };

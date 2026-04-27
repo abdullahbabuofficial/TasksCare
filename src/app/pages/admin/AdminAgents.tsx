@@ -23,26 +23,13 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { mockUsers, mockTasks, mockTransactions, User } from "../../lib/mockData";
+import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 
-// Agent performance metrics
-function getAgentMetrics(agentId: string) {
-  const tasks = mockTasks.filter((t) => t.createdBy === agentId);
-  const activeTasks = tasks.filter((t) => t.status === "available").length;
-  const deposits = mockTransactions.filter((t) => t.userId === agentId && t.type === "deposit");
-  const totalDeposited = deposits.reduce((s, t) => s + t.amountUSD, 0);
-  const totalSlots = tasks.reduce((s, t) => s + t.totalSlots, 0);
-  const filledSlots = tasks.reduce((s, t) => s + (t.totalSlots - t.slotsAvailable), 0);
-  const totalPayout = tasks.reduce((s, t) => s + t.rewardUSD * (t.totalSlots - t.slotsAvailable), 0);
-  const successRate = totalSlots > 0 ? Math.round((filledSlots / totalSlots) * 100) : 0;
-  return { tasks: tasks.length, activeTasks, totalDeposited, totalSlots, filledSlots, totalPayout, successRate };
-}
-
 export function AdminAgents() {
-  const { currency } = useApp();
+  const { currency, profiles, tasks, transactions } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<User | null>(null);
@@ -50,7 +37,19 @@ export function AdminAgents() {
   const [approveTarget, setApproveTarget] = useState<string | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all" });
 
-  const agents = mockUsers.filter((u) => u.role === "agent");
+  const getAgentMetrics = (agentId: string) => {
+    const agentTasks = tasks.filter((task) => task.createdBy === agentId);
+    const activeTasks = agentTasks.filter((task) => task.status === "available").length;
+    const deposits = transactions.filter((transaction) => transaction.userId === agentId && transaction.type === "deposit");
+    const totalDeposited = deposits.reduce((sum, transaction) => sum + transaction.amountUSD, 0);
+    const totalSlots = agentTasks.reduce((sum, task) => sum + task.totalSlots, 0);
+    const filledSlots = agentTasks.reduce((sum, task) => sum + (task.totalSlots - task.slotsAvailable), 0);
+    const totalPayout = agentTasks.reduce((sum, task) => sum + task.rewardUSD * (task.totalSlots - task.slotsAvailable), 0);
+    const successRate = totalSlots > 0 ? Math.round((filledSlots / totalSlots) * 100) : 0;
+    return { tasks: agentTasks.length, activeTasks, totalDeposited, totalSlots, filledSlots, totalPayout, successRate };
+  };
+
+  const agents = profiles.filter((profile) => profile.role === "agent");
   const filteredAgents = agents.filter((agent) => {
     const matchesSearch =
       agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -60,15 +59,15 @@ export function AdminAgents() {
     return matchesSearch && matchesStatus && matchesKYC;
   });
 
-  const totalDeposited = mockTransactions
+  const totalDeposited = transactions
     .filter((t) => t.type === "deposit" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
   const totalAgents = agents.length;
   const activeAgents = agents.filter((a) => a.status === "active").length;
-  const totalActiveTasks = mockTasks.filter((t) => t.status === "available").length;
+  const totalActiveTasks = tasks.filter((task) => task.status === "available").length;
 
   const handleViewAgent = (agentId: string) => {
-    const agent = mockUsers.find((u) => u.id === agentId);
+    const agent = agents.find((profile) => profile.id === agentId);
     if (agent) setSelectedAgent(agent);
   };
 
@@ -505,7 +504,7 @@ export function AdminAgents() {
                 <div>
                   <Label className="text-sm font-medium">Recent Tasks Created</Label>
                   <div className="mt-2 space-y-2">
-                    {mockTasks.filter((t) => t.createdBy === selectedAgent.id).slice(0, 4).map((task) => {
+                    {tasks.filter((task) => task.createdBy === selectedAgent.id).slice(0, 4).map((task) => {
                       const fillPct = Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100);
                       return (
                         <div key={task.id} className="rounded-lg border p-3">
@@ -531,7 +530,7 @@ export function AdminAgents() {
                 <div>
                   <Label className="text-sm font-medium">Deposit History</Label>
                   <div className="mt-2 space-y-2">
-                    {mockTransactions.filter((t) => t.userId === selectedAgent.id && t.type === "deposit").slice(0, 3).map((tx) => (
+                    {transactions.filter((transaction) => transaction.userId === selectedAgent.id && transaction.type === "deposit").slice(0, 3).map((tx) => (
                       <div key={tx.id} className="flex items-center justify-between rounded-lg border p-3">
                         <div>
                           <p className="text-sm font-medium">{tx.description}</p>
@@ -543,7 +542,7 @@ export function AdminAgents() {
                         </div>
                       </div>
                     ))}
-                    {mockTransactions.filter((t) => t.userId === selectedAgent.id && t.type === "deposit").length === 0 && (
+                    {transactions.filter((transaction) => transaction.userId === selectedAgent.id && transaction.type === "deposit").length === 0 && (
                       <p className="py-4 text-center text-sm text-muted-foreground">No deposits yet</p>
                     )}
                   </div>

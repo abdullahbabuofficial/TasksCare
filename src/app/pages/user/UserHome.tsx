@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Progress } from "../../components/ui/progress";
 import { Badge } from "../../components/ui/badge";
 import { useApp } from "../../contexts/AppContext";
-import { mockTasks, mockTransactions, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { Card } from "../../components/ui/card";
 
 // ─── Level Thresholds ─────────────────────────────────────────────────────────
@@ -39,10 +39,10 @@ const DAILY_GOAL = 5;
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function UserHome() {
-  const { user, currency, setActiveTab, setSelectedTaskId } = useApp();
+  const { user, currency, setActiveTab, setSelectedTaskId, tasks, transactions } = useApp();
 
-  const availableTasks = mockTasks.filter((t) => t.status === "available");
-  const allUserTransactions = mockTransactions.filter((t) => t.userId === user.id);
+  const availableTasks = tasks.filter((task) => task.status === "available");
+  const allUserTransactions = transactions.filter((transaction) => transaction.userId === user.id);
   const userTransactions = allUserTransactions.slice(0, 3);
 
   const today = new Date().toISOString().split("T")[0];

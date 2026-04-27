@@ -5,14 +5,14 @@ import { WalletCard } from "../../components/WalletCard";
 import { TransactionItem } from "../../components/TransactionItem";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { useApp } from "../../contexts/AppContext";
-import { mockTransactions, mockTasks, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 export function AgentWallet() {
-  const { user, currency, setActiveTab } = useApp();
+  const { user, currency, setActiveTab, transactions, tasks } = useApp();
 
-  const agentTransactions = mockTransactions.filter((t) => t.userId === user.id);
-  const agentTasks = mockTasks.filter((t) => t.createdBy === user.id);
+  const agentTransactions = transactions.filter((t) => t.userId === user.id);
+  const agentTasks = tasks.filter((t) => t.createdBy === user.id);
   const taskBudgetLocked = agentTasks.reduce(
     (sum, task) => sum + task.rewardUSD * (task.totalSlots - task.slotsAvailable),
     0

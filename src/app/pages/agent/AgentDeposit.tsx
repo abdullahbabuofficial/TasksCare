@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { Badge } from "../../components/ui/badge";
 import { UploadProof } from "../../components/UploadProof";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 

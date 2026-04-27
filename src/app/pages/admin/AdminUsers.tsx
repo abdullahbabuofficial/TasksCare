@@ -23,13 +23,13 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { mockUsers, mockTransactions, User } from "../../lib/mockData";
+import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 
 export function AdminUsers() {
-  const { currency, setActiveTab } = useApp();
+  const { currency, setActiveTab, profiles, transactions } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -38,7 +38,7 @@ export function AdminUsers() {
   const [bulkAction, setBulkAction] = useState<string | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all", level: "all" });
 
-  const users = mockUsers.filter((u) => u.role === "user");
+  const users = profiles.filter((profile) => profile.role === "user");
   const filteredUsers = users.filter((user) => {
     const matchesSearch =
       user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -53,10 +53,18 @@ export function AdminUsers() {
   const activeCount = users.filter((u) => u.status === "active").length;
   const kycPending = users.filter((u) => u.kycStatus === "pending").length;
   const suspendedCount = users.filter((u) => u.status === "suspended").length;
-  const avgEarnings = users.reduce((s, u) => s + (u.totalEarnings ?? 0), 0) / Math.max(1, users.length);
+  const getUserApprovedEarnings = (userId: string) =>
+    transactions
+      .filter((transaction) => transaction.userId === userId && (transaction.type === "earning" || transaction.type === "commission") && transaction.status === "approved")
+      .reduce((sum, transaction) => sum + transaction.amountUSD, 0);
+
+  const getCompletedTasks = (userId: string) =>
+    transactions.filter((transaction) => transaction.userId === userId && transaction.type === "earning" && transaction.status === "approved").length;
+
+  const avgEarnings = users.reduce((sum, profile) => sum + getUserApprovedEarnings(profile.id), 0) / Math.max(1, users.length);
 
   const handleViewUser = (userId: string) => {
-    const user = mockUsers.find((u) => u.id === userId);
+    const user = users.find((profile) => profile.id === userId);
     if (user) setSelectedUser(user);
   };
 
@@ -250,9 +258,9 @@ export function AdminUsers() {
                       {formatCurrency(currency === "USD" ? user.walletUSD : user.walletBDT, currency)}
                     </td>
                     <td className="p-3 text-sm text-success font-medium">
-                      ${(user.totalEarnings ?? 0).toFixed(2)}
-                    </td>
-                    <td className="p-3 text-sm">{user.completedTasks ?? 0}</td>
+                        ${getUserApprovedEarnings(user.id).toFixed(2)}
+                      </td>
+                     <td className="p-3 text-sm">{getCompletedTasks(user.id)}</td>
                     <td className="p-3">
                       <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
                         {user.status}
@@ -508,7 +516,7 @@ export function AdminUsers() {
               <div>
                 <Label className="text-sm font-medium">Recent Transactions</Label>
                 <div className="mt-2 space-y-2">
-                  {mockTransactions.filter((t) => t.userId === selectedUser.id).slice(0, 4).map((tx) => (
+                  {transactions.filter((transaction) => transaction.userId === selectedUser.id).slice(0, 4).map((tx) => (
                     <div key={tx.id} className="flex items-center justify-between rounded-lg border p-3">
                       <div>
                         <p className="text-sm font-medium capitalize">{tx.type}</p>
@@ -523,7 +531,7 @@ export function AdminUsers() {
                       </div>
                     </div>
                   ))}
-                  {mockTransactions.filter((t) => t.userId === selectedUser.id).length === 0 && (
+                  {transactions.filter((transaction) => transaction.userId === selectedUser.id).length === 0 && (
                     <p className="py-4 text-center text-sm text-muted-foreground">No transactions yet</p>
                   )}
                 </div>

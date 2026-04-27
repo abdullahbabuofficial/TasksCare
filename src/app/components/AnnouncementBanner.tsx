@@ -2,14 +2,13 @@ import { useState } from "react";
 import { X, Megaphone, AlertTriangle, Gift, Info, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./ui/button";
 import { useApp } from "../contexts/AppContext";
-import { mockAnnouncements } from "../lib/mockData";
 
 export function AnnouncementBanner() {
-  const { setActiveTab } = useApp();
+  const { announcements, setActiveTab } = useApp();
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
 
-  const unread = mockAnnouncements.filter((a) => !a.isRead && !dismissed.includes(a.id));
+  const unread = announcements.filter((a) => !a.isRead && !dismissed.includes(a.id));
 
   if (unread.length === 0) return null;
 
@@ -55,7 +54,10 @@ export function AnnouncementBanner() {
               variant="link"
               className="h-auto p-0 text-xs mt-1 opacity-90 hover:opacity-100"
               onClick={() => {
-                setActiveTab(ann.actionTab!);
+                if (!ann.actionTab) {
+                  return;
+                }
+                setActiveTab(ann.actionTab);
                 setDismissed((d) => [...d, ann.id]);
               }}
             >

@@ -23,7 +23,7 @@ import { StatCard } from "../../components/StatCard";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
-import { mockTransactions, mockUsers, convertCurrency } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 
@@ -54,7 +54,7 @@ const volumeChartData = [
 ];
 
 export function AdminTransactions() {
-  const { currency } = useApp();
+  const { currency, transactions, profiles } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -64,16 +64,16 @@ export function AdminTransactions() {
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
   // Stats
-  const totalVolumeUSD = mockTransactions.reduce((s, t) => s + t.amountUSD, 0);
-  const totalDepositsUSD = mockTransactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawalsUSD = mockTransactions.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0);
-  const totalPayoutsUSD = mockTransactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
-  const totalCommissionsUSD = mockTransactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
-  const pendingCount = mockTransactions.filter((t) => t.status === "pending" || t.status === "processing").length;
+  const totalVolumeUSD = transactions.reduce((s, t) => s + t.amountUSD, 0);
+  const totalDepositsUSD = transactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
+  const totalWithdrawalsUSD = transactions.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0);
+  const totalPayoutsUSD = transactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+  const totalCommissionsUSD = transactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+  const pendingCount = transactions.filter((t) => t.status === "pending" || t.status === "processing").length;
 
-  const filteredTx = mockTransactions.filter((t) => {
+  const filteredTx = transactions.filter((t) => {
     const matchesSearch = t.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (mockUsers.find((u) => u.id === t.userId)?.name.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
+      (profiles.find((profile) => profile.id === t.userId)?.name.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
     const matchesType = typeFilter === "all" || t.type === typeFilter;
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
     return matchesSearch && matchesType && matchesStatus;
@@ -82,7 +82,7 @@ export function AdminTransactions() {
   const handleExport = () => {
     const headers = "ID,User,Type,Amount USD,Status,Date,Description\n";
     const rows = filteredTx.map((t) => {
-      const user = mockUsers.find((u) => u.id === t.userId);
+      const user = profiles.find((profile) => profile.id === t.userId);
       return `${t.id},${user?.name ?? "Unknown"},${t.type},${t.amountUSD},${t.status},${t.date},"${t.description}"`;
     }).join("\n");
     const csv = "data:text/csv;charset=utf-8," + headers + rows;
@@ -93,8 +93,8 @@ export function AdminTransactions() {
     toast.success(`Exported ${filteredTx.length} transactions`);
   };
 
-  const TxRow = ({ tx }: { tx: any }) => {
-    const user = mockUsers.find((u) => u.id === tx.userId);
+    const TxRow = ({ tx }: { tx: any }) => {
+     const user = profiles.find((profile) => profile.id === tx.userId);
     const tc = typeConfig[tx.type] ?? typeConfig.earning;
     const sc = statusConfig[tx.status] ?? statusConfig.pending;
     const Icon = tc.icon;
@@ -138,8 +138,8 @@ export function AdminTransactions() {
     );
   };
 
-  const TxCard = ({ tx }: { tx: any }) => {
-    const user = mockUsers.find((u) => u.id === tx.userId);
+    const TxCard = ({ tx }: { tx: any }) => {
+     const user = profiles.find((profile) => profile.id === tx.userId);
     const tc = typeConfig[tx.type] ?? typeConfig.earning;
     const sc = statusConfig[tx.status] ?? statusConfig.pending;
     const Icon = tc.icon;
@@ -191,7 +191,7 @@ export function AdminTransactions() {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-4">
             <div className="text-center">
-              <p className="text-lg font-semibold">{mockTransactions.length}</p>
+                <p className="text-lg font-semibold">{transactions.length}</p>
               <p className="text-xs opacity-80">Total Tx</p>
             </div>
             <div className="text-center sm:border-x border-white/20">

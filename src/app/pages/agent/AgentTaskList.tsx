@@ -14,12 +14,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MoreVertical } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
-import { mockTasks, convertCurrency, Task } from "../../lib/mockData";
+import { convertCurrency } from "@/lib/money";
+import type { Task } from "@/lib/models";
 import { toast } from "sonner";
 
 export function AgentTaskList() {
   // ✅ FIX #42: Destructure user for agent filter
-  const { currency, setActiveTab, user } = useApp();
+  const { currency, setActiveTab, user, tasks } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -32,13 +33,13 @@ export function AgentTaskList() {
   });
 
   // ✅ FIX #4: Filter by agent's own tasks + search + status
-  const agentTasks = mockTasks.filter((t) => {
+  const agentTasks = tasks.filter((t) => {
     const isOwn = t.createdBy === user.id;
     const matchesSearch = searchQuery ? t.title.toLowerCase().includes(searchQuery.toLowerCase()) : true;
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
     return isOwn && matchesSearch && matchesStatus;
   });
-  const allAgentTasks = mockTasks.filter(t => t.createdBy === user.id);
+  const allAgentTasks = tasks.filter((t) => t.createdBy === user.id);
 
   const handlePauseResume = (_taskId: string, isPaused: boolean) => {
     toast.success(isPaused ? "Task resumed" : "Task paused");
