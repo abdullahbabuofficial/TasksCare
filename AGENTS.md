@@ -134,6 +134,7 @@ Build-time env vars (prefix `VITE_`):
 | `netlify.toml` | Netlify build + redirect rules |
 | `playwright.config.ts` | Playwright E2E config |
 | `supabase/config.toml` | Supabase project config |
+| `SECURITY.md` | Security policy and vulnerability reporting |
 
 ## Code Style Guidelines
 
