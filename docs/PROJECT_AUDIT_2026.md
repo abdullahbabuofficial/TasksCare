@@ -50,8 +50,7 @@ What is still missing or incomplete:
    - remove demo-only shell features from the shipped app
 
 2. **Auth completion**
-   - decide whether OTP should remain custom or be aligned with Supabase native confirmation/recovery
-   - decide whether password recovery should remain custom or be aligned with Supabase native confirmation/recovery
+   - decide whether signup verification and password recovery should remain custom or be aligned with Supabase native confirmation/recovery
    - ensure KYC/onboarding metadata is stored in durable product tables or storage
 
 3. **Core data integration**
