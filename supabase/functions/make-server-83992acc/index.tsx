@@ -188,7 +188,7 @@ async function verifyStoredOtp(email: string, otp: string, purpose: string) {
 // ─── OTP Routes ──────────────────────────────────────────────────────────────
 
 // Send OTP to email
-app.post("/make-server-83992acc/auth/send-otp", async (c) => {
+app.post("/auth/send-otp", async (c) => {
   try {
     const { email, purpose = "verification" } = await c.req.json();
 
@@ -257,7 +257,7 @@ app.post("/make-server-83992acc/auth/send-otp", async (c) => {
 });
 
 // Verify OTP
-app.post("/make-server-83992acc/auth/verify-otp", async (c) => {
+app.post("/auth/verify-otp", async (c) => {
   try {
     const { email, otp, purpose = "verification" } = await c.req.json();
 
@@ -286,7 +286,7 @@ app.post("/make-server-83992acc/auth/verify-otp", async (c) => {
 });
 
 // Reset password using email + verified OTP
-app.post("/make-server-83992acc/auth/reset-password", async (c) => {
+app.post("/auth/reset-password", async (c) => {
   try {
     const { email, otp, newPassword } = await c.req.json();
 
@@ -341,7 +341,7 @@ app.post("/make-server-83992acc/auth/reset-password", async (c) => {
 });
 
 // Resend OTP (same as send-otp but with rate limiting check)
-app.post("/make-server-83992acc/auth/resend-otp", async (c) => {
+app.post("/auth/resend-otp", async (c) => {
   try {
     const { email, purpose = "verification" } = await c.req.json();
 
@@ -405,7 +405,7 @@ app.post("/make-server-83992acc/auth/resend-otp", async (c) => {
 
 // ─── Health Check ────────────────────────────────────────────────────────────
 
-app.get("/make-server-83992acc/health", (c) => {
+app.get("/health", (c) => {
   return c.json({ status: "ok" });
 });
 
