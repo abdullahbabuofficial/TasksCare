@@ -14,5 +14,8 @@ export const publicSiteOrigin = (
 export function isAdminSubdomain(): boolean {
   if (typeof window === "undefined") return false;
   const h = window.location.hostname;
-  return h === "admin.taskscare.com" || h === "admin.taskscare.local";
+  if (h === "admin.taskscare.com" || h === "admin.taskscare.local") return true;
+  // Dev-only backdoor: visit http://localhost:5173/?_admin=1 to access admin panel
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("_admin") === "1") return true;
+  return false;
 }
