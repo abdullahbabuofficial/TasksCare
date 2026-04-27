@@ -16,7 +16,7 @@ Current reality:
 Still missing for launch:
 
 - real route-based navigation
-- real registration/onboarding persistence
+- full password reset completion and deeper KYC/storage persistence
 - real backend-backed CRUD across most pages
 - persisted uploads
 - removal of demo/debug features from the live shell
@@ -27,7 +27,7 @@ Still missing for launch:
 - only `2` page files are essentially visual-only: `Splash.tsx` and `RoleSelection.tsx`
 - `29` page files still import mock data
 - `40` page files still contain toast-driven flows, many of which have no persisted backend effect yet
-- `3` page files still simulate async work with `new Promise(...)`
+- `2` page files still simulate async work with `new Promise(...)`
 - `5` page files still use preview-only upload handling via `FileReader`
 - only `2` page files call real network OTP endpoints
 - `UserTasks.tsx` is currently the most advanced partial remote-data page
@@ -39,14 +39,15 @@ Still missing for launch:
 - local demo interactions for most major workflows
 - OTP email delivery endpoints and frontend send/verify/resend calls
 - initial Supabase schema and RLS foundation
-- real password sign-in, session restore, and logout wiring
+- real password sign-in, onboarding account creation, session restore, and logout wiring
 
 ## What is only partially complete
 
 - auth flow
   - login is now real
-  - register and onboarding are still simulated/local
-  - OTP verifies codes but still does not complete a real signup/session flow by itself
+  - register now feeds a real onboarding draft
+  - account creation now happens at onboarding completion
+  - OTP verifies codes but remains separate from Supabase native confirmation/reset mechanics
 
 - remote data
   - profile and task reads exist
@@ -67,8 +68,9 @@ Still missing for launch:
   - demo-only tools are now flag-gated, but the shell is still not fully production-shaped
 
 - auth/session integrity
-  - selected onboarding role is now applied locally, but not yet persisted through a real signup path
+  - selected onboarding role is now persisted through the signup/onboarding path
   - password reset is incomplete
+  - KYC details are only partially persisted and uploads are still preview-only
 
 - storage and uploads
   - KYC, deposit proof, task proof, and avatar uploads are preview-only

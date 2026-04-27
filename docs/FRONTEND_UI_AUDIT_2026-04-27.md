@@ -18,7 +18,7 @@ These counts come from the current source and are meant to summarize how much of
 - `48` total page files
 - `29` page files still import mock data
 - `40` page files still contain toast-driven flows, many of which remain local-only or mock-backed
-- `3` page files still simulate async work with `new Promise(...)`
+- `2` page files still simulate async work with `new Promise(...)`
 - `5` page files still use `FileReader` preview uploads instead of persisted storage uploads
 - `2` page files call real network OTP endpoints
 - `2` page files are purely visual without obvious mock/simulated/local-action markers: `Splash.tsx` and `RoleSelection.tsx`
@@ -35,12 +35,12 @@ What is genuinely in good shape:
 - the component library is solid
 - the UI feels consistent across user, agent, and admin areas
 - there is a real Supabase starting point for profile/task reads and OTP delivery
-- password sign-in, session restore, and logout are now real frontend behaviors
+- password sign-in, registration completion, session restore, and logout are now real frontend behaviors
 
 What is still missing for a production frontend:
 
 - real route-based navigation and deep links
-- real registration/onboarding persistence
+- full password reset completion and deeper KYC/storage persistence
 - persistent backend-backed CRUD across most workflows
 - persisted file uploads
 - removal of demo/debug features from the live shell
@@ -56,8 +56,9 @@ What is still missing for a production frontend:
 - `src/app/contexts/AppContext.tsx`
   - Falls back to `currentUser`, `currentAgent`, and `currentAdmin` from mock data
   - Notification state lives only in React state
-  - Selected onboarding role is now applied locally at onboarding completion
-  - Optional remote profile loading plus real session restore now exist, but register/onboarding is still not fully persisted
+  - Selected onboarding role is now applied and persisted during onboarding completion
+  - Optional remote profile loading plus real session restore now exist
+  - The auth flow is still incomplete because password reset and dedicated KYC/storage persistence are unfinished
 
 - `src/app/components/AnnouncementBanner.tsx`
   - Reads `mockAnnouncements`
@@ -96,25 +97,24 @@ What is still missing for a production frontend:
 - `src/app/pages/auth/Login.tsx`
   - Now uses real `supabase.auth.signInWithPassword(...)`
   - Session restore/logout paths are now connected
-  - Auth remains only partially complete because registration/onboarding is still not fully real
+  - Auth remains only partially complete because password reset and full KYC persistence are still unfinished
 
 - `src/app/pages/auth/Register.tsx`
-  - Registration is simulated with `new Promise(...)`
-  - Does not create a real user account
-  - Only advances the local auth flow
+  - Registration now captures a real onboarding draft instead of simulating account creation
+  - The actual Supabase account is created after OTP + role/KYC completion
 
 - `src/app/pages/auth/OTPVerification.tsx`
   - Calls real OTP endpoints
-  - Verifies the code, but still does not establish a Supabase auth session
-  - Success only advances local UI state
+  - Verifies the code before account creation continues
+  - OTP is still custom and separate from Supabase native email-confirmation mechanics
 
 - `src/app/pages/auth/ForgotPassword.tsx`
   - Can request and resend reset OTP emails
   - There is still no completed reset-password screen that lets the user set a new password
 
 - `src/app/pages/auth/KYCForm.tsx`
-  - Submission is local-only
-  - Uploaded documents are only converted to preview data
+  - Final step now creates the Supabase account and persists role/basic onboarding metadata
+  - Uploaded documents are still only converted to preview data and are not stored anywhere durable
 
 - `src/app/pages/auth/Splash.tsx`
   - Visually complete as a splash screen
@@ -122,8 +122,7 @@ What is still missing for a production frontend:
 
 - `src/app/pages/auth/RoleSelection.tsx`
   - Visually complete as a role picker
-  - Selected role is now applied locally after onboarding
-  - Role selection is still not persisted through a real signup/profile-creation path
+  - Selected role is now persisted through the real onboarding/profile path
 
 ## User pages
 

@@ -15,7 +15,7 @@ This document is the project-level source of truth for what is done in code vers
 ## Important corrections
 
 - “UI complete” is not the same as “production-ready frontend”.
-- The current frontend still has no real route-based navigation, no real registration/onboarding persistence, and no broad CRUD integration.
+- The current frontend still has no real route-based navigation, no completed password-reset flow, and no broad CRUD integration.
 - `docs/FRONTEND_UI_AUDIT_2026-04-27.md` is the source of truth for frontend completeness.
 
 ## Current backend/frontend split
@@ -26,13 +26,13 @@ What already exists:
 - baseline RLS policies for owned/visible records
 - frontend helpers for profile and task reads
 - OTP Edge function source in `supabase/functions/server/`
-- real frontend password sign-in, session restore, and logout wiring
+- real frontend password sign-in, onboarding account creation, session restore, and logout wiring
 
 What is still missing or incomplete:
 
 - frontend CRUD for submissions, wallet flows, referrals, notifications, deposits, withdrawals, and admin operations
-- real registration/onboarding persistence between OTP verification and Supabase/Auth profile creation
 - completed password reset flow
+- deeper KYC field/storage persistence beyond basic metadata/profile updates
 - storage-backed uploads for KYC, proofs, and avatars
 - cleanup of demo/debug frontend shell features
 
@@ -51,9 +51,8 @@ What is still missing or incomplete:
    - remove demo-only shell features from the shipped app
 
 2. **Auth completion**
-   - replace simulated login/register with real auth actions
-   - connect OTP verification to an actual session/account flow
    - finish password reset completion
+   - decide whether OTP should remain custom or be aligned with Supabase native confirmation/recovery
 
 3. **Core data integration**
    - replace mock-backed task, submission, wallet, referral, and notification flows
@@ -75,7 +74,7 @@ What is still missing or incomplete:
   - buildable frontend exists
 
 - **MVP launch-ready**
-  - real registration + auth/session flow
+  - real registration + auth/session flow, including reset-password completion
   - core task lifecycle persisted
   - deposits, withdrawals, submissions, and notifications persisted
   - storage uploads working

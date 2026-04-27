@@ -122,7 +122,7 @@ interface AppContextType {
   setAuthStep: (step: AuthStep) => void;
   isAuthenticated: boolean;
   beginRegistration: (registration: PendingRegistrationDraft) => void;
-  completeOnboarding: () => void;
+  completeOnboarding: (kyc?: KYCSubmissionDraft) => Promise<void>;
   handleRegister: (role: "user" | "agent") => void;
   handleSkipAuth: () => void;
   handleLogout: () => Promise<void>;
@@ -258,6 +258,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const beginRegistration = (registration: PendingRegistrationDraft) => {
+    setPendingRole(null);
     setPendingRegistration(registration);
   };
 
