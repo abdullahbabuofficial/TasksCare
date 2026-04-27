@@ -4,6 +4,7 @@ import {
   Briefcase, Search, Filter, Download, RefreshCw, Clock, Lock, Globe,
   Trash2, ChevronDown, ChevronUp, XCircle,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -158,7 +159,7 @@ const mockLogs: SystemLog[] = [
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const levelConfig: Record<LogLevel, { icon: any; label: string; color: string; bg: string; badgeClass: string }> = {
+const levelConfig: Record<LogLevel, { icon: LucideIcon; label: string; color: string; bg: string; badgeClass: string }> = {
   success:  { icon: CheckCircle,   label: "Success",  color: "text-success",     bg: "bg-success/10",     badgeClass: "text-success border-success/30" },
   info:     { icon: Info,          label: "Info",     color: "text-info",        bg: "bg-info/10",        badgeClass: "text-info border-info/30" },
   warning:  { icon: AlertTriangle, label: "Warning",  color: "text-warning",     bg: "bg-warning/10",     badgeClass: "text-warning border-warning/30" },
@@ -166,7 +167,7 @@ const levelConfig: Record<LogLevel, { icon: any; label: string; color: string; b
   security: { icon: Lock,          label: "Security", color: "text-secondary",   bg: "bg-secondary/10",   badgeClass: "text-secondary border-secondary/30" },
 };
 
-const categoryConfig: Record<LogCategory, { icon: any; color: string }> = {
+const categoryConfig: Record<LogCategory, { icon: LucideIcon; color: string }> = {
   auth:        { icon: Lock,       color: "text-primary" },
   transaction: { icon: DollarSign, color: "text-success" },
   task:        { icon: Briefcase,  color: "text-info" },

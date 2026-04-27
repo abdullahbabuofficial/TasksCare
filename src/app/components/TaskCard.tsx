@@ -11,6 +11,7 @@ import {
   Star,
   BarChart,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -44,7 +45,7 @@ interface TaskCardProps {
   onClick?: () => void;
 }
 
-const taskTypeIcons: Record<TaskType, { icon: any; label: string }> = {
+const taskTypeIcons: Record<TaskType, { icon: LucideIcon; label: string }> = {
   app_install: { icon: Globe, label: "App Install" },
   website_signup: { icon: Globe, label: "Signup" },
   social_follow: { icon: Instagram, label: "Follow" },

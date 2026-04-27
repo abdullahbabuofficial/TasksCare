@@ -1,27 +1,81 @@
-# EarnTask Pro / TaskCare
+# TaskCare (EarnTask Pro)
 
-Web app where users complete micro-tasks for cash, agents post tasks and review submissions, and admins moderate the platform. Currency is USD with a BDT toggle.
+A micro-task earning platform where users complete tasks for crypto/fiat rewards. Agents post tasks and review submissions; admins moderate the platform. Built with Vite 6 + React 18 + TypeScript 5.8, Tailwind CSS 4, Radix UI, and Supabase.
 
 > **Status:** polished demo with partial Supabase backend. See [`PRODUCTION_READINESS_PLAN.md`](./PRODUCTION_READINESS_PLAN.md) for the live roadmap to launch and [`CODE_QUALITY_AUDIT.md`](./CODE_QUALITY_AUDIT.md) for the latest code-health pass. Historical status reports live in [`docs/history/`](./docs/history/).
 
-## Stack
+## Features
 
-- **Frontend:** Vite 6, React 18, TypeScript 5.8 (strict), Tailwind 4, Radix UI primitives, lucide-react, recharts, motion, sonner, react-hook-form
-- **Backend:** Supabase (Postgres + Auth + Storage + Edge Functions)
-- **Edge functions:** Hono on Deno — `supabase/functions/make-server-83992acc/` handles email OTP via Resend
-- **Tests:** Vitest + @testing-library, Playwright for e2e
-- **Hosting:** Vercel (frontend) + Supabase project `zrkulovinrubcegrnxwv`
-- **Email:** Resend, sender `TaskCare <noreply@taskscare.com>`
+- **Multi-role platform** — separate dashboards for users, agents, and admins
+- **Task marketplace** — browse, complete, and submit proof for micro-tasks (social, survey, review, video, etc.)
+- **Crypto/fiat rewards** — earnings in USD with BDT toggle; withdrawal to wallet or bank
+- **Referral system** — multi-level referral commissions tracked in real time
+- **Supabase backend** — Postgres + Row-Level Security, Auth (email OTP via Resend), Storage, Edge Functions
+- **Admin controls** — user management, fraud alerts, announcements, system logs, transaction oversight
+- **Dark/light theme** — Tailwind CSS 4 with full theming support
+- **Type-safe & tested** — TypeScript strict mode, Vitest unit tests, Playwright e2e
 
-## Run locally
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Vite 6, React 18, TypeScript 5.8 (strict) |
+| Styling | Tailwind CSS 4, Radix UI primitives, lucide-react |
+| Charts / Animation | recharts, motion |
+| Forms / Notifications | react-hook-form, sonner |
+| Backend | Supabase (Postgres + Auth + Storage + Edge Functions) |
+| Edge Functions | Hono on Deno (email OTP via Resend) |
+| Tests | Vitest + @testing-library, Playwright e2e |
+| Hosting | Vercel (frontend) + Supabase |
+| Email | Resend, sender `TaskCare <noreply@taskscare.com>` |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js ≥ 18
+- npm ≥ 9 (or pnpm)
+- A Supabase project (free tier works for development)
+
+### Install
 
 ```bash
+git clone https://github.com/<your-org>/TasksCare.git
+cd TasksCare
 npm install
-cp .env.example .env       # fill in VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
+```
+
+### Environment Variables
+
+Copy `.env.example` to `.env` and fill in the required values:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Required | Description |
+|---|---|---|
+| `VITE_SUPABASE_URL` | yes | Your Supabase project URL (e.g. `https://xxxx.supabase.co`) |
+| `VITE_SUPABASE_ANON_KEY` | yes | Public anon JWT from Supabase dashboard |
+| `VITE_USE_SUPABASE_DATA` | optional | Set to `"true"` to use real Supabase data instead of mock data |
+| `VITE_PUBLIC_SITE_URL` | optional | Canonical URL written to `<link rel=canonical>` |
+| `VITE_ENABLE_DEMO_TOOLS` | optional | `"true"` to expose demo tools in non-dev builds (do **not** set in prod) |
+
+Edge function secrets (set via Supabase Dashboard → Edge Functions → Secrets):
+
+| Secret | Required | Notes |
+|---|---|---|
+| `RESEND_API_KEY` | yes | From [resend.com/api-keys](https://resend.com/api-keys) |
+| `EMAIL_FROM` | optional | Defaults to `TaskCare <noreply@taskscare.com>` |
+| `CORS_ALLOWED_ORIGINS` | yes in prod | Comma-separated allowed origins |
+
+### Dev Server
+
+```bash
 npm run dev
 ```
 
-Opens on `http://127.0.0.1:5173`. In dev mode, demo tools (role switcher, audit tracker, "skip to demo") are visible — gated behind `import.meta.env.DEV || VITE_ENABLE_DEMO_TOOLS=="true"`.
+Opens on `http://127.0.0.1:5173`. Demo tools (role switcher, audit tracker) are visible in dev mode.
 
 ## Scripts
 
@@ -89,7 +143,7 @@ e2e/                           # Playwright specs
 scripts/                       # e2e smoke + edge deploy helpers
 ```
 
-## Deploy
+## Deployment
 
 Frontend → Vercel (`vercel.json` is in the repo). Set the env vars above. CI (`.github/workflows/ci.yml`) runs lint + typecheck + test + build + e2e on push/PR.
 
@@ -104,3 +158,18 @@ Live tracker is in the in-app TaskList (the `[P0]…[P6]` items). Plan reference
 ## Note on the package name
 
 `package.json` is currently named `@figma/my-make-file` (artefact of the original scaffold). It is private, so the name is cosmetic. Renaming is deferred until pre-launch to avoid disturbing CI caches and lockfiles.
+
+## Contributing
+
+1. Fork the repo and create a feature branch from `main`.
+2. Run `npm install` and `npm run dev` to verify the dev server starts.
+3. Make your changes, following the existing TypeScript strict-mode conventions.
+4. Run `npm run typecheck && npm run lint && npm test` before opening a PR.
+5. Open a pull request with a clear description of the change and any relevant issue numbers.
+
+Please keep PRs focused — one feature or fix per PR. For significant changes, open an issue first to discuss the approach.
+
+## License
+
+MIT © TaskCare contributors
+

@@ -4,6 +4,7 @@ import {
   DollarSign, CheckCircle, Clock, ArrowUpRight, ArrowDownRight,
   Gift, Eye, RefreshCw,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
@@ -26,7 +27,7 @@ import { mockTransactions, mockUsers, convertCurrency } from "../../lib/mockData
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 
-const typeConfig: Record<string, { icon: any; label: string; color: string; bg: string; sign: string }> = {
+const typeConfig: Record<string, { icon: LucideIcon; label: string; color: string; bg: string; sign: string }> = {
   deposit:    { icon: ArrowDownRight, label: "Deposit",    color: "text-success",     bg: "bg-success/10",     sign: "+" },
   withdrawal: { icon: ArrowUpRight,   label: "Withdrawal", color: "text-warning",     bg: "bg-warning/10",     sign: "-" },
   earning:    { icon: DollarSign,     label: "Earning",    color: "text-primary",     bg: "bg-primary/10",     sign: "+" },

@@ -3,6 +3,7 @@ import {
   Send, Megaphone, Users, Shield, Globe, Bell, MessageSquare,
   Smartphone, Mail, Clock, CheckCircle, Eye, Trash2, Plus, X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -40,14 +41,14 @@ interface BroadcastRecord {
   scheduledAt?: string;
 }
 
-const channelConfig: Record<BroadcastChannel, { icon: any; label: string; color: string }> = {
+const channelConfig: Record<BroadcastChannel, { icon: LucideIcon; label: string; color: string }> = {
   push:    { icon: Bell,          label: "Push Notification", color: "text-primary bg-primary/10" },
   email:   { icon: Mail,          label: "Email",             color: "text-info bg-info/10" },
   sms:     { icon: Smartphone,    label: "SMS",               color: "text-success bg-success/10" },
   "in-app":{ icon: MessageSquare, label: "In-App Banner",     color: "text-accent-foreground bg-accent/10" },
 };
 
-const audienceConfig: Record<TargetAudience, { label: string; icon: any; count: number }> = {
+const audienceConfig: Record<TargetAudience, { label: string; icon: LucideIcon; count: number }> = {
   all:         { label: "Everyone",     icon: Globe,  count: mockUsers.filter((u) => u.status === "active").length },
   users:       { label: "Users Only",   icon: Users,  count: mockUsers.filter((u) => u.role === "user").length },
   agents:      { label: "Agents Only",  icon: Shield, count: mockUsers.filter((u) => u.role === "agent").length },
