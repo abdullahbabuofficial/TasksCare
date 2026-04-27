@@ -9,7 +9,7 @@ import { Progress } from "../../components/ui/progress";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 export function AdminHome() {
-  const { currency, setActiveTab, user, profiles, tasks, transactions, submissions, dailyStats } = useApp();
+  const { currency, setActiveTab, profiles, tasks, transactions, submissions, dailyStats } = useApp();
 
   const totalUsers = profiles.filter((profile) => profile.role === "user").length;
   const totalAgents = profiles.filter((profile) => profile.role === "agent").length;

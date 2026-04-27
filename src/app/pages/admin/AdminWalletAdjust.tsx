@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
-  Wallet, Plus, Minus, Search, Save, History, AlertTriangle, DollarSign,
-  Users, TrendingUp, Shield,
+  Wallet, Plus, Minus, Search, History, AlertTriangle, DollarSign,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -183,7 +182,7 @@ export function AdminWalletAdjust() {
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
-          icon={TrendingUp}
+          icon={Plus}
           label="Total Credited"
           value={fmt(totalCredited)}
           iconColor="text-success"

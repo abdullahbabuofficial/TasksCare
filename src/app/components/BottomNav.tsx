@@ -1,4 +1,4 @@
-import { Home, Briefcase, Wallet, Gift, User, Users, DollarSign, MoreHorizontal, ClipboardList, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
+import { Home, Briefcase, Gift, User, Users, DollarSign, MoreHorizontal, ClipboardList, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type UserRole = "user" | "agent" | "admin";
@@ -8,27 +8,27 @@ interface BottomNavProps { role: UserRole; activeTab: string; onTabChange: (tab:
 
 // User bottom nav: Home, Tasks, Earn, Leaderboard, Refer
 const userNavItems: NavItem[] = [
-  { id: "home",        label: "Home",    icon: Home },
-  { id: "tasks",       label: "Tasks",   icon: Briefcase },
-  { id: "earnings",    label: "Earn",    icon: TrendingUp },
-  { id: "leaderboard", label: "Rank",    icon: Trophy },
-  { id: "referral",    label: "Refer",   icon: Gift },
+  { id: "home", label: "Home", icon: Home },
+  { id: "tasks", label: "Tasks", icon: Briefcase },
+  { id: "earnings", label: "Earn", icon: TrendingUp },
+  { id: "leaderboard", label: "Rank", icon: Trophy },
+  { id: "referral", label: "Refer", icon: Gift },
 ];
 
 const agentNavItems: NavItem[] = [
-  { id: "home",    label: "Home",    icon: Home },
-  { id: "tasks",   label: "Tasks",   icon: Briefcase },
+  { id: "home", label: "Home", icon: Home },
+  { id: "tasks", label: "Tasks", icon: Briefcase },
   { id: "deposit", label: "Deposit", icon: DollarSign },
   { id: "reviews", label: "Reviews", icon: ClipboardList },
   { id: "profile", label: "Profile", icon: User },
 ];
 
 const adminNavItems: NavItem[] = [
-  { id: "home",  label: "Home",    icon: Home },
-  { id: "users", label: "Users",   icon: Users },
-  { id: "tasks", label: "Tasks",   icon: Briefcase },
+  { id: "home", label: "Home", icon: Home },
+  { id: "users", label: "Users", icon: Users },
+  { id: "tasks", label: "Tasks", icon: Briefcase },
   { id: "money", label: "Finance", icon: DollarSign },
-  { id: "more",  label: "More",    icon: MoreHorizontal },
+  { id: "more", label: "More", icon: MoreHorizontal },
 ];
 
 export function BottomNav({ role, activeTab, onTabChange }: BottomNavProps) {

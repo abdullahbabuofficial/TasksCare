@@ -1,8 +1,7 @@
 import { useState } from "react";
 import {
-  Search, Filter, Download, BarChart2, TrendingUp, TrendingDown,
-  DollarSign, CheckCircle, Clock, ArrowUpRight, ArrowDownRight,
-  Gift, Eye, RefreshCw,
+  Search, BarChart2, DollarSign, ArrowUpRight, ArrowDownRight,
+  Gift, Eye, RefreshCw, Download,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
@@ -14,11 +13,9 @@ import {
   Dialog, DialogContent, DialogDescription,
   DialogFooter, DialogHeader, DialogTitle,
 } from "../../components/ui/dialog";
-import { Label } from "../../components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../../components/ui/select";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { StatCard } from "../../components/StatCard";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
@@ -97,15 +94,16 @@ export function AdminTransactions() {
     toast.success(`Exported ${filteredTx.length} transactions`);
   };
 
-  const TxRow = ({ tx }: { tx: any }) => {
-    const user = profiles.find((profile) => profile.id === tx.userId);
-    const tc = typeConfig[tx.type] ?? typeConfig.earning;
-    const sc = statusConfig[tx.status] ?? statusConfig.pending;
+  const TxRow = ({ tx }: { tx: unknown }) => {
+    const txData = tx as typeof transactions[number];
+    const user = profiles.find((profile) => profile.id === txData.userId);
+    const tc = typeConfig[txData.type] ?? typeConfig.earning;
+    const sc = statusConfig[txData.status] ?? statusConfig.pending;
     const Icon = tc.icon;
     return (
       <tr
         className="border-b transition-colors hover:bg-muted/50 cursor-pointer"
-        onClick={() => setSelectedTx({ ...tx, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" })}
+        onClick={() => setSelectedTx({ ...txData, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" })}
       >
         <td className="p-3">
           <div className="flex items-center gap-3">
@@ -114,7 +112,7 @@ export function AdminTransactions() {
             </div>
             <div>
               <p className="text-sm font-medium">{tc.label}</p>
-              <p className="text-xs text-muted-foreground line-clamp-1 max-w-[180px]">{tx.description}</p>
+              <p className="text-xs text-muted-foreground line-clamp-1 max-w-[180px]">{txData.description}</p>
             </div>
           </div>
         </td>
@@ -126,15 +124,15 @@ export function AdminTransactions() {
         </td>
         <td className="p-3">
           <span className={`text-sm font-semibold ${tc.color}`}>
-            {tc.sign}{fmt(tx.amountUSD)}
+            {tc.sign}{fmt(txData.amountUSD)}
           </span>
         </td>
         <td className="p-3">
           <Badge variant="outline" className={`text-xs ${sc.color}`}>{sc.label}</Badge>
         </td>
-        <td className="p-3 text-sm text-muted-foreground whitespace-nowrap">{tx.date}</td>
+        <td className="p-3 text-sm text-muted-foreground whitespace-nowrap">{txData.date}</td>
         <td className="p-3">
-          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedTx({ ...tx, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" }); }}>
+          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedTx({ ...txData, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" }); }}>
             <Eye className="size-3.5" />
           </Button>
         </td>
@@ -142,15 +140,16 @@ export function AdminTransactions() {
     );
   };
 
-  const TxCard = ({ tx }: { tx: any }) => {
-    const user = profiles.find((profile) => profile.id === tx.userId);
-    const tc = typeConfig[tx.type] ?? typeConfig.earning;
-    const sc = statusConfig[tx.status] ?? statusConfig.pending;
+  const TxCard = ({ tx }: { tx: unknown }) => {
+    const txData = tx as typeof transactions[number];
+    const user = profiles.find((profile) => profile.id === txData.userId);
+    const tc = typeConfig[txData.type] ?? typeConfig.earning;
+    const sc = statusConfig[txData.status] ?? statusConfig.pending;
     const Icon = tc.icon;
     return (
       <Card
         className="p-4 cursor-pointer hover:shadow-sm transition-shadow"
-        onClick={() => setSelectedTx({ ...tx, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" })}
+        onClick={() => setSelectedTx({ ...txData, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" })}
       >
         <div className="flex items-start gap-3">
           <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tc.bg}`}>
@@ -163,10 +162,10 @@ export function AdminTransactions() {
                   <p className="text-sm font-medium">{tc.label}</p>
                   <Badge variant="outline" className={`py-0 text-xs ${sc.color}`}>{sc.label}</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{tx.description}</p>
-                <p className="text-xs text-muted-foreground mt-1">{user?.name ?? "Unknown"} • {tx.date}</p>
+                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{txData.description}</p>
+                <p className="text-xs text-muted-foreground mt-1">{user?.name ?? "Unknown"} • {txData.date}</p>
               </div>
-              <p className={`font-semibold shrink-0 sm:ml-3 ${tc.color}`}>{tc.sign}{fmt(tx.amountUSD)}</p>
+              <p className={`font-semibold shrink-0 sm:ml-3 ${tc.color}`}>{tc.sign}{fmt(txData.amountUSD)}</p>
             </div>
           </div>
         </div>
@@ -246,7 +245,7 @@ export function AdminTransactions() {
             <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
             <Tooltip
               contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
-              formatter={(value: any) => [`$${value}`, undefined]}
+              formatter={(value: number) => [`$${value}`, undefined]}
             />
             <Legend />
             <Area key="area-dep" type="monotone" dataKey="deposits" name="Deposits ($)" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#tx-dep)" />

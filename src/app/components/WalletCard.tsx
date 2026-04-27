@@ -1,8 +1,7 @@
-import { Wallet, ArrowUpRight, ArrowDownRight, Lock } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Lock, Wallet as WalletIcon } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { Currency, formatCurrency } from "./CurrencyToggle";
-import { cn } from "@/lib/utils";
 
 interface WalletCardProps {
   totalBalance: number;
@@ -37,7 +36,7 @@ export function WalletCard({
               {formatCurrency(totalBalance, currency)}
             </p>
           </div>
-          <Wallet className="size-8 opacity-80" />
+          <WalletIcon className="size-8 opacity-80" />
         </div>
       </Card>
     );
@@ -53,13 +52,12 @@ export function WalletCard({
               {formatCurrency(totalBalance, currency)}
             </p>
           </div>
-          <Wallet className="size-8 opacity-80" />
+          <WalletIcon className="size-8 opacity-80" />
         </div>
 
         {/* ✅ FIX #34: Dynamic grid cols based on how many balances are shown */}
-        <div className={`mt-4 grid gap-3 rounded-lg bg-white/10 p-3 backdrop-blur-sm ${
-          (pendingBalance > 0 || lockedBalance > 0) ? "grid-cols-3" : "grid-cols-2"
-        }`}>
+        <div className={`mt-4 grid gap-3 rounded-lg bg-white/10 p-3 backdrop-blur-sm ${(pendingBalance > 0 || lockedBalance > 0) ? "grid-cols-3" : "grid-cols-2"
+          }`}>
           <div>
             <p className="text-xs opacity-80">Available</p>
             <p className="mt-0.5 font-medium">{formatCurrency(availableBalance, currency)}</p>

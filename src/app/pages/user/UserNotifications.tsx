@@ -1,13 +1,12 @@
 import { useState } from "react";
 import {
   Bell, Check, DollarSign, Briefcase, UserPlus, Trash2, CheckCheck,
-  Gift, AlertTriangle, Megaphone, ArrowUpRight, Star, Info, X,
+  AlertTriangle, Megaphone, ArrowUpRight, Star, Info, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 // ✅ FIX #36: Use shared AppContext notification state (synced with dropdown)
 import { useApp, AppNotification } from "../../contexts/AppContext";
@@ -18,14 +17,14 @@ type NotifCategory = "all" | "tasks" | "earnings" | "referrals" | "system";
 // Map type → icon/bg/color for display
 function getTypeStyle(type: AppNotification["type"]) {
   switch (type) {
-    case "task":         return { icon: Briefcase,    iconBg: "bg-primary/10",    iconColor: "text-primary" };
-    case "earning":      return { icon: DollarSign,   iconBg: "bg-success/10",    iconColor: "text-success" };
-    case "referral":     return { icon: UserPlus,     iconBg: "bg-accent/10",     iconColor: "text-accent-foreground" };
-    case "withdrawal":   return { icon: ArrowUpRight, iconBg: "bg-warning/10",    iconColor: "text-warning" };
-    case "announcement": return { icon: Megaphone,    iconBg: "bg-primary/10",    iconColor: "text-primary" };
-    case "system":       return { icon: AlertTriangle,iconBg: "bg-warning/10",    iconColor: "text-warning" };
-    case "promotion":    return { icon: Star,         iconBg: "bg-accent/10",     iconColor: "text-accent-foreground" };
-    default:             return { icon: Bell,         iconBg: "bg-muted",         iconColor: "text-muted-foreground" };
+    case "task": return { icon: Briefcase, iconBg: "bg-primary/10", iconColor: "text-primary" };
+    case "earning": return { icon: DollarSign, iconBg: "bg-success/10", iconColor: "text-success" };
+    case "referral": return { icon: UserPlus, iconBg: "bg-accent/10", iconColor: "text-accent-foreground" };
+    case "withdrawal": return { icon: ArrowUpRight, iconBg: "bg-warning/10", iconColor: "text-warning" };
+    case "announcement": return { icon: Megaphone, iconBg: "bg-primary/10", iconColor: "text-primary" };
+    case "system": return { icon: AlertTriangle, iconBg: "bg-warning/10", iconColor: "text-warning" };
+    case "promotion": return { icon: Star, iconBg: "bg-accent/10", iconColor: "text-accent-foreground" };
+    default: return { icon: Bell, iconBg: "bg-muted", iconColor: "text-muted-foreground" };
   }
 }
 
@@ -40,21 +39,21 @@ const typeLabel: Record<AppNotification["type"], string> = {
 };
 
 const typeLabelColor: Record<AppNotification["type"], string> = {
-  task:         "text-primary border-primary/30",
-  earning:      "text-success border-success/30",
-  referral:     "text-accent-foreground border-accent/30",
-  withdrawal:   "text-warning border-warning/30",
+  task: "text-primary border-primary/30",
+  earning: "text-success border-success/30",
+  referral: "text-accent-foreground border-accent/30",
+  withdrawal: "text-warning border-warning/30",
   announcement: "text-primary border-primary/30",
-  system:       "text-muted-foreground",
-  promotion:    "text-accent-foreground border-accent/30",
+  system: "text-muted-foreground",
+  promotion: "text-accent-foreground border-accent/30",
 };
 
 const categoryFilter: Record<NotifCategory, (n: AppNotification) => boolean> = {
-  all:       () => true,
-  tasks:     (n) => n.type === "task",
-  earnings:  (n) => n.type === "earning" || n.type === "withdrawal",
+  all: () => true,
+  tasks: (n) => n.type === "task",
+  earnings: (n) => n.type === "earning" || n.type === "withdrawal",
   referrals: (n) => n.type === "referral",
-  system:    (n) => n.type === "system" || n.type === "announcement" || n.type === "promotion",
+  system: (n) => n.type === "system" || n.type === "announcement" || n.type === "promotion",
 };
 
 export function UserNotifications() {
@@ -159,11 +158,11 @@ export function UserNotifications() {
   };
 
   const emptyCopy: Record<NotifCategory, { icon: LucideIcon; title: string; desc: string }> = {
-    all:       { icon: Bell,     title: "No Notifications",      desc: "You're all caught up! New notifications will appear here." },
-    tasks:     { icon: Briefcase,title: "No Task Alerts",        desc: "Task availability and submission updates will appear here." },
-    earnings:  { icon: DollarSign,title: "No Earnings Notifications", desc: "Payment approvals and withdrawal updates will appear here." },
-    referrals: { icon: UserPlus, title: "No Referral Alerts",    desc: "New referral joins and commission credits will appear here." },
-    system:    { icon: Info,     title: "No System Alerts",      desc: "Announcements, maintenance notices and platform updates." },
+    all: { icon: Bell, title: "No Notifications", desc: "You're all caught up! New notifications will appear here." },
+    tasks: { icon: Briefcase, title: "No Task Alerts", desc: "Task availability and submission updates will appear here." },
+    earnings: { icon: DollarSign, title: "No Earnings Notifications", desc: "Payment approvals and withdrawal updates will appear here." },
+    referrals: { icon: UserPlus, title: "No Referral Alerts", desc: "New referral joins and commission credits will appear here." },
+    system: { icon: Info, title: "No System Alerts", desc: "Announcements, maintenance notices and platform updates." },
   };
 
   const empty = emptyCopy[category];

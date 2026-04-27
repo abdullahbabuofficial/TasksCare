@@ -1,4 +1,4 @@
-import { ArrowUpRight, Wallet as WalletIcon } from "lucide-react";
+import { Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { WalletCard } from "../../components/WalletCard";
 import { TransactionItem } from "../../components/TransactionItem";

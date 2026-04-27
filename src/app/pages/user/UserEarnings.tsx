@@ -1,12 +1,12 @@
 import React from "react";
-import { TrendingUp, DollarSign, CheckCircle, Clock } from "lucide-react";
+import { DollarSign, CheckCircle, Clock } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { StatCard } from "../../components/StatCard";
 import { TransactionItem } from "../../components/TransactionItem";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
-import { LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 export function UserEarnings() {
   const { user, currency, transactions } = useApp();

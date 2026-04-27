@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import {
-  Shield, CheckCircle, XCircle, Eye, Clock, User, AlertTriangle,
-  FileText, Camera, CreditCard, Download, Search, RefreshCw,
+  Shield, CheckCircle, XCircle, Eye, Clock, User,
+  FileText, Camera, CreditCard, Search,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -18,7 +18,6 @@ import {
 } from "../../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { StatCard } from "../../components/StatCard";
-import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { toast } from "sonner";
 import { approveKYCRemote, rejectKYCRemote, fetchKYCApplications } from "@/lib/api/mutationApi";
 
@@ -91,7 +90,7 @@ const riskLabel = (score: number) => {
 
 export function AdminKYCReview() {
   const [applications, setApplications] = useState<KYCApplication[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [_isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [selectedApp, setSelectedApp] = useState<KYCApplication | null>(null);

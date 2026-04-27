@@ -14,7 +14,7 @@ import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 
 export function UserProfile() {
-  const { user, setActiveTab, currency, handleLogout, transactions, referrals } = useApp();
+  const { user, currency, handleLogout, transactions, referrals } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: user.name, email: user.email });
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
@@ -42,11 +42,11 @@ export function UserProfile() {
 
   // Level progress (same logic as UserHome)
   const LEVEL_TIERS = [
-    { level: 1, minTasks: 0,   maxTasks: 10  },
-    { level: 2, minTasks: 11,  maxTasks: 20  },
-    { level: 3, minTasks: 21,  maxTasks: 35  },
-    { level: 5, minTasks: 36,  maxTasks: 60  },
-    { level: 8, minTasks: 61,  maxTasks: 100 },
+    { level: 1, minTasks: 0, maxTasks: 10 },
+    { level: 2, minTasks: 11, maxTasks: 20 },
+    { level: 3, minTasks: 21, maxTasks: 35 },
+    { level: 5, minTasks: 36, maxTasks: 60 },
+    { level: 8, minTasks: 61, maxTasks: 100 },
     { level: 10, minTasks: 101, maxTasks: 999 },
   ];
   const ct = user.completedTasks ?? 0;
@@ -91,11 +91,11 @@ export function UserProfile() {
   };
 
   const menuItems = [
-    { icon: User,       label: "Personal Information", value: "Edit" },
-    { icon: Shield,     label: "KYC Status",           value: user.kycStatus },
-    { icon: Bell,       label: "Notifications",        value: "On" },
-    { icon: Lock,       label: "Security",             value: "Manage" },
-    { icon: Smartphone, label: "Devices",              value: "1 device" },
+    { icon: User, label: "Personal Information", value: "Edit" },
+    { icon: Shield, label: "KYC Status", value: user.kycStatus },
+    { icon: Bell, label: "Notifications", value: "On" },
+    { icon: Lock, label: "Security", value: "Manage" },
+    { icon: Smartphone, label: "Devices", value: "1 device" },
   ];
 
   const fmt = (usd: number) =>
@@ -158,10 +158,10 @@ export function UserProfile() {
       {/* ── Key Stats Grid ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { icon: TrendingUp, label: "Total Earned",  value: fmt(totalEarned),       color: "bg-success/10 text-success" },
-          { icon: Briefcase,  label: "Tasks Done",    value: completedTaskCount.toString(), color: "bg-primary/10 text-primary" },
-          { icon: Users,      label: "L1 Referrals", value: `${l1Referrals} users`, color: "bg-warning/10 text-warning" },
-          { icon: Trophy,     label: "Commissions",   value: fmt(totalCommissions),  color: "bg-accent/10 text-accent-foreground" },
+          { icon: TrendingUp, label: "Total Earned", value: fmt(totalEarned), color: "bg-success/10 text-success" },
+          { icon: Briefcase, label: "Tasks Done", value: completedTaskCount.toString(), color: "bg-primary/10 text-primary" },
+          { icon: Users, label: "L1 Referrals", value: `${l1Referrals} users`, color: "bg-warning/10 text-warning" },
+          { icon: Trophy, label: "Commissions", value: fmt(totalCommissions), color: "bg-accent/10 text-accent-foreground" },
         ].map((stat) => {
           const Icon = stat.icon;
           return (
@@ -181,20 +181,19 @@ export function UserProfile() {
         <h3 className="mb-3 font-medium">🏅 Achievements</h3>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[
-            { emoji: "🎯", label: "First Task",     unlocked: completedTaskCount >= 1 },
-            { emoji: "⭐", label: "5 Tasks Done",   unlocked: completedTaskCount >= 5 },
-            { emoji: "🔥", label: "7-Day Streak",   unlocked: true }, // mock
+            { emoji: "🎯", label: "First Task", unlocked: completedTaskCount >= 1 },
+            { emoji: "⭐", label: "5 Tasks Done", unlocked: completedTaskCount >= 5 },
+            { emoji: "🔥", label: "7-Day Streak", unlocked: true }, // mock
             { emoji: "👥", label: "First Referral", unlocked: l1Referrals >= 1 },
-            { emoji: "💰", label: "$10 Earned",     unlocked: totalEarned >= 10 },
-            { emoji: "💎", label: "Elite Earner",   unlocked: curLvl.level >= 8 },
+            { emoji: "💰", label: "$10 Earned", unlocked: totalEarned >= 10 },
+            { emoji: "💎", label: "Elite Earner", unlocked: curLvl.level >= 8 },
           ].map((badge) => (
             <div
               key={badge.label}
-              className={`flex items-center gap-3 rounded-xl border p-3 transition-colors ${
-                badge.unlocked
+              className={`flex items-center gap-3 rounded-xl border p-3 transition-colors ${badge.unlocked
                   ? "border-success/30 bg-success/5"
                   : "opacity-40"
-              }`}
+                }`}
             >
               <span className="text-2xl">{badge.emoji}</span>
               <div>
@@ -213,9 +212,9 @@ export function UserProfile() {
         <h3 className="mb-3 font-medium">Wallet Summary</h3>
         <div className="space-y-2">
           {[
-            { label: "Total Earnings (All Time)", value: fmt(totalEarned),    color: "text-success" },
-            { label: "Total Withdrawn",           value: fmt(totalWithdrawn), color: "text-warning" },
-            { label: "Current Balance",           value: currency === "USD" ? `$${user.walletUSD.toFixed(2)}` : `৳${user.walletBDT.toFixed(0)}`, color: "text-primary" },
+            { label: "Total Earnings (All Time)", value: fmt(totalEarned), color: "text-success" },
+            { label: "Total Withdrawn", value: fmt(totalWithdrawn), color: "text-warning" },
+            { label: "Current Balance", value: currency === "USD" ? `$${user.walletUSD.toFixed(2)}` : `৳${user.walletBDT.toFixed(0)}`, color: "text-primary" },
           ].map((row) => (
             <div key={row.label} className="flex items-center justify-between rounded-lg border p-3">
               <p className="text-sm text-muted-foreground">{row.label}</p>
@@ -328,11 +327,11 @@ export function UserProfile() {
           </DialogHeader>
           <div className="space-y-4">
             {[
-              { key: "taskAlerts",               label: "Task Alerts",             desc: "New task notifications" },
-              { key: "earningUpdates",            label: "Earning Updates",         desc: "Payment approvals" },
-              { key: "withdrawalNotifications",   label: "Withdrawal Notifications",desc: "Withdrawal status updates" },
-              { key: "referralAlerts",            label: "Referral Alerts",         desc: "New referral notifications" },
-              { key: "emailNotifications",        label: "Email Notifications",     desc: "Receive updates via email" },
+              { key: "taskAlerts", label: "Task Alerts", desc: "New task notifications" },
+              { key: "earningUpdates", label: "Earning Updates", desc: "Payment approvals" },
+              { key: "withdrawalNotifications", label: "Withdrawal Notifications", desc: "Withdrawal status updates" },
+              { key: "referralAlerts", label: "Referral Alerts", desc: "New referral notifications" },
+              { key: "emailNotifications", label: "Email Notifications", desc: "Receive updates via email" },
             ].map((item) => (
               <div key={item.key} className="flex items-center justify-between">
                 <div>
@@ -362,8 +361,8 @@ export function UserProfile() {
           </DialogHeader>
           <div className="space-y-4">
             {[
-              { id: "current", label: "Current Password",     field: "current" as const },
-              { id: "new",     label: "New Password",         field: "new" as const },
+              { id: "current", label: "Current Password", field: "current" as const },
+              { id: "new", label: "New Password", field: "new" as const },
               { id: "confirm", label: "Confirm New Password", field: "confirm" as const },
             ].map((item) => (
               <div key={item.id}>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import {
-  CheckCircle, XCircle, Eye, TrendingUp, Search, Download, Filter,
+  CheckCircle, XCircle, Eye, Search, Download, Filter,
   Clock, AlertTriangle, Smartphone, Building, Send, RefreshCw, Banknote,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
@@ -93,7 +93,7 @@ function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
 export function AdminWithdrawals() {
   const { currency } = useApp();
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [_isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [riskFilter, setRiskFilter] = useState("all");
   const [selectedW, setSelectedW] = useState<Withdrawal | null>(null);

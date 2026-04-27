@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DollarSign, Smartphone, Building, CreditCard } from "lucide-react";
+import { DollarSign, Smartphone, Building } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";

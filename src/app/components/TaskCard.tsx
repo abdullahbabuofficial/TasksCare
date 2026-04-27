@@ -14,7 +14,6 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
 import { StatusBadge, TaskStatus } from "./StatusBadge";
 import { Currency, formatCurrency } from "./CurrencyToggle";
 import { cn } from "@/lib/utils";
@@ -65,7 +64,6 @@ const difficultyColors = {
 };
 
 export const TaskCard = React.memo(function TaskCard({
-  id,
   title,
   type,
   reward,

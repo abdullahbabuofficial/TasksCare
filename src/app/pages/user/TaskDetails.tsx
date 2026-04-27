@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ArrowLeft, Clock, Zap, Users, Calendar, CheckCircle, Upload } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
 import { Progress } from "../../components/ui/progress";
 import { StatusBadge } from "../../components/StatusBadge";
 import { UploadProof } from "../../components/UploadProof";

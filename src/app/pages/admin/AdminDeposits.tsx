@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import {
-  CheckCircle, XCircle, Eye, DollarSign, Search, Download, Filter,
-  TrendingUp, Clock, AlertTriangle, Banknote, Building, Smartphone,
-  ChevronRight, RefreshCw,
+  CheckCircle, XCircle, Eye, Search, Download, Filter,
+  Clock, Banknote, Building, Smartphone, TrendingUp,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -23,7 +22,6 @@ import {
 import { StatCard } from "../../components/StatCard";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
-import { formatCurrency } from "../../components/CurrencyToggle";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import {
@@ -48,54 +46,6 @@ interface Deposit {
   adminNote?: string;
   processedAt?: string;
 }
-
-const initialDeposits: Deposit[] = [
-  {
-    id: "d1", agentName: "Agent One BD", agentEmail: "agent1@example.com", agentAvatar: "A",
-    amountUSD: 500, method: "bKash", accountNumber: "01712345678",
-    transactionRef: "BKS2604261001", proof: "https://placehold.co/600x400/3d8bff/white?text=bKash+Receipt",
-    submittedAt: "2026-04-26 02:30 PM", status: "pending",
-  },
-  {
-    id: "d2", agentName: "Digital Task Hub", agentEmail: "digitaltask@example.com", agentAvatar: "D",
-    amountUSD: 1000, method: "Bank Transfer", accountNumber: "ACC123456789",
-    transactionRef: "DBB2604250043", proof: "https://placehold.co/600x400/10b981/white?text=Bank+Receipt",
-    submittedAt: "2026-04-25 11:00 AM", status: "pending",
-  },
-  {
-    id: "d3", agentName: "PromoWave BD", agentEmail: "promowave@example.com", agentAvatar: "P",
-    amountUSD: 200, method: "Nagad", accountNumber: "01923456789",
-    transactionRef: "NGD2604260801", proof: "https://placehold.co/600x400/f59e0b/white?text=Nagad+Receipt",
-    submittedAt: "2026-04-26 08:30 AM", status: "pending",
-  },
-  {
-    id: "d4", agentName: "Agent One BD", agentEmail: "agent1@example.com", agentAvatar: "A",
-    amountUSD: 750, method: "Nagad", accountNumber: "01712345678",
-    transactionRef: "NGD2604100301", proof: "https://placehold.co/600x400/34d399/white?text=Receipt",
-    submittedAt: "2026-04-10 03:00 PM", status: "approved",
-    adminNote: "Verified via bank statement", processedAt: "2026-04-10 04:30 PM",
-  },
-  {
-    id: "d5", agentName: "Digital Task Hub", agentEmail: "digitaltask@example.com", agentAvatar: "D",
-    amountUSD: 2000, method: "Bank Transfer", accountNumber: "ACC123456789",
-    transactionRef: "DBB2604201000", proof: "https://placehold.co/600x400/8b5cf6/white?text=Bank+Transfer",
-    submittedAt: "2026-04-20 10:00 AM", status: "approved",
-    adminNote: "Large deposit - extra verification done", processedAt: "2026-04-20 01:00 PM",
-  },
-  {
-    id: "d6", agentName: "PromoWave BD", agentEmail: "promowave@example.com", agentAvatar: "P",
-    amountUSD: 800, method: "Bank Transfer", accountNumber: "PW456789012",
-    transactionRef: "DBB2604150301", proof: "https://placehold.co/600x400/34d399/white?text=Proof",
-    submittedAt: "2026-04-15 03:00 PM", status: "approved", processedAt: "2026-04-15 05:00 PM",
-  },
-  {
-    id: "d7", agentName: "Agent One BD", agentEmail: "agent1@example.com", agentAvatar: "A",
-    amountUSD: 300, method: "bKash", accountNumber: "01712345678",
-    transactionRef: "BKS2604050502", proof: "https://placehold.co/600x400/ef4444/white?text=Invalid",
-    submittedAt: "2026-04-05 05:00 PM", status: "rejected",
-    adminNote: "Transaction reference not found in bank records", processedAt: "2026-04-05 07:00 PM",
-  },
-];
 
 const methodIcon = (method: string) => {
   if (method === "bKash") return <Smartphone className="size-4 text-pink-500" />;
@@ -130,7 +80,6 @@ function mapTransactionToDeposit(t: Transaction): Deposit {
 export function AdminDeposits() {
   const { currency } = useApp();
   const [deposits, setDeposits] = useState<Deposit[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [methodFilter, setMethodFilter] = useState("all");
   const [selectedDeposit, setSelectedDeposit] = useState<Deposit | null>(null);
@@ -140,11 +89,9 @@ export function AdminDeposits() {
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
 
   useEffect(() => {
-    setIsLoading(true);
     fetchDepositsForAdmin()
       .then((data) => setDeposits(data.map(mapTransactionToDeposit)))
-      .catch(console.error)
-      .finally(() => setIsLoading(false));
+      .catch(console.error);
   }, []);
 
   const fmt = (usd: number) =>

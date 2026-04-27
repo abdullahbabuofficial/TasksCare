@@ -1,6 +1,6 @@
 import {
-  DollarSign, Briefcase, Users, CheckCircle, XCircle, ArrowRight,
-  TrendingUp, Clock, Star, AlertTriangle, Plus, BarChart2
+  DollarSign, Briefcase, Users, CheckCircle, ArrowRight,
+  Clock, AlertTriangle, Plus, BarChart2
 } from "lucide-react";
 import { WalletCard } from "../../components/WalletCard";
 import { StatCard } from "../../components/StatCard";
@@ -174,10 +174,10 @@ export function AgentHome() {
           {/* Submission Status Row */}
           <div className="mt-3 grid grid-cols-4 gap-2">
             {[
-              { label: "Pending",    count: pendingSubmissions.length,  color: "text-warning",     bg: "bg-warning/10" },
-              { label: "Approved",   count: approvedSubmissions.length,  color: "text-success",     bg: "bg-success/10" },
-              { label: "Rejected",   count: rejectedSubmissions.length,  color: "text-destructive", bg: "bg-destructive/10" },
-              { label: "Flagged",    count: flaggedSubmissions.length,   color: "text-orange-500",  bg: "bg-orange-500/10" },
+              { label: "Pending", count: pendingSubmissions.length, color: "text-warning", bg: "bg-warning/10" },
+              { label: "Approved", count: approvedSubmissions.length, color: "text-success", bg: "bg-success/10" },
+              { label: "Rejected", count: rejectedSubmissions.length, color: "text-destructive", bg: "bg-destructive/10" },
+              { label: "Flagged", count: flaggedSubmissions.length, color: "text-orange-500", bg: "bg-orange-500/10" },
             ].map((item) => (
               <div
                 key={item.label}
@@ -271,10 +271,10 @@ export function AgentHome() {
         <h3 className="mb-3 font-medium">Quick Actions</h3>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { icon: Plus,       label: "Create Task",  tab: "create-task", bg: "bg-primary/10 text-primary" },
-            { icon: CheckCircle,label: "Reviews",      tab: "reviews",     bg: "bg-success/10 text-success" },
-            { icon: DollarSign, label: "Deposit",      tab: "deposit",     bg: "bg-warning/10 text-warning" },
-            { icon: BarChart2,  label: "Reports",      tab: "reports",     bg: "bg-info/10 text-info" },
+            { icon: Plus, label: "Create Task", tab: "create-task", bg: "bg-primary/10 text-primary" },
+            { icon: CheckCircle, label: "Reviews", tab: "reviews", bg: "bg-success/10 text-success" },
+            { icon: DollarSign, label: "Deposit", tab: "deposit", bg: "bg-warning/10 text-warning" },
+            { icon: BarChart2, label: "Reports", tab: "reports", bg: "bg-info/10 text-info" },
           ].map((action) => {
             const Icon = action.icon;
             return (
@@ -313,11 +313,10 @@ export function AgentHome() {
                   <p className="font-semibold text-success">{fmt(dep.amountUSD)}</p>
                   <Badge
                     variant="outline"
-                    className={`text-xs capitalize ${
-                      dep.status === "approved" ? "text-success border-success/30" :
-                      dep.status === "pending"  ? "text-warning border-warning/30" :
-                      "text-muted-foreground"
-                    }`}
+                    className={`text-xs capitalize ${dep.status === "approved" ? "text-success border-success/30" :
+                        dep.status === "pending" ? "text-warning border-warning/30" :
+                          "text-muted-foreground"
+                      }`}
                   >
                     {dep.status}
                   </Badge>

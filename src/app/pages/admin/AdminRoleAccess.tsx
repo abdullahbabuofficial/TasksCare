@@ -3,7 +3,6 @@ import { Shield, Save, Lock } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
-import { Badge } from "../../components/ui/badge";
 import { toast } from "sonner";
 
 export function AdminRoleAccess() {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Send, Megaphone, Users, Shield, Globe, Bell, MessageSquare,
-  Smartphone, Mail, Clock, CheckCircle, Eye, Trash2, Plus, X,
+  Smartphone, Mail, Clock, CheckCircle, Eye, Trash2, Plus,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
@@ -14,9 +14,6 @@ import { Switch } from "../../components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { StatCard } from "../../components/StatCard";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "../../components/ui/select";
 import {
   Dialog, DialogContent, DialogDescription,
   DialogHeader, DialogTitle, DialogFooter,
@@ -42,10 +39,10 @@ interface BroadcastRecord {
 }
 
 const channelConfig: Record<BroadcastChannel, { icon: LucideIcon; label: string; color: string }> = {
-  push:    { icon: Bell,          label: "Push Notification", color: "text-primary bg-primary/10" },
-  email:   { icon: Mail,          label: "Email",             color: "text-info bg-info/10" },
-  sms:     { icon: Smartphone,    label: "SMS",               color: "text-success bg-success/10" },
-  "in-app":{ icon: MessageSquare, label: "In-App Banner",     color: "text-accent-foreground bg-accent/10" },
+  push: { icon: Bell, label: "Push Notification", color: "text-primary bg-primary/10" },
+  email: { icon: Mail, label: "Email", color: "text-info bg-info/10" },
+  sms: { icon: Smartphone, label: "SMS", color: "text-success bg-success/10" },
+  "in-app": { icon: MessageSquare, label: "In-App Banner", color: "text-accent-foreground bg-accent/10" },
 };
 
 const initialBroadcasts: BroadcastRecord[] = [

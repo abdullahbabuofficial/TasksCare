@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
-import { AlertTriangle, Ban, Eye, Users, Smartphone, MapPin, CheckCircle, X } from "lucide-react";
+import { AlertTriangle, Ban, Eye, Users, Smartphone, MapPin, CheckCircle } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { toast } from "sonner";
-import { fetchFlaggedSubmissions, banUserRemote, unbanUserRemote } from "@/lib/api/mutationApi";
+import { fetchFlaggedSubmissions, banUserRemote } from "@/lib/api/mutationApi";
 import type { Submission } from "@/lib/models";
 
 interface FraudAlert {
@@ -110,7 +110,7 @@ export function AdminFraud() {
     }
   };
 
-  const AlertCard = ({ alert, showActions }: { alert: any; showActions?: boolean }) => (
+  const AlertCard = ({ alert, showActions }: { alert: FraudAlert; showActions?: boolean }) => (
     <Card className={`border-l-4 p-4 ${alert.severity === "high" ? "border-l-destructive" : alert.severity === "medium" ? "border-l-warning" : "border-l-info"}`}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1">

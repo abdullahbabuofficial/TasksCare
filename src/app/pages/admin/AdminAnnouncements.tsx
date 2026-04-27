@@ -44,10 +44,10 @@ interface Announcement {
 }
 
 const typeConfig: Record<AnnType, { icon: LucideIcon; label: string; color: string; bg: string }> = {
-  info:      { icon: Info,          label: "Info",      color: "text-info",             bg: "bg-info/10 border-info/30"           },
-  warning:   { icon: AlertTriangle, label: "Warning",   color: "text-warning",          bg: "bg-warning/10 border-warning/30"     },
-  success:   { icon: CheckCircle,   label: "Success",   color: "text-success",          bg: "bg-success/10 border-success/30"     },
-  promotion: { icon: Gift,          label: "Promotion", color: "text-primary",          bg: "bg-primary/10 border-primary/30"     },
+  info: { icon: Info, label: "Info", color: "text-info", bg: "bg-info/10 border-info/30" },
+  warning: { icon: AlertTriangle, label: "Warning", color: "text-warning", bg: "bg-warning/10 border-warning/30" },
+  success: { icon: CheckCircle, label: "Success", color: "text-success", bg: "bg-success/10 border-success/30" },
+  promotion: { icon: Gift, label: "Promotion", color: "text-primary", bg: "bg-primary/10 border-primary/30" },
 };
 
 const defaultAnnouncements: Announcement[] = [
@@ -403,7 +403,7 @@ export function AdminAnnouncements() {
               </div>
               <div>
                 <Label>Target Audience</Label>
-                <Select value={form.targetRole} onValueChange={(v) => setForm({ ...form, targetRole: v as any })}>
+                <Select value={form.targetRole} onValueChange={(v) => setForm({ ...form, targetRole: v as "all" | "user" | "agent" })}>
                   <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Users</SelectItem>

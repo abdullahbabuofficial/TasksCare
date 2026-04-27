@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
-  DollarSign, Users, CheckCircle, XCircle, Clock, Download,
+  DollarSign, Users, CheckCircle, Clock, Download,
   RefreshCw, UserX, UserCheck, Send, ChevronRight, ScanLine,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
@@ -17,7 +17,6 @@ import {
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Separator } from "../../components/ui/separator";
-import { Progress } from "../../components/ui/progress";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,

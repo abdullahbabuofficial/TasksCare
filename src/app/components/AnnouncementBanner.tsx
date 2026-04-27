@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Megaphone, AlertTriangle, Gift, Info, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { X, AlertTriangle, Gift, Info, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./ui/button";
 import { useApp } from "../contexts/AppContext";
 import { cn } from "@/lib/utils";
@@ -21,16 +21,16 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
   const ann = unread[safeIdx];
 
   const icons = {
-    info:      Info,
-    warning:   AlertTriangle,
-    success:   CheckCircle,
+    info: Info,
+    warning: AlertTriangle,
+    success: CheckCircle,
     promotion: Gift,
   };
 
   const styles: Record<string, string> = {
-    info:      "bg-info/10 border-info/20 text-info",
-    warning:   "bg-warning/10 border-warning/20 text-warning",
-    success:   "bg-success/10 border-success/20 text-success",
+    info: "bg-info/10 border-info/20 text-info",
+    warning: "bg-warning/10 border-warning/20 text-warning",
+    success: "bg-success/10 border-success/20 text-success",
     promotion: "bg-gradient-to-r from-primary/10 to-accent/10 border-primary/20 text-primary",
   };
 
@@ -51,60 +51,60 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
     <div className={cn("pt-3 sm:pt-4", className)}>
       <div className={cn("rounded-xl border px-3 py-3 sm:px-4", styles[ann.type])}>
         <div className="flex items-start gap-3">
-        <Icon className="size-5 shrink-0 mt-0.5" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium leading-tight">{ann.title}</p>
-          <p className="mt-0.5 text-xs opacity-80 line-clamp-2">{ann.message}</p>
-          {ann.actionLabel && ann.actionTab && (
-            <Button
-              variant="link"
-              className="h-auto p-0 text-xs mt-1 opacity-90 hover:opacity-100"
-              onClick={() => {
-                if (!ann.actionTab) {
-                  return;
-                }
-                setActiveTab(ann.actionTab);
-                setDismissed((d) => [...d, ann.id]);
-              }}
+          <Icon className="size-5 shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium leading-tight">{ann.title}</p>
+            <p className="mt-0.5 text-xs opacity-80 line-clamp-2">{ann.message}</p>
+            {ann.actionLabel && ann.actionTab && (
+              <Button
+                variant="link"
+                className="h-auto p-0 text-xs mt-1 opacity-90 hover:opacity-100"
+                onClick={() => {
+                  if (!ann.actionTab) {
+                    return;
+                  }
+                  setActiveTab(ann.actionTab);
+                  setDismissed((d) => [...d, ann.id]);
+                }}
+              >
+                {ann.actionLabel} →
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {/* Pagination arrows if multiple */}
+            {unread.length > 1 && (
+              <>
+                <button
+                  onClick={handlePrev}
+                  disabled={safeIdx === 0}
+                  className="opacity-60 hover:opacity-100 disabled:opacity-30 transition-opacity"
+                  aria-label="Previous"
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+                <span className="text-xs opacity-60 px-0.5">
+                  {safeIdx + 1}/{unread.length}
+                </span>
+                <button
+                  onClick={handleNext}
+                  disabled={safeIdx >= unread.length - 1}
+                  className="opacity-60 hover:opacity-100 disabled:opacity-30 transition-opacity"
+                  aria-label="Next"
+                >
+                  <ChevronRight className="size-4" />
+                </button>
+              </>
+            )}
+            <button
+              onClick={handleDismiss}
+              className="opacity-60 hover:opacity-100 transition-opacity ml-1"
+              aria-label="Dismiss"
             >
-              {ann.actionLabel} →
-            </Button>
-          )}
+              <X className="size-4" />
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          {/* Pagination arrows if multiple */}
-          {unread.length > 1 && (
-            <>
-              <button
-                onClick={handlePrev}
-                disabled={safeIdx === 0}
-                className="opacity-60 hover:opacity-100 disabled:opacity-30 transition-opacity"
-                aria-label="Previous"
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-              <span className="text-xs opacity-60 px-0.5">
-                {safeIdx + 1}/{unread.length}
-              </span>
-              <button
-                onClick={handleNext}
-                disabled={safeIdx >= unread.length - 1}
-                className="opacity-60 hover:opacity-100 disabled:opacity-30 transition-opacity"
-                aria-label="Next"
-              >
-                <ChevronRight className="size-4" />
-              </button>
-            </>
-          )}
-          <button
-            onClick={handleDismiss}
-            className="opacity-60 hover:opacity-100 transition-opacity ml-1"
-            aria-label="Dismiss"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      </div>
       </div>
     </div>
   );

@@ -42,7 +42,6 @@ export function TopBar({
   userName = "User",
   userEmail = "user@example.com",
   userRole = "user",
-  userAvatar,
   onLogout,
   onNavigateToProfile,
   onNavigateToSettings,

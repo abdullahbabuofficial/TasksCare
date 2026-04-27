@@ -42,7 +42,7 @@ export function AgentWallet() {
   };
 
   // ✅ FIX #28: Spending tab — task budget transactions
-  const spendingItems = agentTasks.map((task, idx) => ({
+  const spendingItems = agentTasks.map((task) => ({
     id: `spend-${task.id}`,
     type: "withdrawal" as const,
     amountUSD: task.rewardUSD * (task.totalSlots - task.slotsAvailable),

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mail, Lock, User, Eye, EyeOff, CheckCircle, XCircle } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, CheckCircle } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -223,15 +223,14 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                   {[...Array(5)].map((_, i) => (
                     <div
                       key={i}
-                      className={`h-1 flex-1 rounded-full transition-colors ${
-                        i < passwordStrength
+                      className={`h-1 flex-1 rounded-full transition-colors ${i < passwordStrength
                           ? passwordStrength <= 2
                             ? "bg-destructive"
                             : passwordStrength <= 3
-                            ? "bg-warning"
-                            : "bg-success"
+                              ? "bg-warning"
+                              : "bg-success"
                           : "bg-muted"
-                      }`}
+                        }`}
                     />
                   ))}
                 </div>

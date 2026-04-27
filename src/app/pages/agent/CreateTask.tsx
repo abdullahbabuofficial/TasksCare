@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Briefcase, Trash2, GripVertical } from "lucide-react";
+import { Plus, Briefcase, Trash2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";

@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
   DollarSign, Briefcase, CheckCircle, TrendingUp, Download,
-  UserCheck, Send, Award, ChevronRight, BarChart2, Clock,
+  Send, Award, BarChart2, Clock,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
@@ -307,8 +307,8 @@ export function AdminAgents() {
         {/* Upgrade Requests Tab */}
         <TabsContent value="upgrades" className="mt-4 space-y-3">
           {upgradeRequests.map((request, idx) => (
-              <Card key={idx} className="border-l-4 border-l-warning p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <Card key={idx} className="border-l-4 border-l-warning p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex size-10 items-center justify-center rounded-xl bg-warning/10 text-warning font-semibold">
                     {request.name.charAt(0)}

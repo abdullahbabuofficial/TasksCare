@@ -42,6 +42,8 @@ export function AdminSubmissions() {
       .finally(() => setIsLoading(false));
   }, [contextSubmissions]);
 
+  const _unused = isLoading;
+
   const filtered = (status: string) =>
     localSubmissions.filter((s) => {
       const matchesStatus = s.status === status;

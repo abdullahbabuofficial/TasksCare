@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 // ✅ FIX #36: NotificationDropdown now reads from shared context state
 // Marking notifications read here also reflects on the full UserNotifications page
 
-const typeIconMap: Record<AppNotification["type"], any> = {
+const typeIconMap: Record<AppNotification["type"], typeof import('lucide-react').Briefcase> = {
   task: Briefcase,
   earning: DollarSign,
   referral: UserPlus,

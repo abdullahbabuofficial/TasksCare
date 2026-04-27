@@ -7,7 +7,6 @@ import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { StatCard } from "../../components/StatCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { useApp } from "../../contexts/AppContext";
@@ -57,7 +56,7 @@ export function UserActivity() {
       amount: t.amountUSD,
       date: t.date.split(" ")[0],
       time: t.date.split(" ").slice(1).join(" "),
-      status: t.status as any,
+      status: t.status as "approved" | "pending" | "completed" | "processing",
       icon: t.type === "earning" ? CheckCircle
         : t.type === "commission" ? Gift
         : t.type === "withdrawal" ? ArrowUpRight

@@ -1,13 +1,11 @@
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect } from "react";
 import {
   ClipboardList, X, CheckCircle2, Circle, ChevronDown, ChevronRight,
-  RotateCcw, Trophy, Bug, Zap, Database, Layout, Sparkles, Filter,
+  RotateCcw, Trophy, Bug, Zap, Database, Layout, Sparkles,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
 import { Progress } from "./ui/progress";
 import { ScrollArea } from "./ui/scroll-area";
-import { Separator } from "./ui/separator";
 import { cn } from "@/lib/utils";
 
 type Severity = "critical" | "high" | "medium" | "low";
