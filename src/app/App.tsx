@@ -195,6 +195,7 @@ function AuthFlow() {
 function AppContent() {
   const { role, activeTab, setActiveTab, currency, toggleCurrency, switchRole, user, authStep, handleLogout } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
 
   // Show auth flow if not authenticated
   if (authStep !== "app") {
@@ -306,12 +307,13 @@ function AppContent() {
           onLogout={handleLogout}
           onNavigateToProfile={handleNavigateToProfile}
           onNavigateToSettings={handleNavigateToSettings}
+          className={shellGutters}
         />
 
         <main className="flex-1 overflow-y-auto">
           {/* Announcement Banner shown only for users */}
-          {role === "user" && <AnnouncementBanner />}
-          <div className="container max-w-7xl px-4 py-6">{renderPage()}</div>
+          {role === "user" && <AnnouncementBanner className={shellGutters} />}
+          <div className={`${shellGutters} py-4 sm:py-5 lg:py-6`}>{renderPage()}</div>
         </main>
 
         <BottomNav role={role} activeTab={activeTab} onTabChange={setActiveTab} />

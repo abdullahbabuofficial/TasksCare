@@ -72,7 +72,7 @@ export function AdminTasks() {
         <div className="flex items-start gap-3">
           <Checkbox checked={selectedTasks.includes(task.id)} onCheckedChange={(checked) => handleSelectTask(task.id, checked as boolean)} />
           <div className="flex-1">
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-medium">{task.title}</h3>
@@ -109,19 +109,19 @@ export function AdminTasks() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search tasks..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
-        <Button variant="outline" size="icon" onClick={() => setShowFilter(true)} aria-label="Filter tasks"><Filter className="size-4" /></Button>
+        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => setShowFilter(true)} aria-label="Filter tasks"><Filter className="size-4" /></Button>
       </div>
 
       {selectedTasks.length > 0 && (
         <Card className="p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-sm font-medium">{selectedTasks.length} tasks selected</span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => handleBulkAction("Approved")}><CheckCircle className="mr-1 size-3.5" />Approve All</Button>
               <Button size="sm" variant="outline" onClick={() => handleBulkAction("Paused")}><Pause className="mr-1 size-3.5" />Pause All</Button>
               <Button size="sm" variant="destructive" onClick={() => handleBulkAction("Rejected")}><XCircle className="mr-1 size-3.5" />Reject All</Button>
@@ -131,16 +131,16 @@ export function AdminTasks() {
       )}
 
       <Tabs defaultValue="all">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="all">All Tasks ({filteredTasks.length})</TabsTrigger>
-          <TabsTrigger value="active">Active ({filteredTasks.filter(t => t.status === "available").length})</TabsTrigger>
-          <TabsTrigger value="pending">Pending Review (0)</TabsTrigger>
-          <TabsTrigger value="flagged">Flagged (0)</TabsTrigger>
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
+          <TabsTrigger value="all" className="whitespace-nowrap">All Tasks ({filteredTasks.length})</TabsTrigger>
+          <TabsTrigger value="active" className="whitespace-nowrap">Active ({filteredTasks.filter(t => t.status === "available").length})</TabsTrigger>
+          <TabsTrigger value="pending" className="whitespace-nowrap">Pending Review (0)</TabsTrigger>
+          <TabsTrigger value="flagged" className="whitespace-nowrap">Flagged (0)</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-4 space-y-3">
           {filteredTasks.length > 0 && (
-            <div className="flex items-center gap-3 rounded-lg border bg-muted/50 p-3">
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/50 p-3">
               <Checkbox checked={selectedTasks.length === filteredTasks.length && filteredTasks.length > 0} onCheckedChange={handleSelectAll} />
               <span className="text-sm font-medium">Select All ({filteredTasks.length})</span>
             </div>
@@ -160,7 +160,7 @@ export function AdminTasks() {
               const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
               return (
                 <Card key={task.id} className="p-4">
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex-1">
                       <h3 className="font-medium">{task.title}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">By: {getCreatorName(task.createdBy)}</p>

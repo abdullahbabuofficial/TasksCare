@@ -210,7 +210,7 @@ export function AdminWithdrawals() {
             <AvatarFallback className="bg-primary/10 text-primary">{w.userAvatar}</AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-medium">{w.userName}</p>
@@ -242,7 +242,7 @@ export function AdminWithdrawals() {
                   </div>
                 )}
               </div>
-              <div className="text-right shrink-0">
+              <div className="shrink-0 text-left sm:text-right">
                 <p className="text-lg font-semibold">{fmt(w.amountUSD)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {currency === "USD" ? `≈ ৳${convertCurrency(w.amountUSD, "USD", "BDT").toFixed(0)}` : `≈ $${w.amountUSD.toFixed(2)}`}
@@ -264,7 +264,7 @@ export function AdminWithdrawals() {
               </div>
             )}
             {showComplete && w.status === "processing" && (
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" className="gap-1.5" onClick={() => handleMarkCompleted(w.id)}>
                   <Send className="size-3.5" /> Mark Completed
                 </Button>
@@ -284,7 +284,7 @@ export function AdminWithdrawals() {
       {/* Header */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
                 <Banknote className="size-6" />
@@ -294,7 +294,7 @@ export function AdminWithdrawals() {
                 <p className="text-sm opacity-90">Process user withdrawal requests</p>
               </div>
             </div>
-            <Button onClick={handleExport} variant="outline" size="sm" className="gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20">
+            <Button onClick={handleExport} variant="outline" size="sm" className="w-full gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 sm:w-auto">
               <Download className="size-4" /> Export
             </Button>
           </div>
@@ -306,16 +306,16 @@ export function AdminWithdrawals() {
             </div>
           )}
 
-          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
-            <div className="text-center">
+          <div className="mt-4 grid gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-lg font-semibold">{pending.length}</p>
               <p className="text-xs opacity-80">Pending</p>
             </div>
-            <div className="text-center border-x border-white/20">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-lg font-semibold">{fmt(totalPendingUSD)}</p>
               <p className="text-xs opacity-80">Pending Value</p>
             </div>
-            <div className="text-center">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-lg font-semibold">{fmt(totalCompletedUSD)}</p>
               <p className="text-xs opacity-80">Paid Out</p>
             </div>
@@ -324,20 +324,20 @@ export function AdminWithdrawals() {
       </Card>
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard icon={Clock} label="Pending" value={`${pending.length} (${fmt(totalPendingUSD)})`} iconColor="text-warning" iconBgColor="bg-warning/10" />
         <StatCard icon={RefreshCw} label="Processing" value={`${processing.length} (${fmt(totalProcessingUSD)})`} iconColor="text-info" iconBgColor="bg-info/10" />
         <StatCard icon={CheckCircle} label="Completed" value={fmt(totalCompletedUSD)} iconColor="text-success" iconBgColor="bg-success/10" />
       </div>
 
       {/* Search & Filter */}
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search by user or account..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
         <Select value={riskFilter} onValueChange={setRiskFilter}>
-          <SelectTrigger className="w-32">
+          <SelectTrigger className="w-full sm:w-32">
             <Filter className="mr-2 size-4" /><SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -352,9 +352,9 @@ export function AdminWithdrawals() {
       {/* Bulk actions */}
       {selected.length > 0 && (
         <Card className="p-3 border-primary/30 bg-primary/5">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm font-medium">{selected.length} withdrawal(s) selected</p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" className="gap-1.5 bg-success hover:bg-success/90" onClick={() => setBulkAction("approve")}>
                 <CheckCircle className="size-3.5" /> Approve
               </Button>
@@ -369,11 +369,11 @@ export function AdminWithdrawals() {
 
       {/* Tabs */}
       <Tabs defaultValue="pending">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="pending">Pending ({pending.length})</TabsTrigger>
-          <TabsTrigger value="processing">Processing ({processing.length})</TabsTrigger>
-          <TabsTrigger value="completed">Completed ({completed.length})</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected ({rejected.length})</TabsTrigger>
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
+          <TabsTrigger value="pending" className="whitespace-nowrap">Pending ({pending.length})</TabsTrigger>
+          <TabsTrigger value="processing" className="whitespace-nowrap">Processing ({processing.length})</TabsTrigger>
+          <TabsTrigger value="completed" className="whitespace-nowrap">Completed ({completed.length})</TabsTrigger>
+          <TabsTrigger value="rejected" className="whitespace-nowrap">Rejected ({rejected.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pending" className="mt-4 space-y-3">
@@ -429,7 +429,7 @@ export function AdminWithdrawals() {
                   </Badge>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Amount</p><p className="font-semibold">{fmt(selectedW.amountUSD)}</p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wallet Balance</p><p className="font-semibold">{fmt(selectedW.walletBalance)}</p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Method</p><p className="font-medium flex items-center gap-1">{methodIcon(selectedW.method)}{selectedW.method}</p></div>
