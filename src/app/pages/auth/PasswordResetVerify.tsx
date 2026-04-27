@@ -18,6 +18,8 @@ import { toast } from "sonner";
 import { edgeAuthUrl, authFetchHeaders } from "@/lib/supabase/config";
 
 const PASSWORD_MIN_LENGTH = 8;
+const OTP_LENGTH = 6;
+const INITIAL_RESEND_COOLDOWN = 60;
 
 interface PasswordResetVerifyProps {
   email: string;
@@ -31,7 +33,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
   // OTP step state
   const [otp, setOtp] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(60); // ForgotPassword already sent one
+  const [resendCooldown, setResendCooldown] = useState(INITIAL_RESEND_COOLDOWN); // ForgotPassword already sent one
   const [isResending, setIsResending] = useState(false);
   const [otpAttemptsRemaining, setOtpAttemptsRemaining] = useState<number | null>(null);
 
@@ -67,8 +69,8 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
   };
 
   const handleVerifyOtp = async () => {
-    if (otp.length !== 6) {
-      toast.error("Please enter the complete 6-digit code");
+    if (otp.length !== OTP_LENGTH) {
+      toast.error(`Please enter the complete ${OTP_LENGTH}-digit code`);
       return;
     }
 
@@ -137,7 +139,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
       });
       setOtp("");
       setOtpAttemptsRemaining(null);
-      setResendCooldown(60);
+      setResendCooldown(INITIAL_RESEND_COOLDOWN);
     } catch (error) {
       console.error("Error resending OTP:", error);
       toast.error("Failed to resend code. Please try again.");
@@ -223,7 +225,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
               className="w-full"
               size="lg"
               onClick={handleVerifyOtp}
-              disabled={otp.length !== 6 || isVerifying}
+              disabled={otp.length !== OTP_LENGTH || isVerifying}
             >
               {isVerifying ? "Verifying..." : "Verify Code"}
             </Button>

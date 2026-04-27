@@ -80,7 +80,7 @@ function AuthFlow() {
   const { authStep, setAuthStep, beginRegistration, completeOnboarding, handleRegister, handleSkipAuth } = useApp();
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [showPasswordResetVerify, setShowPasswordResetVerify] = useState(false);
-  const [forgotPasswordEmail, setForgotPasswordEmail] = useState<string>("");
+  const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
   const [registeredEmail, setRegisteredEmail] = useState<string>("");
 
   if (showPasswordResetVerify) {
