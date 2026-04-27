@@ -3,7 +3,9 @@ import type { Session } from "@supabase/supabase-js";
 import { Currency } from "../components/CurrencyToggle";
 import { UserRole } from "../components/BottomNav";
 import {
+  fetchAdminDailyStatsRemote,
   fetchAnnouncementsRemote,
+  fetchAuditLogsRemote,
   fetchLeaderboardRemote,
   fetchNotificationsRemote,
   fetchProfilesRemote,
@@ -11,9 +13,11 @@ import {
   fetchSessionProfile,
   fetchScopedTransactionsRemote,
   fetchSubmissionsRemote,
-  fetchTransactionsRemote,
+  fetchUserStreakRemote,
   listTasksRemote,
   useSupabaseRemoteData,
+  type AuditLogEntry,
+  type DailyStat,
 } from "@/lib/api/remoteData";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { demoToolsEnabled } from "@/lib/appConfig";
@@ -67,6 +71,9 @@ interface AppContextType {
   leaderboard: LeaderboardData;
   profiles: User[];
   submissions: Submission[];
+  auditLogs: AuditLogEntry[];
+  dailyStats: DailyStat[];
+  userStreak: number;
   // Auth flow
   authStep: AuthStep;
   setAuthStep: (step: AuthStep) => void;
@@ -133,6 +140,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
   const [profiles, setProfiles] = useState<User[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [dailyStats, setDailyStats] = useState<DailyStat[]>([]);
+  const [userStreak, setUserStreak] = useState(0);
   /** Set when VITE_USE_SUPABASE_DATA=true and a Supabase session + profile load succeeds. */
   const [remoteUser, setRemoteUser] = useState<User | null>(null);
 
@@ -251,6 +261,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    void fetchAuditLogsRemote().then((result) => {
+      if (active && result !== null) {
+        setAuditLogs(result);
+      }
+    });
+
+    void fetchAdminDailyStatsRemote(30).then((result) => {
+      if (active && result !== null) {
+        setDailyStats(result);
+      }
+    });
+
+    void fetchUserStreakRemote().then((result) => {
+      if (active && result !== null) {
+        setUserStreak(result);
+      }
+    });
+
     return () => { active = false; };
   }, [remoteUser, role]);
 
@@ -364,6 +392,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
       setProfiles([]);
       setSubmissions([]);
+      setAuditLogs([]);
+      setDailyStats([]);
+      setUserStreak(0);
       setAuthStep("login");
     }
   };
@@ -387,6 +418,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         leaderboard,
         profiles,
         submissions,
+        auditLogs,
+        dailyStats,
+        userStreak,
         authStep,
         setAuthStep,
         isAuthenticated,

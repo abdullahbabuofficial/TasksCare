@@ -263,3 +263,83 @@ export async function fetchSubmissionsRemote(
 
   return (data as SubmissionRow[] | null)?.map(mapSubmissionRow) ?? [];
 }
+
+export type DailyStatRow = {
+  stat_date: string;
+  new_users: number;
+  new_agents: number;
+  new_tasks: number;
+  submissions: number;
+  revenue_usd: number;
+  withdrawals_usd: number;
+};
+
+export type DailyStat = DailyStatRow;
+
+/** Fetches per-day platform stats for the last N days (admin only) */
+export async function fetchAdminDailyStatsRemote(daysBack = 7): Promise<DailyStat[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("admin_daily_stats", { days_back: daysBack });
+  if (error) {
+    console.warn("[remoteData] admin_daily_stats:", error.message);
+    return null;
+  }
+  return (data as DailyStatRow[] | null)?.map((r) => ({
+    stat_date: r.stat_date,
+    new_users: Number(r.new_users),
+    new_agents: Number(r.new_agents),
+    new_tasks: Number(r.new_tasks),
+    submissions: Number(r.submissions),
+    revenue_usd: Number(r.revenue_usd),
+    withdrawals_usd: Number(r.withdrawals_usd),
+  })) ?? [];
+}
+
+export type AuditLogEntry = {
+  id: string;
+  actorId: string | null;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  targetTable: string | null;
+  targetId: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
+};
+
+/** Fetches the most recent audit log entries (admin only) */
+export async function fetchAuditLogsRemote(limitCount = 50): Promise<AuditLogEntry[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("admin_audit_logs", { limit_count: limitCount });
+  if (error) {
+    console.warn("[remoteData] admin_audit_logs:", error.message);
+    return null;
+  }
+  return (data as Array<Record<string, unknown>> | null)?.map((r) => ({
+    id: r.id as string,
+    actorId: r.actor_id as string | null,
+    actorName: r.actor_name as string,
+    actorRole: r.actor_role as string,
+    action: r.action as string,
+    targetTable: r.target_table as string | null,
+    targetId: r.target_id as string | null,
+    details: (r.details as Record<string, unknown>) ?? {},
+    createdAt: r.created_at as string,
+  })) ?? [];
+}
+
+/** Fetches the current user's activity streak in days */
+export async function fetchUserStreakRemote(): Promise<number | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+  const { data, error } = await sb.rpc("user_current_streak", { target_user: userId });
+  if (error) {
+    console.warn("[remoteData] user_current_streak:", error.message);
+    return null;
+  }
+  return typeof data === "number" ? data : null;
+}

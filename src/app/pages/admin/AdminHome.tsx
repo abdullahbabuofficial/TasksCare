@@ -9,7 +9,7 @@ import { Progress } from "../../components/ui/progress";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 export function AdminHome() {
-  const { currency, setActiveTab, user, profiles, tasks, transactions, submissions } = useApp();
+  const { currency, setActiveTab, user, profiles, tasks, transactions, submissions, dailyStats } = useApp();
 
   const totalUsers = profiles.filter((profile) => profile.role === "user").length;
   const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
@@ -49,15 +49,14 @@ export function AdminHome() {
     10
   );
 
-  const platformGrowth = [
-    { date: "Apr 20", users: 45, agents: 3, tasks: 12, revenue: 85 },
-    { date: "Apr 21", users: 52, agents: 4, tasks: 18, revenue: 120 },
-    { date: "Apr 22", users: 68, agents: 5, tasks: 24, revenue: 165 },
-    { date: "Apr 23", users: 71, agents: 5, tasks: 28, revenue: 185 },
-    { date: "Apr 24", users: 83, agents: 6, tasks: 35, revenue: 220 },
-    { date: "Apr 25", users: 94, agents: 7, tasks: 42, revenue: 275 },
-    { date: "Apr 26", users: 102, agents: 8, tasks: 48, revenue: 310 },
-  ];
+  // Build last-7-days platform growth chart from dailyStats (last 7 entries)
+  const platformGrowth = dailyStats.slice(-7).map((s) => ({
+    date: new Date(s.stat_date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    users: s.new_users,
+    agents: s.new_agents,
+    tasks: s.new_tasks,
+    revenue: Number(s.revenue_usd.toFixed(2)),
+  }));
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">

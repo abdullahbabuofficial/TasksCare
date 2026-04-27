@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   TrendingUp, TrendingDown, DollarSign, Users, Briefcase, Download,
   RefreshCw, BarChart2, Activity, ArrowUpRight,
-  ArrowDownRight, Target, Award, Zap, Globe,
+  ArrowDownRight, Target, Globe,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -12,80 +12,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line, PieChart as RechartsPieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, RadarChart,
-  PolarGrid, PolarAngleAxis, Radar,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
-
-// ─── Mock Analytics Data ──────────────────────────────────────────────────────
-
-const revenueData = [
-  { month: "Jan", deposits: 2800, withdrawals: 1200, taskPayouts: 800, netRevenue: 800 },
-  { month: "Feb", deposits: 4200, withdrawals: 1800, taskPayouts: 1200, netRevenue: 1200 },
-  { month: "Mar", deposits: 5600, withdrawals: 2400, taskPayouts: 1600, netRevenue: 1600 },
-  { month: "Apr", deposits: 7800, withdrawals: 3200, taskPayouts: 2100, netRevenue: 2500 },
-];
-
-const dailyData = [
-  { date: "Apr 20", users: 45, tasks: 12, revenue: 85, submissions: 28 },
-  { date: "Apr 21", users: 52, tasks: 18, revenue: 120, submissions: 35 },
-  { date: "Apr 22", users: 68, tasks: 24, revenue: 165, submissions: 42 },
-  { date: "Apr 23", users: 71, tasks: 28, revenue: 185, submissions: 50 },
-  { date: "Apr 24", users: 83, tasks: 35, revenue: 220, submissions: 61 },
-  { date: "Apr 25", users: 94, tasks: 42, revenue: 275, submissions: 78 },
-  { date: "Apr 26", users: 102, tasks: 48, revenue: 310, submissions: 89 },
-];
-
-const taskTypeData = [
-  { name: "Social Follow", count: 5, revenue: 1.1, color: "hsl(var(--primary))" },
-  { name: "App Install", count: 2, revenue: 5.5, color: "hsl(var(--secondary))" },
-  { name: "Survey", count: 2, revenue: 4.0, color: "hsl(var(--success))" },
-  { name: "Review", count: 2, revenue: 3.0, color: "hsl(var(--warning))" },
-  { name: "Data Entry", count: 1, revenue: 3.5, color: "hsl(var(--info))" },
-  { name: "CPA Offer", count: 1, revenue: 5.0, color: "hsl(var(--destructive))" },
-  { name: "Screenshot", count: 2, revenue: 0.95, color: "hsl(var(--accent))" },
-];
-
-const agentPerformance = [
-  { name: "Digital Task Hub", tasksCreated: 6, completions: 85, budget: 3200, earned: 2800 },
-  { name: "Agent One BD", tasksCreated: 5, completions: 72, budget: 1250, earned: 980 },
-  { name: "PromoWave BD", tasksCreated: 4, completions: 43, budget: 980, earned: 720 },
-];
-
-const retentionData = [
-  { week: "W1", retained: 100, churned: 0 },
-  { week: "W2", retained: 88, churned: 12 },
-  { week: "W3", retained: 79, churned: 9 },
-  { week: "W4", retained: 71, churned: 8 },
-  { week: "W5", retained: 66, churned: 5 },
-  { week: "W6", retained: 62, churned: 4 },
-];
-
-const conversionFunnelData = [
-  { stage: "Registered", value: 3200, fill: "hsl(var(--primary))" },
-  { stage: "KYC Verified", value: 2100, fill: "hsl(var(--secondary))" },
-  { stage: "First Task", value: 1450, fill: "hsl(var(--success))" },
-  { stage: "Withdrew", value: 680, fill: "hsl(var(--warning))" },
-  { stage: "Retained 30d", value: 320, fill: "hsl(var(--info))" },
-];
-
-const paymentMethodData = [
-  { name: "bKash", value: 42, color: "hsl(var(--primary))" },
-  { name: "Nagad", value: 28, color: "hsl(var(--secondary))" },
-  { name: "Bank Transfer", value: 22, color: "hsl(var(--success))" },
-  { name: "Rocket", value: 8, color: "hsl(var(--warning))" },
-];
-
-const radarData = [
-  { metric: "Task Completion", this: 82, last: 68 },
-  { metric: "Deposit Rate", this: 74, last: 61 },
-  { metric: "KYC Approval", this: 91, last: 85 },
-  { metric: "Referral Active", this: 58, last: 45 },
-  { metric: "Retention", this: 66, last: 52 },
-  { metric: "Satisfaction", this: 79, last: 73 },
-];
 
 const CHART_COLORS = [
   "hsl(var(--primary))",
@@ -107,11 +38,11 @@ const tooltipStyle = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function AdminReports() {
-  const { currency, profiles, tasks, transactions } = useApp();
+  const { currency, profiles, tasks, transactions, dailyStats, submissions } = useApp();
   const [dateRange, setDateRange] = useState("7d");
   const [reportTab, setReportTab] = useState("overview");
 
-  // Live stats from mock data
+  // Live stats from real context data
   const totalUsers = profiles.filter((profile) => profile.role === "user").length;
   const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
   const totalDepositsUSD = transactions
@@ -124,6 +55,96 @@ export function AdminReports() {
     .filter((t) => t.type === "earning" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
   const netRevenue = totalDepositsUSD - totalWithdrawalsUSD - taskPayoutsUSD;
+  const approvedSubmissions = submissions.filter((s) => s.status === "approved").length;
+  const avgReward = tasks.length > 0
+    ? tasks.reduce((s, t) => s + t.rewardUSD, 0) / tasks.length
+    : 0;
+  const completionRate = submissions.length > 0
+    ? Math.round((approvedSubmissions / submissions.length) * 100)
+    : 0;
+  const kycVerified = profiles.filter((p) => p.kycStatus === "approved").length;
+
+  // Days filter for dailyStats charts
+  const daysFilter = dateRange === "7d" ? 7 : dateRange === "30d" ? 30 : dateRange === "90d" ? 90 : dailyStats.length;
+
+  // Daily data from Supabase dailyStats RPC
+  const dailyData = useMemo(
+    () =>
+      dailyStats.slice(-daysFilter).map((s) => ({
+        date: new Date(s.stat_date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        users: s.new_users,
+        tasks: s.new_tasks,
+        revenue: Number(s.revenue_usd.toFixed(2)),
+        submissions: s.submissions,
+      })),
+    [dailyStats, daysFilter],
+  );
+
+  // Monthly revenue aggregation from dailyStats
+  const revenueData = useMemo(() => {
+    const byMonth: Record<string, { month: string; deposits: number; withdrawals: number; taskPayouts: number; netRevenue: number }> = {};
+    dailyStats.forEach((s) => {
+      const month = new Date(s.stat_date).toLocaleDateString("en-US", { month: "short" });
+      if (!byMonth[month]) {
+        byMonth[month] = { month, deposits: 0, withdrawals: 0, taskPayouts: 0, netRevenue: 0 };
+      }
+      byMonth[month].taskPayouts += Number(s.revenue_usd);
+      byMonth[month].withdrawals += Number(s.withdrawals_usd);
+    });
+    Object.values(byMonth).forEach((m) => {
+      m.netRevenue = Number((m.taskPayouts - m.withdrawals).toFixed(2));
+      m.taskPayouts = Number(m.taskPayouts.toFixed(2));
+      m.withdrawals = Number(m.withdrawals.toFixed(2));
+    });
+    return Object.values(byMonth);
+  }, [dailyStats]);
+
+  // Task type distribution from real tasks
+  const taskTypeData = useMemo(() => {
+    const byType: Record<string, { name: string; count: number; revenue: number; color: string }> = {};
+    const colorList = CHART_COLORS;
+    let colorIdx = 0;
+    tasks.forEach((t) => {
+      const label = t.type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      if (!byType[t.type]) {
+        byType[t.type] = { name: label, count: 0, revenue: 0, color: colorList[colorIdx++ % colorList.length] };
+      }
+      byType[t.type].count += 1;
+      byType[t.type].revenue = Number((byType[t.type].revenue + t.rewardUSD).toFixed(2));
+    });
+    return Object.values(byType).sort((a, b) => b.count - a.count);
+  }, [tasks]);
+
+  // Agent performance from real profiles + transactions + tasks
+  const agentPerformance = useMemo(() => {
+    const agents = profiles.filter((p) => p.role === "agent");
+    return agents.map((agent) => {
+      const agentTasks = tasks.filter((t) => t.createdBy === agent.id);
+      const tasksCreated = agentTasks.length;
+      const completions = agentTasks.reduce((s, t) => s + (t.totalSlots - t.slotsAvailable), 0);
+      const budget = transactions
+        .filter((t) => t.userId === agent.id && t.type === "deposit" && t.status === "approved")
+        .reduce((s, t) => s + t.amountUSD, 0);
+      const earned = transactions
+        .filter((t) => t.userId === agent.id && (t.type === "earning" || t.type === "commission") && t.status === "approved")
+        .reduce((s, t) => s + t.amountUSD, 0);
+      return { name: agent.name, tasksCreated, completions, budget: Number(budget.toFixed(2)), earned: Number(earned.toFixed(2)) };
+    }).sort((a, b) => b.completions - a.completions);
+  }, [profiles, tasks, transactions]);
+
+  // Conversion funnel from real data
+  const conversionFunnelData = useMemo(() => {
+    const registered = profiles.length;
+    const kycOk = kycVerified;
+    const didTask = profiles.filter((p) => (p.completedTasks ?? 0) > 0).length;
+    const withdrew = transactions.filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed")).length;
+    return [
+      { stage: "Registered", value: registered, fill: "hsl(var(--primary))" },
+      { stage: "KYC Verified", value: kycOk, fill: "hsl(var(--secondary))" },
+      { stage: "First Task", value: didTask, fill: "hsl(var(--success))" },
+      { stage: "Withdrew", value: withdrew, fill: "hsl(var(--warning))" },
+    ].filter((s) => s.value > 0);
+  }, [profiles, transactions, kycVerified]);
 
   const fmt = (val: number) =>
     currency === "USD" ? `$${val.toFixed(2)}` : `৳${convertCurrency(val, "USD", "BDT").toFixed(0)}`;
@@ -188,31 +209,27 @@ export function AdminReports() {
           icon={DollarSign}
           label="Gross Revenue"
           value={fmt(totalDepositsUSD)}
-          trend={{ value: "18.3%", positive: true }}
           iconColor="text-success"
           iconBgColor="bg-success/10"
         />
         <StatCard
           icon={Users}
-          label="New Users"
-          value="102"
-          trend={{ value: "12.5%", positive: true }}
+          label="Total Members"
+          value={(totalUsers + totalAgents).toString()}
           iconColor="text-primary"
           iconBgColor="bg-primary/10"
         />
         <StatCard
           icon={Briefcase}
           label="Task Completions"
-          value="312"
-          trend={{ value: "8.7%", positive: true }}
+          value={approvedSubmissions.toString()}
           iconColor="text-info"
           iconBgColor="bg-info/10"
         />
         <StatCard
           icon={Target}
-          label="Avg Conversion"
-          value="45.3%"
-          trend={{ value: "3.2%", positive: true }}
+          label="Completion Rate"
+          value={`${completionRate}%`}
           iconColor="text-secondary"
           iconBgColor="bg-secondary/10"
         />
@@ -262,88 +279,42 @@ export function AdminReports() {
                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                 <Tooltip {...tooltipStyle} />
                 <Legend />
-                <Area key="rp-a-users" type="monotone" dataKey="users" name="Users" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#rp-users)" />
+                <Area key="rp-a-users" type="monotone" dataKey="users" name="New Users" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#rp-users)" />
                 <Area key="rp-a-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#rp-revenue)" />
                 <Area key="rp-a-submissions" type="monotone" dataKey="submissions" name="Submissions" stroke="hsl(var(--warning))" strokeWidth={2} fill="url(#rp-submissions)" />
               </AreaChart>
             </ResponsiveContainer>
           </Card>
 
-          {/* Radar chart + payment methods */}
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card className="p-4">
-              <h3 className="mb-4 font-medium">Platform Health Score</h3>
-              <ResponsiveContainer width="100%" height={260}>
-                <RadarChart data={radarData}>
-                  <PolarGrid stroke="hsl(var(--border))" />
-                  <PolarAngleAxis dataKey="metric" fontSize={11} stroke="hsl(var(--muted-foreground))" />
-                  <Radar key="rp-radar-this" name="This Period" dataKey="this" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.25} strokeWidth={2} />
-                  <Radar key="rp-radar-last" name="Last Period" dataKey="last" stroke="hsl(var(--muted-foreground))" fill="hsl(var(--muted-foreground))" fillOpacity={0.1} strokeWidth={1.5} strokeDasharray="4 4" />
-                  <Legend />
-                  <Tooltip {...tooltipStyle} />
-                </RadarChart>
-              </ResponsiveContainer>
-            </Card>
-
-            <Card className="p-4">
-              <h3 className="mb-4 font-medium">Payment Methods</h3>
-              <ResponsiveContainer width="100%" height={180}>
-                <RechartsPieChart>
-                  <Pie
-                    data={paymentMethodData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={52}
-                    outerRadius={78}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {paymentMethodData.map((entry, index) => (
-                      <Cell key={`pm-cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip {...tooltipStyle} formatter={(v) => `${v}%`} />
-                </RechartsPieChart>
-              </ResponsiveContainer>
-              <div className="mt-2 space-y-2">
-                {paymentMethodData.map((item, i) => (
-                  <div key={`pm-legend-${i}`} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2">
-                      <div className="size-3 rounded-full" style={{ backgroundColor: item.color }} />
-                      <span className="text-muted-foreground">{item.name}</span>
-                    </div>
-                    <span className="font-medium">{item.value}%</span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-
           {/* Conversion Funnel */}
           <Card className="p-4">
             <h3 className="mb-4 font-medium">User Conversion Funnel</h3>
-            <div className="space-y-3">
-              {conversionFunnelData.map((stage, i) => {
-                const pct = Math.round((stage.value / conversionFunnelData[0].value) * 100);
-                return (
-                  <div key={`funnel-${i}`} className="space-y-1">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">{stage.stage}</span>
-                      <div className="flex items-center gap-3">
-                        <span className="font-medium">{stage.value.toLocaleString()}</span>
-                        <Badge variant="outline" className="text-xs w-14 justify-center">{pct}%</Badge>
+            {conversionFunnelData.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">No data available yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {conversionFunnelData.map((stage, i) => {
+                  const pct = Math.round((stage.value / conversionFunnelData[0].value) * 100);
+                  return (
+                    <div key={`funnel-${i}`} className="space-y-1">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{stage.stage}</span>
+                        <div className="flex items-center gap-3">
+                          <span className="font-medium">{stage.value.toLocaleString()}</span>
+                          <Badge variant="outline" className="text-xs w-14 justify-center">{pct}%</Badge>
+                        </div>
+                      </div>
+                      <div className="relative h-6 overflow-hidden rounded-lg bg-muted">
+                        <div
+                          className="h-full rounded-lg transition-all duration-700"
+                          style={{ width: `${pct}%`, backgroundColor: stage.fill }}
+                        />
                       </div>
                     </div>
-                    <div className="relative h-6 overflow-hidden rounded-lg bg-muted">
-                      <div
-                        className="h-full rounded-lg transition-all duration-700"
-                        style={{ width: `${pct}%`, backgroundColor: stage.fill }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </Card>
         </TabsContent>
 
@@ -351,19 +322,16 @@ export function AdminReports() {
         <TabsContent value="finance" className="mt-5 space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { label: "Total Deposits", val: totalDepositsUSD, icon: ArrowDownRight, color: "text-success", bg: "bg-success/10", trend: "+18%" },
-              { label: "Total Withdrawals", val: totalWithdrawalsUSD, icon: ArrowUpRight, color: "text-warning", bg: "bg-warning/10", trend: "+12%" },
-              { label: "Task Payouts", val: taskPayoutsUSD, icon: Zap, color: "text-primary", bg: "bg-primary/10", trend: "+22%" },
-              { label: "Net Revenue", val: Math.max(0, netRevenue), icon: TrendingUp, color: "text-secondary", bg: "bg-secondary/10", trend: "+9%" },
+              { label: "Total Deposits", val: totalDepositsUSD, icon: ArrowDownRight, color: "text-success", bg: "bg-success/10" },
+              { label: "Total Withdrawals", val: totalWithdrawalsUSD, icon: ArrowUpRight, color: "text-warning", bg: "bg-warning/10" },
+              { label: "Task Payouts", val: taskPayoutsUSD, icon: TrendingUp, color: "text-primary", bg: "bg-primary/10" },
+              { label: "Net Revenue", val: Math.max(0, netRevenue), icon: Activity, color: "text-secondary", bg: "bg-secondary/10" },
             ].map((item, i) => {
               const Icon = item.icon;
               return (
                 <Card key={`fin-stat-${i}`} className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div className={`flex size-10 items-center justify-center rounded-xl ${item.bg}`}>
-                      <Icon className={`size-5 ${item.color}`} />
-                    </div>
-                    <Badge variant="outline" className="text-xs text-success border-success/30">{item.trend}</Badge>
+                  <div className={`flex size-10 items-center justify-center rounded-xl ${item.bg}`}>
+                    <Icon className={`size-5 ${item.color}`} />
                   </div>
                   <p className="mt-3 font-semibold">{fmt(item.val)}</p>
                   <p className="text-xs text-muted-foreground">{item.label}</p>
@@ -380,6 +348,9 @@ export function AdminReports() {
                 <Download className="size-3.5" />CSV
               </Button>
             </div>
+            {revenueData.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">No data available yet.</p>
+            ) : (
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={revenueData} barGap={4}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -387,12 +358,12 @@ export function AdminReports() {
                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                 <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
                 <Legend />
-                <Bar key="rp-bar-deposits" dataKey="deposits" name="Deposits" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} />
                 <Bar key="rp-bar-withdrawals" dataKey="withdrawals" name="Withdrawals" fill="hsl(var(--warning))" radius={[4, 4, 0, 0]} />
                 <Bar key="rp-bar-payouts" dataKey="taskPayouts" name="Task Payouts" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                 <Bar key="rp-bar-net" dataKey="netRevenue" name="Net Revenue" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+            )}
           </Card>
 
           {/* Finance summary table */}
@@ -400,11 +371,14 @@ export function AdminReports() {
             <div className="p-4 border-b">
               <h3 className="font-medium">Monthly Summary</h3>
             </div>
+            {revenueData.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">No data available yet.</p>
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
                   <tr>
-                    {["Month", "Deposits", "Withdrawals", "Task Payouts", "Net Revenue", "Growth"].map((h) => (
+                    {["Month", "Withdrawals", "Task Payouts", "Net Revenue"].map((h) => (
                       <th key={h} className="p-3 text-left font-medium text-muted-foreground">{h}</th>
                     ))}
                   </tr>
@@ -413,20 +387,15 @@ export function AdminReports() {
                   {revenueData.map((row, i) => (
                     <tr key={`fin-row-${i}`} className="border-t hover:bg-muted/30 transition-colors">
                       <td className="p-3 font-medium">{row.month}</td>
-                      <td className="p-3 text-success">${row.deposits.toLocaleString()}</td>
                       <td className="p-3 text-warning">${row.withdrawals.toLocaleString()}</td>
                       <td className="p-3 text-primary">${row.taskPayouts.toLocaleString()}</td>
                       <td className="p-3 font-semibold">${row.netRevenue.toLocaleString()}</td>
-                      <td className="p-3">
-                        <Badge variant="outline" className="text-success border-success/30 text-xs">
-                          {i === 0 ? "—" : `+${Math.round(((row.netRevenue - revenueData[i - 1].netRevenue) / revenueData[i - 1].netRevenue) * 100)}%`}
-                        </Badge>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            )}
           </Card>
         </TabsContent>
 
@@ -489,8 +458,8 @@ export function AdminReports() {
           <div className="grid gap-4 sm:grid-cols-3">
             {[
               { label: "Total Tasks", value: tasks.length.toString(), sub: "All time", icon: Briefcase, color: "text-primary", bg: "bg-primary/10" },
-              { label: "Avg Reward", value: "$1.29", sub: "Per task", icon: DollarSign, color: "text-success", bg: "bg-success/10" },
-              { label: "Completion Rate", value: "76%", sub: "Approved submissions", icon: Activity, color: "text-secondary", bg: "bg-secondary/10" },
+              { label: "Avg Reward", value: `$${avgReward.toFixed(2)}`, sub: "Per task", icon: DollarSign, color: "text-success", bg: "bg-success/10" },
+              { label: "Completion Rate", value: `${completionRate}%`, sub: "Approved submissions", icon: Activity, color: "text-secondary", bg: "bg-secondary/10" },
             ].map((item, i) => {
               const Icon = item.icon;
               return (
@@ -613,9 +582,9 @@ export function AdminReports() {
         <TabsContent value="retention" className="mt-5 space-y-5">
           <div className="grid gap-4 sm:grid-cols-3">
             {[
-              { label: "30-Day Retention", value: "62%", trend: "+4%", icon: Activity, color: "text-primary", bg: "bg-primary/10", positive: true },
-              { label: "Avg Sessions/Week", value: "4.2", trend: "+0.8", icon: Globe, color: "text-success", bg: "bg-success/10", positive: true },
-              { label: "Churn Rate", value: "8.1%", trend: "-1.2%", icon: TrendingDown, color: "text-destructive", bg: "bg-destructive/10", positive: true },
+              { label: "Active Users", value: profiles.filter((p) => p.role === "user" && p.status === "active").length.toString(), icon: Activity, color: "text-primary", bg: "bg-primary/10" },
+              { label: "KYC Verified", value: kycVerified.toString(), icon: Globe, color: "text-success", bg: "bg-success/10" },
+              { label: "Suspended Users", value: profiles.filter((p) => p.role === "user" && p.status === "suspended").length.toString(), icon: TrendingDown, color: "text-destructive", bg: "bg-destructive/10" },
             ].map((item, i) => {
               const Icon = item.icon;
               return (
@@ -625,26 +594,29 @@ export function AdminReports() {
                   </div>
                   <p className="mt-3 font-semibold">{item.value}</p>
                   <p className="text-xs text-muted-foreground">{item.label}</p>
-                  <Badge variant="outline" className="mt-2 text-xs text-success border-success/30">{item.trend}</Badge>
                 </Card>
               );
             })}
           </div>
 
-          {/* Retention curve */}
+          {/* Daily activity trend */}
           <Card className="p-4">
-            <h3 className="mb-4 font-medium">User Retention Curve (Cohort)</h3>
-            <ResponsiveContainer width="100%" height={240}>
-              <LineChart data={retentionData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="week" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} unit="%" />
-                <Tooltip {...tooltipStyle} formatter={(v) => `${v}%`} />
-                <Legend />
-                <Line key="rp-retained" type="monotone" dataKey="retained" name="Retained %" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ fill: "hsl(var(--primary))", r: 4 }} />
-                <Line key="rp-churned" type="monotone" dataKey="churned" name="Churned %" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 3 }} strokeDasharray="5 5" />
-              </LineChart>
-            </ResponsiveContainer>
+            <h3 className="mb-4 font-medium">Daily Activity Trend</h3>
+            {dailyData.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">No activity data available yet.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={dailyData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <Tooltip {...tooltipStyle} />
+                  <Legend />
+                  <Line key="rp-new-users" type="monotone" dataKey="users" name="New Users" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ fill: "hsl(var(--primary))", r: 4 }} />
+                  <Line key="rp-submissions" type="monotone" dataKey="submissions" name="Submissions" stroke="hsl(var(--success))" strokeWidth={2} dot={{ fill: "hsl(var(--success))", r: 3 }} strokeDasharray="5 5" />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
           </Card>
 
           {/* Top earners leaderboard */}
@@ -657,27 +629,35 @@ export function AdminReports() {
             </div>
             <div className="divide-y">
               {profiles
-                .filter((profile) => profile.role === "user" && profile.totalEarnings)
-                .sort((a, b) => (b.totalEarnings ?? 0) - (a.totalEarnings ?? 0))
+                .filter((profile) => profile.role === "user")
+                .sort((a, b) => {
+                  const aEarn = transactions.filter((t) => t.userId === a.id && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+                  const bEarn = transactions.filter((t) => t.userId === b.id && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+                  return bEarn - aEarn;
+                })
                 .slice(0, 5)
-                .map((u, i) => (
-                  <div key={`earner-${i}`} className="flex items-center gap-3 p-4 hover:bg-muted/30 transition-colors">
-                    <div className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${i === 0 ? "bg-yellow-100 text-yellow-700" : i === 1 ? "bg-gray-100 text-gray-600" : "bg-orange-50 text-orange-600"}`}>
-                      {i + 1}
+                .map((u, i) => {
+                  const earned = transactions
+                    .filter((t) => t.userId === u.id && (t.type === "earning" || t.type === "commission") && t.status === "approved")
+                    .reduce((s, t) => s + t.amountUSD, 0);
+                  return (
+                    <div key={`earner-${i}`} className="flex items-center gap-3 p-4 hover:bg-muted/30 transition-colors">
+                      <div className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${i === 0 ? "bg-yellow-100 text-yellow-700" : i === 1 ? "bg-gray-100 text-gray-600" : "bg-orange-50 text-orange-600"}`}>
+                        {i + 1}
+                      </div>
+                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
+                        {u.name.charAt(0)}
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">{u.name}</p>
+                        <p className="text-xs text-muted-foreground">Level {u.level ?? 1}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold text-success">{fmt(earned)}</p>
+                      </div>
                     </div>
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
-                      {u.name.charAt(0)}
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{u.name}</p>
-                      <p className="text-xs text-muted-foreground">{u.completedTasks} tasks · Level {u.level}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-semibold text-success">{fmt(u.totalEarnings ?? 0)}</p>
-                      <p className="text-xs text-muted-foreground">{u.totalReferrals} referrals</p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
             </div>
           </Card>
         </TabsContent>
