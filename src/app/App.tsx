@@ -19,6 +19,7 @@ import { OTPVerification } from "./pages/auth/OTPVerification";
 import { RoleSelection } from "./pages/auth/RoleSelection";
 import { KYCForm } from "./pages/auth/KYCForm";
 import { ForgotPassword } from "./pages/auth/ForgotPassword";
+import { PasswordResetVerify } from "./pages/auth/PasswordResetVerify";
 
 // User Pages
 import { UserHome } from "./pages/user/UserHome";
@@ -78,15 +79,37 @@ import { toast } from "sonner";
 function AuthFlow() {
   const { authStep, setAuthStep, beginRegistration, completeOnboarding, handleRegister, handleSkipAuth } = useApp();
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [showPasswordResetVerify, setShowPasswordResetVerify] = useState(false);
+  const [forgotPasswordEmail, setForgotPasswordEmail] = useState<string>("");
   const [registeredEmail, setRegisteredEmail] = useState<string>("");
+
+  if (showPasswordResetVerify) {
+    return (
+      <PasswordResetVerify
+        email={forgotPasswordEmail}
+        onBack={() => {
+          setShowPasswordResetVerify(false);
+          setShowForgotPassword(true);
+        }}
+        onComplete={() => {
+          setShowPasswordResetVerify(false);
+          setAuthStep("login");
+          toast.success("Password updated successfully. Please sign in with your new password.", {
+            duration: 5000,
+          });
+        }}
+      />
+    );
+  }
 
   if (showForgotPassword) {
     return (
       <ForgotPassword
         onBack={() => setShowForgotPassword(false)}
-        onSent={() => {
+        onSent={(email) => {
+          setForgotPasswordEmail(email);
           setShowForgotPassword(false);
-          setAuthStep("login");
+          setShowPasswordResetVerify(true);
         }}
       />
     );
