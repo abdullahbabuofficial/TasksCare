@@ -3,6 +3,31 @@ import { getSupabaseBrowserClient } from "./supabaseClient";
 import { useSupabaseRemoteData } from "../supabase/config";
 import { mapProfileToUser, mapTaskRow, type ProfileRow, type TaskRow } from "./mappers";
 
+// Local type matching AppNotification shape (avoids circular import with AppContext)
+type AppNotification = {
+  id: string;
+  type: "task" | "earning" | "referral" | "system" | "withdrawal" | "announcement" | "promotion";
+  title: string;
+  message: string;
+  time: string;
+  timeAgo: string;
+  read: boolean;
+  date: string;
+  amount?: number;
+  actionLabel?: string;
+  actionTab?: string;
+};
+
+function formatTimeAgo(date: Date): string {
+  const diff = Date.now() - date.getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs > 1 ? "s" : ""} ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days > 1 ? "s" : ""} ago`;
+}
+
 /**
  * Fetches the logged-in user profile. Returns null if no session, error, or flag off.
  */
@@ -52,3 +77,67 @@ export async function fetchWalletFromProfile(): Promise<{ usd: number; bdt: numb
 }
 
 export { useSupabaseRemoteData };
+
+/** Fetches notifications for the current user */
+export async function fetchNotificationsRemote(): Promise<AppNotification[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  if (!session.session?.user) return null;
+
+  const { data, error } = await sb
+    .from("notifications")
+    .select("*")
+    .eq("user_id", session.session.user.id)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) { console.warn("[remoteData] notifications:", error.message); return null; }
+  return (data ?? []).map((n: Record<string, unknown>) => ({
+    id: n.id as string,
+    type: n.n_type as AppNotification["type"],
+    title: n.title as string,
+    message: n.body as string,
+    time: new Date(n.created_at as string).toLocaleString(),
+    timeAgo: formatTimeAgo(new Date(n.created_at as string)),
+    read: n.read as boolean,
+    date: (n.created_at as string).split("T")[0],
+    amount: (n.data as Record<string, unknown> | null)?.amount as number | undefined,
+    actionLabel: (n.data as Record<string, unknown> | null)?.actionLabel as string | undefined,
+    actionTab: (n.data as Record<string, unknown> | null)?.actionTab as string | undefined,
+  }));
+}
+
+/** Fetches transactions for the current user */
+export async function fetchTransactionsRemote() {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  if (!session.session?.user) return null;
+
+  const { data, error } = await sb
+    .from("transactions")
+    .select("*")
+    .eq("user_id", session.session.user.id)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) { console.warn("[remoteData] transactions:", error.message); return null; }
+  return data ?? [];
+}
+
+/** Fetches referrals for the current user */
+export async function fetchReferralsRemote() {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  if (!session.session?.user) return null;
+
+  const { data, error } = await sb
+    .from("referrals")
+    .select("*, referrer:profiles!referrals_referrer_id_fkey(full_name, email, avatar_url)")
+    .eq("user_id", session.session.user.id);
+
+  if (error) { console.warn("[remoteData] referrals:", error.message); return null; }
+  return data ?? [];
+}

@@ -3,6 +3,7 @@ import {
   CheckCircle, DollarSign, UserPlus, ArrowUpRight, Gift,
   Clock, Filter, Download, Calendar, Briefcase, Star, TrendingUp,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -25,7 +26,7 @@ interface ActivityEntry {
   date: string;
   time: string;
   status: "approved" | "pending" | "completed" | "processing";
-  icon: any;
+  icon: LucideIcon;
   iconBg: string;
   iconColor: string;
 }

@@ -3,6 +3,7 @@ import {
   AlertTriangle, Globe, Lock, Settings, ChevronRight, Activity,
   Download, RefreshCw, Megaphone, Wallet, Send, ScanLine, Database,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -14,7 +15,7 @@ interface QuickLink {
   id: string;
   label: string;
   description: string;
-  icon: any;
+  icon: LucideIcon;
   color: string;
   badge?: string | number;
   badgeColor?: string;

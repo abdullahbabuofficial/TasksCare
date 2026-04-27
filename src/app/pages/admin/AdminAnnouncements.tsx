@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus, Edit, Trash2, Eye, Megaphone, Info, AlertTriangle, Gift, CheckCircle, Save, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -42,7 +43,7 @@ interface Announcement {
   dismissals: number;
 }
 
-const typeConfig: Record<AnnType, { icon: any; label: string; color: string; bg: string }> = {
+const typeConfig: Record<AnnType, { icon: LucideIcon; label: string; color: string; bg: string }> = {
   info:      { icon: Info,          label: "Info",      color: "text-info",             bg: "bg-info/10 border-info/30"           },
   warning:   { icon: AlertTriangle, label: "Warning",   color: "text-warning",          bg: "bg-warning/10 border-warning/30"     },
   success:   { icon: CheckCircle,   label: "Success",   color: "text-success",          bg: "bg-success/10 border-success/30"     },

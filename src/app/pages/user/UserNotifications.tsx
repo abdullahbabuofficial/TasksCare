@@ -3,6 +3,7 @@ import {
   Bell, Check, DollarSign, Briefcase, UserPlus, Trash2, CheckCheck,
   Gift, AlertTriangle, Megaphone, ArrowUpRight, Star, Info, X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -157,7 +158,7 @@ export function UserNotifications() {
     );
   };
 
-  const emptyCopy: Record<NotifCategory, { icon: any; title: string; desc: string }> = {
+  const emptyCopy: Record<NotifCategory, { icon: LucideIcon; title: string; desc: string }> = {
     all:       { icon: Bell,     title: "No Notifications",      desc: "You're all caught up! New notifications will appear here." },
     tasks:     { icon: Briefcase,title: "No Task Alerts",        desc: "Task availability and submission updates will appear here." },
     earnings:  { icon: DollarSign,title: "No Earnings Notifications", desc: "Payment approvals and withdrawal updates will appear here." },

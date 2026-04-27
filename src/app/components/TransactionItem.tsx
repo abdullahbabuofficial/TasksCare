@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowUpRight, ArrowDownRight, Plus, Gift, RefreshCw } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { StatusBadge, TransactionStatus } from "./StatusBadge";
 import { Currency, formatCurrency } from "./CurrencyToggle";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ interface TransactionItemProps {
 
 const transactionConfig: Record<
   TransactionType,
-  { icon: any; label: string; colorClass: string }
+  { icon: LucideIcon; label: string; colorClass: string }
 > = {
   earning: {
     icon: Plus,

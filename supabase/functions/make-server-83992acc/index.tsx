@@ -12,13 +12,18 @@ app.use('*', logger(console.log));
 // CORS_ALLOWED_ORIGINS="https://www.taskscare.com,https://taskscare.com,http://localhost:5173"
 // Omit for dev (*); in production list every web origin that calls this Edge function.
 const corsOrigins = Deno.env.get("CORS_ALLOWED_ORIGINS")?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+const isDeployedEdge = !!Deno.env.get("DENO_DEPLOYMENT_ID");
 
 app.use(
   "/*",
   cors({
     origin: (origin) => {
       if (corsOrigins.length === 0) {
-        return "*";
+        if (isDeployedEdge) {
+          console.warn("[cors] CORS_ALLOWED_ORIGINS not set in deployed edge — refusing all origins");
+          return "";
+        }
+        return "*"; // local dev only
       }
       if (!origin) {
         return "";
@@ -40,6 +45,25 @@ app.use(
 // Generate random 6-digit OTP
 function generateOTP(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+// HMAC-SHA256 of the OTP code so we never store plaintext OTPs in the KV store.
+async function hmacOtp(code: string): Promise<string> {
+  const secret = Deno.env.get("OTP_HMAC_SECRET");
+  if (!secret) {
+    if (isDeployedEdge) {
+      throw new Error("[otp] OTP_HMAC_SECRET is not set in deployed edge — refusing to operate without a secret");
+    }
+    console.warn("[otp] OTP_HMAC_SECRET not set — using insecure dev fallback");
+  }
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw", encoder.encode(secret ?? "dev-fallback-secret-change-in-prod"),
+    { name: "HMAC", hash: "SHA-256" },
+    false, ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(code));
+  return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
 // Default "from" uses verified domain taskscare.com. Override with Edge secret EMAIL_FROM (e.g. "TaskCare <alerts@taskscare.com>").
@@ -141,7 +165,7 @@ async function verifyStoredOtp(email: string, otp: string, purpose: string) {
 
   const { storedData, otpKey } = result;
 
-  if (storedData.otp !== otp) {
+  if (storedData.otp !== await hmacOtp(otp)) {
     storedData.attempts += 1;
     await kv.set(otpKey, storedData);
 
@@ -178,19 +202,34 @@ app.post("/make-server-83992acc/auth/send-otp", async (c) => {
       return c.json({ error: "Invalid email format" }, 400);
     }
 
+    const rateLimitKey = `rate-limit:otp:${email}`;
+    const lastSentData = await kv.get(rateLimitKey);
+
+    // Rate limit: 60 seconds between sends per email
+    if (lastSentData && Date.now() - lastSentData.timestamp < 60000) {
+      const waitTime = Math.ceil((60000 - (Date.now() - lastSentData.timestamp)) / 1000);
+      return c.json({
+        error: `Please wait ${waitTime} seconds before requesting a new OTP`,
+        waitTime,
+      }, 429);
+    }
+
     // Generate OTP
     const otp = generateOTP();
     const otpKey = `otp:${email}:${purpose}`;
 
-    // Store OTP in KV with timestamp (expires in 10 minutes)
+    // Store HMAC of OTP in KV with timestamp (expires in 10 minutes)
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
     await kv.set(otpKey, {
-      otp,
+      otp: await hmacOtp(otp),
       email,
       purpose,
       expiresAt,
       attempts: 0,
     });
+
+    // Update rate limit
+    await kv.set(rateLimitKey, { timestamp: Date.now() });
 
     const html = buildOtpEmailHtml(otp, purpose, "initial");
 
@@ -327,9 +366,9 @@ app.post("/make-server-83992acc/auth/resend-otp", async (c) => {
     const otpKey = `otp:${email}:${purpose}`;
     const expiresAt = Date.now() + 10 * 60 * 1000;
 
-    // Store new OTP
+    // Store new OTP (HMAC, not plaintext)
     await kv.set(otpKey, {
-      otp,
+      otp: await hmacOtp(otp),
       email,
       purpose,
       expiresAt,
