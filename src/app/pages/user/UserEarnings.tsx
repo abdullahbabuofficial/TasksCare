@@ -1,3 +1,4 @@
+import React from "react";
 import { TrendingUp, DollarSign, CheckCircle, Clock } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { StatCard } from "../../components/StatCard";
@@ -25,15 +26,22 @@ export function UserEarnings() {
     .filter((t) => t.type === "commission" && t.status === "approved")
     .reduce((sum, t) => sum + t.amountUSD, 0);
 
-  const earningsData = [
-    { date: "Apr 20", task: 1.5, referral: 0.2, total: 1.7 },
-    { date: "Apr 21", task: 2.0, referral: 0.3, total: 2.3 },
-    { date: "Apr 22", task: 3.5, referral: 0.5, total: 4.0 },
-    { date: "Apr 23", task: 2.8, referral: 0.4, total: 3.2 },
-    { date: "Apr 24", task: 4.2, referral: 0.6, total: 4.8 },
-    { date: "Apr 25", task: 3.0, referral: 0.3, total: 3.3 },
-    { date: "Apr 26", task: 2.3, referral: 0.2, total: 2.5 },
-  ];
+  const earningsData = React.useMemo(() => {
+    const userEarnings = transactions.filter(t => t.userId === user.id && t.type === "earning");
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      const dateStr = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const taskAmt = userEarnings
+        .filter(t => t.date?.startsWith(dateStr))
+        .reduce((s, t) => s + t.amountUSD, 0);
+      const refAmt = transactions
+        .filter(t => t.userId === user.id && t.type === "commission" && t.date?.startsWith(dateStr))
+        .reduce((s, t) => s + t.amountUSD, 0);
+      return { date: label, task: taskAmt, referral: refAmt, amount: taskAmt + refAmt, total: taskAmt + refAmt };
+    });
+  }, [transactions, user.id]);
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
@@ -149,52 +157,64 @@ export function UserEarnings() {
           </TabsList>
 
           <TabsContent value="all" className="mt-4 space-y-2">
-            {earnings.map((earning) => (
-              <TransactionItem
-                key={earning.id}
-                {...earning}
-                amount={
-                  currency === "USD"
-                    ? earning.amountUSD
-                    : convertCurrency(earning.amountUSD, "USD", "BDT")
-                }
-                currency={currency}
-              />
-            ))}
+            {earnings.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No earnings yet</p>
+            ) : (
+              earnings.map((earning) => (
+                <TransactionItem
+                  key={earning.id}
+                  {...earning}
+                  amount={
+                    currency === "USD"
+                      ? earning.amountUSD
+                      : convertCurrency(earning.amountUSD, "USD", "BDT")
+                  }
+                  currency={currency}
+                />
+              ))
+            )}
           </TabsContent>
 
           <TabsContent value="tasks" className="mt-4 space-y-2">
-            {earnings
-              .filter((e) => e.type === "earning")
-              .map((earning) => (
-                <TransactionItem
-                  key={earning.id}
-                  {...earning}
-                  amount={
-                    currency === "USD"
-                      ? earning.amountUSD
-                      : convertCurrency(earning.amountUSD, "USD", "BDT")
-                  }
-                  currency={currency}
-                />
-              ))}
+            {earnings.filter((e) => e.type === "earning").length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No earnings yet</p>
+            ) : (
+              earnings
+                .filter((e) => e.type === "earning")
+                .map((earning) => (
+                  <TransactionItem
+                    key={earning.id}
+                    {...earning}
+                    amount={
+                      currency === "USD"
+                        ? earning.amountUSD
+                        : convertCurrency(earning.amountUSD, "USD", "BDT")
+                    }
+                    currency={currency}
+                  />
+                ))
+            )}
           </TabsContent>
 
           <TabsContent value="referrals" className="mt-4 space-y-2">
-            {earnings
-              .filter((e) => e.type === "commission")
-              .map((earning) => (
-                <TransactionItem
-                  key={earning.id}
-                  {...earning}
-                  amount={
-                    currency === "USD"
-                      ? earning.amountUSD
-                      : convertCurrency(earning.amountUSD, "USD", "BDT")
-                  }
-                  currency={currency}
-                />
-              ))}
+            {earnings.filter((e) => e.type === "commission").length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No earnings yet</p>
+            ) : (
+              earnings
+                .filter((e) => e.type === "commission")
+                .map((earning) => (
+                  <TransactionItem
+                    key={earning.id}
+                    {...earning}
+                    amount={
+                      currency === "USD"
+                        ? earning.amountUSD
+                        : convertCurrency(earning.amountUSD, "USD", "BDT")
+                    }
+                    currency={currency}
+                  />
+                ))
+            )}
           </TabsContent>
         </Tabs>
       </Card>

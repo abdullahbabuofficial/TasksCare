@@ -13,12 +13,12 @@ import { Card } from "../../components/ui/card";
 // ─── Level Thresholds ─────────────────────────────────────────────────────────
 
 const LEVEL_TIERS = [
-  { level: 1, minTasks: 0,   maxTasks: 10,  label: "Newcomer",    color: "bg-muted text-muted-foreground",       bonus: "+0%" },
-  { level: 2, minTasks: 11,  maxTasks: 20,  label: "Starter",     color: "bg-info/10 text-info",                 bonus: "+2%" },
-  { level: 3, minTasks: 21,  maxTasks: 35,  label: "Earner",      color: "bg-secondary/10 text-secondary",       bonus: "+5%" },
-  { level: 5, minTasks: 36,  maxTasks: 60,  label: "Pro Earner",  color: "bg-primary/10 text-primary",           bonus: "+8%" },
-  { level: 8, minTasks: 61,  maxTasks: 100, label: "Elite",       color: "bg-warning/10 text-warning",           bonus: "+12%" },
-  { level: 10,minTasks: 101, maxTasks: 999, label: "Champion",    color: "bg-accent/10 text-accent-foreground",  bonus: "+15%" },
+  { level: 1, minTasks: 0, maxTasks: 10, label: "Newcomer", color: "bg-muted text-muted-foreground", bonus: "+0%" },
+  { level: 2, minTasks: 11, maxTasks: 20, label: "Starter", color: "bg-info/10 text-info", bonus: "+2%" },
+  { level: 3, minTasks: 21, maxTasks: 35, label: "Earner", color: "bg-secondary/10 text-secondary", bonus: "+5%" },
+  { level: 4, minTasks: 36, maxTasks: 60, label: "Pro Earner", color: "bg-primary/10 text-primary", bonus: "+8%" },
+  { level: 5, minTasks: 61, maxTasks: 100, label: "Elite", color: "bg-warning/10 text-warning", bonus: "+12%" },
+  { level: 6, minTasks: 101, maxTasks: 999, label: "Champion", color: "bg-accent/10 text-accent-foreground", bonus: "+15%" },
 ];
 
 function getLevelData(completedTasks: number) {
@@ -236,11 +236,10 @@ export function UserHome() {
                 return (
                   <div
                     key={tier.level}
-                    className={`flex shrink-0 flex-col items-center gap-1 rounded-xl border p-2.5 transition-all ${
-                      isUnlocked
+                    className={`flex shrink-0 flex-col items-center gap-1 rounded-xl border p-2.5 transition-all ${isUnlocked
                         ? "border-primary/20 bg-primary/5"
                         : "border-border bg-muted/30 opacity-40"
-                    }`}
+                      }`}
                   >
                     <div className={`flex size-8 items-center justify-center rounded-lg ${tier.color}`}>
                       <span className="text-xs font-semibold">L{tier.level}</span>
@@ -351,10 +350,10 @@ export function UserHome() {
         <h3 className="mb-3 font-medium">Quick Actions</h3>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { label: "Browse Tasks",   icon: Briefcase, tab: "tasks",       bg: "bg-primary/10 text-primary" },
-            { label: "My Earnings",    icon: TrendingUp,tab: "earnings",    bg: "bg-success/10 text-success" },
-            { label: "Refer & Earn",   icon: Users,     tab: "referral",    bg: "bg-warning/10 text-warning" },
-            { label: "Leaderboard",    icon: Trophy,    tab: "leaderboard", bg: "bg-accent/10 text-accent-foreground" },
+            { label: "Browse Tasks", icon: Briefcase, tab: "tasks", bg: "bg-primary/10 text-primary" },
+            { label: "My Earnings", icon: TrendingUp, tab: "earnings", bg: "bg-success/10 text-success" },
+            { label: "Refer & Earn", icon: Users, tab: "referral", bg: "bg-warning/10 text-warning" },
+            { label: "Leaderboard", icon: Trophy, tab: "leaderboard", bg: "bg-accent/10 text-accent-foreground" },
           ].map((action) => {
             const Icon = action.icon;
             return (

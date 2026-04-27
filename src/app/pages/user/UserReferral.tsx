@@ -13,12 +13,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
+import { publicSiteOrigin } from "@/lib/siteUrl";
 
 export function UserReferral() {
   const { user, currency, referrals, transactions } = useApp();
   const [showQR, setShowQR] = useState(false);
 
-  const referralLink = `https://earntaskpro.com/ref/${user.id}`;
+  const referralLink = `${publicSiteOrigin}/ref/${user.id}`;
+  const hasReferralLink = !!user.id;
   const referralCommissions = transactions.filter(
     (t) => t.userId === user.id && t.type === "commission"
   );
@@ -58,14 +60,17 @@ export function UserReferral() {
         </div>
         <div className="p-4">
           <div className="flex gap-2">
-            <Input value={referralLink} readOnly className="flex-1" />
-            <Button onClick={handleCopy} size="icon">
+            <Input value={hasReferralLink ? referralLink : ""} readOnly className="flex-1" placeholder="Sign in to get your referral link" />
+            <Button onClick={handleCopy} size="icon" disabled={!hasReferralLink}>
               <Copy className="size-4" />
             </Button>
-            <Button variant="outline" size="icon" onClick={() => setShowQR(true)}>
+            <Button variant="outline" size="icon" onClick={() => setShowQR(true)} disabled={!hasReferralLink}>
               <QrCode className="size-4" />
             </Button>
           </div>
+          {!hasReferralLink && (
+            <p className="mt-2 text-xs text-muted-foreground">Sign in to get your referral link</p>
+          )}
         </div>
       </Card>
 

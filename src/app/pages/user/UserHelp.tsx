@@ -95,7 +95,7 @@ const faqs = [
       },
       {
         q: "What happens if my account is suspended?",
-        a: "Suspended accounts cannot complete tasks or withdraw funds. Contact support at support@earntaskpro.com with your account details to appeal the suspension.",
+        a: "Suspended accounts cannot complete tasks or withdraw funds. Contact support at support@taskscare.com with your account details to appeal the suspension.",
       },
       {
         q: "How is fraud detected?",
@@ -282,7 +282,7 @@ export function UserHelp() {
             </div>
             <div className="flex-1">
               <p className="text-sm font-medium">Email Support</p>
-              <p className="text-xs text-muted-foreground">support@earntaskpro.com</p>
+              <p className="text-xs text-muted-foreground">support@taskscare.com</p>
             </div>
           </div>
 

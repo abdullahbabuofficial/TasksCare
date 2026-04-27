@@ -9,6 +9,7 @@ import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "../../components/ui/alert";
+import { submitWithdrawalRemote } from "@/lib/api/mutationApi";
 
 const PHONE_REGEX = /^(\+?880|0)?1[3-9]\d{8}$/;
 const BANK_ACCOUNT_REGEX = /^\d{10,20}$/;
@@ -18,6 +19,8 @@ export function UserWithdraw() {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("bkash");
   const [accountNumber, setAccountNumber] = useState("");
+  const [accountName, setAccountName] = useState(user.name ?? "");
+  const [note, setNote] = useState("");
   const [amountError, setAmountError] = useState("");
   const [accountError, setAccountError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -78,14 +81,30 @@ export function UserWithdraw() {
     }
 
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
-
-    toast.success("Withdrawal request submitted for admin approval");
-    setAmount("");
-    setAccountNumber("");
-    setAmountError("");
-    setAccountError("");
+    try {
+      const amountUsd =
+        currency === "USD"
+          ? parseFloat(amount)
+          : convertCurrency(parseFloat(amount), "BDT", "USD");
+      await submitWithdrawalRemote({
+        amount_usd: amountUsd,
+        method,
+        account_number: accountNumber,
+        account_name: accountName,
+        note: note || undefined,
+      });
+      toast.success("Withdrawal request submitted for admin approval");
+      setAmount("");
+      setAccountNumber("");
+      setAccountName(user.name ?? "");
+      setNote("");
+      setAmountError("");
+      setAccountError("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Submission failed");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const convertedAmount =
@@ -210,6 +229,28 @@ export function UserWithdraw() {
             )}
           </div>
 
+          <div>
+            <Label>Account Holder Name</Label>
+            <Input
+              type="text"
+              placeholder="Your full name"
+              value={accountName}
+              onChange={(e) => setAccountName(e.target.value)}
+              className="mt-2"
+            />
+          </div>
+
+          <div>
+            <Label>Note <span className="text-muted-foreground">(optional)</span></Label>
+            <Input
+              type="text"
+              placeholder="Any additional info for admin"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="mt-2"
+            />
+          </div>
+
           <Button className="w-full gap-2" onClick={handleSubmit} disabled={isLoading}>
             <DollarSign className="size-4" />
             {isLoading ? "Processing..." : "Request Withdrawal"}
@@ -220,7 +261,7 @@ export function UserWithdraw() {
       <Card className="p-4">
         <h3 className="mb-3 font-medium">Withdrawal Info</h3>
         <div className="space-y-2 text-sm text-muted-foreground">
-          <p>• Minimum withdrawal: ${minWithdraw.toFixed(2)}</p>
+          <p>• Minimum withdrawal: {currency === "USD" ? `$${minWithdraw.toFixed(2)}` : `৳${convertCurrency(minWithdraw, "USD", "BDT").toFixed(0)}`}</p>
           <p>• Processing time: 24-48 hours</p>
           <p>• Admin approval required</p>
           <p>• Only approved earnings can be withdrawn</p>
