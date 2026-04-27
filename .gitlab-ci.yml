@@ -1,0 +1,57 @@
+# TasksCare — CI/CD on GitLab (mirror of .github/workflows/ci.yml)
+# Project: https://gitlab.com/franklinclinton.writer/taskscare
+#
+# CI: lint, unit tests, typecheck, production build, preview smoke.
+# CD: GitLab Pages from `main` → https://franklinclinton.writer.gitlab.io/taskscare/
+#     If your Pages URL differs, set CI/CD variable VITE_BASE_PATH (e.g. /taskscare/).
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+default:
+  image: node:20-bookworm
+  interruptible: true
+
+variables:
+  CI: "true"
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - node_modules/
+
+stages:
+  - verify
+  - deploy
+
+# Same steps as GitHub Actions: install → lint → test → typecheck → build → e2e smoke
+verify:
+  stage: verify
+  script:
+    - npm ci
+    - npm run lint
+    - npm run test
+    - npm run typecheck
+    - npm run build
+    - npm run test:e2e
+
+# Static hosting on GitLab Pages (optional CD). Remove this job if you only use Vercel.
+pages:
+  stage: deploy
+  needs: ["verify"]
+  variables:
+    # Must match GitLab Pages path: /<project>/
+    VITE_BASE_PATH: "/taskscare/"
+  script:
+    - npm ci
+    - npm run build
+    - mv dist public
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
