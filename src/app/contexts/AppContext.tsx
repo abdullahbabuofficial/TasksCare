@@ -255,7 +255,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!useSupabaseRemoteData) return;
     let active = true;
-    const scope = remoteUser?.role ?? "user";
+    // Prefer loaded profile; until then use JWT-derived `role` so admin/agent requests match RLS on first fetch.
+    const scope = remoteUser?.role ?? role;
 
     setIsDataLoading(true);
     Promise.all([
@@ -273,7 +274,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ]).finally(() => { if (active) setIsDataLoading(false); });
 
     return () => { active = false; };
-  }, [remoteUser]);
+  }, [remoteUser, role]);
 
   /** Trigger a full data refresh from Supabase (call after any mutation). */
   const refreshData = () => {
