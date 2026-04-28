@@ -83,6 +83,38 @@ export async function editTaskRemote(taskId: string, payload: EditTaskPayload): 
 // Submissions
 // ---------------------------------------------------------------------------
 
+export interface SubmitTaskPayload {
+  task_id: string;
+  proof_url?: string;
+  note?: string;
+  reward_usd: number;
+}
+
+export async function submitTaskSubmissionRemote(payload: SubmitTaskPayload): Promise<Submission> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { data, error } = await sb
+    .from("task_submissions")
+    .insert([
+      {
+        task_id: payload.task_id,
+        user_id: userId,
+        proof_url: payload.proof_url ?? null,
+        note: payload.note ?? null,
+        reward_usd: payload.reward_usd,
+        status: "pending",
+      },
+    ])
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  return mapSubmissionRow(data as SubmissionRow);
+}
+
 export async function approveSubmissionRemote(submissionId: string): Promise<void> {
   const sb = getSupabaseBrowserClient();
   const { error } = await sb
@@ -232,14 +264,34 @@ export async function approveDepositRemote(transactionId: string, userId: string
     .eq("id", transactionId);
   if (txError) throw new Error(txError.message);
 
-  // Credit the agent's wallet
+  // Credit the agent's wallet via RPC; fall back to a direct column read-modify-write if the RPC is not yet deployed.
   const { error: walletError } = await sb.rpc("increment_wallet_usd", {
     p_user_id: userId,
     p_amount: amountUsd,
   });
   if (walletError) {
-    // Fallback: direct update if RPC not available
-    console.warn("increment_wallet_usd RPC failed, attempting direct update:", walletError.message);
+    // Fallback: read current balance and write the incremented value.
+    const { data: profile, error: readError } = await sb
+      .from("profiles")
+      .select("wallet_usd")
+      .eq("id", userId)
+      .single();
+    if (readError || !profile) {
+      throw new Error(
+        `Deposit approved but wallet credit failed: ${walletError.message}. Please credit manually.`,
+      );
+    }
+    const currentBalance = profile.wallet_usd != null ? Number(profile.wallet_usd) : 0;
+    const newBalance = currentBalance + amountUsd;
+    const { error: writeError } = await sb
+      .from("profiles")
+      .update({ wallet_usd: newBalance })
+      .eq("id", userId);
+    if (writeError) {
+      throw new Error(
+        `Deposit approved but wallet credit failed: ${writeError.message}. Please credit manually.`,
+      );
+    }
   }
 }
 
@@ -336,6 +388,7 @@ export interface UpdateProfilePayload {
   website?: string;
   address?: string;
   description?: string;
+  platform_settings?: Record<string, boolean | string | number>;
 }
 
 export async function updateProfileRemote(payload: UpdateProfilePayload): Promise<void> {

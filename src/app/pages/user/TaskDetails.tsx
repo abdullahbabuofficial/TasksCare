@@ -10,6 +10,7 @@ import { Label } from "../../components/ui/label";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
+import { submitTaskSubmissionRemote } from "@/lib/api/mutationApi";
 
 interface TaskDetailsProps {
   onBack?: () => void;
@@ -21,6 +22,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
   const [taskStatus, setTaskStatus] = useState<"view" | "started" | "submitting">("view");
   const [proof, setProof] = useState<string | undefined>();
   const [note, setNote] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Look up real task from context ID, fall back to first mock task
   const foundTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : null;
@@ -72,10 +74,26 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
     toast.success("Task started! Complete the requirements and submit proof.");
   };
 
-  const handleSubmitProof = () => {
+  const handleSubmitProof = async () => {
     if (!proof) { toast.error("Please upload proof screenshot"); return; }
-    toast.success("Proof submitted successfully! Waiting for review.");
-    setTaskStatus("view");
+    setIsSubmitting(true);
+    try {
+      await submitTaskSubmissionRemote({
+        task_id: task.id,
+        proof_url: proof,
+        note: note || undefined,
+        reward_usd: task.rewardUSD,
+      });
+      toast.success("Proof submitted successfully! Waiting for review.");
+      setTaskStatus("view");
+      setProof(undefined);
+      setNote("");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to submit proof";
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const completionPercentage = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
@@ -182,8 +200,8 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           </Button>
         )}
         {taskStatus === "started" && (
-          <Button className="w-full gap-2" size="lg" onClick={handleSubmitProof} disabled={!proof}>
-            <Upload className="size-5" />Submit Proof
+          <Button className="w-full gap-2" size="lg" onClick={handleSubmitProof} disabled={!proof || isSubmitting}>
+            <Upload className="size-5" />{isSubmitting ? "Submitting..." : "Submit Proof"}
           </Button>
         )}
       </div>

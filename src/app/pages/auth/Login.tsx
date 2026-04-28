@@ -7,6 +7,7 @@ import { Label } from "../../components/ui/label";
 import { Checkbox } from "../../components/ui/checkbox";
 import { toast } from "sonner";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
+import { isValidEmail } from "@/lib/validators";
 
 interface LoginProps {
   onLogin?: () => void;
@@ -17,8 +18,6 @@ interface LoginProps {
   title?: string;
   subtitle?: string;
 }
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Login({
   onLogin,
@@ -42,7 +41,7 @@ export function Login({
       setEmailError("Email is required");
       return false;
     }
-    if (!EMAIL_REGEX.test(value)) {
+    if (!isValidEmail(value)) {
       setEmailError("Invalid email format");
       return false;
     }
@@ -113,6 +112,13 @@ export function Login({
         </div>
 
         <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleLogin();
+            }}
+            noValidate
+          >
           <div>
             <Label htmlFor="email">Email Address</Label>
             <div className="relative mt-2">
@@ -179,7 +185,7 @@ export function Login({
             )}
           </div>
 
-          <Button className="w-full" size="lg" onClick={handleLogin} disabled={isLoading}>
+          <Button className="w-full" type="submit" size="lg" disabled={isLoading}>
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
 
@@ -191,6 +197,7 @@ export function Login({
               </Button>
             </div>
           )}
+          </form>
         </div>
       </Card>
     </div>

@@ -6,8 +6,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
 import { edgeAuthUrl, authFetchHeaders } from "@/lib/supabase/config";
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { isValidEmail } from "@/lib/validators";
 
 interface ForgotPasswordProps {
   onBack?: () => void;
@@ -24,7 +23,7 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
       setEmailError("Email is required");
       return;
     }
-    if (!EMAIL_REGEX.test(email)) {
+    if (!isValidEmail(email)) {
       setEmailError("Please enter a valid email address");
       return;
     }

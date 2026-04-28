@@ -7,13 +7,12 @@ import { Label } from "../../components/ui/label";
 import { Checkbox } from "../../components/ui/checkbox";
 import { toast } from "sonner";
 import type { PendingRegistrationDraft } from "@/lib/api/auth";
+import { isValidEmail } from "@/lib/validators";
 
 interface RegisterProps {
   onRegister?: (registration: PendingRegistrationDraft) => void;
   onNavigateToLogin?: () => void;
 }
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
   const [showPassword, setShowPassword] = useState(false);
@@ -49,7 +48,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
     if (!value) {
       return "Email is required";
     }
-    if (!EMAIL_REGEX.test(value)) {
+    if (!isValidEmail(value)) {
       return "Invalid email format";
     }
     return "";
@@ -152,7 +151,14 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
           <p className="mt-2 text-sm text-muted-foreground">Join EarnTask Pro and start earning</p>
         </div>
 
-        <div className="space-y-4">
+        <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleRegister();
+            }}
+            noValidate
+            className="space-y-4"
+          >
           <div>
             <Label htmlFor="name">Full Name</Label>
             <div className="relative mt-2">
@@ -288,7 +294,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
             </label>
           </div>
 
-          <Button className="w-full" size="lg" onClick={handleRegister} disabled={!formData.agreeTerms || isLoading}>
+          <Button className="w-full" type="submit" size="lg" disabled={!formData.agreeTerms || isLoading}>
             {isLoading ? "Creating Account..." : "Create Account"}
           </Button>
 
@@ -298,7 +304,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
               Sign In
             </Button>
           </div>
-        </div>
+          </form>
       </Card>
     </div>
   );
