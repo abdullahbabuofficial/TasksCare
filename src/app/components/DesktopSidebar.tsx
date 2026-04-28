@@ -130,7 +130,7 @@ export function DesktopSidebar({ role, activeTab, onTabChange, onLogout }: Deskt
             <Shield className="size-5" />
           </div>
           <div>
-            <h1 className="font-semibold leading-tight">EarnTask Pro</h1>
+            <h1 className="font-semibold leading-tight">TasksCare</h1>
             <p className="text-xs text-muted-foreground capitalize">{role}</p>
           </div>
         </div>

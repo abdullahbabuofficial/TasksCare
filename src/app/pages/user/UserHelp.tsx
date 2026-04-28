@@ -17,7 +17,7 @@ const faqs = [
     color: "text-primary bg-primary/10",
     items: [
       {
-        q: "How do I start earning on EarnTask Pro?",
+        q: "How do I start earning on TasksCare?",
         a: "Simply browse available tasks, click on a task you'd like to complete, read the requirements carefully, complete the task, upload your proof screenshot, and submit. Once approved by the agent, earnings are credited to your wallet.",
       },
       {
@@ -29,7 +29,7 @@ const faqs = [
         a: "Account registration is instant. KYC verification takes 1-2 business days. Once KYC is approved, you can withdraw your earnings.",
       },
       {
-        q: "Is EarnTask Pro free to join?",
+        q: "Is TasksCare free to join?",
         a: "Yes! Creating a user account is completely free. You can start completing tasks and earning immediately after registration and KYC approval.",
       },
     ],

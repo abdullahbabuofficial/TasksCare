@@ -148,7 +148,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
             </svg>
           </div>
           <h1 className="text-2xl font-semibold">Create Account</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Join EarnTask Pro and start earning</p>
+          <p className="mt-2 text-sm text-muted-foreground">Join TasksCare and start earning</p>
         </div>
 
         <form

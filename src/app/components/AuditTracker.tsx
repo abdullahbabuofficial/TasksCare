@@ -194,7 +194,7 @@ export function AuditTracker() {
                   </div>
                   <div>
                     <h2 className="font-semibold text-sm leading-tight">Audit Tracker</h2>
-                    <p className="text-xs text-muted-foreground">EarnTask Pro — 45 Issues</p>
+                    <p className="text-xs text-muted-foreground">TasksCare — 45 Issues</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

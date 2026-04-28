@@ -14,7 +14,7 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-semibold">Choose Your Role</h1>
           <p className="mt-2 text-muted-foreground">
-            Select how you want to use EarnTask Pro
+            Select how you want to use TasksCare
           </p>
         </div>
 

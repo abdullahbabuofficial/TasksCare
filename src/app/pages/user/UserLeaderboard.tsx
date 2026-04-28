@@ -99,7 +99,7 @@ export function UserLeaderboard() {
             </div>
             <div>
               <h2 className="font-semibold">Leaderboard</h2>
-              <p className="mt-0.5 text-sm opacity-90">Top earners on EarnTask Pro</p>
+              <p className="mt-0.5 text-sm opacity-90">Top earners on TasksCare</p>
             </div>
           </div>
 
