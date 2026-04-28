@@ -54,26 +54,31 @@ const methodIcon = (method: string) => {
 };
 
 function mapTransactionToDeposit(t: Transaction): Deposit {
-  const desc = t.description ?? "";
-  let method = "Bank Transfer";
-  if (desc.toLowerCase().includes("bkash")) method = "bKash";
-  else if (desc.toLowerCase().includes("nagad")) method = "Nagad";
+  const meta = (t.meta ?? {}) as Record<string, string>;
+  let method = meta.method ?? "Bank Transfer";
+  if (!meta.method) {
+    const desc = t.description ?? "";
+    if (desc.toLowerCase().includes("bkash")) method = "bKash";
+    else if (desc.toLowerCase().includes("nagad")) method = "Nagad";
+  }
 
   const status: Deposit["status"] =
     t.status === "approved" || t.status === "rejected" ? t.status : "pending";
 
   return {
     id: t.id,
-    agentName: t.userId,
-    agentEmail: "",
-    agentAvatar: t.userId.charAt(0).toUpperCase(),
+    agentName: meta.account_name ?? t.userId,
+    agentEmail: meta.user_email ?? "",
+    agentAvatar: (meta.account_name ?? t.userId).charAt(0).toUpperCase(),
     amountUSD: t.amountUSD,
     method,
-    accountNumber: "",
-    transactionRef: t.id,
-    proof: "",
+    accountNumber: meta.account_number ?? "",
+    transactionRef: meta.transaction_id ?? t.id,
+    proof: meta.proof_url ?? "",
     submittedAt: t.date,
     status,
+    adminNote: t.rejectionReason,
+    processedAt: t.reviewedAt,
   };
 }
 

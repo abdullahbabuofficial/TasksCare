@@ -21,6 +21,14 @@ export interface User {
   totalReferrals?: number;
   completedTasks?: number;
   level?: number;
+  phone?: string;
+  website?: string;
+  address?: string;
+  description?: string;
+  paymentMethods?: {
+    bkash?: string;
+    bank?: { bankName: string; accountNumber: string; accountName: string; branchName?: string };
+  };
 }
 
 export interface Task {
@@ -48,6 +56,9 @@ export interface Transaction {
   status: TransactionStatus;
   description: string;
   date: string;
+  meta?: Record<string, unknown>;
+  reviewedAt?: string;
+  rejectionReason?: string;
 }
 
 export interface Submission {

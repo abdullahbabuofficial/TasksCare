@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
   DollarSign, Briefcase, CheckCircle, TrendingUp, Download,
-  Send, Award, BarChart2, Clock,
+  Send, Award, BarChart2, Clock, Phone,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
@@ -27,6 +27,7 @@ import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
+import { banUserRemote, fetchAgentUpgradeRequestsRemote, approveAgentUpgradeRemote } from "@/lib/api/mutationApi";
 
 export function AdminAgents() {
   const { currency, profiles, tasks, transactions } = useApp();
@@ -34,8 +35,15 @@ export function AdminAgents() {
   const [showFilter, setShowFilter] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<User | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<User | null>(null);
-  const [approveTarget, setApproveTarget] = useState<string | null>(null);
+  const [approveTarget, setApproveTarget] = useState<{ id: string; userId: string; name: string } | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all" });
+  const [upgradeRequests, setUpgradeRequests] = useState<Array<{ id: string; user_id: string; business_name: string; contact_number: string; email: string; created_at: string; profiles?: { full_name?: string; email?: string } | null }>>([]);
+
+  useEffect(() => {
+    fetchAgentUpgradeRequestsRemote()
+      .then((data) => setUpgradeRequests(data))
+      .catch(() => setUpgradeRequests([]));
+  }, []);
 
   const getAgentMetrics = (agentId: string) => {
     const agentTasks = tasks.filter((task) => task.createdBy === agentId);
@@ -71,27 +79,33 @@ export function AdminAgents() {
     if (agent) setSelectedAgent(agent);
   };
 
-  const handleConfirmSuspend = () => {
-    if (suspendTarget) {
+  const handleConfirmSuspend = async () => {
+    if (!suspendTarget) return;
+    try {
+      await banUserRemote(suspendTarget.id);
       toast.success(`Agent ${suspendTarget.name} suspended successfully`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to suspend agent");
+    } finally {
       setSuspendTarget(null);
     }
   };
 
-  const handleApproveUpgrade = () => {
-    if (approveTarget) {
-      toast.success(`Agent upgrade approved for ${approveTarget}`);
+  const handleApproveUpgrade = async () => {
+    if (!approveTarget) return;
+    try {
+      await approveAgentUpgradeRemote(approveTarget.id, approveTarget.userId);
+      toast.success(`Agent upgrade approved for ${approveTarget.name}`);
+      setUpgradeRequests((prev) => prev.filter((r) => r.id !== approveTarget.id));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to approve upgrade");
+    } finally {
       setApproveTarget(null);
     }
   };
 
   const handleApplyFilters = () => { setShowFilter(false); toast.success("Filters applied"); };
   const handleResetFilters = () => { setFilters({ status: "all", kycStatus: "all" }); };
-
-  const upgradeRequests = [
-    { name: "Nazmul Hasan", business: "Marketing Solutions BD", date: "2026-04-26", tasksPlanned: 5, depositReady: "$500" },
-    { name: "Arafat Islam", business: "Digital Growth Agency", date: "2026-04-25", tasksPlanned: 8, depositReady: "$800" },
-  ];
 
   return (
     <div className="space-y-5 pb-20 md:pb-6">
@@ -306,37 +320,40 @@ export function AdminAgents() {
 
         {/* Upgrade Requests Tab */}
         <TabsContent value="upgrades" className="mt-4 space-y-3">
-          {upgradeRequests.map((request, idx) => (
-            <Card key={idx} className="border-l-4 border-l-warning p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-warning/10 text-warning font-semibold">
-                    {request.name.charAt(0)}
+          {upgradeRequests.map((request) => {
+            const displayName = request.profiles?.full_name ?? request.email;
+            return (
+              <Card key={request.id} className="border-l-4 border-l-warning p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-10 items-center justify-center rounded-xl bg-warning/10 text-warning font-semibold">
+                      {displayName.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium">{displayName}</p>
+                        <Badge variant="outline" className="text-xs text-warning border-warning/30">New Request</Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{request.business_name}</p>
+                      <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1"><Clock className="size-3" />{new Date(request.created_at).toLocaleDateString()}</span>
+                        <span className="flex items-center gap-1"><Mail className="size-3" />{request.email}</span>
+                        <span className="flex items-center gap-1"><Phone className="size-3" />{request.contact_number}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="font-medium">{request.name}</p>
-                      <Badge variant="outline" className="text-xs text-warning border-warning/30">New Request</Badge>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{request.business}</p>
-                    <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1"><Clock className="size-3" />{request.date}</span>
-                      <span className="flex items-center gap-1"><Briefcase className="size-3" />{request.tasksPlanned} tasks planned</span>
-                      <span className="flex items-center gap-1"><DollarSign className="size-3" />{request.depositReady} deposit ready</span>
-                    </div>
+                  <div className="flex flex-col gap-2 shrink-0">
+                    <Button size="sm" className="gap-1.5" onClick={() => setApproveTarget({ id: request.id, userId: request.user_id, name: displayName })}>
+                      <CheckCircle className="size-3.5" />Approve
+                    </Button>
+                    <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => toast.info(`Request from ${displayName} declined`)}>
+                      <Ban className="size-3.5" />Decline
+                    </Button>
                   </div>
                 </div>
-                <div className="flex flex-col gap-2 shrink-0">
-                  <Button size="sm" className="gap-1.5" onClick={() => setApproveTarget(request.name)}>
-                    <CheckCircle className="size-3.5" />Approve
-                  </Button>
-                  <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => toast.info(`Request from ${request.name} declined`)}>
-                    <Ban className="size-3.5" />Decline
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
           {upgradeRequests.length === 0 && (
             <Card className="py-16 text-center">
               <CheckCircle className="mx-auto size-12 text-success" />
@@ -351,7 +368,7 @@ export function AdminAgents() {
         open={approveTarget !== null}
         onOpenChange={(o) => { if (!o) setApproveTarget(null); }}
         title="Approve Agent Upgrade?"
-        description={`${approveTarget} will be granted full agent access including task creation, deposits, and reviews. Make sure their KYC is verified.`}
+        description={`${approveTarget?.name} will be granted full agent access including task creation, deposits, and reviews. Make sure their KYC is verified.`}
         confirmLabel="Approve Agent"
         onConfirm={handleApproveUpgrade}
       />

@@ -18,21 +18,21 @@ export function AgentSettings() {
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [bkashNumber, setBkashNumber] = useState("01712345678");
+  const [bkashNumber, setBkashNumber] = useState(user.paymentMethods?.bkash ?? "");
   const [bankForm, setBankForm] = useState({
-    bankName: "",
-    accountNumber: "",
-    accountName: "",
-    branchName: "",
+    bankName: user.paymentMethods?.bank?.bankName ?? "",
+    accountNumber: user.paymentMethods?.bank?.accountNumber ?? "",
+    accountName: user.paymentMethods?.bank?.accountName ?? "",
+    branchName: user.paymentMethods?.bank?.branchName ?? "",
   });
 
   // ✅ FIX: Controlled inputs for profile form
   const [businessName, setBusinessName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
-  const [phone, setPhone] = useState("01712345678");
-  const [website, setWebsite] = useState("");
-  const [address, setAddress] = useState("");
-  const [description, setDescription] = useState("");
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [website, setWebsite] = useState(user.website ?? "");
+  const [address, setAddress] = useState(user.address ?? "");
+  const [description, setDescription] = useState(user.description ?? "");
 
   const [notifySubmissions, setNotifySubmissions] = useState(true);
   const [notifyLowBudget, setNotifyLowBudget] = useState(true);
@@ -84,31 +84,53 @@ export function AgentSettings() {
   };
 
   const handleEditBkash = () => {
-    setBkashNumber("01712345678");
+    setBkashNumber(user.paymentMethods?.bkash ?? "");
     setActiveDialog("bkash");
   };
 
-  const handleSaveBkash = () => {
+  const handleSaveBkash = async () => {
     if (!bkashNumber || bkashNumber.length !== 11) {
       toast.error("Please enter a valid 11-digit bKash number");
       return;
     }
-    toast.success("bKash account updated successfully");
-    setActiveDialog(null);
+    try {
+      await updateProfileRemote({ platform_settings: { bkash: bkashNumber } });
+      toast.success("bKash account updated successfully");
+      setActiveDialog(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update bKash");
+    }
   };
 
   const handleAddBank = () => {
-    setBankForm({ bankName: "", accountNumber: "", accountName: "", branchName: "" });
+    setBankForm({
+      bankName: user.paymentMethods?.bank?.bankName ?? "",
+      accountNumber: user.paymentMethods?.bank?.accountNumber ?? "",
+      accountName: user.paymentMethods?.bank?.accountName ?? "",
+      branchName: user.paymentMethods?.bank?.branchName ?? "",
+    });
     setActiveDialog("bank");
   };
 
-  const handleSaveBank = () => {
+  const handleSaveBank = async () => {
     if (!bankForm.bankName || !bankForm.accountNumber || !bankForm.accountName) {
       toast.error("Please fill all required fields");
       return;
     }
-    toast.success("Bank account added successfully");
-    setActiveDialog(null);
+    try {
+      await updateProfileRemote({
+        platform_settings: {
+          bank_name: bankForm.bankName,
+          bank_account_number: bankForm.accountNumber,
+          bank_account_name: bankForm.accountName,
+          bank_branch: bankForm.branchName,
+        },
+      });
+      toast.success("Bank account saved successfully");
+      setActiveDialog(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save bank account");
+    }
   };
 
   return (

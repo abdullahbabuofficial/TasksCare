@@ -18,6 +18,7 @@ import type { Task } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
+import { updateTaskStatusRemote, deleteTaskRemote } from "@/lib/api/mutationApi";
 
 export function AdminTasks() {
   const { currency, tasks, profiles } = useApp();
@@ -56,11 +57,32 @@ export function AdminTasks() {
     const task = tasks.find((item) => item.id === taskId);
     if (task) setSelectedTask(task);
   };
-  const handleApproveTask = (_taskId: string) => toast.success("Task approved successfully");
-  const handlePauseTask = (_taskId: string) => toast.success("Task paused successfully");
-  const handleConfirmReject = () => {
-    toast.success("Task rejected successfully");
-    setRejectTarget(null);
+  const handleApproveTask = async (taskId: string) => {
+    try {
+      await updateTaskStatusRemote(taskId, "available");
+      toast.success("Task approved successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to approve task");
+    }
+  };
+  const handlePauseTask = async (taskId: string) => {
+    try {
+      await updateTaskStatusRemote(taskId, "paused");
+      toast.success("Task paused successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to pause task");
+    }
+  };
+  const handleConfirmReject = async () => {
+    if (!rejectTarget) return;
+    try {
+      await deleteTaskRemote(rejectTarget);
+      toast.success("Task rejected and deleted successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to reject task");
+    } finally {
+      setRejectTarget(null);
+    }
   };
   const handleApplyFilters = () => { setShowFilter(false); toast.success("Filters applied"); };
   const handleResetFilters = () => { setFilters({ status: "all", type: "all", difficulty: "all" }); toast.success("Filters reset"); };

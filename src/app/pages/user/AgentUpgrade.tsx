@@ -7,24 +7,69 @@ import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { UploadProof } from "../../components/UploadProof";
 import { toast } from "sonner";
+import { submitAgentUpgradeRemote, uploadImageToStorage } from "@/lib/api/mutationApi";
+import { useApp } from "../../contexts/AppContext";
 
 export function AgentUpgrade() {
+  const { user } = useApp();
   const [formData, setFormData] = useState({
     businessName: "",
-    contactNumber: "",
-    email: "",
-    address: "",
+    contactNumber: user.phone ?? "",
+    email: user.email,
+    address: user.address ?? "",
     description: "",
   });
   const [kycDocument, setKycDocument] = useState<string | undefined>();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!formData.businessName || !formData.contactNumber || !kycDocument) {
       toast.error("Please fill all required fields and upload KYC document");
       return;
     }
-    toast.success("Agent upgrade request submitted! Awaiting admin approval.");
+    setIsSubmitting(true);
+    try {
+      let kycUrl = kycDocument;
+      if (kycDocument.startsWith("data:")) {
+        kycUrl = await uploadImageToStorage(
+          "kyc-documents",
+          `upgrade/${user.id}-${Date.now()}.jpg`,
+          kycDocument,
+        );
+      }
+      await submitAgentUpgradeRemote({
+        business_name: formData.businessName,
+        contact_number: formData.contactNumber,
+        email: formData.email,
+        address: formData.address || undefined,
+        description: formData.description || undefined,
+        kyc_document_url: kycUrl,
+      });
+      toast.success("Agent upgrade request submitted! Awaiting admin approval.");
+      setSubmitted(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to submit request");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  if (submitted) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
+        <Card className="p-8 text-center">
+          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-success/10">
+            <Shield className="size-8 text-success" />
+          </div>
+          <h2 className="mb-2 font-semibold">Application Submitted!</h2>
+          <p className="text-sm text-muted-foreground">
+            Your agent upgrade request has been submitted. Admin will review it within 2–3 business days.
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
@@ -159,9 +204,9 @@ export function AgentUpgrade() {
             />
           </div>
 
-          <Button className="w-full gap-2" onClick={handleSubmit}>
+          <Button className="w-full gap-2" onClick={handleSubmit} disabled={isSubmitting}>
             <FileText className="size-4" />
-            Submit Application
+            {isSubmitting ? "Submitting…" : "Submit Application"}
           </Button>
         </div>
       </Card>

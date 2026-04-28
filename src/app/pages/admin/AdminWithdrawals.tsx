@@ -64,10 +64,13 @@ const methodIcon = (method: string) => {
 };
 
 function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
-  const desc = t.description ?? "";
-  let method = "Bank Transfer";
-  if (desc.toLowerCase().includes("bkash")) method = "bKash";
-  else if (desc.toLowerCase().includes("nagad")) method = "Nagad";
+  const meta = (t.meta ?? {}) as Record<string, string>;
+  let method = meta.method ?? "Bank Transfer";
+  if (!meta.method) {
+    const desc = t.description ?? "";
+    if (desc.toLowerCase().includes("bkash")) method = "bKash";
+    else if (desc.toLowerCase().includes("nagad")) method = "Nagad";
+  }
 
   const txStatus = t.status as string;
   let status: WStatus = "pending";
@@ -77,16 +80,18 @@ function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
 
   return {
     id: t.id,
-    userName: t.userId,
-    userEmail: "",
-    userAvatar: t.userId.charAt(0).toUpperCase(),
+    userName: meta.account_name ?? t.userId,
+    userEmail: meta.user_email ?? "",
+    userAvatar: (meta.account_name ?? t.userId).charAt(0).toUpperCase(),
     amountUSD: t.amountUSD,
     walletBalance: 0,
     method,
-    accountNumber: "",
+    accountNumber: meta.account_number ?? "",
     submittedAt: t.date,
     status,
     fraudRisk: "low",
+    adminNote: t.rejectionReason,
+    processedAt: t.reviewedAt,
   };
 }
 

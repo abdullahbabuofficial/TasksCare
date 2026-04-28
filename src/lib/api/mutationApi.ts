@@ -723,3 +723,88 @@ export async function uploadImageToStorage(
   const { data } = sb.storage.from(bucket).getPublicUrl(path);
   return data.publicUrl;
 }
+
+// ---------------------------------------------------------------------------
+// Generic platform settings (admin)
+// ---------------------------------------------------------------------------
+
+export type PlatformSettingsMap = Record<string, string>;
+
+export async function savePlatformSettingsMap(settings: PlatformSettingsMap): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const rows = Object.entries(settings).map(([key, value]) => ({ key, value }));
+  const { error } = await sb.from("platform_settings").upsert(rows, { onConflict: "key" });
+  if (error) throw new Error(error.message);
+}
+
+export async function loadPlatformSettingsMap(keys: string[]): Promise<PlatformSettingsMap> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.from("platform_settings").select("key, value").in("key", keys);
+  if (error || !data) return {};
+  return Object.fromEntries((data as { key: string; value: string }[]).map((r) => [r.key, r.value]));
+}
+
+// ---------------------------------------------------------------------------
+// Agent upgrade requests
+// ---------------------------------------------------------------------------
+
+export interface AgentUpgradePayload {
+  business_name: string;
+  contact_number: string;
+  email: string;
+  address?: string;
+  description?: string;
+  kyc_document_url?: string;
+}
+
+export async function submitAgentUpgradeRemote(payload: AgentUpgradePayload): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { error } = await sb.from("agent_upgrade_requests").insert({
+    user_id: userId,
+    business_name: payload.business_name,
+    contact_number: payload.contact_number,
+    email: payload.email,
+    address: payload.address ?? null,
+    description: payload.description ?? null,
+    kyc_document_url: payload.kyc_document_url ?? null,
+    status: "pending",
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchAgentUpgradeRequestsRemote() {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("agent_upgrade_requests")
+    .select("*, profiles(full_name, email)")
+    .eq("status", "pending")
+    .order("created_at", { ascending: false });
+  if (error) return [];
+  return data ?? [];
+}
+
+export async function approveAgentUpgradeRemote(requestId: string, userId: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  // Approve the request
+  const { error: reqErr } = await sb
+    .from("agent_upgrade_requests")
+    .update({ status: "approved", reviewed_at: new Date().toISOString() })
+    .eq("id", requestId);
+  if (reqErr) throw new Error(reqErr.message);
+  // Promote user role to agent
+  const { error: profileErr } = await sb.from("profiles").update({ role: "agent" }).eq("id", userId);
+  if (profileErr) throw new Error(profileErr.message);
+}
+
+export async function rejectAgentUpgradeRemote(requestId: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb
+    .from("agent_upgrade_requests")
+    .update({ status: "rejected", reviewed_at: new Date().toISOString() })
+    .eq("id", requestId);
+  if (error) throw new Error(error.message);
+}

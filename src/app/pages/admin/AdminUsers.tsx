@@ -76,11 +76,18 @@ export function AdminUsers() {
     setSelectedIds(checked ? [...selectedIds, id] : selectedIds.filter((i) => i !== id));
   };
 
-  const handleBulkConfirm = () => {
-    if (bulkAction === "suspend") toast.success(`${selectedIds.length} users suspended`);
-    else if (bulkAction === "activate") toast.success(`${selectedIds.length} users activated`);
-    else if (bulkAction === "email") toast.success(`Email sent to ${selectedIds.length} users`);
-    else if (bulkAction === "export") toast.success(`${selectedIds.length} user records exported`);
+  const handleBulkConfirm = async () => {
+    if (bulkAction === "suspend") {
+      await Promise.allSettled(selectedIds.map((id) => banUserRemote(id)));
+      toast.success(`${selectedIds.length} users suspended`);
+    } else if (bulkAction === "activate") {
+      await Promise.allSettled(selectedIds.map((id) => unbanUserRemote(id)));
+      toast.success(`${selectedIds.length} users activated`);
+    } else if (bulkAction === "email") {
+      toast.success(`Email sent to ${selectedIds.length} users`);
+    } else if (bulkAction === "export") {
+      toast.success(`${selectedIds.length} user records exported`);
+    }
     setSelectedIds([]);
     setBulkAction(null);
   };

@@ -124,6 +124,9 @@ export type TransactionRow = {
   status: string;
   description: string | null;
   created_at: string;
+  meta?: Record<string, unknown> | null;
+  reviewed_at?: string | null;
+  rejection_reason?: string | null;
 };
 
 const TRANSACTION_TYPES: TransactionType[] = [
@@ -162,6 +165,9 @@ export function mapTransactionRow(row: TransactionRow): Transaction {
     status: normalizeTransactionStatus(row.status),
     description: row.description ?? "Transaction update",
     date: new Date(row.created_at).toLocaleString(),
+    meta: row.meta ?? undefined,
+    reviewedAt: row.reviewed_at ? new Date(row.reviewed_at).toLocaleString() : undefined,
+    rejectionReason: row.rejection_reason ?? undefined,
   };
 }
 

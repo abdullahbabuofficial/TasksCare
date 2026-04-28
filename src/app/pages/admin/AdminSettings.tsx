@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Settings, DollarSign, Globe, Bell, Shield, Save, RotateCcw } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -7,7 +7,11 @@ import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { Separator } from "../../components/ui/separator";
 import { toast } from "sonner";
-import { adminResetPasswordRemote } from "@/lib/api/mutationApi";
+import {
+  adminResetPasswordRemote,
+  savePlatformSettingsMap,
+  loadPlatformSettingsMap,
+} from "@/lib/api/mutationApi";
 
 // ✅ FIX #44: All setting inputs are now fully controlled with useState
 // Save/Reset actually modify state values
@@ -40,17 +44,53 @@ export function AdminSettings() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const SETTING_KEYS = Object.keys(DEFAULTS);
+
+  useEffect(() => {
+    loadPlatformSettingsMap(SETTING_KEYS).then((map) => {
+      if (Object.keys(map).length === 0) return;
+      setSettings((prev) => {
+        const next = { ...prev };
+        for (const k of SETTING_KEYS) {
+          if (map[k] !== undefined) {
+            const def = DEFAULTS[k as keyof SettingsState];
+            if (typeof def === "boolean") {
+              (next as Record<string, unknown>)[k] = map[k] === "true";
+            } else {
+              (next as Record<string, unknown>)[k] = map[k];
+            }
+          }
+        }
+        return next;
+      });
+    }).catch(() => {/* silently use defaults */});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const update = <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
     setHasChanges(true);
   };
 
-  const handleSave = () => {
-    toast.success(
-      `Settings saved — Rate: 1 USD = ${settings.exchangeRate} BDT | Min Withdraw: $${settings.minWithdraw} | L1: ${settings.level1Commission}%`
-    );
-    setHasChanges(false);
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const map: Record<string, string> = {};
+      for (const [k, v] of Object.entries(settings)) {
+        map[k] = String(v);
+      }
+      await savePlatformSettingsMap(map);
+      toast.success(
+        `Settings saved — Rate: 1 USD = ${settings.exchangeRate} BDT | Min Withdraw: $${settings.minWithdraw} | L1: ${settings.level1Commission}%`
+      );
+      setHasChanges(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save settings");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleReset = () => {
@@ -353,9 +393,9 @@ export function AdminSettings() {
               <RotateCcw className="size-4" />
               Reset to Default
             </Button>
-            <Button className="flex-1 gap-2" onClick={handleSave}>
+            <Button className="flex-1 gap-2" onClick={handleSave} disabled={isSaving}>
               <Save className="size-4" />
-              Save Changes
+              {isSaving ? "Saving…" : "Save Changes"}
             </Button>
           </div>
 

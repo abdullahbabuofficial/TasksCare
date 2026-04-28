@@ -10,7 +10,7 @@ import { Label } from "../../components/ui/label";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
-import { submitTaskSubmissionRemote } from "@/lib/api/mutationApi";
+import { submitTaskSubmissionRemote, uploadImageToStorage } from "@/lib/api/mutationApi";
 
 interface TaskDetailsProps {
   onBack?: () => void;
@@ -18,7 +18,7 @@ interface TaskDetailsProps {
 
 // ✅ FIX #5/#27: Read selectedTaskId from context, look up real task
 export function TaskDetails({ onBack }: TaskDetailsProps) {
-  const { currency, selectedTaskId, tasks } = useApp();
+  const { currency, selectedTaskId, tasks, user } = useApp();
   const [taskStatus, setTaskStatus] = useState<"view" | "started" | "submitting">("view");
   const [proof, setProof] = useState<string | undefined>();
   const [note, setNote] = useState("");
@@ -67,9 +67,15 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
     if (!proof) { toast.error("Please upload proof screenshot"); return; }
     setIsSubmitting(true);
     try {
+      // Upload proof to Storage if it's a data URL (local file)
+      let proofUrl = proof;
+      if (proof.startsWith("data:")) {
+        const path = `${user.id}/${task.id}-${Date.now()}.jpg`;
+        proofUrl = await uploadImageToStorage("task-proofs", path, proof);
+      }
       await submitTaskSubmissionRemote({
         task_id: task.id,
-        proof_url: proof,
+        proof_url: proofUrl,
         note: note || undefined,
         reward_usd: task.rewardUSD,
       });
