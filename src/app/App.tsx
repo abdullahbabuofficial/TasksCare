@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { AppLoadingScreen } from "./components/AppLoadingScreen";
 import { AppProvider, useApp } from "./contexts/AppContext";
 import { ThemeProvider, useTheme } from "next-themes";
 import { Toaster } from "./components/ui/sonner";
@@ -230,7 +231,7 @@ function AuthFlow() {
   }
 
   if (adminHost && (showForgotPassword || showPasswordResetVerify)) {
-    return null;
+    return <AppLoadingScreen message="Loading…" />;
   }
 
   if (showPasswordResetVerify) {
@@ -267,11 +268,11 @@ function AuthFlow() {
 
   // On admin subdomain, skip splash and go straight to login (guard while effect fires)
   if (adminHost && authStep === "splash") {
-    return null;
+    return <AppLoadingScreen message="Opening admin sign-in…" />;
   }
 
   if (adminHost && authStep !== "login" && authStep !== "app") {
-    return null;
+    return <AppLoadingScreen message="Redirecting…" />;
   }
 
   switch (authStep) {
@@ -360,12 +361,34 @@ function AuthFlow() {
 // ─── Main App Content ─────────────────────────────────────────────────────────
 
 function AppContent() {
-  const { role, activeTab, setActiveTab, currency, toggleCurrency, switchRole, user, authStep, handleLogout } = useApp();
+  const {
+    role,
+    activeTab,
+    setActiveTab,
+    currency,
+    toggleCurrency,
+    switchRole,
+    user,
+    authStep,
+    handleLogout,
+    authSessionResolved,
+    isAuthenticated,
+    isDemoMode,
+    remoteDataEnabled,
+    hasSessionWithoutProfile,
+    refreshProfile,
+    dataLoadError,
+    clearDataLoadError,
+  } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [appRouteNotFound, setAppRouteNotFound] = useState(false);
   const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
 
   useSpaRoute(authStep, role, activeTab);
+
+  if (!authSessionResolved) {
+    return <AppLoadingScreen message="Checking session…" />;
+  }
 
   // On admin subdomain, redirect non-admin users back to the main site
   useEffect(() => {
@@ -422,9 +445,41 @@ function AppContent() {
     return <AuthFlow />;
   }
 
+  if (
+    remoteDataEnabled &&
+    isAuthenticated &&
+    !isDemoMode &&
+    hasSessionWithoutProfile
+  ) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
+        <h1 className="text-lg font-semibold">Account setup incomplete</h1>
+        <p className="max-w-md text-sm text-muted-foreground">
+          You&apos;re signed in, but no profile was found in the database. This can happen if onboarding did not finish or row-level security blocked the read. Try again or sign out and contact support.
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button
+            onClick={() => {
+              void refreshProfile();
+            }}
+          >
+            Retry
+          </Button>
+          <Button variant="outline" onClick={() => void handleLogout()}>
+            Sign out
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (remoteDataEnabled && isAuthenticated && !isDemoMode && !user.id) {
+    return <AppLoadingScreen message="Loading your profile…" />;
+  }
+
   // Prevent flash of non-admin content on admin subdomain while redirecting
   if (isAdminSubdomain() && role !== "admin") {
-    return null;
+    return <AppLoadingScreen message="Redirecting to the main site…" />;
   }
 
   const handleNavigateToProfile = () => setActiveTab("profile");
@@ -556,6 +611,19 @@ function AppContent() {
         />
 
         <main className="min-w-0 flex-1 overflow-y-auto">
+          {dataLoadError && (
+            <div
+              className={`${shellGutters} border-b border-destructive/30 bg-destructive/10 py-3 text-sm text-destructive`}
+              role="alert"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{dataLoadError}</span>
+                <Button variant="outline" size="sm" className="shrink-0 border-destructive/40" onClick={clearDataLoadError}>
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          )}
           {/* Announcement Banner shown only for users */}
           {role === "user" && <AnnouncementBanner className={shellGutters} />}
           <div className={`${shellGutters} py-4 sm:py-5 lg:py-6`}>{renderPage()}</div>

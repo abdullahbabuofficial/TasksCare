@@ -107,6 +107,15 @@ interface AppContextType {
   refreshTasks: () => Promise<void>;
   /** Reload submissions (after new proof or moderation) */
   refreshSubmissions: () => Promise<void>;
+  /** First Supabase auth sync finished (getSession + initial profile attempt). */
+  authSessionResolved: boolean;
+  isDemoMode: boolean;
+  /** Session exists but `profiles` row missing or unreadable (RLS / onboarding). */
+  hasSessionWithoutProfile: boolean;
+  remoteDataEnabled: boolean;
+  /** Last bulk remote fetch failed (e.g. timeout). */
+  dataLoadError: string | null;
+  clearDataLoadError: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -162,6 +171,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isDataLoading, setIsDataLoading] = useState(false);
   /** Set when VITE_USE_SUPABASE_DATA=true and a Supabase session + profile load succeeds. */
   const [remoteUser, setRemoteUser] = useState<User | null>(null);
+  const [authSessionResolved, setAuthSessionResolved] = useState(false);
+  const [hasSessionWithoutProfile, setHasSessionWithoutProfile] = useState(false);
+  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
+
+  const clearDataLoadError = useCallback(() => setDataLoadError(null), []);
 
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
@@ -174,64 +188,75 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return;
       }
       setRemoteUser(null);
+      setHasSessionWithoutProfile(false);
       setIsAuthenticated(false);
       setRole("user");
       setAuthStep("login");
     };
 
     const syncSessionState = async (session: Session | null) => {
-      if (!isActive) {
-        return;
-      }
-
-      if (!session?.user) {
-        setRemoteUser(null);
-        setIsAuthenticated(false);
-        if (!isDemoMode) {
-          setAuthStep((prev) => (prev === "app" ? "login" : prev));
+      try {
+        if (!isActive) {
+          return;
         }
-        return;
-      }
 
-      setIsAuthenticated(true);
-      setIsDemoMode(false);
-      if (!pendingRegistration) {
-        setAuthStep("app");
-      }
+        if (!session?.user) {
+          setRemoteUser(null);
+          setHasSessionWithoutProfile(false);
+          setIsAuthenticated(false);
+          if (!isDemoMode) {
+            setAuthStep((prev) => (prev === "app" ? "login" : prev));
+          }
+          return;
+        }
 
-      const metadataRole = normalizeRole(
-        session.user.user_metadata?.role ?? session.user.app_metadata?.role,
-      );
+        setIsAuthenticated(true);
+        setIsDemoMode(false);
+        if (!pendingRegistration) {
+          setAuthStep("app");
+        }
 
-      if (adminHost && metadataRole !== "admin" && !useSupabaseRemoteData) {
-        await rejectNonAdminSession();
-        return;
-      }
+        const metadataRole = normalizeRole(
+          session.user.user_metadata?.role ?? session.user.app_metadata?.role,
+        );
 
-      if (metadataRole) {
-        setRole(metadataRole);
-      }
+        if (adminHost && metadataRole !== "admin" && !useSupabaseRemoteData) {
+          await rejectNonAdminSession();
+          return;
+        }
 
-      if (!useSupabaseRemoteData) {
-        setRemoteUser(null);
-        return;
-      }
+        if (metadataRole) {
+          setRole(metadataRole);
+        }
 
-      const profile = await fetchSessionProfile();
-      if (!isActive) {
-        return;
-      }
+        if (!useSupabaseRemoteData) {
+          setRemoteUser(null);
+          setHasSessionWithoutProfile(false);
+          return;
+        }
 
-      if (adminHost && profile?.role !== "admin") {
-        await rejectNonAdminSession();
-        return;
-      }
+        const profile = await fetchSessionProfile();
+        if (!isActive) {
+          return;
+        }
 
-      if (profile) {
-        setRemoteUser(profile);
-        setRole(profile.role);
-      } else {
-        setRemoteUser(null);
+        if (adminHost && profile?.role !== "admin") {
+          await rejectNonAdminSession();
+          return;
+        }
+
+        if (profile) {
+          setRemoteUser(profile);
+          setRole(profile.role);
+          setHasSessionWithoutProfile(false);
+        } else {
+          setRemoteUser(null);
+          setHasSessionWithoutProfile(true);
+        }
+      } finally {
+        if (isActive) {
+          setAuthSessionResolved(true);
+        }
       }
     };
 
@@ -251,15 +276,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [isDemoMode, pendingRegistration]);
 
-  // Fetch remote app data from Supabase when remote data is enabled
+  const REMOTE_FETCH_MS = 45_000;
+
+  // Fetch remote app data only when signed in (avoids hung/empty state on auth screens; demo uses local UX).
   useEffect(() => {
     if (!useSupabaseRemoteData) return;
+    if (!isAuthenticated || isDemoMode) {
+      setIsDataLoading(false);
+      setDataLoadError(null);
+      return;
+    }
     let active = true;
-    // Prefer loaded profile; until then use JWT-derived `role` so admin/agent requests match RLS on first fetch.
     const scope = remoteUser?.role ?? role;
 
+    setDataLoadError(null);
     setIsDataLoading(true);
-    Promise.all([
+
+    const batch = Promise.all([
       listTasksRemote().then((r) => { if (active && r !== null) setTasks(r); }),
       fetchNotificationsRemote().then((r) => { if (active && r !== null) setNotifications(r as AppNotification[]); }),
       fetchScopedTransactionsRemote(scope).then((r) => { if (active && r !== null) setTransactions(r); }),
@@ -271,10 +304,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
       fetchAuditLogsRemote().then((r) => { if (active && r !== null) setAuditLogs(r); }),
       fetchAdminDailyStatsRemote(30).then((r) => { if (active && r !== null) setDailyStats(r); }),
       fetchUserStreakRemote().then((r) => { if (active && r !== null) setUserStreak(r); }),
-    ]).finally(() => { if (active) setIsDataLoading(false); });
+    ]);
+
+    Promise.race([
+      batch,
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`Loading timed out after ${REMOTE_FETCH_MS / 1000}s. Check network and Supabase.`)), REMOTE_FETCH_MS);
+      }),
+    ])
+      .catch((err: unknown) => {
+        if (active) {
+          setDataLoadError(err instanceof Error ? err.message : "Could not load data");
+        }
+      })
+      .finally(() => {
+        if (active) setIsDataLoading(false);
+      });
 
     return () => { active = false; };
-  }, [remoteUser, role]);
+  }, [remoteUser, role, isAuthenticated, isDemoMode]);
 
   /** Trigger a full data refresh from Supabase (call after any mutation). */
   const refreshData = () => {
@@ -315,10 +363,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshSubmissions = useCallback(async () => {
     if (!useSupabaseRemoteData) return;
-    const scope = remoteUser?.role ?? "user";
+    const scope = remoteUser?.role ?? role;
     const next = await fetchSubmissionsRemote(scope, remoteUser?.id);
     if (next) setSubmissions(next);
-  }, [remoteUser]);
+  }, [remoteUser, role]);
 
   const refreshNotifications = useCallback(async () => {
     if (!useSupabaseRemoteData) return;
@@ -421,6 +469,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setRole(pendingRole);
     }
     setPendingRegistration(null);
+    setHasSessionWithoutProfile(false);
+    setRemoteUser(null);
     setIsDemoMode(true);
     setIsAuthenticated(true);
     setSelectedTaskId(null);
@@ -435,6 +485,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.error("Failed to sign out cleanly:", error);
     } finally {
       setRemoteUser(null);
+      setHasSessionWithoutProfile(false);
       setRole("user");
       setPendingRegistration(null);
       setPendingRole(null);
@@ -503,6 +554,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         refreshProfile,
         refreshTasks,
         refreshSubmissions,
+        authSessionResolved,
+        isDemoMode,
+        hasSessionWithoutProfile,
+        remoteDataEnabled: useSupabaseRemoteData,
+        dataLoadError,
+        clearDataLoadError,
       }}
     >
       {children}
