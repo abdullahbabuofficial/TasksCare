@@ -460,11 +460,18 @@ export function AdminAnnouncements() {
                   <SelectContent>
                     <SelectItem value="home">Home</SelectItem>
                     <SelectItem value="tasks">Tasks</SelectItem>
+                    <SelectItem value="task-details">Task Details</SelectItem>
                     <SelectItem value="earnings">Earnings</SelectItem>
                     <SelectItem value="wallet">Wallet</SelectItem>
+                    <SelectItem value="withdraw">Withdraw</SelectItem>
                     <SelectItem value="referral">Referral</SelectItem>
                     <SelectItem value="leaderboard">Leaderboard</SelectItem>
-                    <SelectItem value="withdraw">Withdraw</SelectItem>
+                    <SelectItem value="activity">Activity</SelectItem>
+                    <SelectItem value="notifications">Notifications</SelectItem>
+                    <SelectItem value="agent-upgrade">Agent Upgrade</SelectItem>
+                    <SelectItem value="profile">Profile</SelectItem>
+                    <SelectItem value="settings">Settings</SelectItem>
+                    <SelectItem value="help">Help</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

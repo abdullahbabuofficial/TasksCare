@@ -8,12 +8,28 @@ export const publicSiteOrigin = (
 )?.replace(/\/$/, "") || "https://www.taskscare.com";
 
 /**
- * Returns true when the app is running on the admin subdomain (admin.taskscare.com).
+ * Hostnames that identify the admin subdomain. Configurable via the
+ * `VITE_ADMIN_SUBDOMAIN` env var (comma-separated list of hostnames) so the
+ * same code can be used across staging and multi-domain deployments. Defaults
+ * to admin.taskscare.com / admin.taskscare.local for backwards compatibility.
+ */
+const adminHostnames = (() => {
+  const raw = (import.meta.env.VITE_ADMIN_SUBDOMAIN as string | undefined)?.trim();
+  if (raw) {
+    return raw
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter((h) => h.length > 0);
+  }
+  return ["admin.taskscare.com", "admin.taskscare.local"];
+})();
+
+/**
+ * Returns true when the app is running on the admin subdomain.
  * Used to enforce admin-only access and skip the splash screen on that domain.
  */
 export function isAdminSubdomain(): boolean {
   if (typeof window === "undefined") return false;
-  const h = window.location.hostname;
-  if (h === "admin.taskscare.com" || h === "admin.taskscare.local") return true;
-  return false;
+  const h = window.location.hostname.toLowerCase();
+  return adminHostnames.includes(h);
 }

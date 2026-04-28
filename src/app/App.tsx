@@ -3,7 +3,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppProvider, useApp } from "./contexts/AppContext";
 import { ThemeProvider, useTheme } from "next-themes";
 import { Toaster } from "./components/ui/sonner";
-import { isAdminSubdomain } from "@/lib/siteUrl";
+import { isAdminSubdomain, publicSiteOrigin } from "@/lib/siteUrl";
 import { TopBar } from "./components/TopBar";
 import { BottomNav } from "./components/BottomNav";
 import { DesktopSidebar } from "./components/DesktopSidebar";
@@ -367,7 +367,7 @@ function AppContent() {
   // On admin subdomain, redirect non-admin users back to the main site
   useEffect(() => {
     if (isAdminSubdomain() && authStep === "app" && role !== "admin") {
-      window.location.replace("https://www.taskscare.com");
+      window.location.replace(publicSiteOrigin);
     }
   }, [authStep, role]);
 

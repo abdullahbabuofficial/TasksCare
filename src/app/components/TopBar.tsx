@@ -40,7 +40,7 @@ export function TopBar({
   onCreateClick,
   onMenuClick,
   userName = "User",
-  userEmail = "user@example.com",
+  userEmail = "",
   userRole = "user",
   onLogout,
   onNavigateToProfile,

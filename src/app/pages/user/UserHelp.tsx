@@ -265,7 +265,11 @@ export function UserHelp() {
       <Card className="p-4">
         <h3 className="mb-3 font-medium">Still need help?</h3>
         <div className="space-y-3">
-          <div className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/50 transition-colors" onClick={handleContactSupport}>
+          <button
+            type="button"
+            onClick={handleContactSupport}
+            className="flex w-full items-center gap-3 rounded-lg border p-3 text-left cursor-pointer hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <MessageCircle className="size-5" />
             </div>
@@ -274,7 +278,7 @@ export function UserHelp() {
               <p className="text-xs text-muted-foreground">Avg. response: ~2 hours</p>
             </div>
             <ArrowRight className="size-4 text-muted-foreground" />
-          </div>
+          </button>
 
           <div className="flex items-center gap-3 rounded-lg border p-3">
             <div className="flex size-10 items-center justify-center rounded-lg bg-success/10 text-success">
