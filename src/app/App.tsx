@@ -386,10 +386,6 @@ function AppContent() {
 
   useSpaRoute(authStep, role, activeTab);
 
-  if (!authSessionResolved) {
-    return <AppLoadingScreen message="Checking session…" />;
-  }
-
   // On admin subdomain, redirect non-admin users back to the main site
   useEffect(() => {
     if (isAdminSubdomain() && authStep === "app" && role !== "admin") {
@@ -439,6 +435,10 @@ function AppContent() {
       window.history.pushState({}, "", target);
     }
   }, [authStep, role, activeTab, appRouteNotFound]);
+
+  if (!authSessionResolved) {
+    return <AppLoadingScreen message="Checking session…" />;
+  }
 
   // Show auth flow if not authenticated
   if (authStep !== "app") {
