@@ -14,6 +14,8 @@ import {
 } from "../../components/ui/select";
 import { UploadProof } from "../../components/UploadProof";
 import { toast } from "sonner";
+import { uploadImageToStorage } from "@/lib/api/mutationApi";
+import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 
 export interface KYCFormSubmission {
   fullName: string;
@@ -26,6 +28,10 @@ export interface KYCFormSubmission {
   documentType: string;
   hasDocumentPhoto: boolean;
   hasSelfiePhoto: boolean;
+  /** Storage URL of the NID/document photo */
+  nidUrl?: string;
+  /** Storage URL of the selfie photo */
+  selfieUrl?: string;
 }
 
 interface KYCFormProps {
@@ -55,10 +61,28 @@ export function KYCForm({ onComplete }: KYCFormProps) {
 
     setIsSubmitting(true);
     try {
+      // Get the current user ID for namespacing storage paths
+      const sb = getSupabaseBrowserClient();
+      const { data: sessionData } = await sb.auth.getSession();
+      const uid = sessionData.session?.user?.id ?? `anon-${Date.now()}`;
+
+      // Upload photos to Supabase Storage (bucket: kyc-documents)
+      let nidUrl: string | undefined;
+      let selfieUrl: string | undefined;
+
+      if (documentPhoto) {
+        nidUrl = await uploadImageToStorage("kyc-documents", `${uid}/nid.jpg`, documentPhoto);
+      }
+      if (selfiePhoto) {
+        selfieUrl = await uploadImageToStorage("kyc-documents", `${uid}/selfie.jpg`, selfiePhoto);
+      }
+
       await onComplete?.({
         ...formData,
         hasDocumentPhoto: Boolean(documentPhoto),
         hasSelfiePhoto: Boolean(selfiePhoto),
+        nidUrl,
+        selfieUrl,
       });
     } finally {
       setIsSubmitting(false);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Edit, Trash2, Eye, Megaphone, Info, AlertTriangle, Gift, CheckCircle, Save, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
@@ -26,6 +26,13 @@ import {
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { toast } from "sonner";
+import {
+  createAnnouncementRemote,
+  updateAnnouncementRemote,
+  deleteAnnouncementRemote,
+  fetchAllAnnouncementsRemote,
+  type AnnouncementRow,
+} from "@/lib/api/mutationApi";
 
 type AnnType = "info" | "warning" | "success" | "promotion";
 
@@ -50,69 +57,22 @@ const typeConfig: Record<AnnType, { icon: LucideIcon; label: string; color: stri
   promotion: { icon: Gift, label: "Promotion", color: "text-primary", bg: "bg-primary/10 border-primary/30" },
 };
 
-const defaultAnnouncements: Announcement[] = [
-  {
-    id: "ann1",
-    title: "🎉 New Bonus Tasks Available!",
-    message: "10 new high-reward tasks have been added for this weekend. Earn up to $5 per task!",
-    type: "promotion",
-    date: "2026-04-26",
-    isActive: true,
-    targetRole: "user",
-    actionLabel: "View Tasks",
-    actionTab: "tasks",
-    views: 1248,
-    dismissals: 312,
-  },
-  {
-    id: "ann2",
-    title: "📢 Withdrawal Processing Update",
-    message: "All pending withdrawals will be processed by end of day today. Thank you for your patience.",
-    type: "info",
-    date: "2026-04-25",
-    isActive: true,
-    targetRole: "user",
-    views: 876,
-    dismissals: 201,
-  },
-  {
-    id: "ann3",
-    title: "⚡ Double Commission Weekend",
-    message: "This weekend (Apr 27-28), earn DOUBLE referral commissions — 40% on L1, 10% on L2, 4% on L3!",
-    type: "success",
-    date: "2026-04-24",
-    isActive: false,
-    targetRole: "user",
-    actionLabel: "Share Your Link",
-    actionTab: "referral",
-    views: 2150,
-    dismissals: 543,
-  },
-  {
-    id: "ann4",
-    title: "⚠️ Platform Maintenance Notice",
-    message: "Scheduled maintenance on May 1, 2026 from 2:00 AM - 4:00 AM BDT.",
-    type: "warning",
-    date: "2026-04-23",
-    isActive: true,
-    targetRole: "all",
-    views: 3412,
-    dismissals: 891,
-  },
-  {
-    id: "ann5",
-    title: "📋 New Agent Guidelines",
-    message: "Updated task creation guidelines are now in effect. All agents must review before creating new tasks.",
-    type: "warning",
-    date: "2026-04-22",
-    isActive: true,
-    targetRole: "agent",
-    actionLabel: "Read Guidelines",
-    actionTab: "settings",
-    views: 45,
-    dismissals: 12,
-  },
-];
+function mapRow(row: AnnouncementRow): Announcement {
+  const data = row.data ?? {};
+  return {
+    id: row.id,
+    title: row.title,
+    message: row.body,
+    type: (row.type as AnnType) ?? "info",
+    date: row.created_at.split("T")[0],
+    isActive: row.active,
+    targetRole: (data.targetRole as "all" | "user" | "agent") ?? "all",
+    actionLabel: (data.actionLabel as string | undefined) ?? undefined,
+    actionTab: (data.actionTab as string | undefined) ?? undefined,
+    views: 0,
+    dismissals: 0,
+  };
+}
 
 const emptyForm = {
   title: "",
@@ -125,13 +85,29 @@ const emptyForm = {
 };
 
 export function AdminAnnouncements() {
-  const [announcements, setAnnouncements] = useState<Announcement[]>(defaultAnnouncements);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [previewAnn, setPreviewAnn] = useState<Announcement | null>(null);
   const [form, setForm] = useState(emptyForm);
+
+  const loadAnnouncements = async () => {
+    setIsLoading(true);
+    try {
+      const rows = await fetchAllAnnouncementsRemote();
+      setAnnouncements(rows.map(mapRow));
+    } catch {
+      toast.error("Failed to load announcements");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => { loadAnnouncements(); }, []);
 
   const filtered = announcements.filter((a) => {
     if (activeTab === "active") return a.isActive;
@@ -143,10 +119,12 @@ export function AdminAnnouncements() {
 
   const activeCount = announcements.filter((a) => a.isActive).length;
   const totalViews = announcements.reduce((s, a) => s + a.views, 0);
-  const avgDismissRate = Math.round(
-    (announcements.reduce((s, a) => s + (a.views > 0 ? (a.dismissals / a.views) * 100 : 0), 0) /
-      announcements.length)
-  );
+  const avgDismissRate = announcements.length > 0
+    ? Math.round(
+        announcements.reduce((s, a) => s + (a.views > 0 ? (a.dismissals / a.views) * 100 : 0), 0) /
+          announcements.length,
+      )
+    : 0;
 
   const openCreate = () => {
     setForm(emptyForm);
@@ -168,49 +146,70 @@ export function AdminAnnouncements() {
     setShowForm(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.title || !form.message) {
       toast.error("Please fill in title and message");
       return;
     }
-    if (editingId) {
-      setAnnouncements((prev) =>
-        prev.map((a) =>
-          a.id === editingId
-            ? { ...a, ...form, actionLabel: form.actionLabel || undefined, actionTab: form.actionTab || undefined }
-            : a
-        )
-      );
-      toast.success("Announcement updated successfully");
-    } else {
-      const newAnn: Announcement = {
-        id: `ann${Date.now()}`,
-        ...form,
-        date: new Date().toISOString().split("T")[0],
-        actionLabel: form.actionLabel || undefined,
-        actionTab: form.actionTab || undefined,
-        views: 0,
-        dismissals: 0,
-      };
-      setAnnouncements((prev) => [newAnn, ...prev]);
-      toast.success("Announcement created and published");
+    setIsSaving(true);
+    try {
+      const data: Record<string, string | undefined> = {};
+      if (form.targetRole !== "all") data.targetRole = form.targetRole;
+      if (form.actionLabel) data.actionLabel = form.actionLabel;
+      if (form.actionTab) data.actionTab = form.actionTab;
+
+      if (editingId) {
+        await updateAnnouncementRemote(editingId, {
+          title: form.title,
+          body: form.message,
+          type: form.type,
+          active: form.isActive,
+          data,
+        });
+        toast.success("Announcement updated");
+      } else {
+        await createAnnouncementRemote({
+          title: form.title,
+          body: form.message,
+          type: form.type,
+          active: form.isActive,
+          data,
+        });
+        toast.success("Announcement created");
+      }
+      await loadAnnouncements();
+      setShowForm(false);
+      setEditingId(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save announcement");
+    } finally {
+      setIsSaving(false);
     }
-    setShowForm(false);
-    setEditingId(null);
   };
 
-  const handleToggleActive = (id: string) => {
-    setAnnouncements((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, isActive: !a.isActive } : a))
-    );
+  const handleToggleActive = async (id: string) => {
     const ann = announcements.find((a) => a.id === id);
-    toast.success(ann?.isActive ? "Announcement deactivated" : "Announcement activated");
+    if (!ann) return;
+    try {
+      await updateAnnouncementRemote(id, { active: !ann.isActive });
+      setAnnouncements((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, isActive: !a.isActive } : a)),
+      );
+      toast.success(ann.isActive ? "Announcement deactivated" : "Announcement activated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update");
+    }
   };
 
-  const handleConfirmDelete = () => {
-    if (deleteTarget) {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteAnnouncementRemote(deleteTarget);
       setAnnouncements((prev) => prev.filter((a) => a.id !== deleteTarget));
       toast.success("Announcement deleted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete");
+    } finally {
       setDeleteTarget(null);
     }
   };
@@ -283,6 +282,11 @@ export function AdminAnnouncements() {
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
+      {isLoading && (
+        <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
+          Loading announcements…
+        </div>
+      )}
       {/* Header Banner */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
@@ -480,9 +484,9 @@ export function AdminAnnouncements() {
               <X className="mr-1 size-3.5" />
               Cancel
             </Button>
-            <Button onClick={handleSave} className="gap-2">
+            <Button onClick={handleSave} disabled={isSaving} className="gap-2">
               <Save className="size-4" />
-              {editingId ? "Save Changes" : "Publish Announcement"}
+              {isSaving ? "Saving…" : editingId ? "Save Changes" : "Publish Announcement"}
             </Button>
           </DialogFooter>
         </DialogContent>

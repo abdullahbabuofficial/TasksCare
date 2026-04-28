@@ -93,6 +93,8 @@ interface AppContextType {
   markAllNotificationsRead: () => void;
   deleteNotification: (id: string) => void;
   clearAllNotifications: () => void;
+  /** Re-fetches all remote data (tasks, transactions, etc.) from Supabase. */
+  refreshData: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -261,6 +263,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [remoteUser]);
 
+  /** Trigger a full data refresh from Supabase (call after any mutation). */
+  const refreshData = () => {
+    if (!useSupabaseRemoteData || !remoteUser) return;
+    const scope = remoteUser.role;
+    setIsDataLoading(true);
+    Promise.all([
+      listTasksRemote().then((r) => { if (r !== null) setTasks(r); }),
+      fetchNotificationsRemote().then((r) => { if (r !== null) setNotifications(r as AppNotification[]); }),
+      fetchScopedTransactionsRemote(scope).then((r) => { if (r !== null) setTransactions(r); }),
+      fetchReferralsRemote().then((r) => { if (r !== null) setReferrals(r); }),
+      fetchAnnouncementsRemote().then((r) => { if (r !== null) setAnnouncements(r); }),
+      fetchLeaderboardRemote().then((r) => { if (r !== null) setLeaderboard(r); }),
+      fetchProfilesRemote(scope).then((r) => { if (r !== null) setProfiles(r); }),
+      fetchSubmissionsRemote(scope, remoteUser.id).then((r) => { if (r !== null) setSubmissions(r); }),
+      fetchAuditLogsRemote().then((r) => { if (r !== null) setAuditLogs(r); }),
+      fetchAdminDailyStatsRemote(30).then((r) => { if (r !== null) setDailyStats(r); }),
+      fetchUserStreakRemote().then((r) => { if (r !== null) setUserStreak(r); }),
+    ]).finally(() => setIsDataLoading(false));
+  };
+
   const user = remoteUser ?? buildFallbackUser(role);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -416,6 +438,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         markAllNotificationsRead,
         deleteNotification,
         clearAllNotifications,
+        refreshData,
       }}
     >
       {children}

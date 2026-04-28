@@ -524,3 +524,202 @@ export async function fetchFlaggedSubmissions(): Promise<Submission[]> {
   if (error) return [];
   return (data as SubmissionRow[]).map(mapSubmissionRow);
 }
+
+// ---------------------------------------------------------------------------
+// Announcements (admin CRUD)
+// ---------------------------------------------------------------------------
+
+export interface AnnouncementPayload {
+  title: string;
+  body: string;
+  type: "info" | "warning" | "success" | "promotion";
+  active?: boolean;
+  expires_at?: string | null;
+  data?: Record<string, unknown>;
+}
+
+export async function createAnnouncementRemote(payload: AnnouncementPayload): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { error } = await sb.from("announcements").insert([
+    {
+      title: payload.title,
+      body: payload.body,
+      type: payload.type,
+      active: payload.active ?? true,
+      expires_at: payload.expires_at ?? null,
+      data: payload.data ?? {},
+      created_by: userId,
+    },
+  ]);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateAnnouncementRemote(
+  id: string,
+  payload: Partial<AnnouncementPayload>,
+): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.from("announcements").update(payload).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteAnnouncementRemote(id: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.from("announcements").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export interface AnnouncementRow {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  active: boolean;
+  created_by: string | null;
+  created_at: string;
+  expires_at: string | null;
+  data: Record<string, unknown> | null;
+}
+
+export async function fetchAllAnnouncementsRemote(): Promise<AnnouncementRow[]> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("announcements")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) return [];
+  return (data ?? []) as AnnouncementRow[];
+}
+
+// ---------------------------------------------------------------------------
+// Admin wallet adjustment
+// ---------------------------------------------------------------------------
+
+export interface WalletAdjustmentResult {
+  txId: string;
+}
+
+export async function adjustWalletRemote(
+  userId: string,
+  type: "credit" | "debit",
+  amountUsd: number,
+  reason: string,
+  note?: string,
+): Promise<WalletAdjustmentResult> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("adjust_wallet_admin", {
+    p_user_id:  userId,
+    p_type:     type,
+    p_amount:   amountUsd,
+    p_reason:   reason,
+    p_note:     note ?? "",
+  });
+  if (error) throw new Error(error.message);
+  return { txId: data as string };
+}
+
+// ---------------------------------------------------------------------------
+// Broadcast notifications (admin)
+// ---------------------------------------------------------------------------
+
+export async function broadcastNotificationRemote(
+  title: string,
+  body: string,
+  nType: string = "announcement",
+  targetRole: "all" | "user" | "agent" = "all",
+  extraData?: Record<string, unknown>,
+): Promise<number> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("broadcast_notification", {
+    p_title:       title,
+    p_body:        body,
+    p_n_type:      nType,
+    p_target_role: targetRole,
+    p_data:        extraData ?? {},
+  });
+  if (error) throw new Error(error.message);
+  return typeof data === "number" ? data : 0;
+}
+
+// ---------------------------------------------------------------------------
+// Wallet adjustment history (admin)
+// ---------------------------------------------------------------------------
+
+export interface AdjustmentHistoryRow {
+  id: string;
+  userId: string;
+  amountUsd: number;
+  type: "credit" | "debit";
+  reason: string;
+  note: string;
+  createdAt: string;
+  adminId: string | null;
+}
+
+export async function fetchWalletAdjustmentsRemote(): Promise<AdjustmentHistoryRow[]> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("transactions")
+    .select("id, user_id, amount_usd, meta, description, created_at")
+    .eq("type", "adjustment")
+    .order("created_at", { ascending: false })
+    .limit(200);
+
+  if (error) return [];
+  return (data ?? []).map((row: Record<string, unknown>) => {
+    const meta = (row.meta as Record<string, unknown>) ?? {};
+    return {
+      id:        row.id as string,
+      userId:    row.user_id as string,
+      amountUsd: Number(row.amount_usd),
+      type:      (meta.adjust_type as "credit" | "debit") ?? "credit",
+      reason:    (row.description as string) ?? "",
+      note:      (meta.note as string) ?? "",
+      createdAt: row.created_at as string,
+      adminId:   (meta.admin_id as string | null) ?? null,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Storage uploads
+// ---------------------------------------------------------------------------
+
+/**
+ * Uploads a base64 data-URL image to Supabase Storage and returns the public URL.
+ * Falls back gracefully by returning the data URL if storage upload fails (e.g. bucket not created).
+ */
+export async function uploadImageToStorage(
+  bucket: string,
+  path: string,
+  dataUrl: string,
+): Promise<string> {
+  const sb = getSupabaseBrowserClient();
+
+  // Convert base64 data URL to Blob
+  const [meta, base64] = dataUrl.split(",");
+  const mimeMatch = meta.match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const blob = new Blob([bytes], { type: mime });
+
+  const { error } = await sb.storage.from(bucket).upload(path, blob, {
+    contentType: mime,
+    upsert: true,
+  });
+
+  if (error) {
+    // Return the data URL as fallback so UX is not blocked
+    console.warn("[storage] upload failed:", error.message);
+    return dataUrl;
+  }
+
+  const { data } = sb.storage.from(bucket).getPublicUrl(path);
+  return data.publicUrl;
+}

@@ -20,6 +20,7 @@ import {
 } from "../../components/ui/dialog";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
+import { broadcastNotificationRemote } from "@/lib/api/mutationApi";
 
 type BroadcastChannel = "push" | "email" | "sms" | "in-app";
 type TargetAudience = "all" | "users" | "agents" | "active" | "kyc-pending";
@@ -89,6 +90,7 @@ export function AdminBroadcast() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [isSending, setIsSending] = useState(false);
 
   const totalSent = broadcasts.filter((b) => b.status === "sent").reduce((s, b) => s + b.totalSent, 0);
   const totalDelivered = broadcasts.filter((b) => b.status === "sent").reduce((s, b) => s + b.delivered, 0);
@@ -122,20 +124,52 @@ export function AdminBroadcast() {
     setConfirmOpen(true);
   };
 
-  const handleConfirmSend = () => {
+  const handleConfirmSend = async () => {
+    if (isSending) return;
     const aud = audienceConfig[target];
-    const newBroadcast: BroadcastRecord = {
-      id: `b${Date.now()}`,
-      title, message, channel: channels, target,
-      sentAt: isScheduled ? "" : new Date().toLocaleString(),
-      scheduledAt: isScheduled ? scheduledAt : undefined,
-      totalSent: isScheduled ? 0 : aud.count,
-      delivered: isScheduled ? 0 : Math.round(aud.count * 0.96),
-      opened: 0,
-      status: isScheduled ? "scheduled" : "sent",
-    };
-    setBroadcasts((prev) => [newBroadcast, ...prev]);
-    toast.success(isScheduled ? `Broadcast scheduled for ${scheduledAt}` : `Broadcast sent to ${aud.count} ${aud.label.toLowerCase()}`);
+
+    // Map target audience to role scope for the RPC
+    const targetRole: "all" | "user" | "agent" =
+      target === "users" ? "user" :
+      target === "agents" ? "agent" : "all";
+
+    if (!isScheduled) {
+      setIsSending(true);
+      try {
+        if (channels.includes("in-app")) {
+          const count = await broadcastNotificationRemote(title, message, "announcement", targetRole);
+          toast.success(`In-app notification sent to ${count} ${aud.label.toLowerCase()}`);
+        } else {
+          toast.info("Non-in-app channels (push/email/SMS) require additional backend setup");
+        }
+        const newBroadcast: BroadcastRecord = {
+          id: `b${Date.now()}`,
+          title, message, channel: channels, target,
+          sentAt: new Date().toLocaleString(),
+          totalSent: aud.count,
+          delivered: Math.round(aud.count * 0.96),
+          opened: 0,
+          status: "sent",
+        };
+        setBroadcasts((prev) => [newBroadcast, ...prev]);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Broadcast failed");
+      } finally {
+        setIsSending(false);
+      }
+    } else {
+      const newBroadcast: BroadcastRecord = {
+        id: `b${Date.now()}`,
+        title, message, channel: channels, target,
+        sentAt: "",
+        scheduledAt,
+        totalSent: 0, delivered: 0, opened: 0,
+        status: "scheduled",
+      };
+      setBroadcasts((prev) => [newBroadcast, ...prev]);
+      toast.success(`Broadcast scheduled for ${scheduledAt}`);
+    }
+
     setTitle(""); setMessage(""); setChannels(["push", "in-app"]); setTarget("all");
     setIsScheduled(false); setScheduledAt(""); setConfirmOpen(false);
   };

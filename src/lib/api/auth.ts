@@ -18,6 +18,10 @@ export interface KYCSubmissionDraft {
   documentType: string;
   hasDocumentPhoto: boolean;
   hasSelfiePhoto: boolean;
+  /** Public URL of the uploaded NID/document photo (Supabase Storage) */
+  nidUrl?: string;
+  /** Public URL of the uploaded selfie photo (Supabase Storage) */
+  selfieUrl?: string;
 }
 
 function trimOrNull(value: string): string | null {
@@ -99,16 +103,23 @@ export async function completeSupabaseOnboarding(args: {
     throw new Error("Account was created, but the authenticated user could not be resolved.");
   }
 
-  const { error: profileError } = await supabase.from("profiles").upsert(
-    {
-      id: user.id,
-      email: registration.email,
-      full_name: metadata.full_name,
-      role,
-      kyc_status: "pending",
-    },
-    { onConflict: "id" },
-  );
+  const profileData: Record<string, unknown> = {
+    id: user.id,
+    email: registration.email,
+    full_name: metadata.full_name,
+    role,
+    kyc_status: "pending",
+  };
+
+  // Save optional KYC document URLs (populated when user uploads photos)
+  if (kyc?.nidUrl) profileData.kyc_nid_url = kyc.nidUrl;
+  if (kyc?.selfieUrl) profileData.kyc_selfie_url = kyc.selfieUrl;
+  if (kyc?.phone) profileData.phone = kyc.phone;
+  if (kyc?.address) profileData.address = [kyc.address, kyc.city, kyc.country].filter(Boolean).join(", ");
+
+  const { error: profileError } = await supabase.from("profiles").upsert(profileData, {
+    onConflict: "id",
+  });
 
   if (profileError) {
     throw profileError;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Wallet, Plus, Minus, Search, History, AlertTriangle, DollarSign,
 } from "lucide-react";
@@ -24,19 +24,13 @@ import { Separator } from "../../components/ui/separator";
 import { convertCurrency } from "@/lib/money";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
+import {
+  adjustWalletRemote,
+  fetchWalletAdjustmentsRemote,
+  type AdjustmentHistoryRow,
+} from "@/lib/api/mutationApi";
 
-interface AdjustmentRecord {
-  id: string;
-  adminName: string;
-  targetName: string;
-  type: "credit" | "debit";
-  amountUSD: number;
-  reason: string;
-  date: string;
-  note: string;
-}
-
-const mockAdjustments: AdjustmentRecord[] = [];
+const mockAdjustments: AdjustmentHistoryRow[] = [];
 
 const reasons = [
   { value: "bonus", label: "Performance Bonus" },
@@ -58,7 +52,12 @@ export function AdminWalletAdjust() {
   const [note, setNote] = useState("");
   const [amountError, setAmountError] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
-  const [adjustments, setAdjustments] = useState<AdjustmentRecord[]>(mockAdjustments);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [adjustments, setAdjustments] = useState<AdjustmentHistoryRow[]>(mockAdjustments);
+
+  useEffect(() => {
+    fetchWalletAdjustmentsRemote().then(setAdjustments).catch(() => {});
+  }, []);
 
   const allUsers = profiles.filter((profile) => profile.role !== "admin");
   const filteredUsers = allUsers.filter(
@@ -69,10 +68,10 @@ export function AdminWalletAdjust() {
 
   const totalCredited = adjustments
     .filter((a) => a.type === "credit")
-    .reduce((s, a) => s + a.amountUSD, 0);
+    .reduce((s, a) => s + a.amountUsd, 0);
   const totalDebited = adjustments
     .filter((a) => a.type === "debit")
-    .reduce((s, a) => s + a.amountUSD, 0);
+    .reduce((s, a) => s + a.amountUsd, 0);
 
   const fmt = (usd: number) =>
     currency === "USD"
@@ -98,31 +97,30 @@ export function AdminWalletAdjust() {
     setShowConfirm(true);
   };
 
-  const handleConfirm = () => {
-    if (!selectedUser) {
-      return;
+  const handleConfirm = async () => {
+    if (!selectedUser || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const amountUsd = parseFloat(amount);
+      await adjustWalletRemote(selectedUser.id, adjustType, amountUsd, reason, note);
+      toast.success(
+        `${adjustType === "credit" ? "Credited" : "Debited"} $${amountUsd.toFixed(2)} ${adjustType === "credit" ? "to" : "from"} ${selectedUser.name}`
+      );
+      // Refresh history
+      const updated = await fetchWalletAdjustmentsRemote();
+      setAdjustments(updated);
+      // Reset form
+      setAmount("");
+      setReason("");
+      setNote("");
+      setSelectedUser(null);
+      setSearchQuery("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Adjustment failed");
+    } finally {
+      setIsSubmitting(false);
+      setShowConfirm(false);
     }
-    const newAdj: AdjustmentRecord = {
-      id: `adj${Date.now()}`,
-      adminName: "Admin",
-      targetName: selectedUser.name,
-      type: adjustType,
-      amountUSD: parseFloat(amount),
-      reason,
-      date: new Date().toLocaleString(),
-      note,
-    };
-    setAdjustments((prev) => [newAdj, ...prev]);
-    toast.success(
-      `${adjustType === "credit" ? "Credited" : "Debited"} $${parseFloat(amount).toFixed(2)} ${adjustType === "credit" ? "to" : "from"} ${selectedUser.name}`
-    );
-    // Reset form
-    setAmount("");
-    setReason("");
-    setNote("");
-    setSelectedUser(null);
-    setSearchQuery("");
-    setShowConfirm(false);
   };
 
   return (
@@ -404,17 +402,17 @@ export function AdminWalletAdjust() {
                     )}
                   </div>
                   <div>
-                    <p className="font-medium">{adj.targetName}</p>
+                    <p className="font-medium">{profiles.find((p) => p.id === adj.userId)?.name ?? adj.userId}</p>
                     <p className="text-xs text-muted-foreground">
-                      {reasons.find((r) => r.value === adj.reason)?.label} • by {adj.adminName}
+                      {reasons.find((r) => r.value === adj.reason)?.label ?? adj.reason}
                     </p>
                     {adj.note && <p className="mt-1 text-xs italic text-muted-foreground">"{adj.note}"</p>}
-                    <p className="mt-1 text-xs text-muted-foreground">{adj.date}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{new Date(adj.createdAt).toLocaleString()}</p>
                   </div>
                 </div>
                 <div className="text-right">
                   <p className={`text-lg font-semibold ${adj.type === "credit" ? "text-success" : "text-destructive"}`}>
-                    {adj.type === "credit" ? "+" : "-"}{fmt(adj.amountUSD)}
+                    {adj.type === "credit" ? "+" : "-"}{fmt(adj.amountUsd)}
                   </p>
                   <Badge variant="outline" className={`mt-1 ${adj.type === "credit" ? "text-success" : "text-destructive"}`}>
                     {adj.type}
