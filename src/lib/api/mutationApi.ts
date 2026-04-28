@@ -405,6 +405,101 @@ export async function updateProfileRemote(payload: UpdateProfilePayload): Promis
 }
 
 // ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+export async function markNotificationReadRemote(notificationId: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { error } = await sb
+    .from("notifications")
+    .update({ read: true, read_at: new Date().toISOString() })
+    .eq("id", notificationId)
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+}
+
+export async function markAllNotificationsReadRemote(): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { error } = await sb
+    .from("notifications")
+    .update({ read: true, read_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .eq("read", false);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteNotificationRemote(notificationId: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { error } = await sb
+    .from("notifications")
+    .delete()
+    .eq("id", notificationId)
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+}
+
+export async function clearAllNotificationsRemote(): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { error } = await sb.from("notifications").delete().eq("user_id", userId);
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------------------
+// Agent upgrade requests
+// ---------------------------------------------------------------------------
+
+export interface AgentUpgradeRequestPayload {
+  business_name: string;
+  contact_number: string;
+  email?: string;
+  address?: string;
+  description?: string;
+  kyc_document_url: string;
+}
+
+export async function submitAgentUpgradeRequestRemote(
+  payload: AgentUpgradeRequestPayload,
+): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { error } = await sb
+    .from("agent_upgrade_requests")
+    .insert([
+      {
+        user_id: userId,
+        business_name: payload.business_name,
+        contact_number: payload.contact_number,
+        email: payload.email ?? null,
+        address: payload.address ?? null,
+        description: payload.description ?? null,
+        kyc_document_url: payload.kyc_document_url,
+        status: "pending",
+      },
+    ]);
+
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------------------
 // Platform settings (referral commissions, etc.)
 // ---------------------------------------------------------------------------
 

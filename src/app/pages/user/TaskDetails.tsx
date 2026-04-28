@@ -11,6 +11,7 @@ import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 import { submitTaskSubmissionRemote } from "@/lib/api/mutationApi";
+import { uploadProofImageRemote } from "@/lib/api/supabaseStorage";
 
 interface TaskDetailsProps {
   onBack?: () => void;
@@ -67,9 +68,17 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
     if (!proof) { toast.error("Please upload proof screenshot"); return; }
     setIsSubmitting(true);
     try {
+      const proofUrl = proof.startsWith("data:")
+        ? await uploadProofImageRemote({
+            dataUrl: proof,
+            bucket: "task-proofs",
+            folder: "submissions",
+          })
+        : proof;
+
       await submitTaskSubmissionRemote({
         task_id: task.id,
-        proof_url: proof,
+        proof_url: proofUrl,
         note: note || undefined,
         reward_usd: task.rewardUSD,
       });

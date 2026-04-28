@@ -28,6 +28,12 @@ import {
   type KYCSubmissionDraft,
   type PendingRegistrationDraft,
 } from "@/lib/api/auth";
+import {
+  clearAllNotificationsRemote,
+  deleteNotificationRemote,
+  markAllNotificationsReadRemote,
+  markNotificationReadRemote,
+} from "@/lib/api/mutationApi";
 
 export type AuthStep =
   | "splash"
@@ -279,18 +285,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    if (useSupabaseRemoteData) {
+      void markNotificationReadRemote(id).catch((error) => {
+        console.error("Failed to mark notification read:", error);
+      });
+    }
   };
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (useSupabaseRemoteData) {
+      void markAllNotificationsReadRemote().catch((error) => {
+        console.error("Failed to mark all notifications read:", error);
+      });
+    }
   };
 
   const deleteNotification = (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    if (useSupabaseRemoteData) {
+      void deleteNotificationRemote(id).catch((error) => {
+        console.error("Failed to delete notification:", error);
+      });
+    }
   };
 
   const clearAllNotifications = () => {
     setNotifications([]);
+    if (useSupabaseRemoteData) {
+      void clearAllNotificationsRemote().catch((error) => {
+        console.error("Failed to clear notifications:", error);
+      });
+    }
   };
 
   const beginRegistration = (registration: PendingRegistrationDraft) => {

@@ -7,6 +7,8 @@ import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { UploadProof } from "../../components/UploadProof";
 import { toast } from "sonner";
+import { submitAgentUpgradeRequestRemote } from "@/lib/api/mutationApi";
+import { uploadProofImageRemote } from "@/lib/api/supabaseStorage";
 
 export function AgentUpgrade() {
   const [formData, setFormData] = useState({
@@ -17,13 +19,48 @@ export function AgentUpgrade() {
     description: "",
   });
   const [kycDocument, setKycDocument] = useState<string | undefined>();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!formData.businessName || !formData.contactNumber || !kycDocument) {
       toast.error("Please fill all required fields and upload KYC document");
       return;
     }
-    toast.success("Agent upgrade request submitted! Awaiting admin approval.");
+
+    setIsSubmitting(true);
+    try {
+      const docUrl = kycDocument.startsWith("data:")
+        ? await uploadProofImageRemote({
+            dataUrl: kycDocument,
+            bucket: "agent-upgrade-kyc",
+            folder: "requests",
+          })
+        : kycDocument;
+
+      await submitAgentUpgradeRequestRemote({
+        business_name: formData.businessName.trim(),
+        contact_number: formData.contactNumber.trim(),
+        email: formData.email.trim() || undefined,
+        address: formData.address.trim() || undefined,
+        description: formData.description.trim() || undefined,
+        kyc_document_url: docUrl,
+      });
+
+      toast.success("Agent upgrade request submitted! Awaiting admin approval.");
+      setFormData({
+        businessName: "",
+        contactNumber: "",
+        email: "",
+        address: "",
+        description: "",
+      });
+      setKycDocument(undefined);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to submit request";
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -159,9 +196,9 @@ export function AgentUpgrade() {
             />
           </div>
 
-          <Button className="w-full gap-2" onClick={handleSubmit}>
+          <Button className="w-full gap-2" onClick={handleSubmit} disabled={isSubmitting}>
             <FileText className="size-4" />
-            Submit Application
+            {isSubmitting ? "Submitting..." : "Submit Application"}
           </Button>
         </div>
       </Card>
