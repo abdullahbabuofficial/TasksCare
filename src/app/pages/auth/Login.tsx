@@ -26,7 +26,7 @@ export function Login({
   hideRegister = false,
   hideForgotPassword = false,
   title = "Welcome Back",
-  subtitle = "Sign in to continue to EarnTask Pro",
+  subtitle = "Sign in to continue to TasksCare",
 }: LoginProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);

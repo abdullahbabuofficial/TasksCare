@@ -146,7 +146,7 @@ export function MobileSidebar({
               <Shield className="size-5" />
             </div>
             <div>
-              <SheetTitle className="text-base leading-tight">EarnTask Pro</SheetTitle>
+              <SheetTitle className="text-base leading-tight">TasksCare</SheetTitle>
               <p className="text-xs text-muted-foreground capitalize">{role}</p>
             </div>
           </div>

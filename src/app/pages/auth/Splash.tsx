@@ -36,7 +36,7 @@ export function Splash({ onComplete }: SplashProps) {
           transition={{ duration: 0.5, delay: 0.5 }}
           className="text-4xl font-bold text-white"
         >
-          EarnTask Pro
+          TasksCare
         </motion.h1>
         <motion.p
           initial={{ y: 20, opacity: 0 }}
