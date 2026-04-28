@@ -103,6 +103,47 @@ Multi-stage AI-powered pipeline with parallel AI model reviews and Vercel deploy
 - `target_environment`: `preview` or `production`
 - `skip_ai_review`: `true` to skip AI review jobs (faster builds)
 
+### `.github/workflows/complete-project-workflow.yml`
+Comprehensive 16-stage pipeline for complete project validation and deployment.
+
+**Key features:**
+- Bug scanner with automated issue creation
+- Dependency vulnerability audit
+- Database migration deployment
+- Edge function deployment with health checks
+- Production deployment with manual approval
+
+### `.github/workflows/agent-server-migration.yml`
+**NEW** — Specialized workflow for AI agents to safely migrate TasksCare to new servers.
+
+**Migration types:**
+- `full` — Complete migration (database + Edge + frontend)
+- `database-only` — Schema and data migration only
+- `frontend-only` — Frontend deployment only
+- `edge-only` — Edge function deployment only
+- `dry-run` — Validation only, no deployment
+
+**Key features:**
+- Pre-migration validation and readiness checks
+- Automated backup before changes
+- Database migration with verification
+- Edge function deployment with secret management
+- Frontend deployment to Vercel
+- Comprehensive smoke tests
+- Post-migration health checks
+- Detailed migration reports
+- Auto-rollback on failure
+
+**Usage:**
+```bash
+gh workflow run agent-server-migration.yml \
+  --field migration_type=full \
+  --field target_environment=staging \
+  --field migration_notes="Migrating to new hosting provider"
+```
+
+See [docs/AGENT_SERVER_MIGRATION_GUIDE.md](docs/AGENT_SERVER_MIGRATION_GUIDE.md) for complete guide.
+
 ## Required Secrets
 
 | Secret | Purpose |
