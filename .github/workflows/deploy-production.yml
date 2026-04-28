@@ -220,7 +220,7 @@ jobs:
     if: always() && needs.build-frontend.result == 'success'
     environment:
       name: production
-      url: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}
+      url: https://www.taskscare.com
     steps:
       - uses: actions/checkout@v4
 
@@ -277,7 +277,7 @@ jobs:
     name: "📋 Deployment Summary"
     runs-on: ubuntu-latest
     permissions: {}  # no token access needed
-    needs: [deploy-frontend, deploy-edge-functions]
+    needs: [deploy-frontend, deploy-edge-functions, deploy-database]
     if: always()
     steps:
       - name: Generate summary
