@@ -84,13 +84,31 @@ function AuthFlow() {
   const [showPasswordResetVerify, setShowPasswordResetVerify] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
   const [registeredEmail, setRegisteredEmail] = useState<string>("");
+  const adminHost = isAdminSubdomain();
 
   // Fix P1-7: Move setState out of render body to avoid state update during render
   useEffect(() => {
-    if (isAdminSubdomain() && authStep === "splash") {
+    if (adminHost && authStep === "splash") {
       setAuthStep("login");
     }
-  }, [authStep, setAuthStep]);
+    if (adminHost && (showForgotPassword || showPasswordResetVerify)) {
+      setShowForgotPassword(false);
+      setShowPasswordResetVerify(false);
+      setAuthStep("login");
+      return;
+    }
+    if (adminHost && authStep !== "login" && authStep !== "app") {
+      setShowForgotPassword(false);
+      setShowPasswordResetVerify(false);
+      if (authStep !== "splash") {
+        setAuthStep("login");
+      }
+    }
+  }, [adminHost, authStep, setAuthStep, showForgotPassword, showPasswordResetVerify]);
+
+  if (adminHost && (showForgotPassword || showPasswordResetVerify)) {
+    return null;
+  }
 
   if (showPasswordResetVerify) {
     return (
@@ -125,7 +143,11 @@ function AuthFlow() {
   }
 
   // On admin subdomain, skip splash and go straight to login (guard while effect fires)
-  if (isAdminSubdomain() && authStep === "splash") {
+  if (adminHost && authStep === "splash") {
+    return null;
+  }
+
+  if (adminHost && authStep !== "login" && authStep !== "app") {
     return null;
   }
 
@@ -149,8 +171,16 @@ function AuthFlow() {
       return (
         <Login
           onLogin={() => setAuthStep("app")}
-          onNavigateToRegister={() => setAuthStep("register")}
-          onNavigateToForgotPassword={() => setShowForgotPassword(true)}
+          onNavigateToRegister={() => {
+            if (!adminHost) setAuthStep("register");
+          }}
+          onNavigateToForgotPassword={() => {
+            if (!adminHost) setShowForgotPassword(true);
+          }}
+          hideRegister={adminHost}
+          hideForgotPassword={adminHost}
+          title={adminHost ? "Admin Sign In" : undefined}
+          subtitle={adminHost ? "Authorized administrators only" : undefined}
         />
       );
 

@@ -12,11 +12,23 @@ interface LoginProps {
   onLogin?: () => void;
   onNavigateToRegister?: () => void;
   onNavigateToForgotPassword?: () => void;
+  hideRegister?: boolean;
+  hideForgotPassword?: boolean;
+  title?: string;
+  subtitle?: string;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function Login({ onLogin, onNavigateToRegister, onNavigateToForgotPassword }: LoginProps) {
+export function Login({
+  onLogin,
+  onNavigateToRegister,
+  onNavigateToForgotPassword,
+  hideRegister = false,
+  hideForgotPassword = false,
+  title = "Welcome Back",
+  subtitle = "Sign in to continue to EarnTask Pro",
+}: LoginProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [email, setEmail] = useState("");
@@ -96,8 +108,8 @@ export function Login({ onLogin, onNavigateToRegister, onNavigateToForgotPasswor
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h1 className="text-2xl font-semibold">Welcome Back</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Sign in to continue to EarnTask Pro</p>
+          <h1 className="text-2xl font-semibold">{title}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
         </div>
 
         <div className="space-y-4">
@@ -160,21 +172,25 @@ export function Login({ onLogin, onNavigateToRegister, onNavigateToForgotPasswor
                 Remember me
               </label>
             </div>
-            <Button variant="link" className="h-auto p-0 text-sm" onClick={onNavigateToForgotPassword}>
-              Forgot Password?
-            </Button>
+            {!hideForgotPassword && (
+              <Button variant="link" className="h-auto p-0 text-sm" onClick={onNavigateToForgotPassword}>
+                Forgot Password?
+              </Button>
+            )}
           </div>
 
           <Button className="w-full" size="lg" onClick={handleLogin} disabled={isLoading}>
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
 
-          <div className="text-center text-sm text-muted-foreground">
-            Don't have an account?{" "}
-            <Button variant="link" className="h-auto p-0" onClick={onNavigateToRegister}>
-              Sign Up
-            </Button>
-          </div>
+          {!hideRegister && (
+            <div className="text-center text-sm text-muted-foreground">
+              Don't have an account?{" "}
+              <Button variant="link" className="h-auto p-0" onClick={onNavigateToRegister}>
+                Sign Up
+              </Button>
+            </div>
+          )}
         </div>
       </Card>
     </div>

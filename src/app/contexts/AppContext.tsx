@@ -21,6 +21,7 @@ import {
 } from "@/lib/api/remoteData";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { demoToolsEnabled } from "@/lib/appConfig";
+import { isAdminSubdomain } from "@/lib/siteUrl";
 import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import {
   completeSupabaseOnboarding,
@@ -151,6 +152,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
     let isActive = true;
+    const adminHost = isAdminSubdomain();
+
+    const rejectNonAdminSession = async () => {
+      await sb.auth.signOut();
+      if (!isActive) {
+        return;
+      }
+      setRemoteUser(null);
+      setIsAuthenticated(false);
+      setRole("user");
+      setAuthStep("login");
+    };
 
     const syncSessionState = async (session: Session | null) => {
       if (!isActive) {
@@ -175,6 +188,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const metadataRole = normalizeRole(
         session.user.user_metadata?.role ?? session.user.app_metadata?.role,
       );
+
+      if (adminHost && metadataRole !== "admin" && !useSupabaseRemoteData) {
+        await rejectNonAdminSession();
+        return;
+      }
+
       if (metadataRole) {
         setRole(metadataRole);
       }
@@ -188,6 +207,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!isActive) {
         return;
       }
+
+      if (adminHost && profile?.role !== "admin") {
+        await rejectNonAdminSession();
+        return;
+      }
+
       if (profile) {
         setRemoteUser(profile);
         setRole(profile.role);
@@ -306,7 +331,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const handleSkipAuth = () => {
-    if (!demoToolsEnabled) {
+    if (!demoToolsEnabled || isAdminSubdomain()) {
       return;
     }
     if (pendingRole) {
