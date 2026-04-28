@@ -24,6 +24,7 @@ export type ProfileRow = {
   level?: number | null;
   referred_by?: string | null;
   created_at?: string;
+  avatar_url?: string | null;
 };
 
 export function mapProfileToUser(row: ProfileRow): User {
@@ -32,6 +33,7 @@ export function mapProfileToUser(row: ProfileRow): User {
     name: row.full_name || "User",
     email: row.email || "",
     role: (row.role === "agent" || row.role === "admin" ? row.role : "user") as User["role"],
+    avatar: row.avatar_url || undefined,
     walletUSD: Number(row.wallet_usd),
     walletBDT: Number(row.wallet_bdt),
     kycStatus: (row.kyc_status === "approved" || row.kyc_status === "rejected" ? row.kyc_status : "pending") as User["kycStatus"],

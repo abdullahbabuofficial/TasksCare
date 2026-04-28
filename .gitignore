@@ -16,3 +16,10 @@ mcp-deploy-payload.json
 edge-deploy-for-mcp.json
 .deploy-edge-payload.json
 .vercel
+
+# Supabase CLI (linked project metadata; may contain local paths)
+.supabase
+
+# Split frontend deploy outputs (see Build Frontend/README.txt)
+Build Frontend/Admin/
+Build Frontend/Public/

@@ -78,12 +78,76 @@ npm run dev
 
 Opens on `http://127.0.0.1:5173`. Demo tools (role switcher, audit tracker) are visible in dev mode.
 
+### Supabase CLI (link + migrations)
+
+Use this to apply `supabase/migrations/` to the hosted project. **Never paste access tokens into the repo, git, or Cursor chat** — only into your own terminal (or a hidden prompt below).
+
+1. Create an access token: [Account → Access Tokens](https://supabase.com/dashboard/account/tokens).
+2. From the repo root, either:
+
+```bash
+export SUPABASE_ACCESS_TOKEN='your-token'   # only in your local shell
+npm run supabase:sync
+```
+
+Or run the script directly so it can **prompt for the token with hidden input** (works when stdin is a TTY; `npm run` may not show the prompt):
+
+```bash
+bash scripts/supabase-link-and-push.sh
+```
+
+Or step by step: `npm run supabase:login` → `npm run supabase:link` → `npm run supabase:db:push`.
+
+To skip the database password prompt on `link`, set `SUPABASE_DB_PASSWORD` locally (same rules: never commit, never paste into chat).
+
+If `link` asks for a password, use **Project Settings → Database** (not the anon key). Override the project ref with `SUPABASE_PROJECT_REF` when calling `bash scripts/supabase-link-and-push.sh` (default is `zrkulovinrubcegrnxwv`).
+
+If you see **`password authentication failed`** / **`SQLSTATE 28P01`** against `pooler.supabase.com`, the CLI password may be wrong **or** the pooler path is rejecting it. Confirm the password with **Database Settings → Reset database password** (then update your local `export`). Retry with a **direct** connection: `export SUPABASE_LINK_SKIP_POOLER=1` before `bash scripts/supabase-link-and-push.sh`. Keep `supabase/config.toml` **`[db] major_version`** aligned with the dashboard (this repo uses **17** for project `zrkulovinrubcegrnxwv`).
+
+### Cloudflare Pages (two projects: Public + Admin)
+
+Deploy the **same SPA** to **two** Pages projects. Default project names: **`taskscare-web`** (public) and **`taskscare-admin`** (admin). Override with **`CLOUDFLARE_PAGES_PROJECT_PUBLIC`** / **`CLOUDFLARE_PAGES_PROJECT_ADMIN`** if you already created different names.
+
+1. **Authenticate:** `npx wrangler login` (browser) or set **`CLOUDFLARE_API_TOKEN`** for CI (token needs **Account → Cloudflare Pages → Edit**).
+2. **Multiple Cloudflare accounts:** set **`CLOUDFLARE_ACCOUNT_ID`** to the account that owns **taskscare.com** (copy from `npx wrangler whoami`). Otherwise `pages project create` / `deploy` may fail in non-interactive mode.
+3. **Preflight:** `npm run cf:pages:verify` (checks `wrangler whoami`, typecheck, both builds, `_redirects`).
+4. **Create projects once:** `npm run cf:pages:bootstrap`.
+5. **Build + upload:** `npm run cf:pages:deploy` (or `cf:pages:deploy:public` / `cf:pages:deploy:admin` separately).
+
+#### Custom domains (taskscare.com + admin.taskscare.com)
+
+Use the Cloudflare dashboard (DNS zone **taskscare.com** must be on Cloudflare).
+
+| Pages project (default name) | Custom domain | Where |
+|------------------------------|---------------|--------|
+| `taskscare-web` | `taskscare.com` (and optional `www.taskscare.com`) | Workers & Pages → **taskscare-web** → Custom domains → Add |
+| `taskscare-admin` | `admin.taskscare.com` | Workers & Pages → **taskscare-admin** → Custom domains → Add |
+
+Cloudflare issues certificates automatically. For the **apex** (`taskscare.com`), follow the wizard (often CNAME flattening / proxied record to your `*.pages.dev` target).
+
+#### Environment variables (each Pages project → Settings → Environment variables)
+
+Use **Production** (and Preview if needed). At minimum:
+
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_USE_SUPABASE_DATA=true`
+- **`VITE_PUBLIC_SITE_URL`:** `https://taskscare.com` on **taskscare-web**; `https://admin.taskscare.com` on **taskscare-admin** (match the hostname users see; include `https://`).
+- Do **not** set `VITE_BASE_PATH` unless you deploy under a subpath (default `/` for these hosts).
+
+Redeploy after changing vars (`npm run cf:pages:deploy` or trigger a new deployment in the dashboard).
+
+#### Supabase & Edge (avoid “works on pages.dev, breaks on custom domain”)
+
+- **Supabase Auth → URL configuration:** add **Site URL** / **Redirect URLs** for `https://taskscare.com`, `https://admin.taskscare.com`, and `https://www.taskscare.com` if you use `www`.
+- **Edge function `CORS_ALLOWED_ORIGINS`:** include the same origins (comma-separated), e.g. `https://taskscare.com,https://www.taskscare.com,https://admin.taskscare.com`.
+
 ## Scripts
 
 | Script | What it does |
 |---|---|
 | `npm run dev` | Vite dev server |
-| `npm run build` | Typecheck + production build |
+| `npm run build` | Typecheck + production build → `dist/` |
+| `npm run build:admin` | Typecheck + production build → `Build Frontend/Admin/` (same SPA; use for admin deploy target) |
+| `npm run build:public` | Typecheck + production build → `Build Frontend/Public/` (users + agents deploy target) |
 | `npm run preview` | Serve the production build locally |
 | `npm run typecheck` | `tsc -b` only |
 | `npm run lint` | ESLint over `src/` |
@@ -93,6 +157,15 @@ Opens on `http://127.0.0.1:5173`. Demo tools (role switcher, audit tracker) are 
 | `npm run test:e2e:playwright` | Playwright suite (`e2e/`) |
 | `npm run edge:deploy` | Deploy the OTP edge function via the Supabase CLI |
 | `npm run edge:deploy:api` | Same, via the Supabase Management API (uses `SUPABASE_ACCESS_TOKEN`) |
+| `npm run supabase:login` | `supabase login` (browser or use `login --token` with env var) |
+| `npm run supabase:link` | Link working tree to project `zrkulovinrubcegrnxwv` |
+| `npm run supabase:db:push` | Push pending migrations to the linked remote DB |
+| `npm run supabase:sync` | Non-interactive path: token login (if set) → link → `db push` |
+| `npm run cf:pages:verify` | `wrangler whoami` + typecheck + both builds + check `_redirects` |
+| `npm run cf:pages:bootstrap` | Create two Cloudflare Pages projects (wrangler; run once) |
+| `npm run cf:pages:deploy` | Build Public + Admin folders and `wrangler pages deploy` both |
+| `npm run cf:pages:deploy:public` | Build + deploy only `Build Frontend/Public` |
+| `npm run cf:pages:deploy:admin` | Build + deploy only `Build Frontend/Admin` |
 
 ## Environment variables
 
@@ -150,7 +223,7 @@ Frontend → Vercel (`vercel.json` is in the repo). Set the env vars above. CI (
 
 Edge function → `npm run edge:deploy` (CLI) or `npm run edge:deploy:api` (Management API). Set the secrets above in the Supabase dashboard before the first deploy.
 
-Supabase migrations → `supabase db push` against the project, or run the SQL files in `supabase/migrations/` from the dashboard.
+Supabase migrations → `npm run supabase:db:push` (after `supabase:link`), or run SQL from `supabase/migrations/` in the dashboard. See **Supabase CLI** above.
 
 ## Roadmap
 

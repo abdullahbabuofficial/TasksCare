@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
+    "build:admin": "tsc -b && mkdir -p \"Build Frontend/Admin\" && vite build --outDir \"Build Frontend/Admin\"",
+    "build:public": "tsc -b && mkdir -p \"Build Frontend/Public\" && vite build --outDir \"Build Frontend/Public\"",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",
@@ -17,6 +19,15 @@
     "edge:args": "node scripts/write-edge-mcp-args.mjs",
     "edge:deploy": "npx supabase@latest functions deploy make-server-83992acc --project-ref zrkulovinrubcegrnxwv",
     "edge:deploy:api": "node scripts/deploy-edge-supabase-api.mjs",
+    "supabase:login": "npx supabase@latest login",
+    "supabase:link": "npx supabase@latest link --project-ref zrkulovinrubcegrnxwv --yes",
+    "supabase:db:push": "npx supabase@latest db push --yes",
+    "supabase:sync": "bash scripts/supabase-link-and-push.sh",
+    "cf:pages:bootstrap": "bash scripts/cloudflare-pages-bootstrap.sh",
+    "cf:pages:deploy": "bash scripts/cloudflare-pages-deploy.sh",
+    "cf:pages:verify": "bash scripts/cloudflare-pages-verify.sh",
+    "cf:pages:deploy:public": "npm run build:public && wrangler pages deploy \"Build Frontend/Public\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_PUBLIC:-taskscare-web}\" --commit-dirty=true",
+    "cf:pages:deploy:admin": "npm run build:admin && wrangler pages deploy \"Build Frontend/Admin\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_ADMIN:-taskscare-admin}\" --commit-dirty=true",
     "push:gitlab": "bash scripts/push-gitlab.sh"
   },
   "dependencies": {
@@ -84,7 +95,8 @@
     "typescript": "5.8.3",
     "typescript-eslint": "8.30.1",
     "vite": "6.3.5",
-    "vitest": "3.1.1"
+    "vitest": "3.1.1",
+    "wrangler": "^4.86.0"
   },
   "pnpm": {
     "overrides": {

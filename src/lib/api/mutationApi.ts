@@ -389,6 +389,8 @@ export interface UpdateProfilePayload {
   address?: string;
   description?: string;
   platform_settings?: Record<string, boolean | string | number>;
+  /** Public URL from Storage `avatars` bucket, or null to clear */
+  avatar_url?: string | null;
 }
 
 export async function updateProfileRemote(payload: UpdateProfilePayload): Promise<void> {
@@ -401,6 +403,151 @@ export async function updateProfileRemote(payload: UpdateProfilePayload): Promis
     .from("profiles")
     .update(payload)
     .eq("id", userId);
+  if (error) throw new Error(error.message);
+}
+
+const AVATAR_STORAGE_BUCKET = "avatars";
+const AVATAR_OBJECT_PATH = "avatar";
+const PROOF_STORAGE_SUBDIR = "proofs";
+
+function assertProofImageFile(file: File): void {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please choose an image file (JPEG, PNG, GIF, or WebP).");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Screenshot must be 10MB or smaller.");
+  }
+}
+
+/**
+ * Upload proof image to public `avatars` bucket at `{userId}/proofs/...` and insert a pending submission.
+ */
+export async function submitTaskProofRemote(
+  taskId: string,
+  rewardUsd: number,
+  file: File,
+  note: string,
+): Promise<void> {
+  assertProofImageFile(file);
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const extRaw = (file.name.split(".").pop() || "jpg").toLowerCase();
+  const ext = /^[a-z0-9]+$/.test(extRaw) ? extRaw : "jpg";
+  const objectName = `${taskId}_${Date.now()}.${ext}`;
+  const path = `${userId}/${PROOF_STORAGE_SUBDIR}/${objectName}`;
+
+  const { error: uploadError } = await sb.storage.from(AVATAR_STORAGE_BUCKET).upload(path, file, {
+    upsert: false,
+    cacheControl: "3600",
+    contentType: file.type || "image/jpeg",
+  });
+  if (uploadError) throw new Error(uploadError.message);
+
+  const { data: pub } = sb.storage.from(AVATAR_STORAGE_BUCKET).getPublicUrl(path);
+  const proofUrl = pub.publicUrl;
+
+  const { error: insError } = await sb.from("task_submissions").insert({
+    task_id: taskId,
+    user_id: userId,
+    proof_url: proofUrl,
+    note: note.trim() || null,
+    reward_usd: rewardUsd,
+    status: "pending",
+  });
+  if (insError) {
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]);
+    throw new Error(insError.message);
+  }
+}
+
+function assertImageFile(file: File): void {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please choose an image file (JPEG, PNG, GIF, or WebP).");
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    throw new Error("Image must be 2MB or smaller.");
+  }
+}
+
+/** Upload to `avatars/{userId}/avatar`, set profiles.avatar_url to public URL. */
+export async function uploadAvatarAndUpdateProfile(file: File): Promise<string> {
+  assertImageFile(file);
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const path = `${userId}/${AVATAR_OBJECT_PATH}`;
+  const contentType = file.type || "image/jpeg";
+
+  const { error: uploadError } = await sb.storage.from(AVATAR_STORAGE_BUCKET).upload(path, file, {
+    upsert: true,
+    cacheControl: "3600",
+    contentType,
+  });
+  if (uploadError) throw new Error(uploadError.message);
+
+  const { data: pub } = sb.storage.from(AVATAR_STORAGE_BUCKET).getPublicUrl(path);
+  const publicUrl = pub.publicUrl;
+
+  const { error: updError } = await sb.from("profiles").update({ avatar_url: publicUrl }).eq("id", userId);
+  if (updError) throw new Error(updError.message);
+
+  return publicUrl;
+}
+
+/** Remove stored avatar files for this user and clear profiles.avatar_url. */
+export async function removeAvatarRemote(): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { data: files } = await sb.storage.from(AVATAR_STORAGE_BUCKET).list(userId);
+  const paths = (files ?? []).map((f) => `${userId}/${f.name}`);
+  if (paths.length > 0) {
+    const { error: rmErr } = await sb.storage.from(AVATAR_STORAGE_BUCKET).remove(paths);
+    if (rmErr) throw new Error(rmErr.message);
+  }
+
+  const { error } = await sb.from("profiles").update({ avatar_url: null }).eq("id", userId);
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+export async function markNotificationReadRemote(id: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.from("notifications").update({ read: true }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function markAllNotificationsReadRemote(): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+  const { error } = await sb.from("notifications").update({ read: true }).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteNotificationRemote(id: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.from("notifications").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function clearAllNotificationsRemote(): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+  const { error } = await sb.from("notifications").delete().eq("user_id", userId);
   if (error) throw new Error(error.message);
 }
 

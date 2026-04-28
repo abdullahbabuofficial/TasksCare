@@ -45,6 +45,7 @@ export function TopBar({
   onLogout,
   onNavigateToProfile,
   onNavigateToSettings,
+  userAvatar,
   className,
 }: TopBarProps) {
   return (
@@ -83,6 +84,7 @@ export function TopBar({
             userName={userName}
             userEmail={userEmail}
             userRole={userRole}
+            userAvatarUrl={userAvatar}
             onLogout={onLogout}
             onNavigateToProfile={onNavigateToProfile}
             onNavigateToSettings={onNavigateToSettings}

@@ -1,8 +1,26 @@
-import { useState } from "react";
-import { User, Calendar, Shield, LogOut, ChevronRight, Bell, Lock, Smartphone, Save, TrendingUp, Briefcase, Users, Trophy, Star } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  User,
+  Calendar,
+  Shield,
+  LogOut,
+  ChevronRight,
+  Bell,
+  Lock,
+  Smartphone,
+  Save,
+  TrendingUp,
+  Briefcase,
+  Users,
+  Trophy,
+  Star,
+  Loader2,
+  Upload,
+  Trash2,
+} from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { UserAvatar } from "../../components/UserAvatar";
 import { Badge } from "../../components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
@@ -12,12 +30,17 @@ import { Progress } from "../../components/ui/progress";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
-import { updateProfileRemote } from "@/lib/api/mutationApi";
+import { useSupabaseRemoteData } from "@/lib/supabase/config";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
+import {
+  removeAvatarRemote,
+  updateProfileRemote,
+  uploadAvatarAndUpdateProfile,
+} from "@/lib/api/mutationApi";
 import { getLevelData } from "@/lib/levels";
 
 export function UserProfile() {
-  const { user, currency, handleLogout, transactions, referrals, userStreak } = useApp();
+  const { user, currency, handleLogout, transactions, referrals, userStreak, refreshProfile } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: user.name, email: user.email });
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
@@ -28,6 +51,9 @@ export function UserProfile() {
     referralAlerts: true,
     emailNotifications: false,
   });
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   // Stats from real mock data
   const userTransactions = transactions.filter((t) => t.userId === user.id);
@@ -53,14 +79,63 @@ export function UserProfile() {
   };
 
   const handleSaveProfile = async () => {
-    if (!editForm.name || !editForm.email) { toast.error("Please fill all fields"); return; }
+    if (!editForm.name?.trim() || !editForm.email?.trim()) {
+      toast.error("Please fill all fields");
+      return;
+    }
+    setSaveBusy(true);
     try {
-      await updateProfileRemote({ full_name: editForm.name.trim() });
+      if (useSupabaseRemoteData) {
+        await updateProfileRemote({ full_name: editForm.name.trim() });
+        const emailTrim = editForm.email.trim();
+        if (emailTrim !== user.email) {
+          const { error } = await getSupabaseBrowserClient().auth.updateUser({ email: emailTrim });
+          if (error) throw error;
+        }
+        await refreshProfile();
+      }
       toast.success("Profile updated successfully");
       setActiveDialog(null);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to update profile";
-      toast.error(message);
+      toast.error(err instanceof Error ? err.message : "Could not save profile");
+    } finally {
+      setSaveBusy(false);
+    }
+  };
+
+  const handlePickAvatar = () => avatarInputRef.current?.click();
+
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!useSupabaseRemoteData) {
+      toast.info("Sign in with Supabase data enabled to upload a photo.");
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      await uploadAvatarAndUpdateProfile(file);
+      await refreshProfile();
+      toast.success("Profile photo updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!useSupabaseRemoteData) return;
+    setAvatarBusy(true);
+    try {
+      await removeAvatarRemote();
+      await refreshProfile();
+      toast.success("Profile photo removed");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not remove photo");
+    } finally {
+      setAvatarBusy(false);
     }
   };
 
@@ -119,11 +194,12 @@ export function UserProfile() {
         <div className="bg-gradient-to-br from-primary/10 via-card to-secondary/10 p-6">
           <div className="flex items-center gap-4">
             <div className="relative">
-              <Avatar className="size-20 ring-4 ring-primary/20">
-                <AvatarFallback className="bg-gradient-to-br from-primary to-primary-dark text-2xl text-primary-foreground">
-                  {user.name.charAt(0).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                name={user.name}
+                avatarUrl={user.avatar}
+                className="size-20 ring-4 ring-primary/20"
+                fallbackClassName="bg-gradient-to-br from-primary to-primary-dark text-2xl"
+              />
               <div className="absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-warning text-xs font-semibold text-white shadow">
                 {curLvl.level}
               </div>
@@ -273,9 +349,51 @@ export function UserProfile() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Edit Profile</DialogTitle>
-            <DialogDescription>Update your personal information</DialogDescription>
+            <DialogDescription>Update your name, email, and public profile photo</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-5">
+            <div className="flex flex-col items-center gap-3 rounded-xl border bg-muted/30 px-4 py-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
+                <UserAvatar name={user.name} avatarUrl={user.avatar} className="size-20 ring-2 ring-background" />
+                <div className="text-center sm:text-left">
+                  <p className="text-sm font-medium">Public photo</p>
+                  <p className="text-xs text-muted-foreground">Shown on your profile and in the header</p>
+                </div>
+              </div>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                className="hidden"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                onChange={handleAvatarFileChange}
+              />
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="gap-2"
+                  disabled={avatarBusy || !useSupabaseRemoteData}
+                  onClick={handlePickAvatar}
+                >
+                  {avatarBusy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                  Upload
+                </Button>
+                {user.avatar && useSupabaseRemoteData && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 text-destructive hover:bg-destructive/10"
+                    disabled={avatarBusy}
+                    onClick={() => void handleRemoveAvatar()}
+                  >
+                    <Trash2 className="size-4" />
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
             <div>
               <Label htmlFor="name">Full Name</Label>
               <Input id="name" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="mt-2" />
@@ -283,11 +401,21 @@ export function UserProfile() {
             <div>
               <Label htmlFor="email">Email Address</Label>
               <Input id="email" type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} className="mt-2" />
+              {useSupabaseRemoteData && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Changing email may require confirmation from your inbox.
+                </p>
+              )}
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setActiveDialog(null)}>Cancel</Button>
-            <Button onClick={handleSaveProfile}><Save className="mr-1 size-3.5" />Save Changes</Button>
+            <Button variant="outline" onClick={() => setActiveDialog(null)} disabled={saveBusy}>
+              Cancel
+            </Button>
+            <Button onClick={() => void handleSaveProfile()} disabled={saveBusy}>
+              {saveBusy ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Save className="mr-1 size-3.5" />}
+              Save Changes
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

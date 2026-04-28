@@ -4,6 +4,7 @@ import { AppProvider, useApp } from "./contexts/AppContext";
 import { ThemeProvider, useTheme } from "next-themes";
 import { Toaster } from "./components/ui/sonner";
 import { isAdminSubdomain, publicSiteOrigin } from "@/lib/siteUrl";
+import { useSpaRoute } from "@/lib/useSpaRoute";
 import { TopBar } from "./components/TopBar";
 import { BottomNav } from "./components/BottomNav";
 import { DesktopSidebar } from "./components/DesktopSidebar";
@@ -364,6 +365,8 @@ function AppContent() {
   const [appRouteNotFound, setAppRouteNotFound] = useState(false);
   const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
 
+  useSpaRoute(authStep, role, activeTab);
+
   // On admin subdomain, redirect non-admin users back to the main site
   useEffect(() => {
     if (isAdminSubdomain() && authStep === "app" && role !== "admin") {
@@ -543,6 +546,7 @@ function AppContent() {
           userName={user.name}
           userEmail={user.email}
           userRole={role}
+          userAvatar={user.avatar}
           showMenu={true}
           onMenuClick={() => setMobileMenuOpen(true)}
           onLogout={handleLogout}

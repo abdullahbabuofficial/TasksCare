@@ -18,16 +18,24 @@ import type { Task } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
-import { updateTaskStatusRemote, deleteTaskRemote } from "@/lib/api/mutationApi";
+import {
+  deleteTaskRemote,
+  updateTaskStatusRemote,
+} from "@/lib/api/mutationApi";
+import { useSupabaseRemoteData } from "@/lib/api/remoteData";
 
 export function AdminTasks() {
-  const { currency, tasks, profiles } = useApp();
+  const { currency, tasks, profiles, submissions, refreshTasks, refreshSubmissions } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   const [showFilter, setShowFilter] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [rejectTarget, setRejectTarget] = useState<string | null>(null);
   const [filters, setFilters] = useState({ status: "all", type: "all", difficulty: "all" });
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const pendingSubmissionCount = submissions.filter((s) => s.status === "pending").length;
+  const flaggedSubmissionCount = submissions.filter((s) => s.status === "flagged").length;
 
   // ✅ FIX #3: Apply search + filters
   const filteredTasks = tasks.filter((task) => {
@@ -49,40 +57,77 @@ export function AdminTasks() {
   const handleSelectTask = (taskId: string, checked: boolean) => {
     setSelectedTasks(checked ? [...selectedTasks, taskId] : selectedTasks.filter((id) => id !== taskId));
   };
-  const handleBulkAction = (action: string) => {
-    toast.success(`${action} applied to ${selectedTasks.length} tasks`);
-    setSelectedTasks([]);
+  const runWithRefresh = async (fn: () => Promise<void>) => {
+    if (!useSupabaseRemoteData) {
+      toast.message("Connect Supabase to moderate tasks in production.");
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await fn();
+      await refreshTasks();
+      await refreshSubmissions();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Action failed");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleBulkAction = (action: "Approved" | "Paused" | "Rejected") => {
+    if (selectedTasks.length === 0) return;
+    void runWithRefresh(async () => {
+      if (action === "Approved") {
+        await Promise.all(selectedTasks.map((id) => updateTaskStatusRemote(id, "available")));
+        toast.success(`Activated ${selectedTasks.length} task(s)`);
+      } else if (action === "Paused") {
+        await Promise.all(selectedTasks.map((id) => updateTaskStatusRemote(id, "paused")));
+        toast.success(`Paused ${selectedTasks.length} task(s)`);
+      } else {
+        await Promise.all(selectedTasks.map((id) => deleteTaskRemote(id)));
+        toast.success(`Removed ${selectedTasks.length} task(s)`);
+      }
+      setSelectedTasks([]);
+    });
   };
   const handleViewTask = (taskId: string) => {
     const task = tasks.find((item) => item.id === taskId);
     if (task) setSelectedTask(task);
   };
-  const handleApproveTask = async (taskId: string) => {
-    try {
+  const handleApproveTask = (taskId: string) => {
+    void runWithRefresh(async () => {
       await updateTaskStatusRemote(taskId, "available");
-      toast.success("Task approved successfully");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to approve task");
-    }
+      toast.success("Task is now available");
+    });
   };
-  const handlePauseTask = async (taskId: string) => {
-    try {
+  const handlePauseTask = (taskId: string) => {
+    void runWithRefresh(async () => {
       await updateTaskStatusRemote(taskId, "paused");
-      toast.success("Task paused successfully");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to pause task");
-    }
+      toast.success("Task paused");
+    });
   };
-  const handleConfirmReject = async () => {
+  const handleConfirmReject = () => {
     if (!rejectTarget) return;
-    try {
-      await deleteTaskRemote(rejectTarget);
-      toast.success("Task rejected and deleted successfully");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to reject task");
-    } finally {
-      setRejectTarget(null);
+    const id = rejectTarget;
+    setRejectTarget(null);
+    if (!useSupabaseRemoteData) {
+      toast.message("Connect Supabase to moderate tasks in production.");
+      return;
     }
+    void (async () => {
+      setActionLoading(true);
+      try {
+        await deleteTaskRemote(id);
+        toast.success("Task removed");
+        setSelectedTask((t) => (t?.id === id ? null : t));
+        await refreshTasks();
+        await refreshSubmissions();
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not delete task");
+      } finally {
+        setActionLoading(false);
+      }
+    })();
   };
   const handleApplyFilters = () => { setShowFilter(false); toast.success("Filters applied"); };
   const handleResetFilters = () => { setFilters({ status: "all", type: "all", difficulty: "all" }); toast.success("Filters reset"); };
@@ -144,9 +189,9 @@ export function AdminTasks() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-sm font-medium">{selectedTasks.length} tasks selected</span>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => handleBulkAction("Approved")}><CheckCircle className="mr-1 size-3.5" />Approve All</Button>
-              <Button size="sm" variant="outline" onClick={() => handleBulkAction("Paused")}><Pause className="mr-1 size-3.5" />Pause All</Button>
-              <Button size="sm" variant="destructive" onClick={() => handleBulkAction("Rejected")}><XCircle className="mr-1 size-3.5" />Reject All</Button>
+              <Button size="sm" variant="outline" disabled={actionLoading} onClick={() => handleBulkAction("Approved")}><CheckCircle className="mr-1 size-3.5" />Approve All</Button>
+              <Button size="sm" variant="outline" disabled={actionLoading} onClick={() => handleBulkAction("Paused")}><Pause className="mr-1 size-3.5" />Pause All</Button>
+              <Button size="sm" variant="destructive" disabled={actionLoading} onClick={() => handleBulkAction("Rejected")}><XCircle className="mr-1 size-3.5" />Reject All</Button>
             </div>
           </div>
         </Card>
@@ -156,8 +201,8 @@ export function AdminTasks() {
         <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
           <TabsTrigger value="all" className="whitespace-nowrap">All Tasks ({filteredTasks.length})</TabsTrigger>
           <TabsTrigger value="active" className="whitespace-nowrap">Active ({filteredTasks.filter(t => t.status === "available").length})</TabsTrigger>
-          <TabsTrigger value="pending" className="whitespace-nowrap">Pending Review (0)</TabsTrigger>
-          <TabsTrigger value="flagged" className="whitespace-nowrap">Flagged (0)</TabsTrigger>
+          <TabsTrigger value="pending" className="whitespace-nowrap">Pending Review ({pendingSubmissionCount})</TabsTrigger>
+          <TabsTrigger value="flagged" className="whitespace-nowrap">Flagged ({flaggedSubmissionCount})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-4 space-y-3">
@@ -199,11 +244,36 @@ export function AdminTasks() {
           )}
         </TabsContent>
 
-        <TabsContent value="pending" className="mt-4">
-          <p className="py-8 text-center text-sm text-muted-foreground">No tasks pending review</p>
+        <TabsContent value="pending" className="mt-4 space-y-2">
+          {pendingSubmissionCount === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No submissions pending review</p>
+          ) : (
+            submissions
+              .filter((s) => s.status === "pending")
+              .slice(0, 50)
+              .map((s) => (
+                <Card key={s.id} className="p-4">
+                  <p className="font-medium">{s.taskTitle || "Task"}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{s.userName} · {s.submittedAt}</p>
+                  <p className="text-sm mt-2 line-clamp-2">{s.note || "No note"}</p>
+                </Card>
+              ))
+          )}
         </TabsContent>
-        <TabsContent value="flagged" className="mt-4">
-          <p className="py-8 text-center text-sm text-muted-foreground">No flagged tasks</p>
+        <TabsContent value="flagged" className="mt-4 space-y-2">
+          {flaggedSubmissionCount === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No flagged submissions</p>
+          ) : (
+            submissions
+              .filter((s) => s.status === "flagged")
+              .slice(0, 50)
+              .map((s) => (
+                <Card key={s.id} className="p-4">
+                  <p className="font-medium">{s.taskTitle || "Task"}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{s.userName} · {s.submittedAt}</p>
+                </Card>
+              ))
+          )}
         </TabsContent>
       </Tabs>
 

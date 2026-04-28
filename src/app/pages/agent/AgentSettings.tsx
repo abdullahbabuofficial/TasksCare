@@ -1,23 +1,24 @@
 import { useState } from "react";
-import { Building, Phone, Mail, MapPin, Save, Upload, X } from "lucide-react";
+import { Building, Phone, Mail, MapPin, Save, Upload, X, Loader2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
-import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { UserAvatar } from "../../components/UserAvatar";
 import { Separator } from "../../components/ui/separator";
 import { Switch } from "../../components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
-import { updateProfileRemote } from "@/lib/api/mutationApi";
+import { updateProfileRemote, uploadAvatarAndUpdateProfile } from "@/lib/api/mutationApi";
 
 export function AgentSettings() {
-  const { user } = useApp();
+  const { user, refreshProfile } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
   const [bkashNumber, setBkashNumber] = useState(user.paymentMethods?.bkash ?? "");
   const [bankForm, setBankForm] = useState({
     bankName: user.paymentMethods?.bank?.bankName ?? "",
@@ -74,13 +75,24 @@ export function AgentSettings() {
     }
   };
 
-  const handleSaveAvatar = () => {
+  const handleSaveAvatar = async () => {
     if (!avatarFile) {
       toast.error("Please select an image");
       return;
     }
-    toast.success("Avatar updated successfully");
-    setActiveDialog(null);
+    setAvatarSaving(true);
+    try {
+      await uploadAvatarAndUpdateProfile(avatarFile);
+      await refreshProfile();
+      toast.success("Avatar updated successfully");
+      setActiveDialog(null);
+      setAvatarFile(null);
+      setAvatarPreview(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update avatar");
+    } finally {
+      setAvatarSaving(false);
+    }
   };
 
   const handleEditBkash = () => {
@@ -143,11 +155,7 @@ export function AgentSettings() {
 
         <div className="space-y-6">
           <div className="flex items-center gap-4">
-            <Avatar className="size-20">
-              <AvatarFallback className="bg-primary text-2xl text-primary-foreground">
-                {user.name.charAt(0)}
-              </AvatarFallback>
-            </Avatar>
+            <UserAvatar name={user.name} avatarUrl={user.avatar} className="size-20" />
             <div>
               <Button variant="outline" size="sm" onClick={handleChangeAvatar}>
                 Change Avatar
@@ -368,9 +376,15 @@ export function AgentSettings() {
             <Button variant="outline" onClick={() => setActiveDialog(null)}>
               Cancel
             </Button>
-            <Button onClick={handleSaveAvatar} disabled={!avatarFile}>
-              <Save className="mr-1 size-3.5" />
-              Save Avatar
+            <Button onClick={() => void handleSaveAvatar()} disabled={!avatarFile || avatarSaving}>
+              {avatarSaving ? (
+                <>
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                "Save Avatar"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

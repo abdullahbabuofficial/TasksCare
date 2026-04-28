@@ -49,34 +49,64 @@ export function UserReferral() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <div className="mx-auto w-full max-w-xl space-y-8 pb-20 md:max-w-2xl md:pb-6">
       {/* Hero Banner */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-accent to-warning p-6 text-accent-foreground">
-          <h2 className="font-semibold">Invite Friends & Earn</h2>
-          <p className="mt-1 text-sm opacity-90">
-            Get 20% on L1 · 5% on L2 · 2% on L3 — unlimited earnings!
-          </p>
-        </div>
-        <div className="p-4">
-          <div className="flex gap-2">
-            <Input value={hasReferralLink ? referralLink : ""} readOnly className="flex-1" placeholder="Sign in to get your referral link" />
-            <Button onClick={handleCopy} size="icon" disabled={!hasReferralLink} aria-label="Copy referral link">
-              <Copy className="size-4" />
-            </Button>
-            <Button variant="outline" size="icon" onClick={() => setShowQR(true)} disabled={!hasReferralLink} aria-label="Show QR code">
-              <QrCode className="size-4" />
-            </Button>
+      <Card className="overflow-hidden rounded-2xl border-border/60 shadow-lg ring-1 ring-black/5 dark:ring-white/10">
+        <div className="relative bg-gradient-to-br from-primary via-primary/95 to-accent/90 px-6 py-8 text-primary-foreground sm:px-8 sm:py-9">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_90%_80%_at_50%_-30%,rgba(255,255,255,0.2),transparent)]" />
+          <div className="relative mx-auto max-w-lg text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] opacity-90">Referral program</p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Invite friends & earn</h2>
+            <p className="mt-3 text-sm leading-relaxed opacity-95 sm:text-[15px]">
+              <span className="font-semibold">20%</span> on direct invites · <span className="font-semibold">5%</span> on L2 ·{" "}
+              <span className="font-semibold">2%</span> on L3 — uncapped rewards.
+            </p>
           </div>
-          {!hasReferralLink && (
-            <p className="mt-2 text-xs text-muted-foreground">Sign in to get your referral link</p>
-          )}
+        </div>
+        <div className="border-t border-border/50 bg-muted/25 p-5 sm:p-6">
+          <div className="mx-auto max-w-xl">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Input
+                value={hasReferralLink ? referralLink : ""}
+                readOnly
+                className="h-11 flex-1 rounded-xl border-border/80 bg-background font-mono text-sm shadow-inner"
+                placeholder="Sign in to get your referral link"
+              />
+              <div className="flex shrink-0 justify-center gap-2 sm:justify-end">
+                <Button
+                  onClick={handleCopy}
+                  size="icon"
+                  className="size-11 rounded-xl shadow-sm"
+                  disabled={!hasReferralLink}
+                  aria-label="Copy referral link"
+                >
+                  <Copy className="size-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-11 rounded-xl border-border/80 bg-background shadow-sm"
+                  onClick={() => setShowQR(true)}
+                  disabled={!hasReferralLink}
+                  aria-label="Show QR code"
+                >
+                  <QrCode className="size-4" />
+                </Button>
+              </div>
+            </div>
+            {!hasReferralLink && (
+              <p className="mt-3 text-center text-xs text-muted-foreground sm:text-left">
+                Sign in to generate your personal referral link.
+              </p>
+            )}
+          </div>
         </div>
       </Card>
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
+          presentation="kpi"
           icon={Users}
           label="Total Referrals"
           value={totalReferrals.toString()}
@@ -84,6 +114,7 @@ export function UserReferral() {
           iconBgColor="bg-primary/10"
         />
         <StatCard
+          presentation="kpi"
           icon={Network}
           label="Network Earnings"
           value={
@@ -95,6 +126,7 @@ export function UserReferral() {
           iconBgColor="bg-success/10"
         />
         <StatCard
+          presentation="kpi"
           icon={TrendingUp}
           label="My Commission"
           value={
@@ -108,7 +140,7 @@ export function UserReferral() {
       </div>
 
       <Tabs defaultValue="network">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid h-11 w-full grid-cols-2 rounded-xl bg-muted/60 p-1">
           <TabsTrigger value="network">My Network</TabsTrigger>
           <TabsTrigger value="history">Commission History</TabsTrigger>
         </TabsList>

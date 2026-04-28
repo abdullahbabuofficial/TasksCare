@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Currency } from "../components/CurrencyToggle";
 import { UserRole } from "../components/BottomNav";
@@ -28,6 +28,12 @@ import {
   type KYCSubmissionDraft,
   type PendingRegistrationDraft,
 } from "@/lib/api/auth";
+import {
+  clearAllNotificationsRemote,
+  deleteNotificationRemote,
+  markAllNotificationsReadRemote,
+  markNotificationReadRemote,
+} from "@/lib/api/mutationApi";
 
 export type AuthStep =
   | "splash"
@@ -95,6 +101,12 @@ interface AppContextType {
   clearAllNotifications: () => void;
   /** Re-fetches all remote data (tasks, transactions, etc.) from Supabase. */
   refreshData: () => void;
+  /** Reload profile from Supabase after avatar/name updates */
+  refreshProfile: () => Promise<void>;
+  /** Reload tasks from Supabase (after admin/agent task changes) */
+  refreshTasks: () => Promise<void>;
+  /** Reload submissions (after new proof or moderation) */
+  refreshSubmissions: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -285,6 +297,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const user = remoteUser ?? buildFallbackUser(role);
 
+  const refreshProfile = useCallback(async () => {
+    if (!useSupabaseRemoteData) return;
+    const profile = await fetchSessionProfile();
+    if (profile) {
+      setRemoteUser(profile);
+      setRole(profile.role);
+    }
+  }, []);
+
+  const refreshTasks = useCallback(async () => {
+    if (!useSupabaseRemoteData) return;
+    const next = await listTasksRemote();
+    if (next) setTasks(next);
+  }, []);
+
+  const refreshSubmissions = useCallback(async () => {
+    if (!useSupabaseRemoteData) return;
+    const scope = remoteUser?.role ?? "user";
+    const next = await fetchSubmissionsRemote(scope, remoteUser?.id);
+    if (next) setSubmissions(next);
+  }, [remoteUser]);
+
+  const refreshNotifications = useCallback(async () => {
+    if (!useSupabaseRemoteData) return;
+    const next = await fetchNotificationsRemote();
+    if (next) setNotifications(next as AppNotification[]);
+  }, []);
+
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const toggleCurrency = () => {
@@ -301,18 +341,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    if (useSupabaseRemoteData) {
+      void markNotificationReadRemote(id).catch(() => {
+        setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: false } : n)));
+      });
+    }
   };
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (useSupabaseRemoteData) {
+      void markAllNotificationsReadRemote().catch(() => {
+        void refreshNotifications();
+      });
+    }
   };
 
   const deleteNotification = (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    if (useSupabaseRemoteData) {
+      void deleteNotificationRemote(id).catch(() => {
+        void refreshNotifications();
+      });
+    }
   };
 
   const clearAllNotifications = () => {
     setNotifications([]);
+    if (useSupabaseRemoteData) {
+      void clearAllNotificationsRemote().catch(() => {
+        void refreshNotifications();
+      });
+    }
   };
 
   const beginRegistration = (registration: PendingRegistrationDraft) => {
@@ -439,6 +499,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         deleteNotification,
         clearAllNotifications,
         refreshData,
+        refreshProfile,
+        refreshTasks,
+        refreshSubmissions,
       }}
     >
       {children}

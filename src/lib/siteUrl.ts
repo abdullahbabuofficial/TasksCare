@@ -31,5 +31,12 @@ const adminHostnames = (() => {
 export function isAdminSubdomain(): boolean {
   if (typeof window === "undefined") return false;
   const h = window.location.hostname.toLowerCase();
-  return adminHostnames.includes(h);
+  if (adminHostnames.includes(h)) return true;
+  if (import.meta.env.DEV) {
+    if (new URLSearchParams(window.location.search).get("_admin") === "1") {
+      sessionStorage.setItem("_admin_mode", "1");
+    }
+    if (sessionStorage.getItem("_admin_mode") === "1") return true;
+  }
+  return false;
 }

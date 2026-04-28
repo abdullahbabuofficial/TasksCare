@@ -1,6 +1,9 @@
 # https://supabase.com/docs/guides/local-development/cli/config
-# Link remote:  npx supabase login && npx supabase link --project-ref zrkulovinrubcegrnxwv
-# (use your project ref if different from the one in .env)
+#
+# Remote project (this repo): zrkulovinrubcegrnxwv
+# One-shot:  export SUPABASE_ACCESS_TOKEN='…' && npm run supabase:sync
+# Or:        npm run supabase:login && npm run supabase:link && npm run supabase:db:push
+# Never commit access tokens. See README “Supabase CLI”.
 
 project_id = "earntask"
 
@@ -14,7 +17,8 @@ max_rows = 1000
 [db]
 port = 54322
 shadow_port = 54320
-major_version = 15
+# Match hosted project (CLI warns if this drifts from linked remote).
+major_version = 17
 
 [db.migrations]
 enabled = true
