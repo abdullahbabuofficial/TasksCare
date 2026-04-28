@@ -2,7 +2,7 @@
 
 A micro-task earning platform where users complete tasks for crypto/fiat rewards. Agents post tasks and review submissions; admins moderate the platform. Built with Vite 6 + React 18 + TypeScript 5.8, Tailwind CSS 4, Radix UI, and Supabase.
 
-> **Status:** polished demo with partial Supabase backend. See [`PRODUCTION_READINESS_PLAN.md`](./PRODUCTION_READINESS_PLAN.md) for the live roadmap to launch and [`CODE_QUALITY_AUDIT.md`](./CODE_QUALITY_AUDIT.md) for the latest code-health pass. Historical status reports live in [`docs/history/`](./docs/history/).
+> **Status:** polished demo with partial Supabase backend. Core user reads are Supabase-backed when `VITE_USE_SUPABASE_DATA=true`, and user notifications + task proof submissions now persist via Supabase writes. See [`PRODUCTION_READINESS_PLAN.md`](./PRODUCTION_READINESS_PLAN.md) for the live roadmap to launch and [`CODE_QUALITY_AUDIT.md`](./CODE_QUALITY_AUDIT.md) for the latest code-health pass. Historical status reports live in [`docs/history/`](./docs/history/).
 
 ## Features
 
@@ -173,4 +173,3 @@ Please keep PRs focused — one feature or fix per PR. For significant changes, 
 ## License
 
 MIT © TaskCare contributors
-

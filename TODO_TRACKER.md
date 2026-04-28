@@ -18,7 +18,7 @@ Purpose: one live tracker to move the project from demo-ready to production-read
 | L-01 | [x] | P0 | Remove demo/internal tools from production shell (AuditTracker, RoleSwitcher, Skip to Demo, Supabase TODO screen) | PRODUCTION_READINESS_PLAN.md, FRONTEND_UI_AUDIT_2026-04-27.md |
 | L-02 | [x] | P0 | Decide and implement admin auth model (JWT claims RLS vs service-role edge admin API) | PRODUCTION_READINESS_PLAN.md (T#23) |
 | L-03 | [~] | P0 | Replace all page-level mock data usage in user/agent/admin workflows with real Supabase reads/writes | FRONTEND_UI_AUDIT_2026-04-27.md, PROJECT_AUDIT_2026.md |
-| L-04 | [ ] | P0 | Replace preview-only file uploads (KYC/proofs/avatar/deposit) with Supabase Storage + RLS + signed URLs | FRONTEND_UI_AUDIT_2026-04-27.md, PRODUCTION_READINESS_PLAN.md |
+| L-04 | [~] | P0 | Replace preview-only file uploads (KYC/proofs/avatar/deposit) with Supabase Storage + RLS + signed URLs | FRONTEND_UI_AUDIT_2026-04-27.md, PRODUCTION_READINESS_PLAN.md |
 | L-05 | [ ] | P0 | Replace simulated submits using Promise delays with real persisted requests | FRONTEND_UI_AUDIT_2026-04-27.md |
 | L-06 | [~] | P0 | Implement router-based navigation with deep links + guarded routes + 404 | PRODUCTION_READINESS_PLAN.md (T#21), FRONTEND_UI_AUDIT_2026-04-27.md |
 | L-07 | [ ] | P0 | Add money safety guards (idempotency keys, transaction locking, append-only ledger) before live deposits/withdrawals | PRODUCTION_READINESS_PLAN.md (T#43) |
@@ -42,7 +42,7 @@ Purpose: one live tracker to move the project from demo-ready to production-read
 | C-02 | [ ] | P1 | Wallet and transactions from real ledger-backed rows (no static summaries) | PRODUCTION_READINESS_PLAN.md (T#29) |
 | C-03 | [ ] | P1 | Withdrawals and deposits fully persisted with admin review actions | PRODUCTION_READINESS_PLAN.md (T#30, T#31) |
 | C-04 | [ ] | P1 | Referrals and commissions from live DB tables and triggers | PRODUCTION_READINESS_PLAN.md (T#32) |
-| C-05 | [ ] | P1 | Notification events persisted and synced (dropdown/page/realtime) | PRODUCTION_READINESS_PLAN.md (T#33) |
+| C-05 | [~] | P1 | Notification events persisted and synced (dropdown/page/realtime) | PRODUCTION_READINESS_PLAN.md (T#33) |
 | C-06 | [ ] | P1 | KYC admin review with real document assets and signed URLs | PRODUCTION_READINESS_PLAN.md (T#34) |
 | C-07 | [ ] | P1 | Announcements and broadcast persisted and deliverable | PRODUCTION_READINESS_PLAN.md (T#35) |
 
