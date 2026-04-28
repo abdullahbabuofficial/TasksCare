@@ -7,6 +7,7 @@ import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { Separator } from "../../components/ui/separator";
 import { toast } from "sonner";
+import { adminResetPasswordRemote } from "@/lib/api/mutationApi";
 
 // ✅ FIX #44: All setting inputs are now fully controlled with useState
 // Save/Reset actually modify state values
@@ -35,6 +36,10 @@ type SettingsState = typeof DEFAULTS;
 export function AdminSettings() {
   const [settings, setSettings] = useState<SettingsState>({ ...DEFAULTS });
   const [hasChanges, setHasChanges] = useState(false);
+  const [targetEmail, setTargetEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   const update = <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -52,6 +57,44 @@ export function AdminSettings() {
     setSettings({ ...DEFAULTS });
     setHasChanges(false);
     toast.success("System settings reset to default values");
+  };
+
+  const handleAdminPasswordReset = async () => {
+    const normalizedEmail = targetEmail.trim();
+    if (!normalizedEmail) {
+      toast.error("Target email is required");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedEmail)) {
+      toast.error("Please enter a valid target email");
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      toast.error("New password must be at least 8 characters");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      toast.error("Password confirmation does not match");
+      return;
+    }
+
+    setIsResettingPassword(true);
+    try {
+      await adminResetPasswordRemote(normalizedEmail, newPassword);
+      toast.success(`Password reset successful for ${normalizedEmail}`);
+      setTargetEmail("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to reset password";
+      toast.error(message);
+    } finally {
+      setIsResettingPassword(false);
+    }
   };
 
   return (
@@ -314,6 +357,65 @@ export function AdminSettings() {
               <Save className="size-4" />
               Save Changes
             </Button>
+          </div>
+
+          <Separator />
+
+          {/* ── Admin Credential Operations ── */}
+          <div>
+            <h3 className="mb-4 flex items-center gap-2 font-medium">
+              <Shield className="size-5 text-primary" />
+              Admin Password Reset
+            </h3>
+            <Card className="border-destructive/20 bg-destructive/5 p-4">
+              <p className="mb-4 text-sm text-muted-foreground">
+                This action directly updates a user password through a protected admin endpoint.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <Label htmlFor="targetEmail">Target User Email</Label>
+                  <Input
+                    id="targetEmail"
+                    type="email"
+                    value={targetEmail}
+                    onChange={(e) => setTargetEmail(e.target.value)}
+                    placeholder="user@example.com"
+                    className="mt-2"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="newPassword">New Password</Label>
+                  <Input
+                    id="newPassword"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    className="mt-2"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                  <Input
+                    id="confirmPassword"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
+                    className="mt-2"
+                  />
+                </div>
+              </div>
+              <div className="mt-4 flex justify-end">
+                <Button
+                  variant="destructive"
+                  onClick={handleAdminPasswordReset}
+                  disabled={isResettingPassword}
+                >
+                  {isResettingPassword ? "Resetting..." : "Reset User Password"}
+                </Button>
+              </div>
+            </Card>
           </div>
         </div>
       </Card>

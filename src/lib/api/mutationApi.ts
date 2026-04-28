@@ -7,6 +7,7 @@
 import { getSupabaseBrowserClient } from "./supabaseClient";
 import type { Submission, Task, Transaction } from "@/lib/models";
 import { mapSubmissionRow, mapTaskRow, mapTransactionRow, type SubmissionRow, type TaskRow, type TransactionRow } from "./mappers";
+import { edgeAuthUrl } from "@/lib/supabase/config";
 
 // ---------------------------------------------------------------------------
 // Tasks
@@ -297,6 +298,36 @@ export async function unbanUserRemote(userId: string): Promise<void> {
     .update({ status: "active" })
     .eq("id", userId);
   if (error) throw new Error(error.message);
+}
+
+export async function adminResetPasswordRemote(
+  targetEmail: string,
+  newPassword: string,
+): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: sessionData } = await sb.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+
+  if (!accessToken) {
+    throw new Error("Not authenticated");
+  }
+
+  const response = await fetch(edgeAuthUrl("/auth/admin-reset-password"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      targetEmail: targetEmail.trim(),
+      newPassword,
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error || "Failed to reset password");
+  }
 }
 
 export interface UpdateProfilePayload {

@@ -120,6 +120,42 @@ function getAdminClient() {
   return createClient(url, serviceRoleKey);
 }
 
+async function requireAdminUser(c: { req: { header: (name: string) => string | undefined } }) {
+  const authHeader = c.req.header("Authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return { error: { error: "Authorization header required" }, status: 401 } as const;
+  }
+
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) {
+    return { error: { error: "Authorization token required" }, status: 401 } as const;
+  }
+
+  const admin = getAdminClient();
+  const { data: authUserData, error: authUserError } = await admin.auth.getUser(token);
+  if (authUserError || !authUserData.user) {
+    console.error("Invalid auth token for admin endpoint:", authUserError);
+    return { error: { error: "Invalid or expired session" }, status: 401 } as const;
+  }
+
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("role")
+    .eq("id", authUserData.user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.error("Failed to load profile for admin endpoint:", profileError);
+    return { error: { error: "Failed to verify admin access" }, status: 500 } as const;
+  }
+
+  if (profile?.role !== "admin") {
+    return { error: { error: "Admin access required" }, status: 403 } as const;
+  }
+
+  return { admin, adminUserId: authUserData.user.id } as const;
+}
+
 function otpBodyCopy(purpose: string, mode: "initial" | "resend"): string {
   if (purpose === "password-reset") {
     return "You requested a password reset. Use the code below to proceed:";
@@ -339,6 +375,91 @@ app.post("/auth/reset-password", async (c) => {
     });
   } catch (error) {
     console.error("Error in reset-password endpoint:", error);
+    return c.json({ error: "Internal server error while resetting password" }, 500);
+  }
+});
+
+// Admin-only password reset using authenticated admin session.
+app.post("/auth/admin-reset-password", async (c) => {
+  try {
+    const adminCheck = await requireAdminUser(c);
+    if ("error" in adminCheck) {
+      return c.json(adminCheck.error, adminCheck.status);
+    }
+
+    const { admin, adminUserId } = adminCheck;
+    const { targetEmail, newPassword } = await c.req.json();
+
+    const rateLimitKey = `rate-limit:admin-reset:${adminUserId}`;
+    const resetWindow = 60 * 60 * 1000; // 1 hour
+    const resetLimit = 10;
+    const now = Date.now();
+    const rateLimitState = await kv.get(rateLimitKey);
+    const withinWindow =
+      rateLimitState &&
+      typeof rateLimitState.windowStart === "number" &&
+      now - rateLimitState.windowStart < resetWindow;
+    const resetCount = withinWindow ? Number(rateLimitState.count ?? 0) : 0;
+
+    if (resetCount >= resetLimit) {
+      return c.json({ error: "Rate limit exceeded. Please try again later." }, 429);
+    }
+
+    if (!targetEmail || !newPassword) {
+      return c.json({ error: "targetEmail and newPassword are required" }, 400);
+    }
+
+    const normalizedEmail = String(targetEmail).trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedEmail)) {
+      return c.json({ error: "Invalid email format" }, 400);
+    }
+
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
+      return c.json({ error: "Password must be at least 8 characters long" }, 400);
+    }
+
+    const { data: targetProfile, error: targetProfileError } = await admin
+      .from("profiles")
+      .select("id, email")
+      .ilike("email", normalizedEmail)
+      .maybeSingle();
+
+    if (targetProfileError) {
+      console.error("Error looking up target profile:", targetProfileError);
+      return c.json({ error: "Failed to locate target account" }, 500);
+    }
+
+    if (!targetProfile?.id) {
+      return c.json({ error: "Unable to process password reset request" }, 400);
+    }
+
+    const { error: updateError } = await admin.auth.admin.updateUserById(targetProfile.id, {
+      password: newPassword,
+    });
+
+    if (updateError) {
+      console.error("Error performing admin password reset:", updateError);
+      return c.json({ error: "Failed to reset password" }, 500);
+    }
+
+    console.log("Admin password reset completed", {
+      adminUserId,
+      targetUserId: targetProfile.id,
+      targetEmail: normalizedEmail,
+    });
+
+    await kv.set(rateLimitKey, {
+      windowStart: withinWindow ? rateLimitState.windowStart : now,
+      count: resetCount + 1,
+    });
+
+    return c.json({
+      success: true,
+      message: "Password reset successfully",
+    });
+  } catch (error) {
+    console.error("Error in admin-reset-password endpoint:", error);
     return c.json({ error: "Internal server error while resetting password" }, 500);
   }
 });
