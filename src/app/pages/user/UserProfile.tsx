@@ -12,9 +12,12 @@ import { Progress } from "../../components/ui/progress";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
+import { updateProfileRemote } from "@/lib/api/mutationApi";
+import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
+import { getLevelData } from "@/lib/levels";
 
 export function UserProfile() {
-  const { user, currency, handleLogout, transactions, referrals } = useApp();
+  const { user, currency, handleLogout, transactions, referrals, userStreak } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: user.name, email: user.email });
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
@@ -40,46 +43,53 @@ export function UserProfile() {
   const l1Referrals = referrals.filter((r) => r.referrerId === user.id && r.level === 1).length;
   const completedTaskCount = userTransactions.filter((t) => t.type === "earning" && t.status === "approved").length;
 
-  // Level progress (same logic as UserHome)
-  const LEVEL_TIERS = [
-    { level: 1, minTasks: 0, maxTasks: 10 },
-    { level: 2, minTasks: 11, maxTasks: 20 },
-    { level: 3, minTasks: 21, maxTasks: 35 },
-    { level: 5, minTasks: 36, maxTasks: 60 },
-    { level: 8, minTasks: 61, maxTasks: 100 },
-    { level: 10, minTasks: 101, maxTasks: 999 },
-  ];
+  // Level progress using shared getLevelData helper
   const ct = user.completedTasks ?? 0;
-  const curLvl = [...LEVEL_TIERS].reverse().find((t) => ct >= t.minTasks) ?? LEVEL_TIERS[0];
-  const curIdx = LEVEL_TIERS.indexOf(curLvl);
-  const nextLvl = curIdx < LEVEL_TIERS.length - 1 ? LEVEL_TIERS[curIdx + 1] : null;
-  const levelProgress = nextLvl
-    ? Math.min(100, Math.round(((ct - curLvl.minTasks) / (curLvl.maxTasks - curLvl.minTasks + 1)) * 100))
-    : 100;
+  const { current: curLvl, next: nextLvl, progress: levelProgress } = getLevelData(ct);
 
   const handleEdit = () => {
     setEditForm({ name: user.name, email: user.email });
     setActiveDialog("edit");
   };
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     if (!editForm.name || !editForm.email) { toast.error("Please fill all fields"); return; }
-    toast.success("Profile updated successfully");
-    setActiveDialog(null);
+    try {
+      await updateProfileRemote({ full_name: editForm.name.trim() });
+      toast.success("Profile updated successfully");
+      setActiveDialog(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to update profile";
+      toast.error(message);
+    }
   };
 
-  const handleSavePassword = () => {
+  const handleSavePassword = async () => {
     if (!passwordForm.current || !passwordForm.new || !passwordForm.confirm) { toast.error("Please fill all fields"); return; }
     if (passwordForm.new !== passwordForm.confirm) { toast.error("New passwords don't match"); return; }
     if (passwordForm.new.length < 6) { toast.error("Password must be at least 6 characters"); return; }
-    toast.success("Password changed successfully");
-    setPasswordForm({ current: "", new: "", confirm: "" });
-    setActiveDialog(null);
+    try {
+      const sb = getSupabaseBrowserClient();
+      const { error } = await sb.auth.updateUser({ password: passwordForm.new });
+      if (error) throw new Error(error.message);
+      toast.success("Password changed successfully");
+      setPasswordForm({ current: "", new: "", confirm: "" });
+      setActiveDialog(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to change password";
+      toast.error(message);
+    }
   };
 
-  const handleSaveNotifications = () => {
-    toast.success("Notification settings saved");
-    setActiveDialog(null);
+  const handleSaveNotifications = async () => {
+    try {
+      await updateProfileRemote({ platform_settings: notificationSettings });
+      toast.success("Notification settings saved");
+      setActiveDialog(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to save notification settings";
+      toast.error(message);
+    }
   };
 
   const handleMenuItemClick = (label: string) => {
@@ -183,10 +193,10 @@ export function UserProfile() {
           {[
             { emoji: "🎯", label: "First Task", unlocked: completedTaskCount >= 1 },
             { emoji: "⭐", label: "5 Tasks Done", unlocked: completedTaskCount >= 5 },
-            { emoji: "🔥", label: "7-Day Streak", unlocked: true }, // mock
+            { emoji: "🔥", label: "7-Day Streak", unlocked: (userStreak ?? 0) >= 7 },
             { emoji: "👥", label: "First Referral", unlocked: l1Referrals >= 1 },
             { emoji: "💰", label: "$10 Earned", unlocked: totalEarned >= 10 },
-            { emoji: "💎", label: "Elite Earner", unlocked: curLvl.level >= 8 },
+            { emoji: "💎", label: "Elite Earner", unlocked: curLvl.level >= 6 },
           ].map((badge) => (
             <div
               key={badge.label}
