@@ -139,20 +139,20 @@ export function MobileSidebar({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-64 p-0">
-        <SheetHeader className="p-6 pb-4">
+      <SheetContent side="left" className="flex w-64 flex-col p-0">
+        <SheetHeader className="flex h-16 shrink-0 flex-row items-center border-b p-0 px-4">
           <div className="flex items-center gap-2">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground">
-              <Shield className="size-6" />
+            <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground">
+              <Shield className="size-5" />
             </div>
             <div>
-              <SheetTitle className="text-base">EarnTask Pro</SheetTitle>
+              <SheetTitle className="text-base leading-tight">EarnTask Pro</SheetTitle>
               <p className="text-xs text-muted-foreground capitalize">{role}</p>
             </div>
           </div>
         </SheetHeader>
 
-        <nav className="flex-1 space-y-6 px-3 pb-4">
+        <nav className="flex-1 overflow-y-auto space-y-6 px-3 py-4">
           {sections.map((section, idx) => (
             <div key={idx}>
               {section.title && (
