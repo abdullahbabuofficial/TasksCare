@@ -9,6 +9,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
+import { demoToolsEnabled } from "@/lib/appConfig";
 
 interface QuickLink {
   id: string;
@@ -20,9 +21,8 @@ interface QuickLink {
   badgeColor?: string;
 }
 
-const quickLinks: QuickLink[] = [
+const baseQuickLinks: QuickLink[] = [
   { id: "home", label: "Dashboard", description: "Platform overview", icon: Activity, color: "bg-primary/10 text-primary" },
-  { id: "supabase-todo", label: "Supabase Integration", description: "Backend deployment roadmap", icon: Database, color: "bg-gradient-to-r from-blue-500 to-emerald-500 text-white", badge: "In Progress", badgeColor: "bg-blue-500/10 text-blue-600" },
   { id: "reports", label: "Reports & Analytics", description: "Revenue, user & task charts", icon: BarChart2, color: "bg-info/10 text-info" },
   { id: "users", label: "Users", description: "Manage all users", icon: Users, color: "bg-primary/10 text-primary" },
   { id: "agents", label: "Agents", description: "Manage agents", icon: Shield, color: "bg-secondary/10 text-secondary" },
@@ -42,6 +42,13 @@ const quickLinks: QuickLink[] = [
   { id: "role-access", label: "Permissions", description: "Role access control", icon: Lock, color: "bg-secondary/10 text-secondary" },
   { id: "settings", label: "Settings", description: "System configuration", icon: Settings, color: "bg-muted text-muted-foreground" },
 ];
+
+const quickLinks: QuickLink[] = demoToolsEnabled
+  ? [
+      { id: "supabase-todo", label: "Supabase Integration", description: "Backend deployment roadmap", icon: Database, color: "bg-gradient-to-r from-blue-500 to-emerald-500 text-white", badge: "In Progress", badgeColor: "bg-blue-500/10 text-blue-600" },
+      ...baseQuickLinks,
+    ]
+  : baseQuickLinks;
 
 export function AdminMore() {
   const { setActiveTab, profiles, transactions, tasks, submissions } = useApp();

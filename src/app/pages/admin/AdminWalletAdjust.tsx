@@ -36,38 +36,7 @@ interface AdjustmentRecord {
   note: string;
 }
 
-const mockAdjustments: AdjustmentRecord[] = [
-  {
-    id: "adj1",
-    adminName: "Admin",
-    targetName: "Abdullah Mamun",
-    type: "credit",
-    amountUSD: 5.0,
-    reason: "bonus",
-    date: "2026-04-25 10:30 AM",
-    note: "Welcome bonus credited",
-  },
-  {
-    id: "adj2",
-    adminName: "Admin",
-    targetName: "Yasin Ahmed",
-    type: "debit",
-    amountUSD: 2.0,
-    reason: "fraud_penalty",
-    date: "2026-04-24 03:15 PM",
-    note: "Fraudulent task submission penalty",
-  },
-  {
-    id: "adj3",
-    adminName: "Admin",
-    targetName: "Karim Uddin",
-    type: "credit",
-    amountUSD: 10.0,
-    reason: "compensation",
-    date: "2026-04-23 11:00 AM",
-    note: "Compensation for delayed withdrawal",
-  },
-];
+const mockAdjustments: AdjustmentRecord[] = [];
 
 const reasons = [
   { value: "bonus", label: "Performance Bonus" },

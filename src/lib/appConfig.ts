@@ -1,2 +1,2 @@
-export const demoToolsEnabled =
-  import.meta.env.VITE_ENABLE_DEMO_TOOLS === "true";
+// Demo controls are hard-disabled to keep production and local UI strictly real-data only.
+export const demoToolsEnabled = false;

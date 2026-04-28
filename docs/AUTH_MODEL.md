@@ -1,5 +1,17 @@
 # Auth Model
 
+## Decision Status
+
+- Status: Accepted
+- Date: 2026-04-28
+- Decision: Use browser anon client + Postgres RLS with `public.profiles.role` and `public.is_admin()` for admin authorization.
+- Rejected alternative: Browser calls routed through a service-role admin API for routine admin CRUD.
+
+Rationale:
+- Keeps authorization centralized in SQL policies and reduces backend duplication.
+- Avoids exposing privileged server patterns to normal dashboard reads/writes.
+- Preserves a clear boundary where service-role is used only in trusted server contexts.
+
 ## Overview
 
 TasksCare uses **Supabase Auth** for authentication and **Row Level Security (RLS)** for authorization. Admin privilege is determined by a `role` column in the `public.profiles` table — no JWT custom claims or separate auth roles are required.

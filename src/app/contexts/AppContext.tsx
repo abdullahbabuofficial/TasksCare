@@ -106,13 +106,13 @@ function normalizeRole(value: unknown): UserRole | null {
 
 function buildFallbackUser(role: UserRole): User {
   return {
-    id: demoToolsEnabled ? `demo-${role}` : "",
-    name: role === "admin" ? "Admin Demo" : role === "agent" ? "Agent Demo" : "User Demo",
-    email: role === "admin" ? "admin@demo.local" : role === "agent" ? "agent@demo.local" : "user@demo.local",
+    id: "",
+    name: "",
+    email: "",
     role,
-    walletUSD: role === "agent" ? 50 : role === "user" ? 12.5 : 0,
+    walletUSD: 0,
     walletBDT: 0,
-    kycStatus: "approved",
+    kycStatus: "pending",
     status: "active",
     joinedDate: new Date().toISOString().slice(0, 10),
     level: 1,

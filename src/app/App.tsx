@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppProvider, useApp } from "./contexts/AppContext";
 import { ThemeProvider, useTheme } from "next-themes";
@@ -8,7 +8,6 @@ import { TopBar } from "./components/TopBar";
 import { BottomNav } from "./components/BottomNav";
 import { DesktopSidebar } from "./components/DesktopSidebar";
 import { MobileSidebar } from "./components/MobileSidebar";
-import { AuditTracker } from "./components/AuditTracker";
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { Button } from "./components/ui/button";
 import { Moon, Sun, RefreshCw } from "lucide-react";
@@ -69,12 +68,92 @@ import { AdminKYCReview } from "./pages/admin/AdminKYCReview";
 import { AdminBroadcast } from "./pages/admin/AdminBroadcast";
 import { AdminReports } from "./pages/admin/AdminReports";
 import { AdminSystemLogs } from "./pages/admin/AdminSystemLogs";
-import { SupabaseTODODashboard } from "./components/SupabaseTODODashboard";
 
 import { UserRole } from "./components/BottomNav";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
 import { demoToolsEnabled } from "@/lib/appConfig";
 import { toast } from "sonner";
+
+const AuditTrackerPanel = demoToolsEnabled
+  ? lazy(() => import("./components/AuditTracker").then((m) => ({ default: m.AuditTracker })))
+  : null;
+
+const SupabaseTODODashboardPage = demoToolsEnabled
+  ? lazy(() => import("./components/SupabaseTODODashboard").then((m) => ({ default: m.SupabaseTODODashboard })))
+  : null;
+
+function normalizePathname(pathname: string): string {
+  if (!pathname) return "/";
+  const normalized = pathname.replace(/\/+$/, "");
+  return normalized.length > 0 ? normalized : "/";
+}
+
+function authPathForStep(step: string): string {
+  switch (step) {
+    case "splash":
+      return "/auth/splash";
+    case "login":
+      return "/auth/login";
+    case "register":
+      return "/auth/register";
+    case "otp":
+      return "/auth/otp";
+    case "role-select":
+      return "/auth/role-select";
+    case "kyc":
+      return "/auth/kyc";
+    default:
+      return "/auth/login";
+  }
+}
+
+function authStepFromPath(pathname: string, adminHost: boolean): string | null {
+  const path = normalizePathname(pathname);
+  if (path === "/" || path === "/auth") {
+    return adminHost ? "login" : "splash";
+  }
+  switch (path) {
+    case "/auth/splash":
+      return adminHost ? "login" : "splash";
+    case "/auth/login":
+      return "login";
+    case "/auth/register":
+      return adminHost ? "login" : "register";
+    case "/auth/otp":
+      return adminHost ? "login" : "otp";
+    case "/auth/role-select":
+      return adminHost ? "login" : "role-select";
+    case "/auth/kyc":
+      return adminHost ? "login" : "kyc";
+    default:
+      return null;
+  }
+}
+
+function appPathFor(role: UserRole, tab: string): string {
+  return `/app/${role}/${tab}`;
+}
+
+function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null; invalid: boolean } {
+  const path = normalizePathname(pathname);
+  if (path === "/") {
+    return { tab: "home", invalid: false };
+  }
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] !== "app") {
+    return { tab: null, invalid: true };
+  }
+  if (parts.length < 2) {
+    return { tab: "home", invalid: false };
+  }
+
+  const roleSegment = parts[1];
+  const tabSegment = parts[2] ?? "home";
+  if (roleSegment !== role) {
+    return { tab: "home", invalid: false };
+  }
+  return { tab: tabSegment, invalid: false };
+}
 
 // ─── Auth Flow ────────────────────────────────────────────────────────────────
 
@@ -84,7 +163,23 @@ function AuthFlow() {
   const [showPasswordResetVerify, setShowPasswordResetVerify] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
   const [registeredEmail, setRegisteredEmail] = useState<string>("");
+  const [authRouteNotFound, setAuthRouteNotFound] = useState(false);
   const adminHost = isAdminSubdomain();
+
+  useEffect(() => {
+    const stepFromPath = authStepFromPath(window.location.pathname, adminHost);
+    const path = normalizePathname(window.location.pathname);
+
+    if (path.startsWith("/auth/") && !stepFromPath) {
+      setAuthRouteNotFound(true);
+      return;
+    }
+
+    setAuthRouteNotFound(false);
+    if (stepFromPath && stepFromPath !== authStep) {
+      setAuthStep(stepFromPath as typeof authStep);
+    }
+  }, [adminHost, authStep, setAuthStep]);
 
   // Fix P1-7: Move setState out of render body to avoid state update during render
   useEffect(() => {
@@ -105,6 +200,33 @@ function AuthFlow() {
       }
     }
   }, [adminHost, authStep, setAuthStep, showForgotPassword, showPasswordResetVerify]);
+
+  useEffect(() => {
+    if (authStep === "app") {
+      return;
+    }
+    const target = authPathForStep(authStep);
+    const current = normalizePathname(window.location.pathname);
+    if (current !== target) {
+      window.history.replaceState({}, "", target);
+    }
+  }, [authStep]);
+
+  if (authRouteNotFound) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-6">
+        <div className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
+          <h2 className="text-xl font-semibold">Page not found</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This auth route does not exist.
+          </p>
+          <Button className="mt-4" onClick={() => setAuthStep("login")}>
+            Go to Sign In
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (adminHost && (showForgotPassword || showPasswordResetVerify)) {
     return null;
@@ -239,6 +361,7 @@ function AuthFlow() {
 function AppContent() {
   const { role, activeTab, setActiveTab, currency, toggleCurrency, switchRole, user, authStep, handleLogout } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [appRouteNotFound, setAppRouteNotFound] = useState(false);
   const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
 
   // On admin subdomain, redirect non-admin users back to the main site
@@ -247,6 +370,49 @@ function AppContent() {
       window.location.replace("https://www.taskscare.com");
     }
   }, [authStep, role]);
+
+  useEffect(() => {
+    if (authStep !== "app") {
+      setAppRouteNotFound(false);
+      return;
+    }
+
+    const syncFromUrl = () => {
+      const path = normalizePathname(window.location.pathname);
+      const isAppPath = path === "/" || path.startsWith("/app");
+      if (!isAppPath) {
+        setAppRouteNotFound(true);
+        return;
+      }
+
+      const { tab, invalid } = tabFromAppPath(path, role);
+      if (invalid || !tab) {
+        setAppRouteNotFound(true);
+        return;
+      }
+
+      setAppRouteNotFound(false);
+      if (tab !== activeTab) {
+        setActiveTab(tab);
+      }
+    };
+
+    syncFromUrl();
+    const onPopState = () => syncFromUrl();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [authStep, role, activeTab, setActiveTab]);
+
+  useEffect(() => {
+    if (authStep !== "app" || appRouteNotFound) {
+      return;
+    }
+    const target = appPathFor(role, activeTab);
+    const current = normalizePathname(window.location.pathname);
+    if (current !== target) {
+      window.history.pushState({}, "", target);
+    }
+  }, [authStep, role, activeTab, appRouteNotFound]);
 
   // Show auth flow if not authenticated
   if (authStep !== "app") {
@@ -333,13 +499,30 @@ function AppContent() {
       case "reports": return <AdminReports />;
       case "system-logs": return <AdminSystemLogs />;
       case "supabase-todo":
-        if (!demoToolsEnabled) return <AdminHome />;
-        return <SupabaseTODODashboard />;
+        if (!demoToolsEnabled || !SupabaseTODODashboardPage) return <AdminHome />;
+        return (
+          <Suspense fallback={<div className="py-8 text-center text-sm text-muted-foreground">Loading dashboard…</div>}>
+            <SupabaseTODODashboardPage />
+          </Suspense>
+        );
       default: return <AdminHome />;
     }
   };
 
   const renderPage = () => {
+    if (appRouteNotFound) {
+      return (
+        <div className="mx-auto max-w-xl rounded-2xl border bg-card p-6 text-center shadow-sm">
+          <h2 className="text-xl font-semibold">Page not found</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This route is not mapped for your current role.
+          </p>
+          <Button className="mt-4" onClick={() => setActiveTab("home")}>
+            Go to Dashboard
+          </Button>
+        </div>
+      );
+    }
     if (role === "user") return renderUserPage();
     if (role === "agent") return renderAgentPage();
     return renderAdminPage();
@@ -382,7 +565,11 @@ function AppContent() {
         )}
       </div>
 
-      {demoToolsEnabled && <AuditTracker />}
+      {demoToolsEnabled && AuditTrackerPanel && (
+        <Suspense fallback={null}>
+          <AuditTrackerPanel />
+        </Suspense>
+      )}
     </div>
   );
 }

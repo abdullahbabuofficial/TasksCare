@@ -24,34 +24,23 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Look up real task from context ID, fall back to first mock task
+  // Look up the selected real task from context.
   const foundTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : null;
+  if (!foundTask) {
+    return (
+      <div className="space-y-6 pb-20 md:pb-6">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} aria-label="Go back"><ArrowLeft className="size-5" /></Button>
+          <div>
+            <h2 className="font-semibold">Task Not Available</h2>
+            <p className="text-sm text-muted-foreground">Select a task from the list to view details.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-  // ✅ FIX: Use REAL task requirements from mockData — don't override with generics
-  const fallbackTask = {
-    id: "t1",
-    title: "Install CashFlow App and Sign Up",
-    description: "Download the CashFlow app from your app store, install it on your device, and complete the full signup process including email verification.",
-    rewardUSD: 0.5,
-    difficulty: "easy" as const,
-    status: "available" as const,
-    slotsAvailable: 45,
-    totalSlots: 100,
-    timeLeft: "2d 5h",
-    type: "app_install" as const,
-    createdBy: "a1",
-    createdAt: "2026-04-24",
-    expiresAt: "2026-04-28",
-    requirements: [
-      "Download CashFlow app from Play Store or App Store",
-      "Install the app on your device",
-      "Complete signup with your email",
-      "Verify your email address",
-      "Take a screenshot of the welcome screen",
-    ],
-  };
-
-  const task = foundTask ?? fallbackTask;
+  const task = foundTask;
 
   // Instructions are derived from task type (not overriding requirements)
   const getInstructions = (type: string) => {
