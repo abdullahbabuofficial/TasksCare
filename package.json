@@ -26,8 +26,8 @@
     "cf:pages:bootstrap": "bash scripts/cloudflare-pages-bootstrap.sh",
     "cf:pages:deploy": "bash scripts/cloudflare-pages-deploy.sh",
     "cf:pages:verify": "bash scripts/cloudflare-pages-verify.sh",
-    "cf:pages:deploy:public": "npm run build:public && wrangler pages deploy \"Build Frontend/Public\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_PUBLIC:-taskscare-web}\" --commit-dirty=true",
-    "cf:pages:deploy:admin": "npm run build:admin && wrangler pages deploy \"Build Frontend/Admin\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_ADMIN:-taskscare-admin}\" --commit-dirty=true",
+    "cf:pages:deploy:public": "bash scripts/with-pages-env.sh npm run build:public && npx wrangler@latest pages deploy \"Build Frontend/Public\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_PUBLIC:-taskscare-web}\" --commit-dirty=true",
+    "cf:pages:deploy:admin": "bash scripts/with-pages-env.sh npm run build:admin && npx wrangler@latest pages deploy \"Build Frontend/Admin\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_ADMIN:-taskscare-admin}\" --commit-dirty=true",
     "push:gitlab": "bash scripts/push-gitlab.sh"
   },
   "dependencies": {

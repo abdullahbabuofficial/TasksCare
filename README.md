@@ -125,12 +125,15 @@ Use the Cloudflare dashboard (DNS zone **taskscare.com** must be on Cloudflare).
 
 Cloudflare issues certificates automatically. For the **apex** (`taskscare.com`), follow the wizard (often CNAME flattening / proxied record to your `*.pages.dev` target).
 
-#### Environment variables (each Pages project → Settings → Environment variables)
+#### Environment variables
 
-Use **Production** (and Preview if needed). At minimum:
+**Direct upload (`npm run cf:pages:deploy`):** The script loads **`.env`** then **`.env.local`** before `vite build`, so the same Supabase keys as local dev are baked into the static files. Keep those files current (anon key must match **Project Settings → API**).
+
+**Git-connected Pages (build on Cloudflare):** In each project → **Settings → Environment variables** (Production / Preview), set at least:
 
 - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_USE_SUPABASE_DATA=true`
-- **`VITE_PUBLIC_SITE_URL`:** `https://taskscare.com` on **taskscare-web**; `https://admin.taskscare.com` on **taskscare-admin** (match the hostname users see; include `https://`).
+- **`VITE_PUBLIC_SITE_URL`:** Use the **main user site** origin on **both** projects (e.g. `https://www.taskscare.com`). This value powers referral links, canonical URL, and redirecting non-admins off the admin host — it must **not** be the admin subdomain.
+- Optional: **`VITE_ADMIN_SUBDOMAIN`** — comma-separated admin hostnames if not using the defaults (`admin.taskscare.com`, `admin.taskscare.local`).
 - Do **not** set `VITE_BASE_PATH` unless you deploy under a subpath (default `/` for these hosts).
 
 Redeploy after changing vars (`npm run cf:pages:deploy` or trigger a new deployment in the dashboard).
