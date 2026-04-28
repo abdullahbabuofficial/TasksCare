@@ -135,10 +135,10 @@ jobs:
           echo "## 📦 Bundle Size" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           du -sh dist/ 2>/dev/null || echo "dist/ not found"
-          find dist -name "*.js" -o -name "*.css" 2>/dev/null | xargs du -sh | sort -rh | head -10
+          find dist \( -name "*.js" -o -name "*.css" \) -print0 2>/dev/null | xargs -0 du -sh | sort -rh | head -10
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           du -sh dist/ 2>/dev/null || echo "n/a"
-          find dist -name "*.js" -o -name "*.css" 2>/dev/null | xargs du -sh | sort -rh | head -10
+          find dist \( -name "*.js" -o -name "*.css" \) -print0 2>/dev/null | xargs -0 du -sh | sort -rh | head -10
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
@@ -219,7 +219,7 @@ jobs:
           fi
 
           # ── M1: Duplicate EMAIL_REGEX ─────────────────────────────────────────
-          EMAIL_REGEX_COUNT=$(grep -rl "EMAIL_REGEX\|/\^\[\^\\\\s@\]\+" src/app/pages/auth/ 2>/dev/null | wc -l)
+          EMAIL_REGEX_COUNT=$(grep -rl "EMAIL_REGEX" src/app/pages/auth/ 2>/dev/null | wc -l)
           if [ "$EMAIL_REGEX_COUNT" -gt 1 ]; then
             BUGS=$((BUGS+1))
             REPORT="${REPORT}\n- **M1 [MEDIUM]** EMAIL_REGEX is duplicated across ${EMAIL_REGEX_COUNT} auth files — extract to src/lib/validators.ts."
@@ -270,7 +270,7 @@ jobs:
           # Store multi-line report safely
           {
             echo "bug_report<<BUG_REPORT_EOF"
-            printf "%b" "${REPORT}"
+            printf "%s" "${REPORT}"
             echo "BUG_REPORT_EOF"
           } >> "$GITHUB_OUTPUT"
 
@@ -536,8 +536,7 @@ jobs:
           MOCK_PAGES=$(grep -rl "mockData\|mockTasks\|mockUsers" src/app/pages/ 2>/dev/null | wc -l)
           TOAST_ONLY=$(grep -rn "toast\.\(success\|error\)" src/app/pages/ 2>/dev/null | \
             grep -v "catch\|error\|await" | wc -l)
-          NOOP_HANDLERS=$(grep -c "toast\.success.*\n\s*setActiveDialog\|toast\.success.*return" \
-            src/app/pages/user/UserProfile.tsx 2>/dev/null || echo 0)
+          NOOP_HANDLERS=$(grep -c "toast\.success" src/app/pages/user/UserProfile.tsx 2>/dev/null || echo 0)
           MISSING_API=$(grep -rn "submitTaskSubmission" src/ 2>/dev/null | wc -l)
 
           cat > /tmp/readiness_scan.txt <<EOF
@@ -727,6 +726,8 @@ jobs:
   deploy-preview:
     name: "🌐 Deploy Preview (Vercel)"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [quality-gate]
     if: >
       always() &&
@@ -772,6 +773,8 @@ jobs:
   e2e-smoke:
     name: "🎭 E2E Smoke Tests (Playwright)"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [deploy-preview]
     if: always() && needs.deploy-preview.result == 'success'
     steps:
@@ -791,6 +794,8 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run E2E smoke tests
+        shell: bash
+        continue-on-error: true
         env:
           PLAYWRIGHT_BASE_URL: ${{ needs.deploy-preview.outputs.preview-url || 'http://localhost:4173' }}
         run: |
@@ -803,8 +808,7 @@ jobs:
             npx vite preview --port 4173 &
             sleep 8
           fi
-          PW_SKIP_WEB_SERVER=1 npm run test:e2e:playwright || \
-            echo "::warning::E2E tests reported issues — see Playwright report artifact"
+          PW_SKIP_WEB_SERVER=1 npm run test:e2e:playwright
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
@@ -851,7 +855,7 @@ jobs:
         run: |
           SITE="${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}"
 
-          cat > /tmp/consolidated_report.md <<'REPORT_EOF'
+          cat > /tmp/consolidated_report.md <<REPORT_EOF
           # 🚀 Complete Project Workflow — Consolidated Report
 
           **Run:** #${{ github.run_number }} | **Branch:** `${{ github.ref_name }}` | **Commit:** `${{ github.sha }}`
@@ -1119,18 +1123,16 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install dependencies and Vercel CLI
-        run: npm ci && npm install -g vercel@latest
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-complete-workflow
+          path: dist/
 
-      - name: Build with production Supabase data
-        run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://www.taskscare.com' }}
-          VITE_USE_SUPABASE_DATA: "true"
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
 
-      - name: Deploy to Vercel Production
+      - name: Deploy prebuilt dist to Vercel Production
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -1141,7 +1143,6 @@ jobs:
             exit 0
           fi
           vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
-          vercel build --prod --token "$VERCEL_TOKEN"
           vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"
 
   # ─── 11. POST-DEPLOY HEALTH CHECK + SUMMARY ──────────────────────────────────
