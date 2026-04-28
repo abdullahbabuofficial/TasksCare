@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
-import type { Session } from "@supabase/supabase-js";
+import type { Session, User as AuthUser } from "@supabase/supabase-js";
 import { Currency } from "../components/CurrencyToggle";
 import { UserRole } from "../components/BottomNav";
 import {
@@ -142,6 +142,28 @@ function buildFallbackUser(role: UserRole): User {
   };
 }
 
+/** Minimal user from Supabase Auth while `profiles` row is loading — avoids empty id / loading loops. */
+function buildStubFromSession(su: AuthUser, stubRole: UserRole): User {
+  const meta = su.user_metadata as Record<string, unknown> | undefined;
+  const rawName = meta?.full_name;
+  const name =
+    typeof rawName === "string" && rawName.trim()
+      ? rawName.trim()
+      : (su.email?.split("@")[0] ?? "User");
+  return {
+    id: su.id,
+    name,
+    email: su.email ?? "",
+    role: stubRole,
+    walletUSD: 0,
+    walletBDT: 0,
+    kycStatus: "pending",
+    status: "active",
+    joinedDate: new Date().toISOString().slice(0, 10),
+    level: 1,
+  };
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<UserRole>("user");
   const [currency, setCurrency] = useState<Currency>("USD");
@@ -174,8 +196,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authSessionResolved, setAuthSessionResolved] = useState(false);
   const [hasSessionWithoutProfile, setHasSessionWithoutProfile] = useState(false);
   const [dataLoadError, setDataLoadError] = useState<string | null>(null);
+  /** JWT-backed stub until `profiles` hydrates (real-time `remoteUser`). */
+  const [sessionStubUser, setSessionStubUser] = useState<User | null>(null);
 
   const clearDataLoadError = useCallback(() => setDataLoadError(null), []);
+
+  const AUTH_BOOTSTRAP_MAX_MS = 12_000;
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setAuthSessionResolved(true);
+    }, AUTH_BOOTSTRAP_MAX_MS);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
@@ -188,6 +220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return;
       }
       setRemoteUser(null);
+      setSessionStubUser(null);
       setHasSessionWithoutProfile(false);
       setIsAuthenticated(false);
       setRole("user");
@@ -202,6 +235,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         if (!session?.user) {
           setRemoteUser(null);
+          setSessionStubUser(null);
           setHasSessionWithoutProfile(false);
           setIsAuthenticated(false);
           if (!isDemoMode) {
@@ -231,9 +265,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         if (!useSupabaseRemoteData) {
           setRemoteUser(null);
+          setSessionStubUser(null);
           setHasSessionWithoutProfile(false);
           return;
         }
+
+        const stubRole: UserRole = metadataRole ?? "user";
+        setSessionStubUser(buildStubFromSession(session.user, stubRole));
 
         const profile = await fetchSessionProfile();
         if (!isActive) {
@@ -249,9 +287,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setRemoteUser(profile);
           setRole(profile.role);
           setHasSessionWithoutProfile(false);
+          setSessionStubUser(null);
         } else {
           setRemoteUser(null);
           setHasSessionWithoutProfile(true);
+          setSessionStubUser(null);
         }
       } finally {
         if (isActive) {
@@ -300,7 +340,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       fetchAnnouncementsRemote().then((r) => { if (active && r !== null) setAnnouncements(r); }),
       fetchLeaderboardRemote().then((r) => { if (active && r !== null) setLeaderboard(r); }),
       fetchProfilesRemote(scope).then((r) => { if (active && r !== null) setProfiles(r); }),
-      fetchSubmissionsRemote(scope, remoteUser?.id).then((r) => { if (active && r !== null) setSubmissions(r); }),
+      fetchSubmissionsRemote(scope, remoteUser?.id ?? sessionStubUser?.id).then((r) => { if (active && r !== null) setSubmissions(r); }),
       fetchAuditLogsRemote().then((r) => { if (active && r !== null) setAuditLogs(r); }),
       fetchAdminDailyStatsRemote(30).then((r) => { if (active && r !== null) setDailyStats(r); }),
       fetchUserStreakRemote().then((r) => { if (active && r !== null) setUserStreak(r); }),
@@ -322,12 +362,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
 
     return () => { active = false; };
-  }, [remoteUser, role, isAuthenticated, isDemoMode]);
+  }, [remoteUser, sessionStubUser, role, isAuthenticated, isDemoMode]);
 
   /** Trigger a full data refresh from Supabase (call after any mutation). */
   const refreshData = () => {
-    if (!useSupabaseRemoteData || !remoteUser) return;
-    const scope = remoteUser.role;
+    const u = remoteUser ?? sessionStubUser;
+    if (!useSupabaseRemoteData || !u) return;
+    const scope = u.role;
     setIsDataLoading(true);
     Promise.all([
       listTasksRemote().then((r) => { if (r !== null) setTasks(r); }),
@@ -337,14 +378,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       fetchAnnouncementsRemote().then((r) => { if (r !== null) setAnnouncements(r); }),
       fetchLeaderboardRemote().then((r) => { if (r !== null) setLeaderboard(r); }),
       fetchProfilesRemote(scope).then((r) => { if (r !== null) setProfiles(r); }),
-      fetchSubmissionsRemote(scope, remoteUser.id).then((r) => { if (r !== null) setSubmissions(r); }),
+      fetchSubmissionsRemote(scope, u.id).then((r) => { if (r !== null) setSubmissions(r); }),
       fetchAuditLogsRemote().then((r) => { if (r !== null) setAuditLogs(r); }),
       fetchAdminDailyStatsRemote(30).then((r) => { if (r !== null) setDailyStats(r); }),
       fetchUserStreakRemote().then((r) => { if (r !== null) setUserStreak(r); }),
     ]).finally(() => setIsDataLoading(false));
   };
 
-  const user = remoteUser ?? buildFallbackUser(role);
+  const user = remoteUser ?? sessionStubUser ?? buildFallbackUser(role);
 
   const refreshProfile = useCallback(async () => {
     if (!useSupabaseRemoteData) return;
@@ -352,6 +393,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (profile) {
       setRemoteUser(profile);
       setRole(profile.role);
+      setHasSessionWithoutProfile(false);
+      setSessionStubUser(null);
     }
   }, []);
 
@@ -363,10 +406,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshSubmissions = useCallback(async () => {
     if (!useSupabaseRemoteData) return;
-    const scope = remoteUser?.role ?? role;
-    const next = await fetchSubmissionsRemote(scope, remoteUser?.id);
+    const scope = remoteUser?.role ?? sessionStubUser?.role ?? role;
+    const uid = remoteUser?.id ?? sessionStubUser?.id;
+    const next = await fetchSubmissionsRemote(scope, uid);
     if (next) setSubmissions(next);
-  }, [remoteUser, role]);
+  }, [remoteUser, sessionStubUser, role]);
 
   const refreshNotifications = useCallback(async () => {
     if (!useSupabaseRemoteData) return;
@@ -471,6 +515,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingRegistration(null);
     setHasSessionWithoutProfile(false);
     setRemoteUser(null);
+    setSessionStubUser(null);
     setIsDemoMode(true);
     setIsAuthenticated(true);
     setSelectedTaskId(null);
@@ -485,6 +530,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.error("Failed to sign out cleanly:", error);
     } finally {
       setRemoteUser(null);
+      setSessionStubUser(null);
       setHasSessionWithoutProfile(false);
       setRole("user");
       setPendingRegistration(null);

@@ -473,10 +473,6 @@ function AppContent() {
     );
   }
 
-  if (remoteDataEnabled && isAuthenticated && !isDemoMode && !user.id) {
-    return <AppLoadingScreen message="Loading your profile…" />;
-  }
-
   // Prevent flash of non-admin content on admin subdomain while redirecting
   if (isAdminSubdomain() && role !== "admin") {
     return <AppLoadingScreen message="Redirecting to the main site…" />;
