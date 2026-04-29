@@ -213,6 +213,13 @@ npm run cf:pages:deploy:public
 npm run cf:pages:deploy:admin
 ```
 
+GitHub Actions:
+
+- Push to `main` runs CI, builds both frontends, deploys `taskscare-frontend` and `taskscare-admin`, and deploys the Supabase Edge Function when `SUPABASE_ACCESS_TOKEN` is configured.
+- Pull requests from this repository create Cloudflare Pages preview deployments using branch `pr-<number>`.
+- Manual builds/deploys use the `Build and Deploy to Cloudflare Pages` workflow in GitHub Actions.
+- Copilot agents should follow `.github/copilot-instructions.md`.
+
 After deployment, smoke-test at least:
 
 - `https://taskscare.com/sign-in`

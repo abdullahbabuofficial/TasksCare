@@ -1,0 +1,249 @@
+name: Build and Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_public:
+        description: "Deploy public frontend"
+        required: true
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      deploy_admin:
+        description: "Deploy admin frontend"
+        required: true
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      deploy_edge:
+        description: "Deploy Supabase Edge Function"
+        required: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      deploy_branch:
+        description: "Cloudflare Pages branch name. Use main for production."
+        required: false
+        default: "main"
+        type: string
+
+permissions:
+  contents: read
+  deployments: write
+  pull-requests: write
+
+concurrency:
+  group: cloudflare-pages-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "20"
+  PUBLIC_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT_PUBLIC || 'taskscare-frontend' }}
+  ADMIN_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT_ADMIN || 'taskscare-admin' }}
+  SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'zrkulovinrubcegrnxwv' }}
+  VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+  VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+  VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
+  VITE_USE_SUPABASE_DATA: "true"
+
+jobs:
+  quality:
+    name: Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify required build secrets
+        run: |
+          missing=0
+          if [ -z "${VITE_SUPABASE_URL}" ]; then
+            echo "::error::Missing GitHub secret VITE_SUPABASE_URL"
+            missing=1
+          fi
+          if [ -z "${VITE_SUPABASE_ANON_KEY}" ]; then
+            echo "::error::Missing GitHub secret VITE_SUPABASE_ANON_KEY"
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: E2E smoke
+        run: npm run test:e2e
+
+  deploy-context:
+    name: Resolve Deploy Context
+    runs-on: ubuntu-latest
+    outputs:
+      deploy_branch: ${{ steps.context.outputs.deploy_branch }}
+      deploy_public: ${{ steps.context.outputs.deploy_public }}
+      deploy_admin: ${{ steps.context.outputs.deploy_admin }}
+      deploy_edge: ${{ steps.context.outputs.deploy_edge }}
+      can_deploy_pages: ${{ steps.context.outputs.can_deploy_pages }}
+    steps:
+      - id: context
+        name: Compute branch and deploy switches
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "deploy_branch=pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
+            echo "deploy_public=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_admin=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_edge=false" >> "$GITHUB_OUTPUT"
+            if [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
+              echo "can_deploy_pages=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "can_deploy_pages=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "deploy_branch=${{ github.event.inputs.deploy_branch || 'main' }}" >> "$GITHUB_OUTPUT"
+            echo "deploy_public=${{ github.event.inputs.deploy_public }}" >> "$GITHUB_OUTPUT"
+            echo "deploy_admin=${{ github.event.inputs.deploy_admin }}" >> "$GITHUB_OUTPUT"
+            echo "deploy_edge=${{ github.event.inputs.deploy_edge }}" >> "$GITHUB_OUTPUT"
+            echo "can_deploy_pages=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy_branch=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "deploy_public=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_admin=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_edge=true" >> "$GITHUB_OUTPUT"
+            echo "can_deploy_pages=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-public:
+    name: Deploy Public Frontend
+    runs-on: ubuntu-latest
+    needs: [quality, deploy-context]
+    if: needs.deploy-context.outputs.deploy_public == 'true' && needs.deploy-context.outputs.can_deploy_pages == 'true'
+    environment:
+      name: ${{ needs.deploy-context.outputs.deploy_branch == 'main' && 'production-public' || 'preview-public' }}
+      url: ${{ steps.deploy.outputs.url }}
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build public frontend
+        run: npm run build:public
+
+      - id: deploy
+        name: Upload public site to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_BRANCH: ${{ needs.deploy-context.outputs.deploy_branch }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN. Create a Cloudflare token with Account → Cloudflare Pages → Edit."
+            exit 1
+          fi
+          output="$(npx wrangler@latest pages deploy "Build Frontend/Public" --project-name "$PUBLIC_PROJECT" --branch "$DEPLOY_BRANCH")"
+          echo "$output"
+          url="$(printf '%s\n' "$output" | grep -Eo 'https://[^ ]+\.pages\.dev' | tail -1)"
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+
+  deploy-admin:
+    name: Deploy Admin Frontend
+    runs-on: ubuntu-latest
+    needs: [quality, deploy-context]
+    if: needs.deploy-context.outputs.deploy_admin == 'true' && needs.deploy-context.outputs.can_deploy_pages == 'true'
+    environment:
+      name: ${{ needs.deploy-context.outputs.deploy_branch == 'main' && 'production-admin' || 'preview-admin' }}
+      url: ${{ steps.deploy.outputs.url }}
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build admin frontend
+        run: npm run build:admin
+
+      - id: deploy
+        name: Upload admin site to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_BRANCH: ${{ needs.deploy-context.outputs.deploy_branch }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN. Create a Cloudflare token with Account → Cloudflare Pages → Edit."
+            exit 1
+          fi
+          output="$(npx wrangler@latest pages deploy "Build Frontend/Admin" --project-name "$ADMIN_PROJECT" --branch "$DEPLOY_BRANCH")"
+          echo "$output"
+          url="$(printf '%s\n' "$output" | grep -Eo 'https://[^ ]+\.pages\.dev' | tail -1)"
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+
+  deploy-edge:
+    name: Deploy Supabase Edge Function
+    runs-on: ubuntu-latest
+    needs: [quality, deploy-context]
+    if: needs.deploy-context.outputs.deploy_edge == 'true' && needs.deploy-context.outputs.deploy_branch == 'main'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy Edge Function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::warning::SUPABASE_ACCESS_TOKEN is missing; skipping Edge Function deploy."
+            exit 0
+          fi
+          npx supabase@latest functions deploy make-server-83992acc --project-ref "$SUPABASE_PROJECT_REF"
+
+  summary:
+    name: Deployment Summary
+    runs-on: ubuntu-latest
+    needs: [deploy-context, deploy-public, deploy-admin, deploy-edge]
+    if: always()
+    steps:
+      - name: Print deployment summary
+        run: |
+          echo "Cloudflare branch: ${{ needs.deploy-context.outputs.deploy_branch }}"
+          echo "Public URL: ${{ needs.deploy-public.outputs.url }}"
+          echo "Admin URL: ${{ needs.deploy-admin.outputs.url }}"
+          echo "Edge deploy result: ${{ needs.deploy-edge.result }}"

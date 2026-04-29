@@ -154,10 +154,32 @@ npm run cf:pages:deploy:admin
 
 - Public site deploys to the existing Cloudflare Pages project `taskscare-frontend`.
 - Admin site deploys to the existing Cloudflare Pages project `taskscare-admin`.
+- GitHub Actions workflow `Build and Deploy to Cloudflare Pages` deploys both projects automatically on every push to `main`.
+- Pull requests from this repository create Cloudflare Pages preview deployments using branch `pr-<number>`.
+- Manual deploys can be started from GitHub Actions with `workflow_dispatch`.
 - Admin clean URLs are canonical, for example `/users`, `/tasks`, `/agents`, `/broadcast`, and `/system-logs`.
 - Legacy admin URLs under `/app/admin/...` are normalized to the clean route where supported.
 - Supabase Auth redirect URLs and Edge CORS origins must include production domains, Pages preview domains, and any local QA ports being used.
 - The Edge function is deployed from `supabase/functions/make-server-83992acc`.
+
+GitHub deployment secrets:
+
+| Secret | Purpose |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | Required for Cloudflare Pages direct uploads. Needs Account -> Cloudflare Pages -> Edit. |
+| `VITE_SUPABASE_URL` | Required production Supabase URL. |
+| `VITE_SUPABASE_ANON_KEY` | Required production Supabase anon key. |
+| `VITE_PUBLIC_SITE_URL` | Canonical public site URL. |
+| `SUPABASE_ACCESS_TOKEN` | Optional Edge Function deploy token. |
+
+GitHub deployment variables:
+
+| Variable | Value |
+|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account for the Pages projects. |
+| `CLOUDFLARE_PAGES_PROJECT_PUBLIC` | `taskscare-frontend` |
+| `CLOUDFLARE_PAGES_PROJECT_ADMIN` | `taskscare-admin` |
+| `SUPABASE_PROJECT_REF` | `zrkulovinrubcegrnxwv` |
 
 ## Validation Baseline
 
