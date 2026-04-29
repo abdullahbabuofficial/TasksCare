@@ -81,6 +81,8 @@ const AdminKYCReview = lazy(() => import("./pages/admin/AdminKYCReview").then((m
 const AdminBroadcast = lazy(() => import("./pages/admin/AdminBroadcast").then((m) => ({ default: m.AdminBroadcast })));
 const AdminReports = lazy(() => import("./pages/admin/AdminReports").then((m) => ({ default: m.AdminReports })));
 const AdminSystemLogs = lazy(() => import("./pages/admin/AdminSystemLogs").then((m) => ({ default: m.AdminSystemLogs })));
+const AdminBlogPosts = lazy(() => import("./pages/admin/AdminBlogPosts").then((m) => ({ default: m.AdminBlogPosts })));
+const UserBlog = lazy(() => import("./pages/user/UserBlog").then((m) => ({ default: m.UserBlog })));
 
 function normalizePathname(pathname: string): string {
   if (!pathname) return "/";
@@ -174,6 +176,7 @@ function appPathFor(role: UserRole, tab: string): string {
     reports: "/reports",
     "system-logs": "/system-logs",
     "supabase-todo": "/checklist",
+    post: "/post",
   };
   const appPaths: Record<string, string> = {
     home: "/home",
@@ -194,6 +197,7 @@ function appPathFor(role: UserRole, tab: string): string {
     reviews: "/reviews",
     reports: "/reports",
     settings: "/settings",
+    blogs: "/blogs",
   };
   if (role === "admin") return adminPaths[tab] ?? "/";
   return appPaths[tab] ?? "/home";
@@ -255,6 +259,9 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     logs: "system-logs",
     "system-logs": "system-logs",
     checklist: "supabase-todo",
+    post: "post",
+    posts: "post",
+    blog: "post",
   };
   const userAliases: Record<string, string> = {
     home: "home",
@@ -271,6 +278,8 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     leaderboard: "leaderboard",
     help: "help",
     activity: "activity",
+    blogs: "blogs",
+    blog: "blogs",
   };
   const agentAliases: Record<string, string> = {
     home: "home",
@@ -284,6 +293,8 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     reports: "reports",
     settings: "settings",
     profile: "profile",
+    blogs: "blogs",
+    blog: "blogs",
   };
 
   const slug = parts.join("-");
@@ -739,6 +750,7 @@ function AppContent() {
       case "leaderboard": return <UserLeaderboard />;
       case "help": return <UserHelp />;
       case "activity": return <UserActivity />;
+      case "blogs": return <UserBlog />;
       default: return <UserHome />;
     }
   };
@@ -754,6 +766,7 @@ function AppContent() {
       case "reports": return <AgentReports />;
       case "settings": return <AgentSettings />;
       case "profile": return <UserProfile />;
+      case "blogs": return <UserBlog />;
       default: return <AgentHome />;
     }
   };
@@ -795,6 +808,7 @@ function AppContent() {
       case "broadcast": return <AdminBroadcast />;
       case "reports": return <AdminReports />;
       case "system-logs": return <AdminSystemLogs />;
+      case "post": return <AdminBlogPosts />;
       case "supabase-todo":
         if (!demoToolsEnabled || !SupabaseTODODashboardPage) return <AdminHome />;
         return (

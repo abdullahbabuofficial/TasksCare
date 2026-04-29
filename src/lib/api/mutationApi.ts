@@ -1199,3 +1199,85 @@ export async function rejectAgentUpgradeRemote(requestId: string): Promise<void>
     .eq("id", requestId);
   if (error) throw new Error(error.message);
 }
+
+// ---------------------------------------------------------------------------
+// Blog Posts (admin CRUD + public read)
+// ---------------------------------------------------------------------------
+
+export interface BlogPostRow {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  cover_image_url: string | null;
+  author_id: string | null;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BlogPostPayload {
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  cover_image_url?: string | null;
+  published?: boolean;
+}
+
+/** Admin: fetch all posts (published and draft). */
+export async function fetchAllBlogPostsRemote(): Promise<BlogPostRow[]> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("blog_posts")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) return [];
+  return (data ?? []) as BlogPostRow[];
+}
+
+/** Public: fetch only published posts. */
+export async function fetchPublishedBlogPostsRemote(): Promise<BlogPostRow[]> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("blog_posts")
+    .select("*")
+    .eq("published", true)
+    .order("created_at", { ascending: false });
+  if (error) return [];
+  return (data ?? []) as BlogPostRow[];
+}
+
+/** Admin: create a new blog post. */
+export async function createBlogPostRemote(payload: BlogPostPayload): Promise<BlogPostRow> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { data, error } = await sb
+    .from("blog_posts")
+    .insert([{ ...payload, author_id: userId }])
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return data as BlogPostRow;
+}
+
+/** Admin: update an existing blog post. */
+export async function updateBlogPostRemote(
+  id: string,
+  payload: Partial<BlogPostPayload>,
+): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.from("blog_posts").update(payload).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/** Admin: delete a blog post. */
+export async function deleteBlogPostRemote(id: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.from("blog_posts").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
