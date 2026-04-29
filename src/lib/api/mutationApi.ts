@@ -937,6 +937,106 @@ export async function sendAdminBroadcastRemote(payload: AdminBroadcastPayload): 
 }
 
 // ---------------------------------------------------------------------------
+// Super Admin system operations
+// ---------------------------------------------------------------------------
+
+export interface SuperAdminHealthCheck {
+  name: string;
+  status: "ok" | "warning" | "error";
+  count?: number;
+  message: string;
+}
+
+export interface SuperAdminSystemHealth {
+  status: "ok" | "warning" | "error";
+  server: {
+    edgeSlug: string;
+    region: string;
+    deploymentId: string;
+    executionId: string | null;
+    projectRef: string | null;
+    supabaseHost: string | null;
+    serverTime: string;
+    latencyMs: number;
+  };
+  database: {
+    checks: SuperAdminHealthCheck[];
+    metrics: {
+      activeUsers: number;
+      agents: number;
+      admins: number;
+      pendingKyc: number;
+      pendingWithdrawals: number;
+      pendingDeposits: number;
+    };
+  };
+  secrets: {
+    managementConfigured: boolean;
+    criticalMissing: string[];
+    configured: SecretRegistryItem[];
+  };
+}
+
+export interface SecretRegistryItem {
+  name: string;
+  label: string;
+  category: string;
+  configured: boolean;
+  managed: boolean;
+}
+
+export interface SecretRegistry {
+  managementConfigured: boolean;
+  projectRef: string | null;
+  listSource: "management-api" | "runtime-known";
+  listWarning: string | null;
+  definitions: SecretRegistryItem[];
+  custom: SecretRegistryItem[];
+  reservedPrefixes: string[];
+}
+
+async function fetchSuperAdminEdge<T>(path: string, init?: RequestInit): Promise<T> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const accessToken = session.session?.access_token;
+
+  if (!accessToken) {
+    throw new Error("Not authenticated");
+  }
+
+  const response = await fetch(edgeAuthUrl(path), {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error || "Super Admin request failed");
+  }
+  return data as T;
+}
+
+export async function fetchSuperAdminSystemHealthRemote(): Promise<SuperAdminSystemHealth> {
+  return fetchSuperAdminEdge<SuperAdminSystemHealth>("/admin/system-health");
+}
+
+export async function fetchSecretRegistryRemote(): Promise<SecretRegistry> {
+  return fetchSuperAdminEdge<SecretRegistry>("/admin/secret-registry");
+}
+
+export async function rotateEdgeSecretRemote(name: string, value: string): Promise<SecretRegistryItem> {
+  const data = await fetchSuperAdminEdge<{ secret: SecretRegistryItem }>("/admin/secrets/rotate", {
+    method: "POST",
+    body: JSON.stringify({ name, value }),
+  });
+  return data.secret;
+}
+
+// ---------------------------------------------------------------------------
 // Wallet adjustment history (admin)
 // ---------------------------------------------------------------------------
 

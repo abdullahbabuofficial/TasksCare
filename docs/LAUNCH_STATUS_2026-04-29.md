@@ -55,6 +55,7 @@ Operator/provider-only items:
 - Protected `/admin/broadcast` Edge endpoint added.
 - In-app and email broadcast delivery are live and audit-logged.
 - Push/SMS broadcast selections are provider-gated and returned as skipped.
+- Super Admin Settings now includes server info, DB health, critical secret status, and write-only third-party credential rotation. Live rotation requires `MANAGEMENT_API_TOKEN` in Edge secrets.
 - Disposable QA accounts used in testing were suspended and restricted afterward.
 - Stale audit reports, old TODO/overview files, placeholder guidelines, duplicate migration README, historical summary docs, and generated screenshot artifacts were removed.
 - `README.md` and `INSTRUCTIONS.md` are now the canonical project docs.

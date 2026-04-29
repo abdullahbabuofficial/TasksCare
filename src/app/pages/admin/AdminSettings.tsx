@@ -1,16 +1,42 @@
 import { useState, useEffect } from "react";
-import { Settings, DollarSign, Globe, Bell, Shield, Save, RotateCcw } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Bell,
+  CheckCircle2,
+  Database,
+  DollarSign,
+  Globe,
+  KeyRound,
+  Lock,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Server,
+  Settings,
+  Shield,
+} from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { Separator } from "../../components/ui/separator";
+import { Badge } from "../../components/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
+import { Textarea } from "../../components/ui/textarea";
 import { toast } from "sonner";
+import { useApp } from "../../contexts/AppContext";
 import {
   adminResetPasswordRemote,
+  fetchSecretRegistryRemote,
+  fetchSuperAdminSystemHealthRemote,
   savePlatformSettingsMap,
   loadPlatformSettingsMap,
+  rotateEdgeSecretRemote,
+  type SecretRegistry,
+  type SecretRegistryItem,
+  type SuperAdminSystemHealth,
 } from "@/lib/api/mutationApi";
 
 // ✅ FIX #44: All setting inputs are now fully controlled with useState
@@ -38,8 +64,18 @@ const DEFAULTS = {
 type SettingsState = typeof DEFAULTS;
 
 export function AdminSettings() {
+  const { user } = useApp();
   const [settings, setSettings] = useState<SettingsState>({ ...DEFAULTS });
   const [hasChanges, setHasChanges] = useState(false);
+  const [superAdminEmail, setSuperAdminEmail] = useState("Test@admin.com");
+  const [health, setHealth] = useState<SuperAdminSystemHealth | null>(null);
+  const [secretRegistry, setSecretRegistry] = useState<SecretRegistry | null>(null);
+  const [isLoadingConsole, setIsLoadingConsole] = useState(false);
+  const [secretName, setSecretName] = useState("RESEND_API_KEY");
+  const [customSecretName, setCustomSecretName] = useState("");
+  const [secretValue, setSecretValue] = useState("");
+  const [useCustomSecret, setUseCustomSecret] = useState(false);
+  const [isRotatingSecret, setIsRotatingSecret] = useState(false);
   const [targetEmail, setTargetEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -47,9 +83,11 @@ export function AdminSettings() {
   const [isSaving, setIsSaving] = useState(false);
 
   const SETTING_KEYS = Object.keys(DEFAULTS);
+  const isSuperAdmin = user.role === "admin" && user.email.toLowerCase() === superAdminEmail.toLowerCase();
 
   useEffect(() => {
-    loadPlatformSettingsMap(SETTING_KEYS).then((map) => {
+    loadPlatformSettingsMap([...SETTING_KEYS, "superAdminEmail"]).then((map) => {
+      if (map.superAdminEmail) setSuperAdminEmail(map.superAdminEmail);
       if (Object.keys(map).length === 0) return;
       setSettings((prev) => {
         const next = { ...prev };
@@ -68,6 +106,32 @@ export function AdminSettings() {
     }).catch(() => {/* silently use defaults */});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const refreshSuperAdminConsole = async () => {
+    if (!isSuperAdmin) return;
+    setIsLoadingConsole(true);
+    try {
+      const [nextHealth, nextRegistry] = await Promise.all([
+        fetchSuperAdminSystemHealthRemote(),
+        fetchSecretRegistryRemote(),
+      ]);
+      setHealth(nextHealth);
+      setSecretRegistry(nextRegistry);
+      const firstSecret = nextRegistry.definitions[0]?.name;
+      if (firstSecret && !secretName) setSecretName(firstSecret);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to load Super Admin console");
+    } finally {
+      setIsLoadingConsole(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      void refreshSuperAdminConsole();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin]);
 
   const update = <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -137,8 +201,245 @@ export function AdminSettings() {
     }
   };
 
+  const handleSecretRotation = async () => {
+    const targetName = (useCustomSecret ? customSecretName : secretName).trim().toUpperCase();
+    if (!targetName) {
+      toast.error("Secret name is required");
+      return;
+    }
+    if (secretValue.trim().length < 8) {
+      toast.error("Secret value must be at least 8 characters");
+      return;
+    }
+
+    setIsRotatingSecret(true);
+    try {
+      const rotated = await rotateEdgeSecretRemote(targetName, secretValue);
+      toast.success(`${rotated.label} rotated`);
+      setSecretValue("");
+      setCustomSecretName("");
+      setUseCustomSecret(false);
+      await refreshSuperAdminConsole();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to rotate secret");
+    } finally {
+      setIsRotatingSecret(false);
+    }
+  };
+
+  const renderSecretBadge = (secret: SecretRegistryItem) => (
+    <Badge
+      key={secret.name}
+      variant={secret.configured ? "default" : "outline"}
+      className={secret.configured ? "bg-success text-success-foreground" : "text-muted-foreground"}
+    >
+      {secret.configured ? <CheckCircle2 className="size-3" /> : <AlertTriangle className="size-3" />}
+      {secret.name}
+    </Badge>
+  );
+
+  const metricItems = health
+    ? [
+        ["Active Users", health.database.metrics.activeUsers],
+        ["Agents", health.database.metrics.agents],
+        ["Admins", health.database.metrics.admins],
+        ["Pending KYC", health.database.metrics.pendingKyc],
+        ["Pending Withdrawals", health.database.metrics.pendingWithdrawals],
+        ["Pending Deposits", health.database.metrics.pendingDeposits],
+      ]
+    : [];
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+      <Card className="p-6">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-lg bg-primary/10 p-2 text-primary">
+              <Shield className="size-6" />
+            </div>
+            <div>
+              <h2 className="font-semibold">Super Admin Control Center</h2>
+              <p className="text-sm text-muted-foreground">Critical platform health and credential operations</p>
+            </div>
+          </div>
+          <Badge variant={isSuperAdmin ? "default" : "outline"} className={isSuperAdmin ? "bg-success text-success-foreground" : ""}>
+            {isSuperAdmin ? "Unlocked" : "Locked"}
+          </Badge>
+        </div>
+
+        {!isSuperAdmin ? (
+          <Alert>
+            <Lock className="size-4" />
+            <AlertTitle>Super Admin only</AlertTitle>
+            <AlertDescription>
+              Current Super Admin: {superAdminEmail}. Normal Admin accounts cannot view health internals or rotate credentials.
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <div className="space-y-6">
+            <div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="flex items-center gap-2 text-sm font-medium">
+                  <Activity className="size-4 text-primary" />
+                  Platform Health
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Status: {health?.status ?? "not loaded"} · Latency: {health?.server.latencyMs ?? 0}ms
+                </p>
+              </div>
+              <Button variant="outline" className="gap-2" onClick={refreshSuperAdminConsole} disabled={isLoadingConsole}>
+                <RefreshCw className={`size-4 ${isLoadingConsole ? "animate-spin" : ""}`} />
+                Refresh
+              </Button>
+            </div>
+
+            {health && (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="rounded-lg border p-4">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-medium">
+                    <Server className="size-4 text-primary" />
+                    Server Info
+                  </h3>
+                  <dl className="grid gap-2 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Project</dt>
+                      <dd className="font-mono text-xs">{health.server.projectRef ?? "unknown"}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Region</dt>
+                      <dd className="font-mono text-xs">{health.server.region}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Deployment</dt>
+                      <dd className="max-w-48 truncate font-mono text-xs">{health.server.deploymentId}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Server Time</dt>
+                      <dd className="font-mono text-xs">{new Date(health.server.serverTime).toLocaleString()}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="rounded-lg border p-4">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-medium">
+                    <Database className="size-4 text-primary" />
+                    DB Health
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    {metricItems.map(([label, value]) => (
+                      <div key={label} className="rounded-md bg-muted/50 p-3">
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                        <p className="text-lg font-semibold">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {health && (
+              <div className="rounded-lg border p-4">
+                <h3 className="mb-3 text-sm font-medium">Database Checks</h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {health.database.checks.map((check) => (
+                    <div key={check.name} className="flex items-center justify-between gap-3 rounded-md border p-3">
+                      <div>
+                        <p className="text-sm font-medium">{check.name}</p>
+                        <p className="text-xs text-muted-foreground">{check.message}</p>
+                      </div>
+                      <Badge variant={check.status === "ok" ? "default" : "destructive"} className={check.status === "ok" ? "bg-success text-success-foreground" : ""}>
+                        {check.status}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-lg border p-4">
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="flex items-center gap-2 text-sm font-medium">
+                    <KeyRound className="size-4 text-primary" />
+                    Third-Party Credentials
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Management API: {secretRegistry?.managementConfigured ? "configured" : "not configured"}
+                  </p>
+                </div>
+                {secretRegistry?.listWarning && (
+                  <Badge variant="outline" className="text-warning">Runtime-only list</Badge>
+                )}
+              </div>
+
+              <div className="mb-4 flex flex-wrap gap-2">
+                {(secretRegistry?.definitions ?? []).slice(0, 10).map(renderSecretBadge)}
+              </div>
+
+              {health?.secrets.criticalMissing.length ? (
+                <Alert variant="destructive" className="mb-4">
+                  <AlertTriangle className="size-4" />
+                  <AlertTitle>Critical secret missing</AlertTitle>
+                  <AlertDescription>{health.secrets.criticalMissing.join(", ")}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="managedSecret">Credential</Label>
+                  <select
+                    id="managedSecret"
+                    value={secretName}
+                    onChange={(e) => setSecretName(e.target.value)}
+                    disabled={useCustomSecret}
+                    className="mt-2 flex h-9 w-full rounded-md border border-input bg-input-background px-3 py-1 text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {(secretRegistry?.definitions ?? []).map((secret) => (
+                      <option key={secret.name} value={secret.name}>{secret.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-end gap-3 rounded-lg border p-3">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium">Custom credential</p>
+                    <p className="text-xs text-muted-foreground">For future provider keys</p>
+                  </div>
+                  <Switch checked={useCustomSecret} onCheckedChange={setUseCustomSecret} />
+                </div>
+                {useCustomSecret && (
+                  <div className="sm:col-span-2">
+                    <Label htmlFor="customSecretName">Custom Secret Name</Label>
+                    <Input
+                      id="customSecretName"
+                      value={customSecretName}
+                      onChange={(e) => setCustomSecretName(e.target.value.toUpperCase())}
+                      placeholder="PROVIDER_API_KEY"
+                      className="mt-2 font-mono"
+                    />
+                  </div>
+                )}
+                <div className="sm:col-span-2">
+                  <Label htmlFor="secretValue">New Secret Value</Label>
+                  <Textarea
+                    id="secretValue"
+                    value={secretValue}
+                    onChange={(e) => setSecretValue(e.target.value)}
+                    placeholder="Paste new credential value"
+                    className="mt-2 min-h-24 font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="mt-4 flex justify-end">
+                <Button className="gap-2" onClick={handleSecretRotation} disabled={isRotatingSecret || !secretRegistry?.managementConfigured}>
+                  <KeyRound className="size-4" />
+                  {isRotatingSecret ? "Rotating…" : "Rotate Credential"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
+
       <Card className="p-6">
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-3">

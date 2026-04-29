@@ -70,6 +70,36 @@ async function hmacOtp(code: string): Promise<string> {
 // Default "from" uses verified domain taskscare.com. Override with Edge secret EMAIL_FROM (e.g. "TaskCare <alerts@taskscare.com>").
 const DEFAULT_RESEND_FROM = "TaskCare <noreply@taskscare.com>";
 
+const MANAGED_SECRET_DEFINITIONS = [
+  { name: "RESEND_API_KEY", label: "Resend API Key", category: "Email" },
+  { name: "EMAIL_FROM", label: "Email From Address", category: "Email" },
+  { name: "OTP_HMAC_SECRET", label: "OTP HMAC Secret", category: "Security" },
+  { name: "CORS_ALLOWED_ORIGINS", label: "Edge CORS Origins", category: "Security" },
+  { name: "STRIPE_SECRET_KEY", label: "Stripe Secret Key", category: "Payments" },
+  { name: "STRIPE_WEBHOOK_SECRET", label: "Stripe Webhook Secret", category: "Payments" },
+  { name: "TWILIO_ACCOUNT_SID", label: "Twilio Account SID", category: "SMS" },
+  { name: "TWILIO_AUTH_TOKEN", label: "Twilio Auth Token", category: "SMS" },
+  { name: "TWILIO_FROM_NUMBER", label: "Twilio From Number", category: "SMS" },
+  { name: "VAPID_PUBLIC_KEY", label: "Web Push VAPID Public Key", category: "Push" },
+  { name: "VAPID_PRIVATE_KEY", label: "Web Push VAPID Private Key", category: "Push" },
+  { name: "FIREBASE_SERVER_KEY", label: "Firebase Server Key", category: "Push" },
+  { name: "CLOUDINARY_URL", label: "Cloudinary URL", category: "Media" },
+  { name: "TURNSTILE_SECRET_KEY", label: "Cloudflare Turnstile Secret", category: "Security" },
+  { name: "SENTRY_DSN", label: "Sentry DSN", category: "Observability" },
+  { name: "OPENAI_API_KEY", label: "OpenAI API Key", category: "AI" },
+] as const;
+
+const RESERVED_SECRET_NAMES = new Set([
+  "MANAGEMENT_API_TOKEN",
+  "SUPABASE_ACCESS_TOKEN",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_URL",
+  "SUPABASE_ANON_KEY",
+  "SUPABASE_DB_URL",
+  "SUPABASE_SECRET_KEYS",
+  "SUPABASE_PUBLISHABLE_KEYS",
+]);
+
 // Send email via Resend API
 async function sendEmailWithResend(to: string, subject: string, html: string): Promise<{ success: boolean; error?: string }> {
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
@@ -119,6 +149,118 @@ function getAdminClient() {
   }
 
   return createClient(url, serviceRoleKey);
+}
+
+function getProjectRef(): string | null {
+  const explicitRef = Deno.env.get("PROJECT_REF") || Deno.env.get("SUPABASE_PROJECT_REF");
+  if (explicitRef) return explicitRef.trim();
+  const url = Deno.env.get("SUPABASE_URL");
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.split(".")[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+function getManagementApiToken(): string | null {
+  return (
+    Deno.env.get("MANAGEMENT_API_TOKEN") ||
+    Deno.env.get("SUPABASE_ACCESS_TOKEN") ||
+    null
+  );
+}
+
+function normalizeSecretName(name: unknown): string {
+  return String(name || "").trim().toUpperCase();
+}
+
+function isValidManagedSecretName(name: string): boolean {
+  return /^[A-Z][A-Z0-9_]{1,63}$/.test(name) && !name.startsWith("SUPABASE_") && !RESERVED_SECRET_NAMES.has(name);
+}
+
+function getSecretDefinition(name: string) {
+  return MANAGED_SECRET_DEFINITIONS.find((secret) => secret.name === name);
+}
+
+function configuredSecretNamesFromRuntime(): Set<string> {
+  const names = new Set<string>();
+  for (const secret of MANAGED_SECRET_DEFINITIONS) {
+    if (Deno.env.get(secret.name)) {
+      names.add(secret.name);
+    }
+  }
+  return names;
+}
+
+function secretRegistryFromNames(names: Set<string>) {
+  return Array.from(names)
+    .sort()
+    .map((name) => {
+      const definition = getSecretDefinition(name);
+      return {
+        name,
+        label: definition?.label ?? name,
+        category: definition?.category ?? "Custom",
+        configured: true,
+        managed: Boolean(definition),
+      };
+    });
+}
+
+async function listProjectSecrets(): Promise<{ ok: true; names: Set<string> } | { ok: false; error: string }> {
+  const token = getManagementApiToken();
+  const projectRef = getProjectRef();
+  if (!token || !projectRef) {
+    return { ok: false, error: "Supabase Management API token or project ref is not configured" };
+  }
+
+  const response = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/secrets`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    return { ok: false, error: String(body?.message || body?.error || `Management API returned ${response.status}`) };
+  }
+
+  const data = await response.json().catch(() => []);
+  const names = new Set<string>();
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      const name = normalizeSecretName((item as Record<string, unknown>)?.name);
+      if (name) names.add(name);
+    }
+  }
+  return { ok: true, names };
+}
+
+async function upsertProjectSecret(name: string, value: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const token = getManagementApiToken();
+  const projectRef = getProjectRef();
+  if (!token || !projectRef) {
+    return { ok: false, error: "Secret rotation requires MANAGEMENT_API_TOKEN and project ref in the Edge runtime." };
+  }
+
+  const response = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/secrets`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify([{ name, value }]),
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    return { ok: false, error: String(body?.message || body?.error || `Management API returned ${response.status}`) };
+  }
+
+  return { ok: true };
 }
 
 async function requireAdminUser(c: { req: { header: (name: string) => string | undefined } }) {
@@ -891,6 +1033,196 @@ app.post("/admin/broadcast", async (c) => {
   } catch (error) {
     console.error("Error in admin broadcast endpoint:", error);
     return c.json({ error: "Internal server error while sending broadcast" }, 500);
+  }
+});
+
+app.get("/admin/system-health", async (c) => {
+  try {
+    const adminCheck = await requireSuperAdminUser(c);
+    if ("error" in adminCheck) {
+      return c.json(adminCheck.error, adminCheck.status);
+    }
+
+    const { admin } = adminCheck;
+    const startedAt = Date.now();
+    const tableSpecs = [
+      { table: "profiles", column: "id", label: "Profiles" },
+      { table: "tasks", column: "id", label: "Tasks" },
+      { table: "task_submissions", column: "id", label: "Task submissions" },
+      { table: "transactions", column: "id", label: "Transactions" },
+      { table: "notifications", column: "id", label: "Notifications" },
+      { table: "platform_settings", column: "key", label: "Platform settings" },
+      { table: "audit_log", column: "id", label: "Audit log" },
+      { table: "agent_upgrade_requests", column: "id", label: "Agent upgrade requests" },
+    ];
+
+    const checks = [];
+    for (const spec of tableSpecs) {
+      const { count, error } = await admin
+        .from(spec.table)
+        .select(spec.column, { count: "exact", head: true });
+      checks.push({
+        name: spec.label,
+        status: error ? "error" : "ok",
+        count: count ?? 0,
+        message: error?.message ?? "Readable",
+      });
+    }
+
+    const [{ count: activeUsers }, { count: agents }, { count: admins }, { count: pendingKyc }, { count: pendingWithdrawals }, { count: pendingDeposits }] =
+      await Promise.all([
+        admin.from("profiles").select("id", { count: "exact", head: true }).eq("status", "active"),
+        admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "agent"),
+        admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin"),
+        admin.from("profiles").select("id", { count: "exact", head: true }).in("role", ["user", "agent"]).eq("kyc_status", "pending"),
+        admin.from("transactions").select("id", { count: "exact", head: true }).eq("type", "withdrawal").eq("status", "pending"),
+        admin.from("transactions").select("id", { count: "exact", head: true }).eq("type", "deposit").eq("status", "pending"),
+      ]);
+
+    const { data: buckets, error: bucketError } = await admin.storage.listBuckets();
+    checks.push({
+      name: "Storage buckets",
+      status: bucketError ? "error" : "ok",
+      count: buckets?.length ?? 0,
+      message: bucketError?.message ?? "Storage API reachable",
+    });
+
+    const secretsFromRuntime = configuredSecretNamesFromRuntime();
+    const managementConfigured = Boolean(getManagementApiToken() && getProjectRef());
+    const failedChecks = checks.filter((check) => check.status !== "ok").length;
+    const criticalSecretsMissing = ["RESEND_API_KEY", "OTP_HMAC_SECRET", "CORS_ALLOWED_ORIGINS"]
+      .filter((name) => !Deno.env.get(name));
+    const status = failedChecks > 0 || criticalSecretsMissing.length > 0 ? "warning" : "ok";
+
+    return c.json({
+      status,
+      server: {
+        edgeSlug: EDGE_SLUG,
+        region: Deno.env.get("SB_REGION") ?? "unknown",
+        deploymentId: Deno.env.get("DENO_DEPLOYMENT_ID") ?? "local",
+        executionId: Deno.env.get("SB_EXECUTION_ID") ?? null,
+        projectRef: getProjectRef(),
+        supabaseHost: Deno.env.get("SUPABASE_URL") ? new URL(Deno.env.get("SUPABASE_URL")!).hostname : null,
+        serverTime: new Date().toISOString(),
+        latencyMs: Date.now() - startedAt,
+      },
+      database: {
+        checks,
+        metrics: {
+          activeUsers: activeUsers ?? 0,
+          agents: agents ?? 0,
+          admins: admins ?? 0,
+          pendingKyc: pendingKyc ?? 0,
+          pendingWithdrawals: pendingWithdrawals ?? 0,
+          pendingDeposits: pendingDeposits ?? 0,
+        },
+      },
+      secrets: {
+        managementConfigured,
+        criticalMissing: criticalSecretsMissing,
+        configured: secretRegistryFromNames(secretsFromRuntime),
+      },
+    });
+  } catch (error) {
+    console.error("Error in super admin system-health endpoint:", error);
+    return c.json({ error: "Internal server error while loading system health" }, 500);
+  }
+});
+
+app.get("/admin/secret-registry", async (c) => {
+  try {
+    const adminCheck = await requireSuperAdminUser(c);
+    if ("error" in adminCheck) {
+      return c.json(adminCheck.error, adminCheck.status);
+    }
+
+    const runtimeNames = configuredSecretNamesFromRuntime();
+    const listed = await listProjectSecrets();
+    const names = listed.ok ? listed.names : runtimeNames;
+
+    for (const secret of MANAGED_SECRET_DEFINITIONS) {
+      if (runtimeNames.has(secret.name)) names.add(secret.name);
+    }
+
+    const definitions = MANAGED_SECRET_DEFINITIONS.map((secret) => ({
+      ...secret,
+      configured: names.has(secret.name) || runtimeNames.has(secret.name),
+      managed: true,
+    }));
+
+    const custom = secretRegistryFromNames(names)
+      .filter((secret) => !getSecretDefinition(secret.name) && !RESERVED_SECRET_NAMES.has(secret.name));
+
+    return c.json({
+      managementConfigured: Boolean(getManagementApiToken() && getProjectRef()),
+      projectRef: getProjectRef(),
+      listSource: listed.ok ? "management-api" : "runtime-known",
+      listWarning: listed.ok ? null : listed.error,
+      definitions,
+      custom,
+      reservedPrefixes: ["SUPABASE_"],
+    });
+  } catch (error) {
+    console.error("Error in super admin secret-registry endpoint:", error);
+    return c.json({ error: "Internal server error while loading secret registry" }, 500);
+  }
+});
+
+app.post("/admin/secrets/rotate", async (c) => {
+  try {
+    const adminCheck = await requireSuperAdminUser(c);
+    if ("error" in adminCheck) {
+      return c.json(adminCheck.error, adminCheck.status);
+    }
+
+    const { admin, adminUserId } = adminCheck;
+    const body = await c.req.json();
+    const name = normalizeSecretName(body?.name);
+    const value = typeof body?.value === "string" ? body.value : "";
+
+    if (!isValidManagedSecretName(name)) {
+      return c.json({ error: "Use an uppercase third-party secret name. SUPABASE_* and management secrets are reserved." }, 400);
+    }
+
+    if (value.trim().length < 8) {
+      return c.json({ error: "Secret value must be at least 8 characters." }, 400);
+    }
+
+    if (value.length > 20000) {
+      return c.json({ error: "Secret value is too large." }, 400);
+    }
+
+    const result = await upsertProjectSecret(name, value);
+    if (!result.ok) {
+      return c.json({ error: result.error }, 500);
+    }
+
+    const definition = getSecretDefinition(name);
+    await admin.from("audit_log").insert({
+      actor_id: adminUserId,
+      action: "super_admin_secret_rotate",
+      target_table: "edge_secrets",
+      details: {
+        name,
+        label: definition?.label ?? name,
+        category: definition?.category ?? "Custom",
+        rotatedAt: new Date().toISOString(),
+      },
+    });
+
+    return c.json({
+      success: true,
+      secret: {
+        name,
+        label: definition?.label ?? name,
+        category: definition?.category ?? "Custom",
+        configured: true,
+        managed: Boolean(definition),
+      },
+    });
+  } catch (error) {
+    console.error("Error in super admin secret rotation endpoint:", error);
+    return c.json({ error: "Internal server error while rotating secret" }, 500);
   }
 });
 

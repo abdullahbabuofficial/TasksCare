@@ -31,6 +31,7 @@ Business CRUD should generally stay in Supabase PostgREST plus RLS unless it nee
 | `OTP_HMAC_SECRET` | HMAC hashing for OTP codes |
 | `EMAIL_FROM` | Verified sender identity |
 | `CORS_ALLOWED_ORIGINS` | Explicit frontend origins |
+| `MANAGEMENT_API_TOKEN` | Optional Supabase Management API token for Super Admin secret rotation |
 
 `CORS_ALLOWED_ORIGINS` must include production domains, Cloudflare Pages preview domains, and local QA origins that call the Edge function.
 
@@ -41,6 +42,7 @@ In deployed Edge environments, missing CORS configuration fails closed.
 - Never store plaintext OTP codes.
 - Never expose service-role credentials to the browser.
 - Validate admin or Super Admin access before privileged operations.
+- Return secret presence and metadata only; never return secret values to Admin Settings.
 - Use exact audience filters for broadcast.
 - Audit privileged admin actions.
 - Keep push/SMS broadcast provider-gated until credentials, templates, subscriptions, unsubscribe/compliance behavior, and delivery logs exist.

@@ -239,4 +239,5 @@ As of the April 29, 2026 production pass:
 - Wallet adjustment, broadcast, platform settings, and agent upgrade flows were QA-tested with guarded/disposable paths.
 - Email and in-app broadcast are live.
 - Push/SMS broadcast remains intentionally disabled pending provider setup.
+- Super Admin credential rotation is write-only; existing secret values must never be returned to the browser.
 - One full public registration inbox code-entry pass still requires a human who can read the delivered OTP email.

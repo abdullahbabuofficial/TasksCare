@@ -31,6 +31,7 @@ Latest launch notes are in [docs/LAUNCH_STATUS_2026-04-29.md](./docs/LAUNCH_STAT
 - Super Admin guardrails for protected role templates, Super Admin profile protection, wallet changes, KYC state, and direct sensitive profile updates.
 - CSV exports for key admin tables with audit logging.
 - In-app and email admin broadcast. Push and SMS are intentionally provider-gated until those providers are configured.
+- Super Admin system console for server info, DB health, secret presence, and write-only third-party credential rotation.
 
 ## Tech Stack
 
@@ -118,6 +119,7 @@ Supabase Edge Function secrets:
 | `OTP_HMAC_SECRET` | yes | HMAC hashing for OTP codes |
 | `EMAIL_FROM` | recommended | Verified sender, for example `TaskCare <noreply@taskscare.com>` |
 | `CORS_ALLOWED_ORIGINS` | prod yes | Comma-separated frontend origins |
+| `MANAGEMENT_API_TOKEN` | optional | Fine-grained Supabase Management API token with secrets read/write permissions. Enables Super Admin credential rotation. |
 
 Never commit real `.env`, service-role, Resend, Cloudflare, or Supabase access-token values.
 
