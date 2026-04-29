@@ -44,11 +44,14 @@ function renderInline(text: string): React.ReactNode {
       );
     } else if (match[6] !== undefined && match[7] !== undefined) {
       const href = match[7];
+      // Only allow safe URL schemes to prevent XSS via javascript: or data: URLs
       const safe =
-        href.startsWith("http://") ||
-        href.startsWith("https://") ||
-        href.startsWith("/") ||
-        href.startsWith("#");
+        !href.startsWith("javascript:") &&
+        !href.startsWith("data:") &&
+        (href.startsWith("http://") ||
+          href.startsWith("https://") ||
+          href.startsWith("/") ||
+          href.startsWith("#"));
       parts.push(
         safe ? (
           <a

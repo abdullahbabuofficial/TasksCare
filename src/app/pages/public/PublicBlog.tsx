@@ -37,7 +37,9 @@ import { publicSiteOrigin } from "@/lib/siteUrl";
 function getSlugFromPath(): string | null {
   const parts = window.location.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
   // /blogs/:slug  →  parts = ["blogs", ":slug"]
-  if (parts.length >= 2 && parts[0] === "blogs") return parts[1];
+  if (parts.length >= 2 && parts[0] === "blogs") {
+    return decodeURIComponent(parts[1]);
+  }
   return null;
 }
 
@@ -247,7 +249,7 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
   const [copied, setCopied] = useState(false);
 
   const share = useCallback(async () => {
-    const url = `${window.location.origin}/blogs/${post.slug}`;
+    const url = `${window.location.origin}/blogs/${encodeURIComponent(post.slug)}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: post.title, url });
@@ -396,7 +398,7 @@ export function PublicBlog() {
   }, [posts]);
 
   const navigateToPost = useCallback((post: BlogPostRow) => {
-    window.history.pushState({}, "", `/blogs/${post.slug}`);
+    window.history.pushState({}, "", `/blogs/${encodeURIComponent(post.slug)}`);
     setCurrentPost(post);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);

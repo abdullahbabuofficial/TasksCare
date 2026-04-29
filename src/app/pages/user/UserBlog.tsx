@@ -29,7 +29,7 @@ export function UserBlog() {
   }, []);
 
   const handleShare = async (post: BlogPostRow) => {
-    const url = `${getRuntimePublicOrigin()}/blogs/${post.slug}`;
+    const url = `${getRuntimePublicOrigin()}/blogs/${encodeURIComponent(post.slug)}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: post.title, url });
