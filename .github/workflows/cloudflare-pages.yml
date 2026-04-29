@@ -145,10 +145,10 @@ jobs:
     steps:
       - name: Verify Cloudflare deploy token
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN. Create a Cloudflare token with Account -> Cloudflare Pages -> Edit, then rerun this workflow."
+            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN or CF. Create a Cloudflare token with Account -> Cloudflare Pages -> Edit, then rerun this workflow."
             exit 1
           fi
 
@@ -170,7 +170,7 @@ jobs:
       - id: deploy
         name: Upload public site to Cloudflare Pages
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           DEPLOY_BRANCH: ${{ needs.deploy-context.outputs.deploy_branch }}
         run: |
@@ -192,10 +192,10 @@ jobs:
     steps:
       - name: Verify Cloudflare deploy token
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN. Create a Cloudflare token with Account -> Cloudflare Pages -> Edit, then rerun this workflow."
+            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN or CF. Create a Cloudflare token with Account -> Cloudflare Pages -> Edit, then rerun this workflow."
             exit 1
           fi
 
@@ -217,7 +217,7 @@ jobs:
       - id: deploy
         name: Upload admin site to Cloudflare Pages
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           DEPLOY_BRANCH: ${{ needs.deploy-context.outputs.deploy_branch }}
         run: |

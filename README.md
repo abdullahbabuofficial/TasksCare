@@ -105,7 +105,7 @@ Private local/CI variables:
 |---|---|
 | `SUPABASE_ACCESS_TOKEN` | Supabase CLI or Management API deploys |
 | `SUPABASE_PROJECT_REF` | Supabase project ref override |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare Pages deploys |
+| `CLOUDFLARE_API_TOKEN` or `CF` | Cloudflare Pages deploys |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account selection when needed |
 | `CLOUDFLARE_PAGES_PROJECT_PUBLIC` | Public Pages project, defaults to `taskscare-frontend` |
 | `CLOUDFLARE_PAGES_PROJECT_ADMIN` | Admin Pages project, defaults to `taskscare-admin` |
@@ -166,7 +166,7 @@ GitHub deployment secrets:
 
 | Secret | Purpose |
 |---|---|
-| `CLOUDFLARE_API_TOKEN` | Required for Cloudflare Pages direct uploads. Needs Account -> Cloudflare Pages -> Edit. |
+| `CLOUDFLARE_API_TOKEN` or `CF` | Required for Cloudflare Pages direct uploads. Needs Account -> Cloudflare Pages -> Edit. |
 | `VITE_SUPABASE_URL` | Required production Supabase URL. |
 | `VITE_SUPABASE_ANON_KEY` | Required production Supabase anon key. |
 | `VITE_PUBLIC_SITE_URL` | Canonical public site URL. |

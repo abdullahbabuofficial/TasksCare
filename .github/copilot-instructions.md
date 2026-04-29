@@ -29,7 +29,7 @@ GitHub Actions handles deployment:
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
 - `VITE_PUBLIC_SITE_URL`
-- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_API_TOKEN` or `CF`
 - `SUPABASE_ACCESS_TOKEN` for Edge deploys
 
 Recommended GitHub variables:
