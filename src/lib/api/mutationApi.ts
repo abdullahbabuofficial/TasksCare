@@ -9,6 +9,33 @@ import type { Submission, Task, Transaction } from "@/lib/models";
 import { mapSubmissionRow, mapTaskRow, mapTransactionRow, type SubmissionRow, type TaskRow, type TransactionRow } from "./mappers";
 import { edgeAuthUrl } from "@/lib/supabase/config";
 
+export async function logAdminExportRemote(
+  exportName: string,
+  rowCount: number,
+  details: Record<string, unknown> = {},
+): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const actorId = session.session?.user?.id;
+  if (!actorId) return;
+
+  const { error } = await sb.from("audit_log").insert({
+    actor_id: actorId,
+    action: "admin_export",
+    target_table: "export",
+    details: {
+      exportName,
+      rowCount,
+      format: "csv",
+      ...details,
+    },
+  });
+
+  if (error) {
+    console.warn("[mutationApi] admin export audit failed:", error.message);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tasks
 // ---------------------------------------------------------------------------
@@ -30,6 +57,15 @@ export async function createTaskRemote(payload: CreateTaskPayload): Promise<Task
   const { data: session } = await sb.auth.getSession();
   const userId = session.session?.user?.id;
   if (!userId) throw new Error("Not authenticated");
+
+  const { data: profile, error: profileError } = await sb
+    .from("profiles")
+    .select("status, tasks_disabled")
+    .eq("id", userId)
+    .single();
+  if (profileError) throw new Error(profileError.message);
+  if (profile?.status === "suspended") throw new Error("Your account is suspended.");
+  if (profile?.tasks_disabled) throw new Error("Task picking is disabled for this account.");
 
   const { data, error } = await sb
     .from("tasks")
@@ -95,6 +131,18 @@ export async function submitTaskSubmissionRemote(payload: SubmitTaskPayload): Pr
   const { data: session } = await sb.auth.getSession();
   const userId = session.session?.user?.id;
   if (!userId) throw new Error("Not authenticated");
+
+  const { data: profile, error: profileError } = await sb
+    .from("profiles")
+    .select("role, status, tasks_disabled")
+    .eq("id", userId)
+    .single();
+  if (profileError) throw new Error(profileError.message);
+  if (profile?.status === "suspended") throw new Error("Your account is suspended.");
+  if (profile?.tasks_disabled) throw new Error("Task creation is disabled for this account.");
+  if (profile?.role !== "agent" && profile?.role !== "admin") {
+    throw new Error("Agent access required to create tasks.");
+  }
 
   const { data, error } = await sb
     .from("task_submissions")
@@ -166,6 +214,15 @@ export async function submitWithdrawalRemote(payload: WithdrawalPayload): Promis
   const { data: session } = await sb.auth.getSession();
   const userId = session.session?.user?.id;
   if (!userId) throw new Error("Not authenticated");
+
+  const { data: profile, error: profileError } = await sb
+    .from("profiles")
+    .select("status, withdrawals_disabled")
+    .eq("id", userId)
+    .single();
+  if (profileError) throw new Error(profileError.message);
+  if (profile?.status === "suspended") throw new Error("Your account is suspended.");
+  if (profile?.withdrawals_disabled) throw new Error("Withdrawals are disabled for this account.");
 
   const { data, error } = await sb
     .from("transactions")
@@ -336,19 +393,47 @@ export async function rejectKYCRemote(userId: string, reason: string): Promise<v
 
 export async function banUserRemote(userId: string): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("profiles")
-    .update({ status: "suspended" })
-    .eq("id", userId);
+  const { error } = await sb.rpc("admin_update_user_access", {
+    p_user_id: userId,
+    p_status: "suspended",
+    p_withdrawals_disabled: null,
+    p_tasks_disabled: null,
+    p_note: "Suspended by admin",
+  });
   if (error) throw new Error(error.message);
 }
 
 export async function unbanUserRemote(userId: string): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("profiles")
-    .update({ status: "active" })
-    .eq("id", userId);
+  const { error } = await sb.rpc("admin_update_user_access", {
+    p_user_id: userId,
+    p_status: "active",
+    p_withdrawals_disabled: null,
+    p_tasks_disabled: null,
+    p_note: null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export interface UserAccessControlsPayload {
+  status?: "active" | "suspended";
+  withdrawalsDisabled?: boolean;
+  tasksDisabled?: boolean;
+  note?: string;
+}
+
+export async function updateUserAccessControlsRemote(
+  userId: string,
+  payload: UserAccessControlsPayload,
+): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("admin_update_user_access", {
+    p_user_id: userId,
+    p_status: payload.status ?? null,
+    p_withdrawals_disabled: payload.withdrawalsDisabled ?? null,
+    p_tasks_disabled: payload.tasksDisabled ?? null,
+    p_note: payload.note ?? null,
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -433,6 +518,15 @@ export async function submitTaskProofRemote(
   const { data: session } = await sb.auth.getSession();
   const userId = session.session?.user?.id;
   if (!userId) throw new Error("Not authenticated");
+
+  const { data: profile, error: profileError } = await sb
+    .from("profiles")
+    .select("status, tasks_disabled")
+    .eq("id", userId)
+    .single();
+  if (profileError) throw new Error(profileError.message);
+  if (profile?.status === "suspended") throw new Error("Your account is suspended.");
+  if (profile?.tasks_disabled) throw new Error("Task picking is disabled for this account.");
 
   const extRaw = (file.name.split(".").pop() || "jpg").toLowerCase();
   const ext = /^[a-z0-9]+$/.test(extRaw) ? extRaw : "jpg";
@@ -628,7 +722,8 @@ export async function fetchKYCApplications() {
   const sb = getSupabaseBrowserClient();
   const { data, error } = await sb
     .from("profiles")
-    .select("id, full_name, email, kyc_status, kyc_nid_url, kyc_selfie_url, created_at")
+    .select("id, full_name, email, role, kyc_status, kyc_nid_url, kyc_selfie_url, created_at")
+    .in("role", ["user", "agent"])
     .in("kyc_status", ["pending", "rejected"])
     .order("created_at", { ascending: false });
 
@@ -790,6 +885,55 @@ export async function broadcastNotificationRemote(
   });
   if (error) throw new Error(error.message);
   return typeof data === "number" ? data : 0;
+}
+
+export interface AdminBroadcastPayload {
+  title: string;
+  message: string;
+  channels: Array<"push" | "email" | "sms" | "in-app">;
+  target: "all" | "users" | "agents" | "active" | "kyc-pending";
+  nType?: string;
+  data?: Record<string, unknown>;
+}
+
+export interface AdminBroadcastResult {
+  recipientCount: number;
+  inAppSent: number;
+  emailDelivered: number;
+  emailFailed: number;
+  skippedChannels: string[];
+}
+
+export async function sendAdminBroadcastRemote(payload: AdminBroadcastPayload): Promise<AdminBroadcastResult> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const accessToken = session.session?.access_token;
+
+  if (!accessToken) {
+    throw new Error("Not authenticated");
+  }
+
+  const response = await fetch(edgeAuthUrl("/admin/broadcast"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error || "Broadcast failed");
+  }
+
+  return {
+    recipientCount: Number(data.recipientCount ?? 0),
+    inAppSent: Number(data.inAppSent ?? 0),
+    emailDelivered: Number(data.emailDelivered ?? 0),
+    emailFailed: Number(data.emailFailed ?? 0),
+    skippedChannels: Array.isArray(data.skippedChannels) ? data.skippedChannels.map(String) : [],
+  };
 }
 
 // ---------------------------------------------------------------------------

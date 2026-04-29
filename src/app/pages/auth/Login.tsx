@@ -77,7 +77,7 @@ export function Login({
 
     try {
       const supabase = getSupabaseBrowserClient();
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password,
       });
@@ -85,6 +85,20 @@ export function Login({
       if (error) {
         toast.error(error.message || "Unable to sign in with those credentials");
         return;
+      }
+
+      const userId = data.user?.id ?? data.session?.user.id;
+      if (userId) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("status")
+          .eq("id", userId)
+          .single();
+        if (profile?.status === "suspended") {
+          await supabase.auth.signOut();
+          toast.error("Your account is suspended. Contact support.");
+          return;
+        }
       }
 
       toast.success("Signed in successfully");

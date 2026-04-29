@@ -27,7 +27,14 @@ import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
-import { banUserRemote, fetchAgentUpgradeRequestsRemote, approveAgentUpgradeRemote } from "@/lib/api/mutationApi";
+import {
+  banUserRemote,
+  logAdminExportRemote,
+  fetchAgentUpgradeRequestsRemote,
+  approveAgentUpgradeRemote,
+  rejectAgentUpgradeRemote,
+} from "@/lib/api/mutationApi";
+import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 
 export function AdminAgents() {
   const { currency, profiles, tasks, transactions } = useApp();
@@ -36,6 +43,7 @@ export function AdminAgents() {
   const [selectedAgent, setSelectedAgent] = useState<User | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<User | null>(null);
   const [approveTarget, setApproveTarget] = useState<{ id: string; userId: string; name: string } | null>(null);
+  const [declineTarget, setDeclineTarget] = useState<{ id: string; name: string } | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all" });
   const [upgradeRequests, setUpgradeRequests] = useState<Array<{ id: string; user_id: string; business_name: string; contact_number: string; email: string; created_at: string; profiles?: { full_name?: string; email?: string } | null }>>([]);
 
@@ -74,6 +82,37 @@ export function AdminAgents() {
   const activeAgents = agents.filter((a) => a.status === "active").length;
   const totalActiveTasks = tasks.filter((task) => task.status === "available").length;
 
+  const exportAgents = () => {
+    downloadCsv(
+      datedCsvName("admin_agents"),
+      filteredAgents.map((agent) => {
+        const metrics = getAgentMetrics(agent.id);
+        return {
+          id: agent.id,
+          name: agent.name,
+          email: agent.email,
+          status: agent.status,
+          kycStatus: agent.kycStatus,
+          walletUSD: agent.walletUSD,
+          walletBDT: agent.walletBDT,
+          tasks: metrics.tasks,
+          activeTasks: metrics.activeTasks,
+          totalDepositedUSD: metrics.totalDeposited,
+          totalSlots: metrics.totalSlots,
+          filledSlots: metrics.filledSlots,
+          totalPayoutUSD: metrics.totalPayout,
+          successRate: metrics.successRate,
+          joinedDate: agent.joinedDate,
+        };
+      }),
+    );
+    void logAdminExportRemote("admin_agents", filteredAgents.length, {
+      statusFilter: filters.status,
+      kycFilter: filters.kycStatus,
+    });
+    toast.success(`Exported ${filteredAgents.length} agent record${filteredAgents.length === 1 ? "" : "s"}`);
+  };
+
   const handleViewAgent = (agentId: string) => {
     const agent = agents.find((profile) => profile.id === agentId);
     if (agent) setSelectedAgent(agent);
@@ -104,6 +143,19 @@ export function AdminAgents() {
     }
   };
 
+  const handleDeclineUpgrade = async () => {
+    if (!declineTarget) return;
+    try {
+      await rejectAgentUpgradeRemote(declineTarget.id);
+      toast.success(`Agent upgrade declined for ${declineTarget.name}`);
+      setUpgradeRequests((prev) => prev.filter((r) => r.id !== declineTarget.id));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to decline upgrade");
+    } finally {
+      setDeclineTarget(null);
+    }
+  };
+
   const handleApplyFilters = () => { setShowFilter(false); toast.success("Filters applied"); };
   const handleResetFilters = () => { setFilters({ status: "all", kycStatus: "all" }); };
 
@@ -126,7 +178,7 @@ export function AdminAgents() {
               size="sm"
               variant="outline"
               className="w-full gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
-              onClick={() => toast.success("Agent report exported")}
+              onClick={exportAgents}
             >
               <Download className="size-4" />Export
             </Button>
@@ -346,7 +398,12 @@ export function AdminAgents() {
                     <Button size="sm" className="gap-1.5" onClick={() => setApproveTarget({ id: request.id, userId: request.user_id, name: displayName })}>
                       <CheckCircle className="size-3.5" />Approve
                     </Button>
-                    <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => toast.info(`Request from ${displayName} declined`)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 text-destructive hover:text-destructive"
+                      onClick={() => setDeclineTarget({ id: request.id, name: displayName })}
+                    >
                       <Ban className="size-3.5" />Decline
                     </Button>
                   </div>
@@ -371,6 +428,17 @@ export function AdminAgents() {
         description={`${approveTarget?.name} will be granted full agent access including task creation, deposits, and reviews. Make sure their KYC is verified.`}
         confirmLabel="Approve Agent"
         onConfirm={handleApproveUpgrade}
+      />
+
+      {/* Decline Upgrade Confirm */}
+      <ConfirmDialog
+        open={declineTarget !== null}
+        onOpenChange={(open) => { if (!open) setDeclineTarget(null); }}
+        title="Decline Agent Upgrade?"
+        description={`${declineTarget?.name}'s upgrade request will be marked as rejected. Their current user access will not change.`}
+        confirmLabel="Decline Request"
+        variant="destructive"
+        onConfirm={handleDeclineUpgrade}
       />
 
       {/* Suspend Confirm */}
@@ -498,10 +566,10 @@ export function AdminAgents() {
                   </p>
                 </Card>
 
-                {/* Account Details */}
-                <div>
-                  <Label className="text-sm font-medium">Account Details</Label>
-                  <div className="mt-2 space-y-2">
+	                {/* Account Details */}
+	                <div>
+	                  <Label className="text-sm font-medium">Upgraded User Account</Label>
+	                  <div className="mt-2 space-y-2">
                     {[
                       { icon: Mail, label: "Email", val: selectedAgent.email },
                       { icon: Calendar, label: "Member Since", val: selectedAgent.joinedDate },
@@ -514,10 +582,50 @@ export function AdminAgents() {
                         </div>
                       );
                     })}
-                  </div>
-                </div>
+	                  </div>
+	                </div>
 
-                {/* Tasks Created */}
+	                {/* Agent Capability Controls */}
+	                <div>
+	                  <Label className="text-sm font-medium">Agent Business Controls</Label>
+	                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
+	                    <div className="rounded-lg border p-3">
+	                      <p className="text-xs text-muted-foreground">Custom Commission</p>
+	                      <p className="mt-1 text-sm font-medium">
+	                        {typeof selectedAgent.platformSettings?.customCommissionPct === "number"
+	                          ? `${selectedAgent.platformSettings.customCommissionPct}%`
+	                          : "Default platform rate"}
+	                      </p>
+	                    </div>
+	                    <div className="rounded-lg border p-3">
+	                      <p className="text-xs text-muted-foreground">External Salary / Rewards</p>
+	                      <p className="mt-1 text-sm font-medium">
+	                        {selectedAgent.platformSettings?.externalSalaryNote || "Not configured"}
+	                      </p>
+	                    </div>
+	                    <div className="rounded-lg border p-3">
+	                      <p className="text-xs text-muted-foreground">Campaign Budget Limit</p>
+	                      <p className="mt-1 text-sm font-medium">
+	                        {typeof selectedAgent.platformSettings?.campaignBudgetLimitUsd === "number"
+	                          ? `$${selectedAgent.platformSettings.campaignBudgetLimitUsd.toFixed(2)}`
+	                          : "No custom limit"}
+	                      </p>
+	                    </div>
+	                    <div className="rounded-lg border p-3">
+	                      <p className="text-xs text-muted-foreground">Recharge / Deposit Status</p>
+	                      <p className="mt-1 text-sm font-medium">
+	                        {transactions.some((transaction) => transaction.userId === selectedAgent.id && transaction.type === "deposit")
+	                          ? "Recharge history available"
+	                          : "No recharge yet"}
+	                      </p>
+	                    </div>
+	                  </div>
+	                  <p className="mt-2 text-xs text-muted-foreground">
+	                    Agents are upgraded users. These fields are ready for custom commission, salary, rewards, and task-budget policy controls.
+	                  </p>
+	                </div>
+
+	                {/* Tasks Created */}
                 <div>
                   <Label className="text-sm font-medium">Recent Tasks Created</Label>
                   <div className="mt-2 space-y-2">

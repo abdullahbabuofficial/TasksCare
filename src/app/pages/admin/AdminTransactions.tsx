@@ -23,6 +23,8 @@ import {
 import { convertCurrency } from "@/lib/money";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
+import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
+import { logAdminExportRemote } from "@/lib/api/mutationApi";
 
 const typeConfig: Record<string, { icon: LucideIcon; label: string; color: string; bg: string; sign: string }> = {
   deposit: { icon: ArrowDownRight, label: "Deposit", color: "text-success", bg: "bg-success/10", sign: "+" },
@@ -81,16 +83,26 @@ export function AdminTransactions() {
   });
 
   const handleExport = () => {
-    const headers = "ID,User,Type,Amount USD,Status,Date,Description\n";
-    const rows = filteredTx.map((t) => {
-      const user = profiles.find((profile) => profile.id === t.userId);
-      return `${t.id},${user?.name ?? "Unknown"},${t.type},${t.amountUSD},${t.status},${t.date},"${t.description}"`;
-    }).join("\n");
-    const csv = "data:text/csv;charset=utf-8," + headers + rows;
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csv));
-    link.setAttribute("download", `transactions_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    downloadCsv(
+      datedCsvName("admin_transactions"),
+      filteredTx.map((t) => {
+        const user = profiles.find((profile) => profile.id === t.userId);
+        return {
+          id: t.id,
+          user_id: t.userId,
+          user_name: user?.name ?? "Unknown",
+          type: t.type,
+          amount_usd: t.amountUSD,
+          status: t.status,
+          date: t.date,
+          description: t.description,
+        };
+      }),
+    );
+    void logAdminExportRemote("admin_transactions", filteredTx.length, {
+      typeFilter,
+      statusFilter,
+    });
     toast.success(`Exported ${filteredTx.length} transactions`);
   };
 

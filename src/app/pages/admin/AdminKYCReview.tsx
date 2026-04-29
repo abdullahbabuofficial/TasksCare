@@ -49,8 +49,9 @@ interface KYCApplication {
 function mapKYCRow(row: {
   id: string;
   full_name: string | null;
-  email: string | null;
-  kyc_status: string | null;
+	  email: string | null;
+	  role: string | null;
+	  kyc_status: string | null;
   kyc_nid_url: string | null;
   kyc_selfie_url: string | null;
   created_at: string | null;
@@ -66,7 +67,7 @@ function mapKYCRow(row: {
     name,
     email: row.email || "",
     avatar: name.charAt(0).toUpperCase(),
-    role: "user",
+	    role: row.role === "agent" ? "agent" : "user",
     submittedAt: row.created_at ? new Date(row.created_at).toLocaleString() : "",
     status,
     nidFront: row.kyc_nid_url || "",

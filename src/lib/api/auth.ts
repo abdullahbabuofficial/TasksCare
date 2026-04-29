@@ -1,5 +1,6 @@
 import type { AuthResponse } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "./supabaseClient";
+import { authFetchHeaders, edgeAuthUrl } from "@/lib/supabase/config";
 
 export interface PendingRegistrationDraft {
   fullName: string;
@@ -84,19 +85,37 @@ export async function completeSupabaseOnboarding(args: {
   const supabase = getSupabaseBrowserClient();
   const metadata = buildOnboardingMetadata(registration, role, kyc);
 
-  const signUpResult = await supabase.auth.signUp({
-    email: registration.email,
-    password: registration.password,
-    options: {
-      data: metadata,
-    },
+  const registerResponse = await fetch(edgeAuthUrl("/auth/register-confirmed"), {
+    method: "POST",
+    headers: { ...authFetchHeaders },
+    body: JSON.stringify({
+      email: registration.email,
+      password: registration.password,
+      fullName: metadata.full_name,
+      role,
+      phone: kyc?.phone,
+      address: kyc?.address ? [kyc.address, kyc.city, kyc.country].filter(Boolean).join(", ") : undefined,
+      kycNidUrl: kyc?.nidUrl,
+      kycSelfieUrl: kyc?.selfieUrl,
+      metadata,
+    }),
   });
 
-  if (signUpResult.error) {
-    throw signUpResult.error;
+  const registerData = await registerResponse.json().catch(() => ({}));
+  if (!registerResponse.ok) {
+    throw new Error(registerData?.error || "Failed to create account");
   }
 
-  const authenticatedResult = await ensureAuthenticatedSession(registration, signUpResult);
+  const signInResult = await supabase.auth.signInWithPassword({
+    email: registration.email,
+    password: registration.password,
+  });
+
+  if (signInResult.error) {
+    throw signInResult.error;
+  }
+
+  const authenticatedResult = await ensureAuthenticatedSession(registration, signInResult);
   const user = authenticatedResult.data.user ?? authenticatedResult.data.session?.user;
 
   if (!user) {

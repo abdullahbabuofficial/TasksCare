@@ -27,6 +27,7 @@ export function UserWithdraw() {
 
   const minWithdraw = 5;
   const availableBalance = user.walletUSD;
+  const withdrawalsBlocked = Boolean(user.withdrawalsDisabled);
 
   const validateAmount = (value: string) => {
     if (!value) {
@@ -72,6 +73,10 @@ export function UserWithdraw() {
   };
 
   const handleSubmit = async () => {
+    if (withdrawalsBlocked) {
+      toast.error("Withdrawals are disabled for this account.");
+      return;
+    }
     const isAmountValid = validateAmount(amount);
     const isAccountValid = validateAccountNumber(accountNumber, method);
 
@@ -126,12 +131,21 @@ export function UserWithdraw() {
 
         <Alert className="mb-6">
           <AlertDescription>
-            Available Balance:{" "}
-            <span className="font-semibold">
-              {currency === "USD"
-                ? `$${availableBalance.toFixed(2)}`
-                : `৳${convertCurrency(availableBalance, "USD", "BDT").toFixed(0)}`}
-            </span>
+            {withdrawalsBlocked ? (
+              <span>
+                Withdrawals are currently disabled for your account.
+                {user.accessRestrictionNote ? ` Reason: ${user.accessRestrictionNote}` : " Contact support for details."}
+              </span>
+            ) : (
+              <>
+                Available Balance:{" "}
+                <span className="font-semibold">
+                  {currency === "USD"
+                    ? `$${availableBalance.toFixed(2)}`
+                    : `৳${convertCurrency(availableBalance, "USD", "BDT").toFixed(0)}`}
+                </span>
+              </>
+            )}
           </AlertDescription>
         </Alert>
 
@@ -149,6 +163,7 @@ export function UserWithdraw() {
               }}
               onBlur={() => validateAmount(amount)}
               className={`mt-2 ${amountError ? "border-destructive" : ""}`}
+              disabled={withdrawalsBlocked}
             />
             {amountError && <p className="mt-1 text-xs text-destructive">{amountError}</p>}
             {amount && !amountError && (
@@ -163,7 +178,7 @@ export function UserWithdraw() {
 
           <div>
             <Label>Withdrawal Method</Label>
-            <RadioGroup value={method} onValueChange={setMethod} className="mt-2 space-y-3">
+            <RadioGroup value={method} onValueChange={setMethod} className="mt-2 space-y-3" disabled={withdrawalsBlocked}>
               <div className="flex items-center space-x-3 rounded-lg border p-4">
                 <RadioGroupItem value="bkash" id="bkash" />
                 <Label htmlFor="bkash" className="flex flex-1 cursor-pointer items-center gap-3">
@@ -220,6 +235,7 @@ export function UserWithdraw() {
               }}
               onBlur={() => validateAccountNumber(accountNumber, method)}
               className={`mt-2 ${accountError ? "border-destructive" : ""}`}
+              disabled={withdrawalsBlocked}
             />
             {accountError && <p className="mt-1 text-xs text-destructive">{accountError}</p>}
             {method !== "bank" && !accountError && (
@@ -237,6 +253,7 @@ export function UserWithdraw() {
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
               className="mt-2"
+              disabled={withdrawalsBlocked}
             />
           </div>
 
@@ -248,10 +265,11 @@ export function UserWithdraw() {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className="mt-2"
+              disabled={withdrawalsBlocked}
             />
           </div>
 
-          <Button className="w-full gap-2" onClick={handleSubmit} disabled={isLoading}>
+          <Button className="w-full gap-2" onClick={handleSubmit} disabled={isLoading || withdrawalsBlocked}>
             <DollarSign className="size-4" />
             {isLoading ? "Processing..." : "Request Withdrawal"}
           </Button>

@@ -115,11 +115,19 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
   };
 
   const handleStartTask = () => {
+    if (user.tasksDisabled) {
+      toast.error("Task picking is disabled for this account.");
+      return;
+    }
     setTaskStatus("started");
     toast.success("Task started! Complete the requirements and submit proof.");
   };
 
   const handleSubmitProof = async () => {
+    if (user.tasksDisabled) {
+      toast.error("Task picking is disabled for this account.");
+      return;
+    }
     if (!proofFile) {
       toast.error("Please upload proof screenshot");
       return;
@@ -272,7 +280,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
 
       <div className="fixed bottom-20 left-0 right-0 border-t bg-card p-4 md:static md:border-0 md:bg-transparent md:p-0">
         {taskStatus === "view" && (
-          <Button className="w-full gap-2" size="lg" onClick={handleStartTask}>
+          <Button className="w-full gap-2" size="lg" onClick={handleStartTask} disabled={user.tasksDisabled}>
             <CheckCircle className="size-5" />
             Start Task
           </Button>
@@ -282,7 +290,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
             className="w-full gap-2"
             size="lg"
             onClick={() => void handleSubmitProof()}
-            disabled={!proofFile || isSubmitting}
+            disabled={!proofFile || isSubmitting || user.tasksDisabled}
           >
             <Upload className="size-5" />
             {isSubmitting ? "Submitting…" : "Submit Proof"}

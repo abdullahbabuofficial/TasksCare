@@ -10,6 +10,8 @@ import { Button } from "../../components/ui/button";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 import { demoToolsEnabled } from "@/lib/appConfig";
+import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
+import { logAdminExportRemote } from "@/lib/api/mutationApi";
 
 interface QuickLink {
   id: string;
@@ -63,7 +65,29 @@ export function AdminMore() {
   const activeTasks = tasks.filter((task) => task.status === "available").length;
 
   const handleExportReport = () => {
-    toast.success("Platform report exported successfully");
+    downloadCsv(datedCsvName("admin_platform_summary"), [
+      { metric: "totalUsers", value: totalUsers },
+      { metric: "totalAgents", value: totalAgents },
+      { metric: "activeTasks", value: activeTasks },
+      { metric: "pendingSubmissions", value: pendingSubmissions },
+      { metric: "pendingDeposits", value: pendingDeposits },
+      { metric: "pendingWithdrawals", value: pendingWithdrawals },
+      { metric: "pendingKyc", value: pendingKYC },
+      {
+        metric: "approvedDepositsUSD",
+        value: transactions
+          .filter((transaction) => transaction.type === "deposit" && transaction.status === "approved")
+          .reduce((sum, transaction) => sum + transaction.amountUSD, 0),
+      },
+      {
+        metric: "approvedWithdrawalsUSD",
+        value: transactions
+          .filter((transaction) => transaction.type === "withdrawal" && transaction.status === "approved")
+          .reduce((sum, transaction) => sum + transaction.amountUSD, 0),
+      },
+    ]);
+    void logAdminExportRemote("admin_platform_summary", 9);
+    toast.success("Platform summary exported");
   };
 
   // Dynamic badge values

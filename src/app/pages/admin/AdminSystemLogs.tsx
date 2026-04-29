@@ -15,6 +15,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
 import type { AuditLogEntry } from "@/lib/api/remoteData";
+import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
+import { logAdminExportRemote } from "@/lib/api/mutationApi";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -199,7 +201,29 @@ export function AdminSystemLogs() {
     security: allLogs.filter((l) => l.level === "security").length,
   };
 
-  const handleExport = () => toast.success("System logs exported as CSV");
+  const handleExport = () => {
+    downloadCsv(
+      datedCsvName("admin_system_logs"),
+      filteredLogs.map((log) => ({
+        id: log.id,
+        level: log.level,
+        category: log.category,
+        actor: log.actor,
+        actorRole: log.actorRole,
+        action: log.action,
+        details: log.details,
+        ip: log.ip,
+        timestamp: log.timestamp,
+        metadata: log.metadata ? JSON.stringify(log.metadata) : "",
+      })),
+    );
+    void logAdminExportRemote("admin_system_logs", filteredLogs.length, {
+      levelFilter,
+      categoryFilter,
+      actorFilter,
+    });
+    toast.success(`Exported ${filteredLogs.length} system log${filteredLogs.length === 1 ? "" : "s"}`);
+  };
   const handleRefresh = () => toast.success("Logs refreshed");
   const handleClearFilters = () => {
     setSearchQuery("");

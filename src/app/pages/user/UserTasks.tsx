@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, Briefcase } from "lucide-react";
+import { Search, Briefcase, Lock } from "lucide-react";
 import { TaskCard } from "../../components/TaskCard";
 import { EmptyState } from "../../components/EmptyState";
 import { Input } from "../../components/ui/input";
@@ -16,7 +16,7 @@ const defaultFilters: TaskFilters = {
 };
 
 export function UserTasks() {
-  const { currency, setActiveTab, setSelectedTaskId, tasks } = useApp();
+  const { currency, setActiveTab, setSelectedTaskId, tasks, user } = useApp();
 
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -54,6 +54,18 @@ export function UserTasks() {
 
     return matchesSearch && matchesTabFilter && matchesTaskType && matchesDifficulty && matchesStatus && matchesRewardRange;
   });
+
+  if (user.tasksDisabled) {
+    return (
+      <div className="space-y-4 pb-20 md:pb-6">
+        <EmptyState
+          icon={Lock}
+          title="Task picking disabled"
+          description={user.accessRestrictionNote || "Your account cannot pick new tasks right now. Contact support for details."}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">

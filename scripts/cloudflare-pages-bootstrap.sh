@@ -10,8 +10,8 @@ if [[ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
   export CLOUDFLARE_ACCOUNT_ID
 fi
 
-# Defaults match production hostnames: taskscare.com → web, admin.taskscare.com → admin
-PUB="${CLOUDFLARE_PAGES_PROJECT_PUBLIC:-taskscare-web}"
+# Defaults match the existing production Pages projects.
+PUB="${CLOUDFLARE_PAGES_PROJECT_PUBLIC:-taskscare-frontend}"
 ADM="${CLOUDFLARE_PAGES_PROJECT_ADMIN:-taskscare-admin}"
 
 PROD_BRANCH="${CLOUDFLARE_PAGES_PRODUCTION_BRANCH:-main}"

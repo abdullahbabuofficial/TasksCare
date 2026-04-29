@@ -33,6 +33,12 @@ export type ProfileRow = {
   kyc_nid_url?: string | null;
   kyc_selfie_url?: string | null;
   kyc_rejection_reason?: string | null;
+  withdrawals_disabled?: boolean | null;
+  tasks_disabled?: boolean | null;
+  access_restriction_note?: string | null;
+  access_restricted_at?: string | null;
+  access_restricted_by?: string | null;
+  platform_settings?: Record<string, unknown> | null;
 };
 
 export function mapProfileToUser(row: ProfileRow): User {
@@ -57,6 +63,12 @@ export function mapProfileToUser(row: ProfileRow): User {
     kycNidUrl: row.kyc_nid_url || undefined,
     kycSelfieUrl: row.kyc_selfie_url || undefined,
     kycRejectionReason: row.kyc_rejection_reason || undefined,
+    withdrawalsDisabled: Boolean(row.withdrawals_disabled),
+    tasksDisabled: Boolean(row.tasks_disabled),
+    accessRestrictionNote: row.access_restriction_note || undefined,
+    accessRestrictedAt: row.access_restricted_at || undefined,
+    accessRestrictedBy: row.access_restricted_by || undefined,
+    platformSettings: row.platform_settings || undefined,
   };
 }
 

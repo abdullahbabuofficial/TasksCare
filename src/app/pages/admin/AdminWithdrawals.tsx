@@ -28,14 +28,17 @@ import { toast } from "sonner";
 import {
   fetchWithdrawalsForAdmin,
   approveWithdrawalRemote,
+  logAdminExportRemote,
   rejectWithdrawalRemote,
 } from "@/lib/api/mutationApi";
+import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import type { Transaction } from "@/lib/models";
 
 type WStatus = "pending" | "processing" | "completed" | "rejected";
 
 interface Withdrawal {
   id: string;
+  userId: string;
   userName: string;
   userEmail: string;
   userAvatar: string;
@@ -80,6 +83,7 @@ function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
 
   return {
     id: t.id,
+    userId: t.userId,
     userName: meta.account_name ?? t.userId,
     userEmail: meta.user_email ?? "",
     userAvatar: (meta.account_name ?? t.userId).charAt(0).toUpperCase(),
@@ -231,12 +235,23 @@ export function AdminWithdrawals() {
   };
 
   const handleExport = () => {
-    const csv = "data:text/csv;charset=utf-8,ID,User,Amount,Method,Account,Status,Risk,Submitted\n" +
-      withdrawals.map((w) => `${w.id},${w.userName},${w.amountUSD},${w.method},${w.accountNumber},${w.status},${w.fraudRisk},${w.submittedAt}`).join("\n");
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csv));
-    link.setAttribute("download", `withdrawals_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    downloadCsv(
+      datedCsvName("admin_withdrawals"),
+      withdrawals.map((w) => ({
+        id: w.id,
+        user_id: w.userId,
+        user_name: w.userName,
+        amount_usd: w.amountUSD,
+        method: w.method,
+        account_number: w.accountNumber,
+        status: w.status,
+        fraud_risk: w.fraudRisk,
+        submitted_at: w.submittedAt,
+        processed_at: w.processedAt,
+        admin_note: w.adminNote,
+      })),
+    );
+    void logAdminExportRemote("admin_withdrawals", withdrawals.length, { riskFilter });
     toast.success("Withdrawal report exported");
   };
 

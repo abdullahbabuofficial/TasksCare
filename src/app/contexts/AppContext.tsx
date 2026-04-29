@@ -33,7 +33,9 @@ import {
   deleteNotificationRemote,
   markAllNotificationsReadRemote,
   markNotificationReadRemote,
+  submitAgentUpgradeRemote,
 } from "@/lib/api/mutationApi";
+import { toast } from "sonner";
 
 export type AuthStep =
   | "splash"
@@ -284,6 +286,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         if (profile) {
+          if (profile.status === "suspended") {
+            await sb.auth.signOut();
+            if (!isActive) return;
+            setRemoteUser(null);
+            setSessionStubUser(null);
+            setHasSessionWithoutProfile(false);
+            setIsAuthenticated(false);
+            setRole("user");
+            setAuthStep("login");
+            toast.error("Your account is suspended. Contact support.");
+            return;
+          }
           setRemoteUser(profile);
           setRole(profile.role);
           setHasSessionWithoutProfile(false);
@@ -482,15 +496,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
       throw new Error("Please choose a role before completing onboarding.");
     }
 
+    const requestedRole = pendingRole;
+    const accountRole: "user" | "agent" = requestedRole === "agent" ? "user" : requestedRole;
+
     await completeSupabaseOnboarding({
       registration: pendingRegistration,
-      role: pendingRole,
+      role: accountRole,
       kyc,
     });
 
-    if (pendingRole) {
-      setRole(pendingRole);
+    if (requestedRole === "agent") {
+      try {
+        await submitAgentUpgradeRemote({
+          business_name: `${kyc?.fullName || pendingRegistration.fullName}'s agent request`,
+          contact_number: kyc?.phone || "Not provided",
+          email: pendingRegistration.email,
+          address: [kyc?.address, kyc?.city, kyc?.country].filter(Boolean).join(", ") || undefined,
+          description: "Requested agent upgrade during public onboarding.",
+          kyc_document_url: kyc?.nidUrl,
+        });
+        toast.success("Agent upgrade request submitted for admin review");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Account created, but agent request could not be submitted");
+      }
     }
+
+    setRole(accountRole);
     setPendingRegistration(null);
     setPendingRole(null);
     setIsDemoMode(false);

@@ -27,12 +27,15 @@ import { toast } from "sonner";
 import {
   fetchDepositsForAdmin,
   approveDepositRemote,
+  logAdminExportRemote,
   rejectDepositRemote,
 } from "@/lib/api/mutationApi";
+import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import type { Transaction } from "@/lib/models";
 
 interface Deposit {
   id: string;
+  agentId: string;
   agentName: string;
   agentEmail: string;
   agentAvatar: string;
@@ -67,6 +70,7 @@ function mapTransactionToDeposit(t: Transaction): Deposit {
 
   return {
     id: t.id,
+    agentId: t.userId,
     agentName: meta.account_name ?? t.userId,
     agentEmail: meta.user_email ?? "",
     agentAvatar: (meta.account_name ?? t.userId).charAt(0).toUpperCase(),
@@ -123,7 +127,7 @@ export function AdminDeposits() {
     }
     try {
       if (reviewAction === "approve") {
-        await approveDepositRemote(selectedDeposit.id, selectedDeposit.agentName, selectedDeposit.amountUSD);
+        await approveDepositRemote(selectedDeposit.id, selectedDeposit.agentId, selectedDeposit.amountUSD);
         setDeposits((prev) =>
           prev.map((d) =>
             d.id === selectedDeposit.id
@@ -160,7 +164,7 @@ export function AdminDeposits() {
       ids.map((id) => {
         const deposit = deposits.find((d) => d.id === id);
         if (!deposit) return Promise.resolve();
-        return approveDepositRemote(id, deposit.agentName, deposit.amountUSD)
+        return approveDepositRemote(id, deposit.agentId, deposit.amountUSD)
           .then(() =>
             setDeposits((prev) =>
               prev.map((d) =>
@@ -200,14 +204,24 @@ export function AdminDeposits() {
   };
 
   const handleExport = () => {
-    const csv = "data:text/csv;charset=utf-8,ID,Agent,Amount (USD),Method,Ref,Status,Submitted\n" +
-      deposits.map((d) => `${d.id},${d.agentName},${d.amountUSD},${d.method},${d.transactionRef},${d.status},${d.submittedAt}`).join("\n");
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csv));
-    link.setAttribute("download", `deposits_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(
+      datedCsvName("admin_deposits"),
+      deposits.map((d) => ({
+        id: d.id,
+        agent_id: d.agentId,
+        agent_name: d.agentName,
+        agent_email: d.agentEmail,
+        amount_usd: d.amountUSD,
+        method: d.method,
+        account_number: d.accountNumber,
+        transaction_ref: d.transactionRef,
+        status: d.status,
+        submitted_at: d.submittedAt,
+        processed_at: d.processedAt,
+        admin_note: d.adminNote,
+      })),
+    );
+    void logAdminExportRemote("admin_deposits", deposits.length, { methodFilter });
     toast.success("Deposit report exported");
   };
 

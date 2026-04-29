@@ -20,6 +20,8 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isResending, setIsResending] = useState(false);
   const [attemptsRemaining, setAttemptsRemaining] = useState<number | null>(null);
+  const hasTarget = Boolean(email || phone);
+  const targetLabel = email ? email : phone;
 
   // Countdown timer
   useEffect(() => {
@@ -58,6 +60,11 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
   }, [sendInitialOTP]);
 
   const handleVerify = async () => {
+    if (!email) {
+      toast.error("Please start registration again to receive a verification code");
+      return;
+    }
+
     if (otp.length !== 6) {
       toast.error("Please enter complete 6-digit code");
       return;
@@ -102,6 +109,11 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
   };
 
   const handleResend = async () => {
+    if (!email) {
+      toast.error("Please start registration again to receive a verification code");
+      return;
+    }
+
     if (resendCooldown > 0) {
       toast.error(`Please wait ${resendCooldown} seconds before resending`);
       return;
@@ -160,9 +172,15 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
           </div>
           <h1 className="text-2xl font-semibold">Verify Your Account</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Enter the 6-digit code sent to
-            <br />
-            <strong>{phone || email}</strong>
+            {hasTarget ? (
+              <>
+                Enter the 6-digit code sent to
+                <br />
+                <strong>{targetLabel}</strong>
+              </>
+            ) : (
+              "Start registration to receive a verification code"
+            )}
           </p>
         </div>
 
@@ -187,7 +205,7 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
             className="w-full"
             size="lg"
             onClick={handleVerify}
-            disabled={otp.length !== 6 || isVerifying}
+            disabled={!hasTarget || otp.length !== 6 || isVerifying}
           >
             {isVerifying ? "Verifying..." : "Verify OTP"}
           </Button>
@@ -220,7 +238,7 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
                 variant="outline"
                 className="w-full"
                 onClick={handleResend}
-                disabled={isResending}
+                disabled={!hasTarget || isResending}
               >
                 {isResending ? "Sending..." : "Resend OTP"}
               </Button>

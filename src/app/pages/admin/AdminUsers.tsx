@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
   DollarSign, Users, CheckCircle, Clock, Download,
-  RefreshCw, UserX, UserCheck, Send, ChevronRight, ScanLine,
+  RefreshCw, UserX, UserCheck, Send, ChevronRight, ScanLine, Lock,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
@@ -17,6 +17,8 @@ import {
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Separator } from "../../components/ui/separator";
+import { Switch } from "../../components/ui/switch";
+import { Textarea } from "../../components/ui/textarea";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -26,7 +28,8 @@ import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
-import { banUserRemote, unbanUserRemote } from "@/lib/api/mutationApi";
+import { banUserRemote, logAdminExportRemote, unbanUserRemote, updateUserAccessControlsRemote } from "@/lib/api/mutationApi";
+import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 
 export function AdminUsers() {
   const { currency, setActiveTab, profiles, transactions, refreshData } = useApp();
@@ -38,6 +41,8 @@ export function AdminUsers() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<string | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all", level: "all" });
+  const [restrictionNote, setRestrictionNote] = useState("");
+  const [isSavingAccess, setIsSavingAccess] = useState(false);
 
   const users = profiles.filter((profile) => profile.role === "user");
   const filteredUsers = users.filter((user) => {
@@ -73,7 +78,10 @@ export function AdminUsers() {
 
   const handleViewUser = (userId: string) => {
     const user = users.find((profile) => profile.id === userId);
-    if (user) setSelectedUser(user);
+    if (user) {
+      setSelectedUser(user);
+      setRestrictionNote(user.accessRestrictionNote ?? "");
+    }
   };
 
   const handleSelectAll = (checked: boolean) => {
@@ -81,6 +89,42 @@ export function AdminUsers() {
   };
   const handleSelectUser = (id: string, checked: boolean) => {
     setSelectedIds(checked ? [...selectedIds, id] : selectedIds.filter((i) => i !== id));
+  };
+
+  const exportUsers = (scope: "filtered" | "selected" | "all") => {
+    const source =
+      scope === "selected"
+        ? users.filter((user) => selectedIds.includes(user.id))
+        : scope === "all"
+          ? users
+          : filteredUsers;
+
+    downloadCsv(
+      datedCsvName(`admin_users_${scope}`),
+      source.map((user) => ({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+	        status: user.status,
+	        withdrawalsDisabled: Boolean(user.withdrawalsDisabled),
+	        tasksDisabled: Boolean(user.tasksDisabled),
+	        accessRestrictionNote: user.accessRestrictionNote,
+	        kycStatus: user.kycStatus,
+        walletUSD: user.walletUSD,
+        walletBDT: user.walletBDT,
+        approvedEarningsUSD: getUserApprovedEarnings(user.id),
+        completedTasks: getCompletedTasks(user.id),
+        referralCode: user.referralCode,
+        referredBy: user.referredByEmail ?? user.referredByName ?? user.referredBy,
+        totalReferrals: referralCountFor(user.id),
+        joinedDate: user.joinedDate,
+        phone: user.phone,
+        address: user.address,
+      })),
+    );
+    void logAdminExportRemote("admin_users", source.length, { scope });
+    toast.success(`Exported ${source.length} user record${source.length === 1 ? "" : "s"}`);
   };
 
   const handleBulkConfirm = async () => {
@@ -93,7 +137,7 @@ export function AdminUsers() {
     } else if (bulkAction === "email") {
       toast.success(`Email sent to ${selectedIds.length} users`);
     } else if (bulkAction === "export") {
-      toast.success(`${selectedIds.length} user records exported`);
+      exportUsers("selected");
     }
     setSelectedIds([]);
     setBulkAction(null);
@@ -120,6 +164,32 @@ export function AdminUsers() {
       toast.error(err instanceof Error ? err.message : "Failed to reactivate user");
     } finally {
       setReactivateTarget(null);
+    }
+  };
+
+  const handleUpdateAccess = async (
+    user: User,
+    patch: { status?: "active" | "suspended"; withdrawalsDisabled?: boolean; tasksDisabled?: boolean },
+  ) => {
+    setIsSavingAccess(true);
+    try {
+      await updateUserAccessControlsRemote(user.id, {
+        ...patch,
+        note: restrictionNote.trim() || undefined,
+      });
+      setSelectedUser({
+        ...user,
+        status: patch.status ?? user.status,
+        withdrawalsDisabled: patch.withdrawalsDisabled ?? user.withdrawalsDisabled,
+        tasksDisabled: patch.tasksDisabled ?? user.tasksDisabled,
+        accessRestrictionNote: restrictionNote.trim() || undefined,
+      });
+      refreshData();
+      toast.success("Access controls updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update access controls");
+    } finally {
+      setIsSavingAccess(false);
     }
   };
 
@@ -151,7 +221,7 @@ export function AdminUsers() {
                 size="sm"
                 variant="outline"
                 className="w-full gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
-                onClick={() => toast.success("User report exported")}
+                onClick={() => exportUsers("filtered")}
               >
                 <Download className="size-4" />Export
               </Button>
@@ -303,10 +373,12 @@ export function AdminUsers() {
                     </td>
                     <td className="p-3 text-sm">{getCompletedTasks(user.id)}</td>
                     <td className="p-3">
-                      <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
-                        {user.status}
-                      </Badge>
-                    </td>
+	                    <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+	                      {user.status}
+	                    </Badge>
+	                    {user.withdrawalsDisabled && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">Withdrawals blocked</Badge>}
+	                    {user.tasksDisabled && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">Tasks blocked</Badge>}
+	                  </td>
                     <td className="p-3">
                       <Badge variant="outline" className={kycClass(user.kycStatus)}>{user.kycStatus}</Badge>
                     </td>
@@ -355,7 +427,7 @@ export function AdminUsers() {
           </div>
           <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>Showing {filteredUsers.length} of {users.length} users</span>
-            <Button variant="ghost" size="sm" onClick={() => toast.success("All users exported")}>
+            <Button variant="ghost" size="sm" onClick={() => exportUsers("all")}>
               <Download className="size-3.5 mr-1.5" />Export All
             </Button>
           </div>
@@ -407,10 +479,12 @@ export function AdminUsers() {
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
-                {user.status}
-              </Badge>
-              <Badge variant="outline" className={kycClass(user.kycStatus)}>{user.kycStatus}</Badge>
+	              <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+	                {user.status}
+	              </Badge>
+	              {user.withdrawalsDisabled && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">Withdrawals blocked</Badge>}
+	              {user.tasksDisabled && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">Tasks blocked</Badge>}
+	              <Badge variant="outline" className={kycClass(user.kycStatus)}>{user.kycStatus}</Badge>
               <span className="ml-auto text-xs text-muted-foreground">Lv.{user.level}</span>
             </div>
           </Card>
@@ -506,10 +580,12 @@ export function AdminUsers() {
                   <h3 className="font-semibold">{selectedUser.name}</h3>
                   <p className="text-sm text-muted-foreground">{selectedUser.email}</p>
                   <div className="mt-2 flex items-center gap-2 flex-wrap">
-                    <Badge variant="outline" className={selectedUser.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
-                      {selectedUser.status}
-                    </Badge>
-                    <Badge variant="outline" className={kycClass(selectedUser.kycStatus)}>{selectedUser.kycStatus} KYC</Badge>
+	                    <Badge variant="outline" className={selectedUser.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+	                      {selectedUser.status}
+	                    </Badge>
+	                    {selectedUser.withdrawalsDisabled && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">Withdrawals blocked</Badge>}
+	                    {selectedUser.tasksDisabled && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">Tasks blocked</Badge>}
+	                    <Badge variant="outline" className={kycClass(selectedUser.kycStatus)}>{selectedUser.kycStatus} KYC</Badge>
                     <Badge variant="outline">Level {selectedUser.level}</Badge>
                   </div>
                 </div>
@@ -543,7 +619,7 @@ export function AdminUsers() {
                 ))}
               </div>
 
-              {/* Account Info */}
+	              {/* Account Info */}
               <div>
                 <Label className="text-sm font-medium">Account Details</Label>
                 <div className="mt-2 space-y-2">
@@ -572,9 +648,75 @@ export function AdminUsers() {
                     );
                   })}
                 </div>
-              </div>
+	              </div>
 
-              {/* KYC Info */}
+	              {/* Upgrade / Agent Status */}
+	              <div>
+	                <Label className="text-sm font-medium">Upgrade / Agent Status</Label>
+	                <div className="mt-2 rounded-lg border p-3">
+	                  <p className="text-sm font-medium">
+	                    {selectedUser.role === "agent" ? "Upgraded Agent" : "Normal User"}
+	                  </p>
+	                  <p className="mt-1 text-xs text-muted-foreground">
+	                    Agents are upgraded users with campaign creation, recharge, review, and custom reward capabilities.
+	                  </p>
+	                </div>
+	              </div>
+
+	              {/* Access Controls */}
+	              <div>
+	                <Label className="text-sm font-medium">Access Controls</Label>
+	                <div className="mt-2 space-y-3 rounded-lg border p-3">
+	                  <div className="flex items-center justify-between gap-3">
+	                    <div className="flex items-center gap-2">
+	                      <Lock className="size-4 text-muted-foreground" />
+	                      <div>
+	                        <p className="text-sm font-medium">Suspend login</p>
+	                        <p className="text-xs text-muted-foreground">Suspended users are signed out and cannot use the app.</p>
+	                      </div>
+	                    </div>
+	                    <Switch
+	                      checked={selectedUser.status === "suspended"}
+	                      disabled={isSavingAccess}
+	                      onCheckedChange={(checked) => void handleUpdateAccess(selectedUser, { status: checked ? "suspended" : "active" })}
+	                    />
+	                  </div>
+	                  <div className="flex items-center justify-between gap-3">
+	                    <div>
+	                      <p className="text-sm font-medium">Disable withdrawals</p>
+	                      <p className="text-xs text-muted-foreground">User can log in and do tasks, but cannot request withdrawals.</p>
+	                    </div>
+	                    <Switch
+	                      checked={Boolean(selectedUser.withdrawalsDisabled)}
+	                      disabled={isSavingAccess}
+	                      onCheckedChange={(checked) => void handleUpdateAccess(selectedUser, { withdrawalsDisabled: checked })}
+	                    />
+	                  </div>
+	                  <div className="flex items-center justify-between gap-3">
+	                    <div>
+	                      <p className="text-sm font-medium">Disable task picking</p>
+	                      <p className="text-xs text-muted-foreground">User can keep login and wallet access, but cannot pick or submit tasks.</p>
+	                    </div>
+	                    <Switch
+	                      checked={Boolean(selectedUser.tasksDisabled)}
+	                      disabled={isSavingAccess}
+	                      onCheckedChange={(checked) => void handleUpdateAccess(selectedUser, { tasksDisabled: checked })}
+	                    />
+	                  </div>
+	                  <div>
+	                    <Label className="text-xs text-muted-foreground">Restriction note</Label>
+	                    <Textarea
+	                      value={restrictionNote}
+	                      onChange={(event) => setRestrictionNote(event.target.value)}
+	                      placeholder="Internal reason for access restrictions..."
+	                      className="mt-2"
+	                      rows={3}
+	                    />
+	                  </div>
+	                </div>
+	              </div>
+
+	              {/* KYC Info */}
               <div>
                 <Label className="text-sm font-medium">KYC Information</Label>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">

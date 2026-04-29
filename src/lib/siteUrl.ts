@@ -1,7 +1,7 @@
 /**
- * Canonical public origin for the SPA. Vercel is configured to serve production at
- * https://www.taskscare.com (apex may 307-redirect to www). Match VITE_PUBLIC_SITE_URL
- * in Vercel/Preview to the host users land on.
+ * Canonical public origin for the SPA. Cloudflare Pages serves production at
+ * taskscare.com / www.taskscare.com. Match VITE_PUBLIC_SITE_URL in deployment
+ * environments to the host users land on.
  */
 export const publicSiteOrigin = (
   import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined
@@ -46,6 +46,7 @@ export function isAdminSubdomain(): boolean {
   const h = window.location.hostname.toLowerCase();
   if (adminHostnames.includes(h)) return true;
   if (h === "taskscare-admin.pages.dev" || h.endsWith(".taskscare-admin.pages.dev")) return true;
+  if ((h === "localhost" || h === "127.0.0.1") && window.location.port === "5181") return true;
   if (import.meta.env.DEV) {
     if (new URLSearchParams(window.location.search).get("_admin") === "1") {
       sessionStorage.setItem("_admin_mode", "1");

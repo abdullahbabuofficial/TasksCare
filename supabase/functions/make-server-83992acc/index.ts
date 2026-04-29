@@ -157,6 +157,43 @@ async function requireAdminUser(c: { req: { header: (name: string) => string | u
   return { admin, adminUserId: authUserData.user.id } as const;
 }
 
+async function requireSuperAdminUser(c: { req: { header: (name: string) => string | undefined } }) {
+  const adminCheck = await requireAdminUser(c);
+  if ("error" in adminCheck) {
+    return adminCheck;
+  }
+
+  const { admin, adminUserId } = adminCheck;
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("email")
+    .eq("id", adminUserId)
+    .maybeSingle();
+
+  if (profileError) {
+    console.error("Failed to load profile for super admin endpoint:", profileError);
+    return { error: { error: "Failed to verify super admin access" }, status: 500 } as const;
+  }
+
+  const { data: setting, error: settingError } = await admin
+    .from("platform_settings")
+    .select("value")
+    .eq("key", "superAdminEmail")
+    .maybeSingle();
+
+  if (settingError) {
+    console.error("Failed to load super admin setting:", settingError);
+    return { error: { error: "Failed to verify super admin access" }, status: 500 } as const;
+  }
+
+  const superAdminEmail = String(setting?.value || "Test@admin.com").toLowerCase();
+  if (String(profile?.email || "").toLowerCase() !== superAdminEmail) {
+    return { error: { error: "Super admin access required" }, status: 403 } as const;
+  }
+
+  return adminCheck;
+}
+
 function otpBodyCopy(purpose: string, mode: "initial" | "resend"): string {
   if (purpose === "password-reset") {
     return "You requested a password reset. Use the code below to proceed:";
@@ -175,6 +212,50 @@ function buildOtpEmailHtml(otp: string, purpose: string, mode: "initial" | "rese
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function buildBroadcastEmailHtml(title: string, message: string): string {
+  const year = new Date().getFullYear();
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message).replaceAll("\n", "<br>");
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title></head><body style="margin:0;font-family:system-ui,sans-serif;background:#f8fafc;padding:24px"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.06)"><p style="margin:0 0 8px;font-size:13px;color:#64748b">TasksCare Announcement</p><h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#0f172a">${safeTitle}</h1><div style="font-size:15px;line-height:1.7;color:#334155">${safeMessage}</div><p style="margin:28px 0 0;font-size:11px;color:#94a3b8">© ${year} TasksCare · You received this because you have a TasksCare account.</p></div></body></html>`;
+}
+
+async function sendBroadcastEmails(
+  recipients: string[],
+  title: string,
+  message: string,
+): Promise<{ delivered: number; failed: number }> {
+  const uniqueRecipients = [...new Set(recipients.map((email) => email.trim().toLowerCase()).filter(isValidEmail))];
+  const html = buildBroadcastEmailHtml(title, message);
+  let delivered = 0;
+  let failed = 0;
+  const chunkSize = 8;
+
+  for (let i = 0; i < uniqueRecipients.length; i += chunkSize) {
+    const chunk = uniqueRecipients.slice(i, i + chunkSize);
+    const results = await Promise.allSettled(
+      chunk.map((email) => sendEmailWithResend(email, title, html)),
+    );
+    results.forEach((result) => {
+      if (result.status === "fulfilled" && result.value.success) {
+        delivered += 1;
+      } else {
+        failed += 1;
+      }
+    });
+  }
+
+  return { delivered, failed };
 }
 
 async function loadStoredOtp(email: string, purpose: string) {
@@ -224,6 +305,22 @@ async function verifyStoredOtp(email: string, otp: string, purpose: string) {
     storedData,
     otpKey,
   } as const;
+}
+
+async function loadVerifiedOtpMarker(email: string, purpose: string) {
+  const verifiedKey = `otp-verified:${email}:${purpose}`;
+  const verified = await kv.get(verifiedKey);
+
+  if (!verified) {
+    return { error: { error: "Please verify your email before continuing" }, status: 403, verifiedKey } as const;
+  }
+
+  if (Date.now() > verified.expiresAt) {
+    await kv.del(verifiedKey);
+    return { error: { error: "Email verification expired. Please request a new code" }, status: 403, verifiedKey } as const;
+  }
+
+  return { verified, verifiedKey } as const;
 }
 
 // ─── OTP Routes ──────────────────────────────────────────────────────────────
@@ -313,6 +410,12 @@ app.post("/auth/verify-otp", async (c) => {
     // For other purposes, consume OTP immediately after successful verification.
     if (purpose !== "password-reset") {
       await kv.del(verification.otpKey);
+      await kv.set(`otp-verified:${email}:${purpose}`, {
+        email,
+        purpose,
+        verifiedAt: Date.now(),
+        expiresAt: Date.now() + 30 * 60 * 1000,
+      });
     }
 
     return c.json({
@@ -324,6 +427,100 @@ app.post("/auth/verify-otp", async (c) => {
   } catch (error) {
     console.error("Error in verify-otp endpoint:", error);
     return c.json({ error: "Internal server error while verifying OTP" }, 500);
+  }
+});
+
+// Create an email-confirmed Supabase Auth account after the custom email OTP was
+// verified. This avoids depending on Supabase's separate confirmation email.
+app.post("/auth/register-confirmed", async (c) => {
+  try {
+    const {
+      email,
+      password,
+      fullName,
+      role = "user",
+      phone,
+      address,
+      kycNidUrl,
+      kycSelfieUrl,
+      metadata = {},
+    } = await c.req.json();
+
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
+      return c.json({ error: "Valid email is required" }, 400);
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
+      return c.json({ error: "Password must be at least 8 characters long" }, 400);
+    }
+
+    if (!["user", "agent"].includes(String(role))) {
+      return c.json({ error: "Role must be user or agent" }, 400);
+    }
+
+    const verified = await loadVerifiedOtpMarker(normalizedEmail, "verification");
+    if ("error" in verified) {
+      return c.json(verified.error, verified.status);
+    }
+
+    const admin = getAdminClient();
+    const safeName = String(fullName || normalizedEmail.split("@")[0] || "User").trim().slice(0, 120);
+    const userMetadata = {
+      ...(metadata && typeof metadata === "object" ? metadata : {}),
+      full_name: safeName,
+      role,
+      onboarding_completed_at: new Date().toISOString(),
+    };
+
+    const { data: authData, error: createError } = await admin.auth.admin.createUser({
+      email: normalizedEmail,
+      password,
+      email_confirm: true,
+      user_metadata: userMetadata,
+    });
+
+    if (createError || !authData.user) {
+      console.error("Confirmed registration create user failed:", createError);
+      return c.json({ error: createError?.message || "Failed to create account" }, 400);
+    }
+
+    const referralCode = `U${crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}`;
+    const profilePayload: Record<string, unknown> = {
+      id: authData.user.id,
+      email: normalizedEmail,
+      full_name: safeName,
+      role,
+      kyc_status: "pending",
+      referral_code: referralCode,
+    };
+    if (typeof phone === "string" && phone.trim()) profilePayload.phone = phone.trim();
+    if (typeof address === "string" && address.trim()) profilePayload.address = address.trim();
+    if (typeof kycNidUrl === "string" && kycNidUrl.trim()) profilePayload.kyc_nid_url = kycNidUrl.trim();
+    if (typeof kycSelfieUrl === "string" && kycSelfieUrl.trim()) profilePayload.kyc_selfie_url = kycSelfieUrl.trim();
+
+    const { error: profileError } = await admin
+      .from("profiles")
+      .upsert(profilePayload, { onConflict: "id" });
+
+    if (profileError) {
+      console.error("Confirmed registration profile setup failed:", profileError);
+      return c.json({ error: "Account created, but profile setup failed" }, 500);
+    }
+
+    await kv.del(verified.verifiedKey);
+
+    return c.json({
+      success: true,
+      user: {
+        id: authData.user.id,
+        email: normalizedEmail,
+        role,
+      },
+    });
+  } catch (error) {
+    console.error("Error in register-confirmed endpoint:", error);
+    return c.json({ error: "Internal server error while creating account" }, 500);
   }
 });
 
@@ -464,6 +661,236 @@ app.post("/auth/admin-reset-password", async (c) => {
   } catch (error) {
     console.error("Error in admin-reset-password endpoint:", error);
     return c.json({ error: "Internal server error while resetting password" }, 500);
+  }
+});
+
+// Super-admin-only account creation for operator-created accounts and
+// disposable QA users. Public registration still uses the normal OTP flow.
+app.post("/auth/admin-create-user", async (c) => {
+  try {
+    const adminCheck = await requireSuperAdminUser(c);
+    if ("error" in adminCheck) {
+      return c.json(adminCheck.error, adminCheck.status);
+    }
+
+    const { admin, adminUserId } = adminCheck;
+    const { email, password, fullName, role = "user" } = await c.req.json();
+
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
+      return c.json({ error: "Valid email is required" }, 400);
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
+      return c.json({ error: "Password must be at least 8 characters long" }, 400);
+    }
+
+    if (!["user", "agent"].includes(String(role))) {
+      return c.json({ error: "Role must be user or agent" }, 400);
+    }
+
+    const safeName = String(fullName || normalizedEmail.split("@")[0] || "User").trim().slice(0, 120);
+    const rateLimitKey = `rate-limit:admin-create-user:${adminUserId}`;
+    const createWindow = 60 * 60 * 1000;
+    const createLimit = 20;
+    const now = Date.now();
+    const rateLimitState = await kv.get(rateLimitKey);
+    const withinWindow =
+      rateLimitState &&
+      typeof rateLimitState.windowStart === "number" &&
+      now - rateLimitState.windowStart < createWindow;
+    const createCount = withinWindow ? Number(rateLimitState.count ?? 0) : 0;
+
+    if (createCount >= createLimit) {
+      return c.json({ error: "Rate limit exceeded. Please try again later." }, 429);
+    }
+
+    const { data: authData, error: createError } = await admin.auth.admin.createUser({
+      email: normalizedEmail,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        full_name: safeName,
+        created_by_admin: true,
+      },
+    });
+
+    if (createError || !authData.user) {
+      console.error("Admin create user failed:", createError);
+      return c.json({ error: createError?.message || "Failed to create user" }, 400);
+    }
+
+    const referralCode = `U${crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}`;
+    const { error: profileError } = await admin.from("profiles").upsert({
+      id: authData.user.id,
+      email: normalizedEmail,
+      full_name: safeName,
+      role,
+      status: "active",
+      kyc_status: "pending",
+      referral_code: referralCode,
+    }, { onConflict: "id" });
+
+    if (profileError) {
+      console.error("Admin create user profile failed:", profileError);
+      return c.json({ error: "User created, but profile setup failed" }, 500);
+    }
+
+    await admin.from("audit_log").insert({
+      actor_id: adminUserId,
+      action: "admin_create_user",
+      target_table: "profiles",
+      target_id: authData.user.id,
+      details: {
+        email: normalizedEmail,
+        role,
+        createdByAdmin: true,
+      },
+    });
+
+    await kv.set(rateLimitKey, {
+      windowStart: withinWindow ? rateLimitState.windowStart : now,
+      count: createCount + 1,
+    });
+
+    return c.json({
+      success: true,
+      user: {
+        id: authData.user.id,
+        email: normalizedEmail,
+        role,
+      },
+    });
+  } catch (error) {
+    console.error("Error in admin-create-user endpoint:", error);
+    return c.json({ error: "Internal server error while creating user" }, 500);
+  }
+});
+
+// Admin broadcast delivery. In-app and email are connected; push/SMS are
+// provider-gated and reported as skipped until credentials/integrations exist.
+app.post("/admin/broadcast", async (c) => {
+  try {
+    const adminCheck = await requireAdminUser(c);
+    if ("error" in adminCheck) {
+      return c.json(adminCheck.error, adminCheck.status);
+    }
+
+    const { admin, adminUserId } = adminCheck;
+    const {
+      title,
+      message,
+      channels = ["in-app"],
+      target = "all",
+      nType = "announcement",
+      data = {},
+    } = await c.req.json();
+
+    const safeTitle = String(title || "").trim();
+    const safeMessage = String(message || "").trim();
+    const requestedChannels = Array.isArray(channels)
+      ? channels.map((channel) => String(channel))
+      : [];
+    const deliverableChannels = requestedChannels.filter((channel) => channel === "in-app" || channel === "email");
+    const skippedChannels = requestedChannels.filter((channel) => channel === "push" || channel === "sms");
+
+    if (!safeTitle || !safeMessage) {
+      return c.json({ error: "title and message are required" }, 400);
+    }
+
+    if (safeTitle.length > 160) {
+      return c.json({ error: "title is too long" }, 400);
+    }
+
+    if (safeMessage.length > 5000) {
+      return c.json({ error: "message is too long" }, 400);
+    }
+
+    if (deliverableChannels.length === 0) {
+      return c.json({ error: "Select email or in-app delivery before sending" }, 400);
+    }
+
+    let profileQuery = admin
+      .from("profiles")
+      .select("id, email, role, status, kyc_status")
+      .eq("status", "active");
+
+    if (target === "users" || target === "active") {
+      profileQuery = profileQuery.eq("role", "user");
+    } else if (target === "agents") {
+      profileQuery = profileQuery.eq("role", "agent");
+    } else if (target === "kyc-pending") {
+      profileQuery = profileQuery.in("role", ["user", "agent"]).eq("kyc_status", "pending");
+    } else if (target !== "all") {
+      return c.json({ error: "Invalid target audience" }, 400);
+    }
+
+    const { data: profiles, error: profileError } = await profileQuery.limit(5000);
+    if (profileError) {
+      console.error("Broadcast profile query failed:", profileError);
+      return c.json({ error: "Failed to load broadcast recipients" }, 500);
+    }
+
+    const recipients = profiles ?? [];
+    let inAppSent = 0;
+    let emailDelivered = 0;
+    let emailFailed = 0;
+
+    if (deliverableChannels.includes("in-app") && recipients.length > 0) {
+      const notificationRows = recipients.map((profile) => ({
+        user_id: profile.id,
+        n_type: nType,
+        title: safeTitle,
+        body: safeMessage,
+        data,
+      }));
+      const { error: insertError } = await admin.from("notifications").insert(notificationRows);
+      if (insertError) {
+        console.error("Broadcast notification insert failed:", insertError);
+        return c.json({ error: "Failed to create in-app notifications" }, 500);
+      }
+      inAppSent = notificationRows.length;
+    }
+
+    if (deliverableChannels.includes("email") && recipients.length > 0) {
+      const result = await sendBroadcastEmails(
+        recipients.map((profile) => String(profile.email || "")),
+        safeTitle,
+        safeMessage,
+      );
+      emailDelivered = result.delivered;
+      emailFailed = result.failed;
+    }
+
+    await admin.from("audit_log").insert({
+      actor_id: adminUserId,
+      action: "admin_broadcast",
+      target_table: "notifications",
+      details: {
+        title: safeTitle,
+        target,
+        requestedChannels,
+        deliveredChannels: deliverableChannels,
+        skippedChannels,
+        recipientCount: recipients.length,
+        inAppSent,
+        emailDelivered,
+        emailFailed,
+      },
+    });
+
+    return c.json({
+      success: true,
+      target,
+      recipientCount: recipients.length,
+      inAppSent,
+      emailDelivered,
+      emailFailed,
+      skippedChannels,
+    });
+  } catch (error) {
+    console.error("Error in admin broadcast endpoint:", error);
+    return c.json({ error: "Internal server error while sending broadcast" }, 500);
   }
 });
 

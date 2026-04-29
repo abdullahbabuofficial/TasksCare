@@ -17,6 +17,8 @@ import {
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
+import { datedCsvName, downloadCsv, type CsvRow } from "@/lib/exportCsv";
+import { logAdminExportRemote } from "@/lib/api/mutationApi";
 
 const CHART_COLORS = [
   "hsl(var(--primary))",
@@ -149,7 +151,49 @@ export function AdminReports() {
   const fmt = (val: number) =>
     currency === "USD" ? `$${val.toFixed(2)}` : `৳${convertCurrency(val, "USD", "BDT").toFixed(0)}`;
 
-  const handleExport = (type: string) => toast.success(`${type} report exported as CSV`);
+  const handleExport = (type: string) => {
+    const normalized = type.toLowerCase();
+    let rows: CsvRow[];
+
+    if (normalized.includes("finance")) {
+      rows = [
+        { metric: "totalDepositsUSD", value: totalDepositsUSD },
+        { metric: "totalWithdrawalsUSD", value: totalWithdrawalsUSD },
+        { metric: "taskPayoutsUSD", value: taskPayoutsUSD },
+        { metric: "netRevenueUSD", value: netRevenue },
+        ...revenueData.map((row) => ({ section: "monthlyRevenue", ...row })),
+      ];
+    } else if (normalized.includes("leaderboard") || normalized.includes("agent")) {
+      rows = agentPerformance.map((row, index) => ({
+        rank: index + 1,
+        ...row,
+      }));
+    } else {
+      rows = [
+        { metric: "totalUsers", value: totalUsers },
+        { metric: "totalAgents", value: totalAgents },
+        { metric: "totalTasks", value: tasks.length },
+        { metric: "approvedSubmissions", value: approvedSubmissions },
+        { metric: "completionRatePercent", value: completionRate },
+        { metric: "kycVerified", value: kycVerified },
+        { metric: "averageRewardUSD", value: avgReward },
+        { metric: "totalDepositsUSD", value: totalDepositsUSD },
+        { metric: "totalWithdrawalsUSD", value: totalWithdrawalsUSD },
+        { metric: "taskPayoutsUSD", value: taskPayoutsUSD },
+        { metric: "netRevenueUSD", value: netRevenue },
+        ...dailyData.map((row) => ({ section: "daily", ...row })),
+        ...taskTypeData.map((row) => ({ section: "taskType", ...row })),
+        ...conversionFunnelData.map((row) => ({ section: "conversionFunnel", ...row })),
+      ];
+    }
+
+    downloadCsv(datedCsvName(`admin_${normalized.replace(/[^a-z0-9]+/g, "_")}_report`), rows);
+    void logAdminExportRemote("admin_reports", rows.length, {
+      reportType: type,
+      dateRange,
+    });
+    toast.success(`${type} report exported as CSV`);
+  };
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">

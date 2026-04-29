@@ -20,7 +20,7 @@ import {
 } from "../../components/ui/dialog";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
-import { broadcastNotificationRemote } from "@/lib/api/mutationApi";
+import { sendAdminBroadcastRemote } from "@/lib/api/mutationApi";
 
 type BroadcastChannel = "push" | "email" | "sms" | "in-app";
 type TargetAudience = "all" | "users" | "agents" | "active" | "kyc-pending";
@@ -91,6 +91,8 @@ export function AdminBroadcast() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const unsupportedChannels = channels.filter((channel) => channel === "push" || channel === "sms");
+  const deliverableChannels = channels.filter((channel) => channel === "in-app" || channel === "email");
 
   const totalSent = broadcasts.filter((b) => b.status === "sent").reduce((s, b) => s + b.totalSent, 0);
   const totalDelivered = broadcasts.filter((b) => b.status === "sent").reduce((s, b) => s + b.delivered, 0);
@@ -120,6 +122,10 @@ export function AdminBroadcast() {
   const handleSend = () => {
     if (!title.trim() || !message.trim()) { toast.error("Title and message are required"); return; }
     if (channels.length === 0) { toast.error("Select at least one channel"); return; }
+    if (deliverableChannels.length === 0) {
+      toast.error("Select Email or In-App before sending. Push and SMS need provider setup.");
+      return;
+    }
     if (isScheduled && !scheduledAt) { toast.error("Please set a scheduled date/time"); return; }
     setConfirmOpen(true);
   };
@@ -128,26 +134,37 @@ export function AdminBroadcast() {
     if (isSending) return;
     const aud = audienceConfig[target];
 
-    // Map target audience to role scope for the RPC
-    const targetRole: "all" | "user" | "agent" =
-      target === "users" ? "user" :
-      target === "agents" ? "agent" : "all";
-
     if (!isScheduled) {
       setIsSending(true);
       try {
-        if (channels.includes("in-app")) {
-          const count = await broadcastNotificationRemote(title, message, "announcement", targetRole);
-          toast.success(`In-app notification sent to ${count} ${aud.label.toLowerCase()}`);
-        } else {
-          toast.info("Non-in-app channels (push/email/SMS) require additional backend setup");
+        const result = await sendAdminBroadcastRemote({
+          title,
+          message,
+          channels,
+          target,
+          nType: "announcement",
+        });
+        const deliveryParts = [
+          result.inAppSent > 0 ? `${result.inAppSent} in-app` : "",
+          result.emailDelivered > 0 ? `${result.emailDelivered} email` : "",
+        ].filter(Boolean);
+        toast.success(
+          deliveryParts.length > 0
+            ? `Broadcast delivered: ${deliveryParts.join(", ")}`
+            : `Broadcast processed for ${result.recipientCount} ${aud.label.toLowerCase()}`,
+        );
+        if (result.emailFailed > 0) {
+          toast.error(`${result.emailFailed} email delivery attempt${result.emailFailed === 1 ? "" : "s"} failed`);
+        }
+        if (unsupportedChannels.length > 0) {
+          toast.info("Push and SMS need provider integrations and were not sent");
         }
         const newBroadcast: BroadcastRecord = {
           id: `b${Date.now()}`,
-          title, message, channel: channels, target,
+          title, message, channel: deliverableChannels as BroadcastChannel[], target,
           sentAt: new Date().toLocaleString(),
-          totalSent: aud.count,
-          delivered: Math.round(aud.count * 0.96),
+          totalSent: result.recipientCount,
+          delivered: result.inAppSent + result.emailDelivered,
           opened: 0,
           status: "sent",
         };
@@ -279,6 +296,7 @@ export function AdminBroadcast() {
                 {(Object.entries(channelConfig) as [BroadcastChannel, typeof channelConfig[BroadcastChannel]][]).map(([ch, cfg]) => {
                   const Icon = cfg.icon;
                   const active = channels.includes(ch);
+                  const unsupported = ch === "push" || ch === "sms";
                   return (
                     <button
                       key={ch}
@@ -288,12 +306,20 @@ export function AdminBroadcast() {
                       <div className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${active ? cfg.color : "bg-muted"}`}>
                         <Icon className="size-4" />
                       </div>
-                      <span className={`text-sm ${active ? "font-medium" : "text-muted-foreground"}`}>{cfg.label}</span>
+                      <span className={`text-sm ${active ? "font-medium" : "text-muted-foreground"}`}>
+                        {cfg.label}
+                        {unsupported && <span className="ml-1 text-xs text-muted-foreground">(provider)</span>}
+                      </span>
                       {active && <CheckCircle className="ml-auto size-4 text-primary" />}
                     </button>
                   );
                 })}
               </div>
+              {unsupportedChannels.length > 0 && (
+                <p className="mt-2 text-xs text-warning">
+                  Push and SMS are provider-gated. Email and in-app delivery are connected.
+                </p>
+              )}
             </div>
 
             {/* Title */}
@@ -435,7 +461,7 @@ export function AdminBroadcast() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={isScheduled ? "Schedule Broadcast?" : "Send Broadcast Now?"}
-        description={`"${title}" will be ${isScheduled ? `scheduled for ${scheduledAt} and sent` : "sent immediately"} to ${audienceConfig[target].count} ${audienceConfig[target].label.toLowerCase()} via ${channels.length} channel(s). This action cannot be undone.`}
+        description={`"${title}" will be ${isScheduled ? `scheduled for ${scheduledAt} and sent` : "sent immediately"} to ${audienceConfig[target].count} ${audienceConfig[target].label.toLowerCase()} via ${deliverableChannels.map((channel) => channelConfig[channel].label).join(", ")}. Push/SMS selections require providers and will not be sent.`}
         confirmLabel={isScheduled ? "Schedule" : "Send Now"}
         onConfirm={handleConfirmSend}
       />

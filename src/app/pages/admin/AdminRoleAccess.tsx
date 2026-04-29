@@ -1,57 +1,139 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Shield, Save, Lock } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
 import { toast } from "sonner";
+import { loadPlatformSettingsMap, savePlatformSettingsMap } from "@/lib/api/mutationApi";
+import { useApp } from "@/app/contexts/AppContext";
+
+const permissions = [
+  { id: "view_dashboard", label: "View Dashboard", category: "Core User" },
+  { id: "pick_tasks", label: "Pick & Complete Tasks", category: "Core User" },
+  { id: "request_withdrawals", label: "Request Withdrawals", category: "Core User" },
+  { id: "earn_referrals", label: "Earn Referral Commission", category: "Core User" },
+  { id: "manage_users", label: "Manage Users", category: "Users" },
+  { id: "ban_users", label: "Ban/Suspend Users", category: "Users" },
+  { id: "kyc_approval", label: "KYC Approval", category: "Users" },
+  { id: "manage_agents", label: "Manage Upgraded Agents", category: "Agents" },
+  { id: "approve_agents", label: "Approve Agent Requests", category: "Agents" },
+  { id: "agent_create_tasks", label: "Create Campaign Tasks", category: "Agent Capabilities" },
+  { id: "agent_recharge", label: "Recharge Campaign Budget", category: "Agent Capabilities" },
+  { id: "agent_deposit_history", label: "View Recharge/Deposit History", category: "Agent Capabilities" },
+  { id: "agent_custom_commission", label: "Custom Commission / Salary Eligibility", category: "Agent Capabilities" },
+  { id: "view_tasks", label: "View All Tasks", category: "Admin Tasks" },
+  { id: "approve_tasks", label: "Approve/Reject Tasks", category: "Admin Tasks" },
+  { id: "pause_tasks", label: "Pause/Resume Tasks", category: "Admin Tasks" },
+  { id: "review_submissions", label: "Review Submissions", category: "Submissions" },
+  { id: "bulk_approve", label: "Bulk Approve/Reject", category: "Submissions" },
+  { id: "approve_deposits", label: "Approve Deposits", category: "Finance" },
+  { id: "approve_withdrawals", label: "Approve Withdrawals", category: "Finance" },
+  { id: "view_transactions", label: "View All Transactions", category: "Finance" },
+  { id: "adjust_wallet", label: "Wallet Adjustments", category: "Finance" },
+  { id: "manage_referrals", label: "Manage Referral Settings", category: "Settings" },
+  { id: "fraud_monitor", label: "Fraud Monitoring", category: "Security" },
+  { id: "system_settings", label: "System Settings", category: "Settings" },
+  { id: "role_access", label: "Role & Capability Templates", category: "Settings" },
+];
+
+const defaultRoles = [
+  { name: "Super Admin", color: "bg-destructive", permissions: permissions.map((p) => p.id), locked: true },
+  { name: "Admin", color: "bg-primary", permissions: permissions.map((p) => p.id) },
+  {
+    name: "Agent",
+    color: "bg-secondary",
+    permissions: [
+      "view_dashboard",
+      "pick_tasks",
+      "request_withdrawals",
+      "earn_referrals",
+      "agent_create_tasks",
+      "agent_recharge",
+      "agent_deposit_history",
+      "agent_custom_commission",
+      "review_submissions",
+    ],
+  },
+  {
+    name: "User",
+    color: "bg-accent",
+    permissions: ["view_dashboard", "pick_tasks", "request_withdrawals", "earn_referrals"],
+  },
+];
 
 export function AdminRoleAccess() {
-  const handleSave = () => {
-    toast.success("Role permissions saved successfully");
+  const { user } = useApp();
+  const [roles, setRoles] = useState(defaultRoles);
+  const [isSaving, setIsSaving] = useState(false);
+  const [superAdminEmail, setSuperAdminEmail] = useState("Test@admin.com");
+  const isSuperAdmin = user.role === "admin" && user.email.toLowerCase() === superAdminEmail.toLowerCase();
+
+  useEffect(() => {
+    loadPlatformSettingsMap(["rolePermissions", "superAdminEmail"])
+      .then((settings) => {
+        if (settings.superAdminEmail) setSuperAdminEmail(settings.superAdminEmail);
+        if (!settings.rolePermissions) return;
+        const parsed = JSON.parse(settings.rolePermissions) as typeof defaultRoles;
+        setRoles(parsed.length === 4 ? parsed : defaultRoles);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSave = async () => {
+    if (!isSuperAdmin) {
+      toast.error("Only the Super Admin can update role templates");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await savePlatformSettingsMap({
+        rolePermissions: JSON.stringify(roles),
+        superAdminEmail,
+      });
+      toast.success("Role capability templates saved successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save permissions");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleReset = () => {
+    if (!isSuperAdmin) {
+      toast.error("Only the Super Admin can reset role templates");
+      return;
+    }
+    setRoles(defaultRoles);
     toast.success("Permissions reset to default values");
   };
 
-  const permissions = [
-    { id: "view_dashboard", label: "View Dashboard", category: "Dashboard" },
-    { id: "manage_users", label: "Manage Users", category: "Users" },
-    { id: "ban_users", label: "Ban/Suspend Users", category: "Users" },
-    { id: "kyc_approval", label: "KYC Approval", category: "Users" },
-    { id: "manage_agents", label: "Manage Agents", category: "Agents" },
-    { id: "approve_agents", label: "Approve Agent Requests", category: "Agents" },
-    { id: "view_tasks", label: "View All Tasks", category: "Tasks" },
-    { id: "create_tasks", label: "Create Tasks", category: "Tasks" },
-    { id: "approve_tasks", label: "Approve/Reject Tasks", category: "Tasks" },
-    { id: "pause_tasks", label: "Pause/Resume Tasks", category: "Tasks" },
-    { id: "review_submissions", label: "Review Submissions", category: "Submissions" },
-    { id: "bulk_approve", label: "Bulk Approve/Reject", category: "Submissions" },
-    { id: "approve_deposits", label: "Approve Deposits", category: "Finance" },
-    { id: "approve_withdrawals", label: "Approve Withdrawals", category: "Finance" },
-    { id: "view_transactions", label: "View All Transactions", category: "Finance" },
-    { id: "adjust_wallet", label: "Wallet Adjustments", category: "Finance" },
-    { id: "manage_referrals", label: "Manage Referral Settings", category: "Settings" },
-    { id: "fraud_monitor", label: "Fraud Monitoring", category: "Security" },
-    { id: "system_settings", label: "System Settings", category: "Settings" },
-    { id: "role_access", label: "Role & Permissions", category: "Settings" },
-  ];
-
-  const roles = [
-    { name: "Admin", color: "bg-primary", permissions: permissions.map((p) => p.id) },
-    {
-      name: "Agent",
-      color: "bg-secondary",
-      permissions: ["view_dashboard", "create_tasks", "view_tasks", "review_submissions"],
-    },
-    { name: "User", color: "bg-accent", permissions: ["view_dashboard", "view_tasks"] },
-  ];
-
   const categories = Array.from(new Set(permissions.map((p) => p.category)));
+  const togglePermission = (roleIndex: number, permissionId: string, enabled: boolean) => {
+    if (roleIndex === 0 || !isSuperAdmin) return;
+    setRoles((prev) => prev.map((role, index) => {
+      if (index !== roleIndex) return role;
+      const nextPermissions = enabled
+        ? Array.from(new Set([...role.permissions, permissionId]))
+        : role.permissions.filter((id) => id !== permissionId);
+      return { ...role, permissions: nextPermissions };
+    }));
+  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-20 md:pb-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <Card className="p-5">
+        <h2 className="font-semibold">Role & Capability Templates</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Users and agents are the same account family. Agent is an upgraded user with campaign creation, recharge, review, and custom reward capabilities. Individual restrictions are managed from the Users detail page.
+        </p>
+        {!isSuperAdmin && (
+          <p className="mt-2 text-sm font-medium text-warning">
+            Viewing only: templates can be edited only by the Super Admin ({superAdminEmail}).
+          </p>
+        )}
+      </Card>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {roles.map((role, idx) => (
           <Card key={idx} className="p-4">
             <div className="flex items-center gap-3">
@@ -61,7 +143,7 @@ export function AdminRoleAccess() {
               <div>
                 <p className="font-medium">{role.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {role.permissions.length} permissions
+                  {role.permissions.length} permissions{role.locked ? " · locked" : ""}
                 </p>
               </div>
             </div>
@@ -71,46 +153,42 @@ export function AdminRoleAccess() {
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-[920px]">
             <thead className="border-b bg-muted/50">
               <tr>
-                <th className="p-4 text-left text-sm font-medium">Permission</th>
-                <th className="p-4 text-center text-sm font-medium">Admin</th>
-                <th className="p-4 text-center text-sm font-medium">Agent</th>
-                <th className="p-4 text-center text-sm font-medium">User</th>
+                <th className="p-4 text-left text-sm font-medium">Capability</th>
+                {roles.map((role) => (
+                  <th key={role.name} className="p-4 text-center text-sm font-medium">{role.name}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {categories.map((category) => (
                 <Fragment key={category}>
-                  {/* ✅ Give category header row its own key */}
-                  <tr key={`cat-${category}`} className="border-b bg-muted/30">
-                    <td colSpan={4} className="p-3 text-sm font-semibold">
+                  <tr className="border-b bg-muted/30">
+                    <td colSpan={roles.length + 1} className="p-3 text-sm font-semibold">
                       {category}
                     </td>
                   </tr>
                   {permissions
                     .filter((p) => p.category === category)
                     .map((permission) => (
-                      <tr key={`perm-${permission.id}`} className="border-b hover:bg-muted/50">
+                      <tr key={permission.id} className="border-b hover:bg-muted/50">
                         <td className="p-4">
                           <div className="flex items-center gap-2">
                             <Lock className="size-4 text-muted-foreground" />
                             <span className="text-sm">{permission.label}</span>
                           </div>
                         </td>
-                        <td className="p-4 text-center">
-                          <Switch
-                            checked={roles[0].permissions.includes(permission.id)}
-                            disabled
-                          />
-                        </td>
-                        <td className="p-4 text-center">
-                          <Switch checked={roles[1].permissions.includes(permission.id)} />
-                        </td>
-                        <td className="p-4 text-center">
-                          <Switch checked={roles[2].permissions.includes(permission.id)} />
-                        </td>
+                        {roles.map((role, roleIndex) => (
+                          <td key={`${role.name}-${permission.id}`} className="p-4 text-center">
+                            <Switch
+                              checked={role.permissions.includes(permission.id)}
+                              disabled={roleIndex === 0 || !isSuperAdmin}
+                              onCheckedChange={(checked) => togglePermission(roleIndex, permission.id, checked)}
+                            />
+                          </td>
+                        ))}
                       </tr>
                     ))}
                 </Fragment>
@@ -121,24 +199,22 @@ export function AdminRoleAccess() {
       </Card>
 
       <Card className="p-6">
-        <div className="mb-4">
-          <h3 className="font-medium">Permission Notes</h3>
-        </div>
-        <div className="space-y-2 text-sm text-muted-foreground">
-          <p>• Admin role has all permissions and cannot be modified</p>
-          <p>• Agent can only manage their own tasks and submissions</p>
-          <p>• Users have limited access to task completion features only</p>
-          <p>• Changes take effect immediately after saving</p>
+        <h3 className="font-medium">Permission Notes</h3>
+        <div className="mt-3 space-y-2 text-sm text-muted-foreground">
+          <p>• Super Admin has all permissions and cannot be modified, demoted, or restricted.</p>
+          <p>• Agent is an upgraded user with campaign creation, recharge, review, and custom reward capabilities.</p>
+          <p>• Users keep core earning, withdrawal, and referral features unless individually restricted from Users detail.</p>
+          <p>• Template changes take effect after Super Admin saves them.</p>
         </div>
       </Card>
 
       <div className="flex gap-3">
-        <Button variant="outline" className="flex-1" onClick={handleReset}>
+        <Button variant="outline" className="flex-1" onClick={handleReset} disabled={!isSuperAdmin}>
           Reset to Default
         </Button>
-        <Button className="flex-1 gap-2" onClick={handleSave}>
+        <Button className="flex-1 gap-2" onClick={handleSave} disabled={isSaving || !isSuperAdmin}>
           <Save className="size-4" />
-          Save Permissions
+          {isSaving ? "Saving..." : "Save Templates"}
         </Button>
       </div>
     </div>

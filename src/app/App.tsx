@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppLoadingScreen } from "./components/AppLoadingScreen";
 import { AppProvider, useApp, type AuthStep } from "./contexts/AppContext";
@@ -135,6 +135,19 @@ function authStepFromPath(pathname: string, adminHost: boolean): string | null {
     default:
       return null;
   }
+}
+
+function isAuthRoutePath(pathname: string): boolean {
+  const path = normalizePathname(pathname);
+  return (
+    path === "/sign-in" ||
+    path === "/sign-up" ||
+    path === "/forgot-password" ||
+    path === "/verify" ||
+    path === "/choose-role" ||
+    path === "/onboarding" ||
+    path.startsWith("/auth/")
+  );
 }
 
 function appPathFor(role: UserRole, tab: string): string {
@@ -494,7 +507,7 @@ function AuthFlow() {
     case "otp":
       return (
         <OTPVerification
-          email={registeredEmail || "user@example.com"}
+          email={registeredEmail || undefined}
           purpose="verification"
           onBack={() => navigateAuthStep("register")}
           onVerified={() => navigateAuthStep("role-select")}
@@ -553,9 +566,15 @@ function AppContent() {
   } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [appRouteNotFound, setAppRouteNotFound] = useState(false);
+  const activeTabRef = useRef(activeTab);
+  const skipNextRouteWriteRef = useRef(false);
   const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
 
   useSpaRoute(authStep, role, activeTab);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
 
   // On admin subdomain, redirect non-admin users back to the main site
   useEffect(() => {
@@ -572,6 +591,20 @@ function AppContent() {
 
     const syncFromUrl = () => {
       const path = normalizePathname(window.location.pathname);
+
+      if (isAuthRoutePath(path)) {
+        const target = appPathFor(role, "home");
+        const currentTab = activeTabRef.current;
+        window.history.replaceState({}, "", target);
+        activeTabRef.current = "home";
+        setAppRouteNotFound(false);
+        if (currentTab !== "home") {
+          skipNextRouteWriteRef.current = true;
+          setActiveTab("home");
+        }
+        return;
+      }
+
       const { tab, invalid } = tabFromAppPath(path, role);
       if (invalid || !tab) {
         setAppRouteNotFound(true);
@@ -579,7 +612,8 @@ function AppContent() {
       }
 
       setAppRouteNotFound(false);
-      if (tab !== activeTab) {
+      if (tab !== activeTabRef.current) {
+        skipNextRouteWriteRef.current = true;
         setActiveTab(tab);
       }
     };
@@ -588,18 +622,18 @@ function AppContent() {
     const onPopState = () => syncFromUrl();
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [authStep, role, activeTab, setActiveTab]);
+  }, [authStep, role, setActiveTab]);
 
   useEffect(() => {
     if (authStep !== "app" || appRouteNotFound) {
       return;
     }
-    const target = appPathFor(role, activeTab);
-    const current = normalizePathname(window.location.pathname);
-    const currentRoute = tabFromAppPath(current, role);
-    if (!currentRoute.invalid && currentRoute.tab && currentRoute.tab !== activeTab) {
+    if (skipNextRouteWriteRef.current) {
+      skipNextRouteWriteRef.current = false;
       return;
     }
+    const target = appPathFor(role, activeTab);
+    const current = normalizePathname(window.location.pathname);
     if (current !== target) {
       window.history.pushState({}, "", target);
     }
@@ -647,14 +681,26 @@ function AppContent() {
     return <AppLoadingScreen message="Redirecting to the main site…" />;
   }
 
-  const handleNavigateToProfile = () => setActiveTab("profile");
-  const handleNavigateToSettings = () => setActiveTab("settings");
+  const navigateTab = (tab: string) => {
+    const target = appPathFor(role, tab);
+    const current = normalizePathname(window.location.pathname);
+    activeTabRef.current = tab;
+    skipNextRouteWriteRef.current = false;
+    setAppRouteNotFound(false);
+    if (current !== target) {
+      window.history.pushState({}, "", target);
+    }
+    setActiveTab(tab);
+  };
+
+  const handleNavigateToProfile = () => navigateTab("profile");
+  const handleNavigateToSettings = () => navigateTab("settings");
 
   const renderUserPage = () => {
     switch (activeTab) {
       case "home": return <UserHome />;
       case "tasks": return <UserTasks />;
-      case "task-details": return <TaskDetails onBack={() => setActiveTab("tasks")} />;
+      case "task-details": return <TaskDetails onBack={() => navigateTab("tasks")} />;
       case "earnings": return <UserEarnings />;
       case "wallet": return <UserWallet />;
       case "withdraw": return <UserWithdraw />;
@@ -740,7 +786,7 @@ function AppContent() {
           <p className="mt-2 text-sm text-muted-foreground">
             This route is not mapped for your current role.
           </p>
-          <Button className="mt-4" onClick={() => setActiveTab("home")}>
+          <Button className="mt-4" onClick={() => navigateTab("home")}>
             Go to Dashboard
           </Button>
         </div>
@@ -753,8 +799,8 @@ function AppContent() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <DesktopSidebar role={role} activeTab={activeTab} onTabChange={setActiveTab} onLogout={handleLogout} />
-      <MobileSidebar role={role} activeTab={activeTab} onTabChange={setActiveTab} onLogout={handleLogout} open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
+      <DesktopSidebar role={role} activeTab={activeTab} onTabChange={navigateTab} onLogout={handleLogout} />
+      <MobileSidebar role={role} activeTab={activeTab} onTabChange={navigateTab} onLogout={handleLogout} open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar
@@ -798,7 +844,7 @@ function AppContent() {
           </div>
         </main>
 
-        <BottomNav role={role} activeTab={activeTab} onTabChange={setActiveTab} />
+        <BottomNav role={role} activeTab={activeTab} onTabChange={navigateTab} />
         {demoToolsEnabled ? (
           <RoleSwitcher currentRole={role} onRoleChange={switchRole} />
         ) : (

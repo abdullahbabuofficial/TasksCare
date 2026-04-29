@@ -15,6 +15,11 @@ export interface User {
   walletBDT: number;
   kycStatus: "pending" | "approved" | "rejected";
   status: "active" | "suspended";
+  withdrawalsDisabled?: boolean;
+  tasksDisabled?: boolean;
+  accessRestrictionNote?: string;
+  accessRestrictedAt?: string;
+  accessRestrictedBy?: string;
   joinedDate: string;
   referredBy?: string;
   referredByName?: string;
@@ -35,6 +40,14 @@ export interface User {
     bkash?: string;
     bank?: { bankName: string; accountNumber: string; accountName: string; branchName?: string };
   };
+  platformSettings?: AgentCapabilitySettings;
+}
+
+export interface AgentCapabilitySettings {
+  customCommissionPct?: number;
+  externalSalaryNote?: string;
+  rewardPolicyNote?: string;
+  campaignBudgetLimitUsd?: number;
 }
 
 export interface Task {

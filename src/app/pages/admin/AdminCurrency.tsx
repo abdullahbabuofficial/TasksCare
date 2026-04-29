@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Globe, DollarSign, RefreshCw, Save, TrendingUp } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -7,6 +7,15 @@ import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
+import { loadPlatformSettingsMap, savePlatformSettingsMap } from "@/lib/api/mutationApi";
+
+const DEFAULT_CURRENCY_SETTINGS = {
+  displayCurrency: "BDT",
+  exchangeRate: "120.00",
+  updateFrequency: "6",
+  autoUpdateRate: "false",
+  supportedCurrencies: "USD,BDT",
+};
 
 export function AdminCurrency() {
   // ✅ FIX: Controlled inputs for currency settings
@@ -14,9 +23,50 @@ export function AdminCurrency() {
   const [displayCurrency, setDisplayCurrency] = useState("BDT");
   const [exchangeRate, setExchangeRate] = useState("120.00");
   const [updateFrequency, setUpdateFrequency] = useState("6");
+  const [autoUpdateRate, setAutoUpdateRate] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleSave = () => {
-    toast.success("Currency settings saved successfully");
+  const [supportedCurrencies, setSupportedCurrencies] = useState([
+    { code: "USD", name: "US Dollar", symbol: "$", enabled: true, locked: true },
+    { code: "BDT", name: "Bangladeshi Taka", symbol: "৳", enabled: true, locked: true },
+    { code: "EUR", name: "Euro", symbol: "€", enabled: false, locked: false },
+    { code: "GBP", name: "British Pound", symbol: "£", enabled: false, locked: false },
+  ]);
+
+  useEffect(() => {
+    loadPlatformSettingsMap(Object.keys(DEFAULT_CURRENCY_SETTINGS))
+      .then((settings) => {
+        if (settings.displayCurrency) setDisplayCurrency(settings.displayCurrency);
+        if (settings.exchangeRate) setExchangeRate(settings.exchangeRate);
+        if (settings.updateFrequency) setUpdateFrequency(settings.updateFrequency);
+        if (settings.autoUpdateRate) setAutoUpdateRate(settings.autoUpdateRate === "true");
+        if (settings.supportedCurrencies) {
+          const enabled = new Set(settings.supportedCurrencies.split(",").map((code) => code.trim()).filter(Boolean));
+          setSupportedCurrencies((prev) => prev.map((currency) => ({
+            ...currency,
+            enabled: currency.locked || enabled.has(currency.code),
+          })));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await savePlatformSettingsMap({
+        displayCurrency,
+        exchangeRate,
+        updateFrequency,
+        autoUpdateRate: String(autoUpdateRate),
+        supportedCurrencies: supportedCurrencies.filter((currency) => currency.enabled).map((currency) => currency.code).join(","),
+      });
+      toast.success("Currency settings saved successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save currency settings");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleFetchRate = () => {
@@ -25,9 +75,14 @@ export function AdminCurrency() {
   };
 
   const handleReset = () => {
-    setDisplayCurrency("BDT");
-    setExchangeRate("120.00");
-    setUpdateFrequency("6");
+    setDisplayCurrency(DEFAULT_CURRENCY_SETTINGS.displayCurrency);
+    setExchangeRate(DEFAULT_CURRENCY_SETTINGS.exchangeRate);
+    setUpdateFrequency(DEFAULT_CURRENCY_SETTINGS.updateFrequency);
+    setAutoUpdateRate(false);
+    setSupportedCurrencies((prev) => prev.map((currency) => ({
+      ...currency,
+      enabled: currency.locked || ["USD", "BDT"].includes(currency.code),
+    })));
     toast.success("Currency settings reset to default values");
   };
 
@@ -41,14 +96,6 @@ export function AdminCurrency() {
     { date: "Apr 26", rate: 120 },
   ];
 
-  // ✅ FIX #18: Controlled currency toggles
-  const [supportedCurrencies, setSupportedCurrencies] = useState([
-    { code: "USD", name: "US Dollar", symbol: "$", enabled: true, locked: true },
-    { code: "BDT", name: "Bangladeshi Taka", symbol: "৳", enabled: true, locked: true },
-    { code: "EUR", name: "Euro", symbol: "€", enabled: false, locked: false },
-    { code: "GBP", name: "British Pound", symbol: "£", enabled: false, locked: false },
-  ]);
-
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
       <div className="grid gap-4 sm:grid-cols-3">
@@ -56,7 +103,7 @@ export function AdminCurrency() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground">Current Rate</p>
-              <p className="mt-2 text-2xl font-semibold">120.00</p>
+              <p className="mt-2 text-2xl font-semibold">{exchangeRate}</p>
               <p className="text-xs text-muted-foreground">USD to BDT</p>
             </div>
             <Globe className="size-8 text-primary" />
@@ -154,7 +201,7 @@ export function AdminCurrency() {
                 Automatically fetch latest rates from API
               </p>
             </div>
-            <Switch />
+            <Switch checked={autoUpdateRate} onCheckedChange={setAutoUpdateRate} />
           </div>
 
           <div className="flex items-center justify-between rounded-lg border p-4">
@@ -231,9 +278,9 @@ export function AdminCurrency() {
         <Button variant="outline" className="flex-1" onClick={handleReset}>
           Reset to Default
         </Button>
-        <Button className="flex-1 gap-2" onClick={handleSave}>
+        <Button className="flex-1 gap-2" onClick={handleSave} disabled={isSaving}>
           <Save className="size-4" />
-          Save Settings
+          {isSaving ? "Saving..." : "Save Settings"}
         </Button>
       </div>
     </div>

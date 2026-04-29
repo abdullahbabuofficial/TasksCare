@@ -43,7 +43,7 @@ const reasons = [
 ];
 
 export function AdminWalletAdjust() {
-  const { currency, profiles } = useApp();
+  const { currency, profiles, refreshData } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUser, setSelectedUser] = useState<(typeof profiles)[number] | null>(null);
   const [adjustType, setAdjustType] = useState<"credit" | "debit">("credit");
@@ -109,6 +109,7 @@ export function AdminWalletAdjust() {
       // Refresh history
       const updated = await fetchWalletAdjustmentsRemote();
       setAdjustments(updated);
+      refreshData();
       // Reset form
       setAmount("");
       setReason("");
