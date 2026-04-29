@@ -100,9 +100,9 @@ export function AdminBlogPosts() {
   };
 
   const handleSave = async () => {
-    if (!form.title.trim()) { toast.error("Title is required"); return; }
-    if (!form.slug.trim()) { toast.error("Slug is required"); return; }
-    if (!form.content.trim()) { toast.error("Content is required"); return; }
+    if (!form.title.trim()) { toast.error("Please enter a title for your blog post"); return; }
+    if (!form.slug.trim()) { toast.error("A URL slug is required for the post"); return; }
+    if (!form.content.trim()) { toast.error("Post content cannot be empty"); return; }
 
     setIsSaving(true);
     try {
