@@ -94,6 +94,7 @@ interface AppContextType {
   handleSkipAuth: () => void;
   handleLogout: () => Promise<void>;
   pendingRole: "user" | "agent" | null;
+  pendingRegistration: PendingRegistrationDraft | null;
   // ✅ FIX #36: Shared notification state — synced across dropdown + full page
   notifications: AppNotification[];
   unreadCount: number;
@@ -499,7 +500,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const requestedRole = pendingRole;
     const accountRole: "user" | "agent" = requestedRole === "agent" ? "user" : requestedRole;
 
-    await completeSupabaseOnboarding({
+    const onboardingResult = await completeSupabaseOnboarding({
       registration: pendingRegistration,
       role: accountRole,
       kyc,
@@ -513,7 +514,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           email: pendingRegistration.email,
           address: [kyc?.address, kyc?.city, kyc?.country].filter(Boolean).join(", ") || undefined,
           description: "Requested agent upgrade during public onboarding.",
-          kyc_document_url: kyc?.nidUrl,
+          kyc_document_url: kyc?.nidUrl ?? onboardingResult.kycNidUrl,
         });
         toast.success("Agent upgrade request submitted for admin review");
       } catch (err) {
@@ -621,6 +622,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         handleSkipAuth,
         handleLogout,
         pendingRole,
+        pendingRegistration,
         notifications,
         unreadCount,
         markNotificationRead,

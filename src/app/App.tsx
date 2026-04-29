@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useCallback, useState, useEffect, useRef, lazy, Suspense } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppLoadingScreen } from "./components/AppLoadingScreen";
 import { AppProvider, useApp, type AuthStep } from "./contexts/AppContext";
@@ -299,22 +299,32 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
 // ─── Auth Flow ────────────────────────────────────────────────────────────────
 
 function AuthFlow() {
-  const { authStep, setAuthStep, beginRegistration, completeOnboarding, handleRegister, handleSkipAuth } = useApp();
+  const {
+    authStep,
+    setAuthStep,
+    beginRegistration,
+    completeOnboarding,
+    handleRegister,
+    handleSkipAuth,
+    pendingRegistration,
+  } = useApp();
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [showPasswordResetVerify, setShowPasswordResetVerify] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
   const [registeredEmail, setRegisteredEmail] = useState<string>("");
+  const [emailVerified, setEmailVerified] = useState(false);
   const [authRouteNotFound, setAuthRouteNotFound] = useState(false);
   const adminHost = isAdminSubdomain();
 
-  const navigateAuthStep = (step: Exclude<AuthStep, "app">) => {
+  const navigateAuthStep = useCallback((step: Exclude<AuthStep, "app">) => {
     const target = authPathForStep(step);
     const current = normalizePathname(window.location.pathname);
     if (current !== target) {
       window.history.replaceState({}, "", target);
     }
     setAuthStep(step);
-  };
+  }, [setAuthStep]);
+  const hasRegistrationDraft = Boolean(registeredEmail || pendingRegistration?.email);
 
   useEffect(() => {
     const stepFromPath = authStepFromPath(window.location.pathname, adminHost);
@@ -344,6 +354,16 @@ function AuthFlow() {
       setAuthStep(stepFromPath as typeof authStep);
     }
   }, [adminHost, authStep, setAuthStep]);
+
+  useEffect(() => {
+    if ((authStep === "role-select" || authStep === "kyc") && !emailVerified) {
+      if (hasRegistrationDraft) {
+        navigateAuthStep("otp");
+      } else {
+        navigateAuthStep("register");
+      }
+    }
+  }, [authStep, emailVerified, hasRegistrationDraft, navigateAuthStep]);
 
   // Fix P1-7: Move setState out of render body to avoid state update during render
   useEffect(() => {
@@ -498,6 +518,7 @@ function AuthFlow() {
           onRegister={(registration) => {
             beginRegistration(registration);
             setRegisteredEmail(registration.email);
+            setEmailVerified(false);
             navigateAuthStep("otp");
           }}
           onNavigateToLogin={() => navigateAuthStep("login")}
@@ -510,20 +531,27 @@ function AuthFlow() {
           email={registeredEmail || undefined}
           purpose="verification"
           onBack={() => navigateAuthStep("register")}
-          onVerified={() => navigateAuthStep("role-select")}
+          onVerified={() => {
+            setEmailVerified(true);
+            navigateAuthStep("role-select");
+          }}
         />
       );
 
     case "role-select":
       return (
         <RoleSelection
-          onSelectRole={(role) => handleRegister(role)}
+          onSelectRole={(role) => {
+            handleRegister(role);
+            navigateAuthStep("kyc");
+          }}
         />
       );
 
     case "kyc":
       return (
         <KYCForm
+          initialFullName={pendingRegistration?.fullName}
           onComplete={async (data) => {
             try {
               await completeOnboarding(data);

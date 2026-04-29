@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { User, Phone, MapPin, Calendar, FileText } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -14,8 +14,6 @@ import {
 } from "../../components/ui/select";
 import { UploadProof } from "../../components/UploadProof";
 import { toast } from "sonner";
-import { uploadImageToStorage } from "@/lib/api/mutationApi";
-import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 
 export interface KYCFormSubmission {
   fullName: string;
@@ -32,15 +30,20 @@ export interface KYCFormSubmission {
   nidUrl?: string;
   /** Storage URL of the selfie photo */
   selfieUrl?: string;
+  /** Local data URL captured before the account is created. Uploaded after sign-in. */
+  documentPhotoDataUrl?: string;
+  /** Local data URL captured before the account is created. Uploaded after sign-in. */
+  selfiePhotoDataUrl?: string;
 }
 
 interface KYCFormProps {
+  initialFullName?: string;
   onComplete?: (data?: KYCFormSubmission) => Promise<void> | void;
 }
 
-export function KYCForm({ onComplete }: KYCFormProps) {
+export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
   const [formData, setFormData] = useState({
-    fullName: "",
+    fullName: initialFullName?.trim() ?? "",
     phone: "",
     dateOfBirth: "",
     gender: "",
@@ -53,36 +56,33 @@ export function KYCForm({ onComplete }: KYCFormProps) {
   const [selfiePhoto, setSelfiePhoto] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!initialFullName?.trim()) return;
+    setFormData((current) => {
+      if (current.fullName.trim()) return current;
+      return { ...current, fullName: initialFullName.trim() };
+    });
+  }, [initialFullName]);
+
   const handleSubmit = async () => {
-    if (!formData.fullName || !formData.phone || !documentPhoto) {
-      toast.error("Please fill all required fields and upload documents");
+    if (!formData.fullName.trim() || !formData.phone.trim() || !formData.documentType || !documentPhoto) {
+      toast.error("Please complete the required fields and upload your ID document");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      // Get the current user ID for namespacing storage paths
-      const sb = getSupabaseBrowserClient();
-      const { data: sessionData } = await sb.auth.getSession();
-      const uid = sessionData.session?.user?.id ?? `anon-${Date.now()}`;
-
-      // Upload photos to Supabase Storage (bucket: kyc-documents)
-      let nidUrl: string | undefined;
-      let selfieUrl: string | undefined;
-
-      if (documentPhoto) {
-        nidUrl = await uploadImageToStorage("kyc-documents", `${uid}/nid.jpg`, documentPhoto);
-      }
-      if (selfiePhoto) {
-        selfieUrl = await uploadImageToStorage("kyc-documents", `${uid}/selfie.jpg`, selfiePhoto);
-      }
-
       await onComplete?.({
         ...formData,
+        fullName: formData.fullName.trim(),
+        phone: formData.phone.trim(),
+        address: formData.address.trim(),
+        city: formData.city.trim(),
+        country: formData.country.trim(),
         hasDocumentPhoto: Boolean(documentPhoto),
         hasSelfiePhoto: Boolean(selfiePhoto),
-        nidUrl,
-        selfieUrl,
+        documentPhotoDataUrl: documentPhoto,
+        selfiePhotoDataUrl: selfiePhoto,
       });
     } finally {
       setIsSubmitting(false);

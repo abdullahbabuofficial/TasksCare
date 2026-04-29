@@ -1,6 +1,7 @@
 import type { AuthResponse } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "./supabaseClient";
 import { authFetchHeaders, edgeAuthUrl } from "@/lib/supabase/config";
+import { uploadImageToStorage } from "./mutationApi";
 
 export interface PendingRegistrationDraft {
   fullName: string;
@@ -23,6 +24,10 @@ export interface KYCSubmissionDraft {
   nidUrl?: string;
   /** Public URL of the uploaded selfie photo (Supabase Storage) */
   selfieUrl?: string;
+  /** Local data URL captured during pre-account onboarding. Uploaded after sign-in. */
+  documentPhotoDataUrl?: string;
+  /** Local data URL captured during pre-account onboarding. Uploaded after sign-in. */
+  selfiePhotoDataUrl?: string;
 }
 
 function trimOrNull(value: string): string | null {
@@ -95,8 +100,6 @@ export async function completeSupabaseOnboarding(args: {
       role,
       phone: kyc?.phone,
       address: kyc?.address ? [kyc.address, kyc.city, kyc.country].filter(Boolean).join(", ") : undefined,
-      kycNidUrl: kyc?.nidUrl,
-      kycSelfieUrl: kyc?.selfieUrl,
       metadata,
     }),
   });
@@ -122,6 +125,17 @@ export async function completeSupabaseOnboarding(args: {
     throw new Error("Account was created, but the authenticated user could not be resolved.");
   }
 
+  let kycNidUrl = kyc?.nidUrl;
+  let kycSelfieUrl = kyc?.selfieUrl;
+
+  if (kyc?.documentPhotoDataUrl) {
+    kycNidUrl = await uploadImageToStorage("kyc-documents", `${user.id}/nid.jpg`, kyc.documentPhotoDataUrl);
+  }
+
+  if (kyc?.selfiePhotoDataUrl) {
+    kycSelfieUrl = await uploadImageToStorage("kyc-documents", `${user.id}/selfie.jpg`, kyc.selfiePhotoDataUrl);
+  }
+
   const profileData: Record<string, unknown> = {
     id: user.id,
     email: registration.email,
@@ -131,8 +145,8 @@ export async function completeSupabaseOnboarding(args: {
   };
 
   // Save optional KYC document URLs (populated when user uploads photos)
-  if (kyc?.nidUrl) profileData.kyc_nid_url = kyc.nidUrl;
-  if (kyc?.selfieUrl) profileData.kyc_selfie_url = kyc.selfieUrl;
+  if (kycNidUrl) profileData.kyc_nid_url = kycNidUrl;
+  if (kycSelfieUrl) profileData.kyc_selfie_url = kycSelfieUrl;
   if (kyc?.phone) profileData.phone = kyc.phone;
   if (kyc?.address) profileData.address = [kyc.address, kyc.city, kyc.country].filter(Boolean).join(", ");
 
@@ -152,5 +166,9 @@ export async function completeSupabaseOnboarding(args: {
     throw metadataError;
   }
 
-  return authenticatedResult;
+  return {
+    auth: authenticatedResult,
+    kycNidUrl,
+    kycSelfieUrl,
+  };
 }
