@@ -139,9 +139,9 @@ export async function submitTaskSubmissionRemote(payload: SubmitTaskPayload): Pr
     .single();
   if (profileError) throw new Error(profileError.message);
   if (profile?.status === "suspended") throw new Error("Your account is suspended.");
-  if (profile?.tasks_disabled) throw new Error("Task creation is disabled for this account.");
-  if (profile?.role !== "agent" && profile?.role !== "admin") {
-    throw new Error("Agent access required to create tasks.");
+  if (profile?.tasks_disabled) throw new Error("Task submissions are disabled for this account.");
+  if (profile?.role !== "user" && profile?.role !== "agent" && profile?.role !== "admin") {
+    throw new Error("You must be logged in as a registered user to submit proof.");
   }
 
   const { data, error } = await sb

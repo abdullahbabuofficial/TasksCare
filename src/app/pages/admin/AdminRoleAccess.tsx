@@ -134,8 +134,8 @@ export function AdminRoleAccess() {
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {roles.map((role, idx) => (
-          <Card key={idx} className="p-4">
+        {roles.map((role) => (
+          <Card key={role.name} className="p-4">
             <div className="flex items-center gap-3">
               <div className={`flex size-12 items-center justify-center rounded-lg ${role.color} text-white`}>
                 <Shield className="size-6" />

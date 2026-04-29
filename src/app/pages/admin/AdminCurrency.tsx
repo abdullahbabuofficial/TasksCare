@@ -249,7 +249,7 @@ export function AdminCurrency() {
 
         <div className="space-y-3">
           {supportedCurrencies.map((currency, idx) => (
-            <div key={idx} className="flex items-center justify-between rounded-lg border p-3">
+            <div key={currency.code} className="flex items-center justify-between rounded-lg border p-3">
               <div className="flex items-center gap-3">
                 <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 font-semibold text-primary">
                   {currency.symbol}

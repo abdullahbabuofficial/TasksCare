@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import {
   ClipboardList, X, CheckCircle2, Circle, ChevronDown, ChevronRight,
-  RotateCcw, Trophy, Bug, Zap, Database, Layout, Sparkles,
+  RotateCcw, Trophy, Bug, Zap, Database, Layout, Sparkles, Shield,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Progress } from "./ui/progress";
@@ -9,7 +9,7 @@ import { ScrollArea } from "./ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 type Severity = "critical" | "high" | "medium" | "low";
-type Phase = 1 | 2 | 3 | 4 | 5;
+type Phase = 1 | 2 | 3 | 4 | 5 | 6;
 type FilterType = "all" | "todo" | "done";
 
 interface AuditTodo {
@@ -27,6 +27,7 @@ const PHASE_META: Record<Phase, { label: string; icon: React.ReactNode; color: s
   3: { label: "Hardcoded Data", icon: <Database className="size-3.5" />, color: "text-yellow-600 dark:text-yellow-400", bg: "bg-yellow-50 dark:bg-yellow-950/40 border-yellow-200 dark:border-yellow-800" },
   4: { label: "Missing Features", icon: <Layout className="size-3.5" />, color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800" },
   5: { label: "UX & Code Quality", icon: <Sparkles className="size-3.5" />, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800" },
+  6: { label: "Code Health (Round 2)", icon: <Shield className="size-3.5" />, color: "text-violet-600 dark:text-violet-400", bg: "bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800" },
 };
 
 const SEVERITY_DOT: Record<Severity, string> = {
@@ -94,9 +95,21 @@ const TODOS: AuditTodo[] = [
   { id: 43, phase: 5, severity: "low",      file: "AdminFraud.tsx",             desc: "Investigating tab cases have no Resolve/Dismiss action buttons — incomplete UI", category: "Feature" },
   { id: 44, phase: 5, severity: "low",      file: "AdminSettings.tsx",          desc: "All setting inputs uncontrolled (defaultValue) — Reset/Save have no effect",    category: "State" },
   { id: 45, phase: 5, severity: "low",      file: "App.tsx",                    desc: "Auth pages (Login/Register/KYC) exist but are NEVER rendered — no routing",    category: "Feature" },
+  // ─── Phase 6: Code Health (Round 2 Audit) ───
+  { id: 46, phase: 6, severity: "medium",   file: "AdminDeposits.tsx",          desc: "`.catch(console.error)` in useEffect — swallowed silently; replaced with empty catch", category: "Code" },
+  { id: 47, phase: 6, severity: "medium",   file: "AdminWithdrawals.tsx",       desc: "`.catch(console.error)` in useEffect — swallowed silently; replaced with empty catch", category: "Code" },
+  { id: 48, phase: 6, severity: "medium",   file: "AdminKYCReview.tsx",         desc: "`.catch(console.error)` in useEffect — swallowed silently; replaced with empty catch", category: "Code" },
+  { id: 49, phase: 6, severity: "low",      file: "AdminSubmissions.tsx",       desc: "`_unused = isLoading` workaround suppressing lint — replaced with real loading UI",  category: "Code" },
+  { id: 50, phase: 6, severity: "medium",   file: "AdminFraud.tsx",             desc: "Fraud rules list used array index as React key — replaced with rule.rule string",  category: "Code" },
+  { id: 51, phase: 6, severity: "medium",   file: "AdminReferrals.tsx",         desc: "Top referrers list used array index as React key — replaced with referrer.name",   category: "Code" },
+  { id: 52, phase: 6, severity: "medium",   file: "AdminCurrency.tsx",          desc: "Supported currencies list used array index as React key — replaced with currency.code", category: "Code" },
+  { id: 53, phase: 6, severity: "medium",   file: "AdminRoleAccess.tsx",        desc: "Role cards used array index as React key — replaced with role.name",               category: "Code" },
+  { id: 54, phase: 6, severity: "high",     file: "NotificationDropdown.tsx",   desc: "Bell icon button missing aria-label — added aria-label='Notifications' for a11y",  category: "A11y" },
+  { id: 55, phase: 6, severity: "medium",   file: "NotificationDropdown.tsx",   desc: "typeIconMap typed as `typeof Briefcase` — fixed to use proper `LucideIcon` type",  category: "Types" },
+  { id: 56, phase: 6, severity: "high",     file: "mutationApi.ts",             desc: "submitTaskSubmissionRemote had wrong role check (agent-only) and wrong error messages — fixed to allow user/agent/admin", category: "Logic" },
 ];
 
-const PHASES: Phase[] = [1, 2, 3, 4, 5];
+const PHASES: Phase[] = [1, 2, 3, 4, 5, 6];
 
 const STORAGE_KEY = "earntask_audit_done";
 

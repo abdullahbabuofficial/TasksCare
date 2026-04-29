@@ -42,8 +42,6 @@ export function AdminSubmissions() {
       .finally(() => setIsLoading(false));
   }, [contextSubmissions]);
 
-  const _unused = isLoading;
-
   const filtered = (status: string) =>
     localSubmissions.filter((s) => {
       const matchesStatus = s.status === status;
@@ -187,7 +185,11 @@ export function AdminSubmissions() {
         <Input placeholder="Search by user or task..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
       </div>
 
-      {selectedSubmissions.length > 0 && (
+      {isLoading && (
+        <p className="py-4 text-center text-sm text-muted-foreground">Loading submissions…</p>
+      )}
+
+      {!isLoading && selectedSubmissions.length > 0 && (
         <Card className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-sm font-medium">{selectedSubmissions.length} submissions selected</span>

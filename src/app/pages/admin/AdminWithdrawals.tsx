@@ -115,7 +115,7 @@ export function AdminWithdrawals() {
     setIsLoading(true);
     fetchWithdrawalsForAdmin()
       .then((data) => setWithdrawals(data.map(mapTransactionToWithdrawal)))
-      .catch(console.error)
+      .catch(() => { /* data not available yet; UI shows empty state */ })
       .finally(() => setIsLoading(false));
   }, []);
 

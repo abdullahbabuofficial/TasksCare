@@ -1,4 +1,4 @@
-import { Bell, DollarSign, Briefcase, UserPlus, Megaphone, Star, AlertTriangle, CheckCheck } from "lucide-react";
+import { Bell, DollarSign, Briefcase, UserPlus, Megaphone, Star, AlertTriangle, CheckCheck, type LucideIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 // ✅ FIX #36: NotificationDropdown now reads from shared context state
 // Marking notifications read here also reflects on the full UserNotifications page
 
-const typeIconMap: Record<AppNotification["type"], typeof import('lucide-react').Briefcase> = {
+const typeIconMap: Record<AppNotification["type"], LucideIcon> = {
   task: Briefcase,
   earning: DollarSign,
   referral: UserPlus,
@@ -51,7 +51,7 @@ export function NotificationDropdown() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
           <Bell className="size-5" />
           {unreadCount > 0 && (
             <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] text-destructive-foreground font-medium">

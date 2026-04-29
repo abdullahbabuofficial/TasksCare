@@ -235,8 +235,8 @@ export function AdminFraud() {
             { rule: "Suspicious Earning Speed", status: "active", sensitivity: "high" },
             { rule: "Fake Screenshot Detection", status: "disabled", sensitivity: "medium" },
             { rule: "Multiple Accounts per User", status: "active", sensitivity: "high" },
-          ].map((rule, idx) => (
-            <div key={idx} className="flex items-center justify-between rounded-lg border p-3">
+          ].map((rule) => (
+            <div key={rule.rule} className="flex items-center justify-between rounded-lg border p-3">
               <div>
                 <p className="font-medium">{rule.rule}</p>
                 <p className="text-xs text-muted-foreground capitalize">Sensitivity: {rule.sensitivity}</p>

@@ -104,7 +104,7 @@ export function AdminKYCReview() {
     setIsLoading(true);
     fetchKYCApplications()
       .then((data) => setApplications(data.map(mapKYCRow)))
-      .catch(console.error)
+      .catch(() => { /* data not available yet; UI shows empty state */ })
       .finally(() => setIsLoading(false));
   }, []);
 

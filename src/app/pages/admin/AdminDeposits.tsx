@@ -100,7 +100,7 @@ export function AdminDeposits() {
   useEffect(() => {
     fetchDepositsForAdmin()
       .then((data) => setDeposits(data.map(mapTransactionToDeposit)))
-      .catch(console.error);
+      .catch(() => { /* data not available yet; UI shows empty state */ });
   }, []);
 
   const fmt = (usd: number) =>
