@@ -143,6 +143,15 @@ jobs:
     outputs:
       url: ${{ steps.deploy.outputs.url }}
     steps:
+      - name: Verify Cloudflare deploy token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN. Create a Cloudflare token with Account -> Cloudflare Pages -> Edit, then rerun this workflow."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -165,10 +174,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           DEPLOY_BRANCH: ${{ needs.deploy-context.outputs.deploy_branch }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN. Create a Cloudflare token with Account → Cloudflare Pages → Edit."
-            exit 1
-          fi
           output="$(npx wrangler@latest pages deploy "Build Frontend/Public" --project-name "$PUBLIC_PROJECT" --branch "$DEPLOY_BRANCH")"
           echo "$output"
           url="$(printf '%s\n' "$output" | grep -Eo 'https://[^ ]+\.pages\.dev' | tail -1)"
@@ -185,6 +190,15 @@ jobs:
     outputs:
       url: ${{ steps.deploy.outputs.url }}
     steps:
+      - name: Verify Cloudflare deploy token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN. Create a Cloudflare token with Account -> Cloudflare Pages -> Edit, then rerun this workflow."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -207,10 +221,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           DEPLOY_BRANCH: ${{ needs.deploy-context.outputs.deploy_branch }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN. Create a Cloudflare token with Account → Cloudflare Pages → Edit."
-            exit 1
-          fi
           output="$(npx wrangler@latest pages deploy "Build Frontend/Admin" --project-name "$ADMIN_PROJECT" --branch "$DEPLOY_BRANCH")"
           echo "$output"
           url="$(printf '%s\n' "$output" | grep -Eo 'https://[^ ]+\.pages\.dev' | tail -1)"
