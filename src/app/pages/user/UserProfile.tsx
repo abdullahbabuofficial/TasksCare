@@ -142,7 +142,7 @@ export function UserProfile() {
   const handleSavePassword = async () => {
     if (!passwordForm.current || !passwordForm.new || !passwordForm.confirm) { toast.error("Please fill all fields"); return; }
     if (passwordForm.new !== passwordForm.confirm) { toast.error("New passwords don't match"); return; }
-    if (passwordForm.new.length < 6) { toast.error("Password must be at least 6 characters"); return; }
+    if (passwordForm.new.length < 8) { toast.error("Password must be at least 8 characters"); return; }
     try {
       const sb = getSupabaseBrowserClient();
       const { error } = await sb.auth.updateUser({ password: passwordForm.new });

@@ -33,6 +33,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
   });
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
 
   const validateName = (value: string) => {
     if (!value.trim()) {
@@ -139,7 +140,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
   const passwordStrength = getPasswordStrength(formData.password);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4">
+    <div className="auth-screen">
       <Card className="w-full max-w-md p-8">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark">
@@ -300,7 +301,16 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
 
           <div className="text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Button variant="link" className="h-auto p-0" onClick={onNavigateToLogin}>
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0"
+              disabled={isNavigating || isLoading}
+              onClick={() => {
+                setIsNavigating(true);
+                onNavigateToLogin?.();
+              }}
+            >
               Sign In
             </Button>
           </div>

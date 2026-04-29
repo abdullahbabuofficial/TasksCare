@@ -17,6 +17,9 @@ export interface User {
   status: "active" | "suspended";
   joinedDate: string;
   referredBy?: string;
+  referredByName?: string;
+  referredByEmail?: string;
+  referralCode?: string;
   totalEarnings?: number;
   totalReferrals?: number;
   completedTasks?: number;
@@ -25,6 +28,9 @@ export interface User {
   website?: string;
   address?: string;
   description?: string;
+  kycNidUrl?: string;
+  kycSelfieUrl?: string;
+  kycRejectionReason?: string;
   paymentMethods?: {
     bkash?: string;
     bank?: { bankName: string; accountNumber: string; accountName: string; branchName?: string };

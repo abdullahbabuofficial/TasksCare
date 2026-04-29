@@ -35,6 +35,7 @@ export function Login({
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
 
   const validateEmail = (value: string) => {
     if (!value) {
@@ -54,8 +55,8 @@ export function Login({
       setPasswordError("Password is required");
       return false;
     }
-    if (value.length < 6) {
-      setPasswordError("Password must be at least 6 characters");
+    if (value.length < 8) {
+      setPasswordError("Password must be at least 8 characters");
       return false;
     }
     setPasswordError("");
@@ -99,7 +100,7 @@ export function Login({
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4">
+    <div className="auth-screen">
       <Card className="w-full max-w-md p-8">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark">
@@ -111,14 +112,14 @@ export function Login({
           <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
         </div>
 
-        <div className="space-y-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleLogin();
-            }}
-            noValidate
-          >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleLogin();
+          }}
+          noValidate
+          className="space-y-4"
+        >
           <div>
             <Label htmlFor="email">Email Address</Label>
             <div className="relative mt-2">
@@ -179,7 +180,16 @@ export function Login({
               </label>
             </div>
             {!hideForgotPassword && (
-              <Button variant="link" className="h-auto p-0 text-sm" onClick={onNavigateToForgotPassword}>
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0 text-sm"
+                disabled={isNavigating || isLoading}
+                onClick={() => {
+                  setIsNavigating(true);
+                  onNavigateToForgotPassword?.();
+                }}
+              >
                 Forgot Password?
               </Button>
             )}
@@ -192,13 +202,21 @@ export function Login({
           {!hideRegister && (
             <div className="text-center text-sm text-muted-foreground">
               Don't have an account?{" "}
-              <Button variant="link" className="h-auto p-0" onClick={onNavigateToRegister}>
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0"
+                disabled={isNavigating || isLoading}
+                onClick={() => {
+                  setIsNavigating(true);
+                  onNavigateToRegister?.();
+                }}
+              >
                 Sign Up
               </Button>
             </div>
           )}
-          </form>
-        </div>
+        </form>
       </Card>
     </div>
   );

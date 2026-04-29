@@ -2,8 +2,23 @@ import { useEffect } from "react";
 import type { AuthStep } from "@/app/contexts/AppContext";
 import type { UserRole } from "@/app/components/BottomNav";
 import { buildFullPath, resolveSpaRouteMeta } from "./spaRouteMeta";
+import { isAdminSubdomain } from "./siteUrl";
 
 let metaDescriptionEl: HTMLMetaElement | null = null;
+
+const explicitAuthPaths = new Set([
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/verify",
+  "/choose-role",
+  "/onboarding",
+  "/auth/login",
+  "/auth/register",
+  "/auth/otp",
+  "/auth/role-select",
+  "/auth/kyc",
+]);
 
 function setMetaDescription(content: string) {
   if (typeof document === "undefined") return;
@@ -20,7 +35,7 @@ function setMetaDescription(content: string) {
 
 /**
  * Keeps `document.title` and the visible URL path in sync with app state.
- * Uses friendly segments (e.g. `/home`, `/sign-in`) — no `/auth/splash` or `/app/user/...`.
+ * Uses public auth paths and role-scoped app paths without exposing IDs or tokens.
  */
 export function useSpaRoute(authStep: AuthStep, role: UserRole, activeTab: string) {
   useEffect(() => {
@@ -30,7 +45,17 @@ export function useSpaRoute(authStep: AuthStep, role: UserRole, activeTab: strin
 
     const fullPath = buildFullPath(path);
     const { pathname, search, hash } = window.location;
-    if (pathname !== fullPath) {
+    const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+    const isWaitingForAuthRouteSync =
+      (authStep === "splash" || authStep === "login") && explicitAuthPaths.has(normalizedPath);
+    const isAdminDeepLinkLogin =
+      (authStep === "splash" || authStep === "login") &&
+      isAdminSubdomain() &&
+      normalizedPath !== "/" &&
+      normalizedPath !== "/sign-in" &&
+      !normalizedPath.startsWith("/auth");
+    const isWaitingForAppRouteSync = authStep === "app";
+    if (!isWaitingForAuthRouteSync && !isAdminDeepLinkLogin && !isWaitingForAppRouteSync && pathname !== fullPath) {
       window.history.replaceState(window.history.state, "", `${fullPath}${search}${hash}`);
     }
 

@@ -7,6 +7,19 @@ export const publicSiteOrigin = (
   import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined
 )?.replace(/\/$/, "") || "https://www.taskscare.com";
 
+export function getRuntimePublicOrigin(): string {
+  if (typeof window === "undefined") {
+    return publicSiteOrigin;
+  }
+  if (
+    import.meta.env.DEV &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
+    return window.location.origin;
+  }
+  return publicSiteOrigin;
+}
+
 /**
  * Hostnames that identify the admin subdomain. Configurable via the
  * `VITE_ADMIN_SUBDOMAIN` env var (comma-separated list of hostnames) so the
@@ -32,6 +45,7 @@ export function isAdminSubdomain(): boolean {
   if (typeof window === "undefined") return false;
   const h = window.location.hostname.toLowerCase();
   if (adminHostnames.includes(h)) return true;
+  if (h === "taskscare-admin.pages.dev" || h.endsWith(".taskscare-admin.pages.dev")) return true;
   if (import.meta.env.DEV) {
     if (new URLSearchParams(window.location.search).get("_admin") === "1") {
       sessionStorage.setItem("_admin_mode", "1");

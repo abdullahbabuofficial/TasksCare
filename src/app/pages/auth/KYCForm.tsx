@@ -90,7 +90,7 @@ export function KYCForm({ onComplete }: KYCFormProps) {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4">
+    <div className="auth-screen">
       <Card className="w-full max-w-2xl p-8">
         <div className="mb-8">
           <h1 className="text-2xl font-semibold">Complete Your Profile</h1>

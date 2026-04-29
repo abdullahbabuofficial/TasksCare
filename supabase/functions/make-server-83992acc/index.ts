@@ -3,6 +3,7 @@ import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
 import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
 import * as kv from "./kv_store.ts";
+const EDGE_SLUG = "make-server-83992acc";
 const app = new Hono();
 
 // Enable logger
@@ -172,6 +173,10 @@ function buildOtpEmailHtml(otp: string, purpose: string, mode: "initial" | "rese
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TaskCare verification</title></head><body style="margin:0;font-family:system-ui,sans-serif;background:#f8fafc;padding:24px"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.06)"><h1 style="margin:0 0 8px;font-size:22px;color:#1e293b">TaskCare</h1><p style="margin:0 0 20px;color:#64748b;font-size:15px;line-height:1.5">${intro}</p><p style="margin:0 0 8px;font-size:13px;color:#64748b">Your code</p><div style="font-size:36px;font-weight:700;letter-spacing:6px;color:#1e40af;font-family:ui-monospace,monospace;padding:16px 0">${otp}</div><p style="margin:20px 0 0;font-size:13px;color:#64748b">Expires in <strong>10 minutes</strong>. If you did not request this, ignore this email.</p><p style="margin:24px 0 0;font-size:11px;color:#94a3b8">© ${year} TaskCare · Automated message</p></div></body></html>`;
 }
 
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 async function loadStoredOtp(email: string, purpose: string) {
   const otpKey = `otp:${email}:${purpose}`;
   const storedData = await kv.get(otpKey);
@@ -232,9 +237,7 @@ app.post("/auth/send-otp", async (c) => {
       return c.json({ error: "Email is required" }, 400);
     }
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!isValidEmail(email)) {
       return c.json({ error: "Invalid email format" }, 400);
     }
 
@@ -473,6 +476,10 @@ app.post("/auth/resend-otp", async (c) => {
       return c.json({ error: "Email is required" }, 400);
     }
 
+    if (!isValidEmail(email)) {
+      return c.json({ error: "Invalid email format" }, 400);
+    }
+
     const rateLimitKey = `rate-limit:otp:${email}`;
     const lastSentData = await kv.get(rateLimitKey);
 
@@ -533,4 +540,22 @@ app.get("/health", (c) => {
   return c.json({ status: "ok" });
 });
 
-Deno.serve(app.fetch);
+function stripSupabaseFunctionPrefix(request: Request): Request {
+  const url = new URL(request.url);
+  const prefixes = [`/functions/v1/${EDGE_SLUG}`, `/${EDGE_SLUG}`];
+
+  for (const prefix of prefixes) {
+    if (url.pathname === prefix) {
+      url.pathname = "/";
+      return new Request(url, request);
+    }
+    if (url.pathname.startsWith(`${prefix}/`)) {
+      url.pathname = url.pathname.slice(prefix.length) || "/";
+      return new Request(url, request);
+    }
+  }
+
+  return request;
+}
+
+Deno.serve((request) => app.fetch(stripSupabaseFunctionPrefix(request)));

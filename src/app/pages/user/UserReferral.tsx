@@ -13,13 +13,13 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
-import { publicSiteOrigin } from "@/lib/siteUrl";
+import { getRuntimePublicOrigin } from "@/lib/siteUrl";
 
 export function UserReferral() {
   const { user, currency, referrals, transactions } = useApp();
   const [showQR, setShowQR] = useState(false);
 
-  const referralLink = `${publicSiteOrigin}/ref/${user.id}`;
+  const referralLink = `${getRuntimePublicOrigin()}/ref/${user.id}`;
   const hasReferralLink = !!user.id;
   const referralCommissions = transactions.filter(
     (t) => t.userId === user.id && t.type === "commission"

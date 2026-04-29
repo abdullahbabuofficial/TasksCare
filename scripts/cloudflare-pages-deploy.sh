@@ -25,7 +25,7 @@ if [[ -z "${VITE_SUPABASE_URL:-}" && -z "${VITE_SUPABASE_PROJECT_ID:-}" ]]; then
   exit 1
 fi
 
-PUB="${CLOUDFLARE_PAGES_PROJECT_PUBLIC:-taskscare-web}"
+PUB="${CLOUDFLARE_PAGES_PROJECT_PUBLIC:-taskscare-frontend}"
 ADM="${CLOUDFLARE_PAGES_PROJECT_ADMIN:-taskscare-admin}"
 
 echo "Building Public (users + agents)..."

@@ -23,8 +23,16 @@ export type ProfileRow = {
   wallet_bdt: number;
   level?: number | null;
   referred_by?: string | null;
+  referral_code?: string | null;
   created_at?: string;
   avatar_url?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  address?: string | null;
+  description?: string | null;
+  kyc_nid_url?: string | null;
+  kyc_selfie_url?: string | null;
+  kyc_rejection_reason?: string | null;
 };
 
 export function mapProfileToUser(row: ProfileRow): User {
@@ -40,7 +48,15 @@ export function mapProfileToUser(row: ProfileRow): User {
     status: (row.status === "suspended" ? "suspended" : "active") as User["status"],
     joinedDate: row.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10),
     referredBy: row.referred_by || undefined,
+    referralCode: row.referral_code || undefined,
     level: row.level ?? 1,
+    phone: row.phone || undefined,
+    website: row.website || undefined,
+    address: row.address || undefined,
+    description: row.description || undefined,
+    kycNidUrl: row.kyc_nid_url || undefined,
+    kycSelfieUrl: row.kyc_selfie_url || undefined,
+    kycRejectionReason: row.kyc_rejection_reason || undefined,
   };
 }
 

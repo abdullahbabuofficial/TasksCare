@@ -29,7 +29,7 @@ import { toast } from "sonner";
 import { banUserRemote, unbanUserRemote } from "@/lib/api/mutationApi";
 
 export function AdminUsers() {
-  const { currency, setActiveTab, profiles, transactions } = useApp();
+  const { currency, setActiveTab, profiles, transactions, refreshData } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -63,6 +63,13 @@ export function AdminUsers() {
     transactions.filter((transaction) => transaction.userId === userId && transaction.type === "earning" && transaction.status === "approved").length;
 
   const avgEarnings = users.reduce((sum, profile) => sum + getUserApprovedEarnings(profile.id), 0) / Math.max(1, users.length);
+  const referrerFor = (user: User) =>
+    user.referredBy ? profiles.find((profile) => profile.id === user.referredBy) : undefined;
+  const referralCountFor = (userId: string) =>
+    profiles.filter((profile) => profile.referredBy === userId).length;
+  const selectedReferrer = selectedUser ? referrerFor(selectedUser) : undefined;
+  const selectedReferralCount = selectedUser ? referralCountFor(selectedUser.id) : 0;
+  const emptyValue = "Not provided";
 
   const handleViewUser = (userId: string) => {
     const user = users.find((profile) => profile.id === userId);
@@ -203,7 +210,16 @@ export function AdminUsers() {
         <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => setShowFilter(true)} aria-label="Filter users">
           <Filter className="size-4" />
         </Button>
-        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => toast.success("Refreshed")} aria-label="Refresh user list">
+        <Button
+          variant="outline"
+          size="icon"
+          className="w-full sm:w-10"
+          onClick={() => {
+            refreshData();
+            toast.success("Refreshing users");
+          }}
+          aria-label="Refresh user list"
+        >
           <RefreshCw className="size-4" />
         </Button>
       </div>
@@ -382,11 +398,11 @@ export function AdminUsers() {
                 <p className="text-xs text-muted-foreground">Balance</p>
               </div>
               <div className="rounded-lg bg-muted/50 p-2">
-                <p className="text-sm font-semibold text-success">${(user.totalEarnings ?? 0).toFixed(1)}</p>
+                <p className="text-sm font-semibold text-success">${getUserApprovedEarnings(user.id).toFixed(1)}</p>
                 <p className="text-xs text-muted-foreground">Earned</p>
               </div>
               <div className="rounded-lg bg-muted/50 p-2">
-                <p className="text-sm font-semibold">{user.completedTasks ?? 0}</p>
+                <p className="text-sm font-semibold">{getCompletedTasks(user.id)}</p>
                 <p className="text-xs text-muted-foreground">Tasks</p>
               </div>
             </div>
@@ -516,9 +532,9 @@ export function AdminUsers() {
               {/* Performance Stats */}
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
-                  { label: "Total Earned", val: `$${(selectedUser.totalEarnings ?? 0).toFixed(2)}`, color: "text-success" },
-                  { label: "Completed Tasks", val: selectedUser.completedTasks ?? 0, color: "text-primary" },
-                  { label: "Referrals", val: selectedUser.totalReferrals ?? 0, color: "text-secondary" },
+                  { label: "Total Earned", val: `$${getUserApprovedEarnings(selectedUser.id).toFixed(2)}`, color: "text-success" },
+                  { label: "Completed Tasks", val: getCompletedTasks(selectedUser.id), color: "text-primary" },
+                  { label: "Referrals", val: selectedUser.totalReferrals ?? selectedReferralCount, color: "text-secondary" },
                 ].map((s, i) => (
                   <div key={`stat-${i}-${s.label}`} className="rounded-xl bg-muted/50 p-3 text-center">
                     <p className={`font-semibold ${s.color}`}>{s.val}</p>
@@ -533,8 +549,19 @@ export function AdminUsers() {
                 <div className="mt-2 space-y-2">
                   {[
                     { icon: Mail, label: "Email", val: selectedUser.email },
+                    { icon: Mail, label: "Phone", val: selectedUser.phone ?? emptyValue },
                     { icon: Calendar, label: "Member Since", val: selectedUser.joinedDate },
-                    { icon: Users, label: "Referred By", val: selectedUser.referredBy ? `User ${selectedUser.referredBy}` : "Direct signup" },
+                    { icon: Users, label: "Referral Code", val: selectedUser.referralCode ?? emptyValue },
+                    {
+                      icon: Users,
+                      label: "Referred By",
+                      val: selectedUser.referredBy
+                        ? selectedReferrer
+                          ? `${selectedReferrer.name} (${selectedReferrer.email || selectedReferrer.id})`
+                          : selectedUser.referredBy
+                        : "Direct signup",
+                    },
+                    { icon: Calendar, label: "Address", val: selectedUser.address ?? emptyValue },
                   ].map((item, i) => {
                     const Icon = item.icon;
                     return (
@@ -544,6 +571,43 @@ export function AdminUsers() {
                       </div>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* KYC Info */}
+              <div>
+                <Label className="text-sm font-medium">KYC Information</Label>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Status</p>
+                    <Badge variant="outline" className={`mt-2 ${kycClass(selectedUser.kycStatus)}`}>
+                      {selectedUser.kycStatus}
+                    </Badge>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Rejection Reason</p>
+                    <p className="mt-2 text-sm">{selectedUser.kycRejectionReason ?? emptyValue}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Document Photo</p>
+                    {selectedUser.kycNidUrl ? (
+                      <a className="mt-2 inline-flex text-sm font-medium text-primary hover:underline" href={selectedUser.kycNidUrl} target="_blank" rel="noreferrer">
+                        Open document
+                      </a>
+                    ) : (
+                      <p className="mt-2 text-sm">{emptyValue}</p>
+                    )}
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Selfie Photo</p>
+                    {selectedUser.kycSelfieUrl ? (
+                      <a className="mt-2 inline-flex text-sm font-medium text-primary hover:underline" href={selectedUser.kycSelfieUrl} target="_blank" rel="noreferrer">
+                        Open selfie
+                      </a>
+                    ) : (
+                      <p className="mt-2 text-sm">{emptyValue}</p>
+                    )}
+                  </div>
                 </div>
               </div>
 

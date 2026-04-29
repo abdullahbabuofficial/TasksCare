@@ -27,4 +27,19 @@ export default defineConfig({
     host: '0.0.0.0',
     allowedHosts: ['localhost', '127.0.0.1', 'admin.taskscare.local'],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('@supabase')) return 'vendor-supabase'
+          if (id.includes('@radix-ui')) return 'vendor-radix'
+          if (id.includes('recharts')) return 'vendor-charts'
+          if (id.includes('motion')) return 'vendor-motion'
+          if (id.includes('react') || id.includes('scheduler')) return 'vendor-react'
+          return undefined
+        },
+      },
+    },
+  },
 })

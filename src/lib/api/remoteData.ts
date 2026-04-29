@@ -212,7 +212,17 @@ export async function fetchProfilesRemote(scope: "user" | "agent" | "admin"): Pr
     return null;
   }
 
-  return (data as ProfileRow[] | null)?.map(mapProfileToUser) ?? [];
+  const users = (data as ProfileRow[] | null)?.map(mapProfileToUser) ?? [];
+  const byId = new Map(users.map((user) => [user.id, user]));
+  return users.map((user) => {
+    const referrer = user.referredBy ? byId.get(user.referredBy) : undefined;
+    return {
+      ...user,
+      referredByName: referrer?.name,
+      referredByEmail: referrer?.email,
+      totalReferrals: users.filter((candidate) => candidate.referredBy === user.id).length,
+    };
+  });
 }
 
 /** Fetches public leaderboard data via a security-definer RPC */

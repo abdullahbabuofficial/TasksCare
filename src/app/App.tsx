@@ -1,7 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppLoadingScreen } from "./components/AppLoadingScreen";
-import { AppProvider, useApp } from "./contexts/AppContext";
+import { AppProvider, useApp, type AuthStep } from "./contexts/AppContext";
 import { ThemeProvider, useTheme } from "next-themes";
 import { Toaster } from "./components/ui/sonner";
 import { isAdminSubdomain, publicSiteOrigin } from "@/lib/siteUrl";
@@ -24,53 +24,6 @@ import { KYCForm } from "./pages/auth/KYCForm";
 import { ForgotPassword } from "./pages/auth/ForgotPassword";
 import { PasswordResetVerify } from "./pages/auth/PasswordResetVerify";
 
-// User Pages
-import { UserHome } from "./pages/user/UserHome";
-import { UserTasks } from "./pages/user/UserTasks";
-import { TaskDetails } from "./pages/user/TaskDetails";
-import { UserEarnings } from "./pages/user/UserEarnings";
-import { UserWallet } from "./pages/user/UserWallet";
-import { UserWithdraw } from "./pages/user/UserWithdraw";
-import { UserReferral } from "./pages/user/UserReferral";
-import { UserProfile } from "./pages/user/UserProfile";
-import { UserNotifications } from "./pages/user/UserNotifications";
-import { AgentUpgrade } from "./pages/user/AgentUpgrade";
-import { UserLeaderboard } from "./pages/user/UserLeaderboard";
-import { UserHelp } from "./pages/user/UserHelp";
-import { UserActivity } from "./pages/user/UserActivity";
-
-// Agent Pages
-import { AgentHome } from "./pages/agent/AgentHome";
-import { AgentDeposit } from "./pages/agent/AgentDeposit";
-import { CreateTask } from "./pages/agent/CreateTask";
-import { AgentReviews } from "./pages/agent/AgentReviews";
-import { AgentTaskList } from "./pages/agent/AgentTaskList";
-import { AgentWallet } from "./pages/agent/AgentWallet";
-import { AgentReports } from "./pages/agent/AgentReports";
-import { AgentSettings } from "./pages/agent/AgentSettings";
-
-// Admin Pages
-import { AdminHome } from "./pages/admin/AdminHome";
-import { AdminUsers } from "./pages/admin/AdminUsers";
-import { AdminAgents } from "./pages/admin/AdminAgents";
-import { AdminTasks } from "./pages/admin/AdminTasks";
-import { AdminSubmissions } from "./pages/admin/AdminSubmissions";
-import { AdminDeposits } from "./pages/admin/AdminDeposits";
-import { AdminWithdrawals } from "./pages/admin/AdminWithdrawals";
-import { AdminTransactions } from "./pages/admin/AdminTransactions";
-import { AdminReferrals } from "./pages/admin/AdminReferrals";
-import { AdminCurrency } from "./pages/admin/AdminCurrency";
-import { AdminRoleAccess } from "./pages/admin/AdminRoleAccess";
-import { AdminFraud } from "./pages/admin/AdminFraud";
-import { AdminSettings } from "./pages/admin/AdminSettings";
-import { AdminMore } from "./pages/admin/AdminMore";
-import { AdminAnnouncements } from "./pages/admin/AdminAnnouncements";
-import { AdminWalletAdjust } from "./pages/admin/AdminWalletAdjust";
-import { AdminKYCReview } from "./pages/admin/AdminKYCReview";
-import { AdminBroadcast } from "./pages/admin/AdminBroadcast";
-import { AdminReports } from "./pages/admin/AdminReports";
-import { AdminSystemLogs } from "./pages/admin/AdminSystemLogs";
-
 import { UserRole } from "./components/BottomNav";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
 import { demoToolsEnabled } from "@/lib/appConfig";
@@ -84,6 +37,51 @@ const SupabaseTODODashboardPage = demoToolsEnabled
   ? lazy(() => import("./components/SupabaseTODODashboard").then((m) => ({ default: m.SupabaseTODODashboard })))
   : null;
 
+// App pages are only needed after auth and tab selection, so keep them out of the initial bundle.
+const UserHome = lazy(() => import("./pages/user/UserHome").then((m) => ({ default: m.UserHome })));
+const UserTasks = lazy(() => import("./pages/user/UserTasks").then((m) => ({ default: m.UserTasks })));
+const TaskDetails = lazy(() => import("./pages/user/TaskDetails").then((m) => ({ default: m.TaskDetails })));
+const UserEarnings = lazy(() => import("./pages/user/UserEarnings").then((m) => ({ default: m.UserEarnings })));
+const UserWallet = lazy(() => import("./pages/user/UserWallet").then((m) => ({ default: m.UserWallet })));
+const UserWithdraw = lazy(() => import("./pages/user/UserWithdraw").then((m) => ({ default: m.UserWithdraw })));
+const UserReferral = lazy(() => import("./pages/user/UserReferral").then((m) => ({ default: m.UserReferral })));
+const UserProfile = lazy(() => import("./pages/user/UserProfile").then((m) => ({ default: m.UserProfile })));
+const UserNotifications = lazy(() => import("./pages/user/UserNotifications").then((m) => ({ default: m.UserNotifications })));
+const AgentUpgrade = lazy(() => import("./pages/user/AgentUpgrade").then((m) => ({ default: m.AgentUpgrade })));
+const UserLeaderboard = lazy(() => import("./pages/user/UserLeaderboard").then((m) => ({ default: m.UserLeaderboard })));
+const UserHelp = lazy(() => import("./pages/user/UserHelp").then((m) => ({ default: m.UserHelp })));
+const UserActivity = lazy(() => import("./pages/user/UserActivity").then((m) => ({ default: m.UserActivity })));
+
+const AgentHome = lazy(() => import("./pages/agent/AgentHome").then((m) => ({ default: m.AgentHome })));
+const AgentDeposit = lazy(() => import("./pages/agent/AgentDeposit").then((m) => ({ default: m.AgentDeposit })));
+const CreateTask = lazy(() => import("./pages/agent/CreateTask").then((m) => ({ default: m.CreateTask })));
+const AgentReviews = lazy(() => import("./pages/agent/AgentReviews").then((m) => ({ default: m.AgentReviews })));
+const AgentTaskList = lazy(() => import("./pages/agent/AgentTaskList").then((m) => ({ default: m.AgentTaskList })));
+const AgentWallet = lazy(() => import("./pages/agent/AgentWallet").then((m) => ({ default: m.AgentWallet })));
+const AgentReports = lazy(() => import("./pages/agent/AgentReports").then((m) => ({ default: m.AgentReports })));
+const AgentSettings = lazy(() => import("./pages/agent/AgentSettings").then((m) => ({ default: m.AgentSettings })));
+
+const AdminHome = lazy(() => import("./pages/admin/AdminHome").then((m) => ({ default: m.AdminHome })));
+const AdminUsers = lazy(() => import("./pages/admin/AdminUsers").then((m) => ({ default: m.AdminUsers })));
+const AdminAgents = lazy(() => import("./pages/admin/AdminAgents").then((m) => ({ default: m.AdminAgents })));
+const AdminTasks = lazy(() => import("./pages/admin/AdminTasks").then((m) => ({ default: m.AdminTasks })));
+const AdminSubmissions = lazy(() => import("./pages/admin/AdminSubmissions").then((m) => ({ default: m.AdminSubmissions })));
+const AdminDeposits = lazy(() => import("./pages/admin/AdminDeposits").then((m) => ({ default: m.AdminDeposits })));
+const AdminWithdrawals = lazy(() => import("./pages/admin/AdminWithdrawals").then((m) => ({ default: m.AdminWithdrawals })));
+const AdminTransactions = lazy(() => import("./pages/admin/AdminTransactions").then((m) => ({ default: m.AdminTransactions })));
+const AdminReferrals = lazy(() => import("./pages/admin/AdminReferrals").then((m) => ({ default: m.AdminReferrals })));
+const AdminCurrency = lazy(() => import("./pages/admin/AdminCurrency").then((m) => ({ default: m.AdminCurrency })));
+const AdminRoleAccess = lazy(() => import("./pages/admin/AdminRoleAccess").then((m) => ({ default: m.AdminRoleAccess })));
+const AdminFraud = lazy(() => import("./pages/admin/AdminFraud").then((m) => ({ default: m.AdminFraud })));
+const AdminSettings = lazy(() => import("./pages/admin/AdminSettings").then((m) => ({ default: m.AdminSettings })));
+const AdminMore = lazy(() => import("./pages/admin/AdminMore").then((m) => ({ default: m.AdminMore })));
+const AdminAnnouncements = lazy(() => import("./pages/admin/AdminAnnouncements").then((m) => ({ default: m.AdminAnnouncements })));
+const AdminWalletAdjust = lazy(() => import("./pages/admin/AdminWalletAdjust").then((m) => ({ default: m.AdminWalletAdjust })));
+const AdminKYCReview = lazy(() => import("./pages/admin/AdminKYCReview").then((m) => ({ default: m.AdminKYCReview })));
+const AdminBroadcast = lazy(() => import("./pages/admin/AdminBroadcast").then((m) => ({ default: m.AdminBroadcast })));
+const AdminReports = lazy(() => import("./pages/admin/AdminReports").then((m) => ({ default: m.AdminReports })));
+const AdminSystemLogs = lazy(() => import("./pages/admin/AdminSystemLogs").then((m) => ({ default: m.AdminSystemLogs })));
+
 function normalizePathname(pathname: string): string {
   if (!pathname) return "/";
   const normalized = pathname.replace(/\/+$/, "");
@@ -93,19 +91,19 @@ function normalizePathname(pathname: string): string {
 function authPathForStep(step: string): string {
   switch (step) {
     case "splash":
-      return "/auth/splash";
+      return "/";
     case "login":
-      return "/auth/login";
+      return "/sign-in";
     case "register":
-      return "/auth/register";
+      return "/sign-up";
     case "otp":
-      return "/auth/otp";
+      return "/verify";
     case "role-select":
-      return "/auth/role-select";
+      return "/choose-role";
     case "kyc":
-      return "/auth/kyc";
+      return "/onboarding";
     default:
-      return "/auth/login";
+      return "/sign-in";
   }
 }
 
@@ -117,14 +115,21 @@ function authStepFromPath(pathname: string, adminHost: boolean): string | null {
   switch (path) {
     case "/auth/splash":
       return adminHost ? "login" : "splash";
+    case "/sign-in":
     case "/auth/login":
       return "login";
+    case "/sign-up":
     case "/auth/register":
       return adminHost ? "login" : "register";
+    case "/forgot-password":
+      return adminHost ? "login" : "login";
+    case "/verify":
     case "/auth/otp":
       return adminHost ? "login" : "otp";
+    case "/choose-role":
     case "/auth/role-select":
       return adminHost ? "login" : "role-select";
+    case "/onboarding":
     case "/auth/kyc":
       return adminHost ? "login" : "kyc";
     default:
@@ -133,28 +138,149 @@ function authStepFromPath(pathname: string, adminHost: boolean): string | null {
 }
 
 function appPathFor(role: UserRole, tab: string): string {
-  return `/app/${role}/${tab}`;
+  const adminPaths: Record<string, string> = {
+    home: "/",
+    users: "/users",
+    agents: "/agents",
+    tasks: "/tasks",
+    submissions: "/submissions",
+    deposits: "/deposits",
+    withdrawals: "/withdrawals",
+    transactions: "/transactions",
+    referrals: "/referrals",
+    fraud: "/fraud",
+    currency: "/currency",
+    settings: "/settings",
+    "role-access": "/permissions",
+    money: "/finance",
+    more: "/more",
+    announcements: "/announcements",
+    "wallet-adjust": "/wallet-adjust",
+    "kyc-review": "/kyc-review",
+    broadcast: "/broadcast",
+    reports: "/reports",
+    "system-logs": "/system-logs",
+    "supabase-todo": "/checklist",
+  };
+  const appPaths: Record<string, string> = {
+    home: "/home",
+    tasks: "/tasks",
+    "task-details": "/tasks/view",
+    earnings: "/earnings",
+    wallet: "/wallet",
+    withdraw: "/withdraw",
+    referral: "/referrals",
+    profile: "/profile",
+    notifications: "/notifications",
+    "agent-upgrade": "/upgrade",
+    leaderboard: "/leaderboard",
+    help: "/help",
+    activity: "/activity",
+    deposit: "/deposit",
+    "create-task": "/tasks/new",
+    reviews: "/reviews",
+    reports: "/reports",
+    settings: "/settings",
+  };
+  if (role === "admin") return adminPaths[tab] ?? "/";
+  return appPaths[tab] ?? "/home";
 }
 
 function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null; invalid: boolean } {
   const path = normalizePathname(pathname);
-  if (path === "/") {
+  if (path === "/" && role === "admin") {
+    return { tab: "home", invalid: false };
+  }
+  if (path === "/" && role !== "admin") {
     return { tab: "home", invalid: false };
   }
   const parts = path.split("/").filter(Boolean);
-  if (parts[0] !== "app") {
-    return { tab: null, invalid: true };
-  }
-  if (parts.length < 2) {
-    return { tab: "home", invalid: false };
+
+  if (parts[0] === "app") {
+    if (parts.length < 2) {
+      return { tab: "home", invalid: false };
+    }
+
+    const roleSegment = parts[1];
+    const tabSegment = parts[2] ?? "home";
+    if (roleSegment !== role) {
+      return { tab: "home", invalid: false };
+    }
+    return { tab: tabSegment === "task" ? "tasks" : tabSegment, invalid: false };
   }
 
-  const roleSegment = parts[1];
-  const tabSegment = parts[2] ?? "home";
-  if (roleSegment !== role) {
-    return { tab: "home", invalid: false };
+  const adminAliases: Record<string, string> = {
+    dashboard: "home",
+    users: "users",
+    user: "users",
+    agents: "agents",
+    agent: "agents",
+    tasks: "tasks",
+    task: "tasks",
+    submissions: "submissions",
+    submission: "submissions",
+    deposits: "deposits",
+    withdrawals: "withdrawals",
+    transactions: "transactions",
+    referrals: "referrals",
+    referral: "referrals",
+    fraud: "fraud",
+    currency: "currency",
+    settings: "settings",
+    permissions: "role-access",
+    access: "role-access",
+    finance: "money",
+    more: "more",
+    announcements: "announcements",
+    announcement: "announcements",
+    "wallet-adjust": "wallet-adjust",
+    wallets: "wallet-adjust",
+    "kyc-review": "kyc-review",
+    kyc: "kyc-review",
+    broadcast: "broadcast",
+    reports: "reports",
+    logs: "system-logs",
+    "system-logs": "system-logs",
+    checklist: "supabase-todo",
+  };
+  const userAliases: Record<string, string> = {
+    home: "home",
+    tasks: "tasks",
+    task: "tasks",
+    earnings: "earnings",
+    wallet: "wallet",
+    withdraw: "withdraw",
+    referrals: "referral",
+    referral: "referral",
+    profile: "profile",
+    notifications: "notifications",
+    upgrade: "agent-upgrade",
+    leaderboard: "leaderboard",
+    help: "help",
+    activity: "activity",
+  };
+  const agentAliases: Record<string, string> = {
+    home: "home",
+    dashboard: "home",
+    tasks: "tasks",
+    task: "tasks",
+    deposit: "deposit",
+    "tasks-new": "create-task",
+    reviews: "reviews",
+    wallet: "wallet",
+    reports: "reports",
+    settings: "settings",
+    profile: "profile",
+  };
+
+  const slug = parts.join("-");
+  const aliases = role === "admin" ? adminAliases : role === "agent" ? agentAliases : userAliases;
+  const tab = aliases[slug] ?? aliases[parts[0]];
+  if (tab) {
+    return { tab, invalid: false };
   }
-  return { tab: tabSegment, invalid: false };
+
+  return { tab: null, invalid: true };
 }
 
 // ─── Auth Flow ────────────────────────────────────────────────────────────────
@@ -168,9 +294,28 @@ function AuthFlow() {
   const [authRouteNotFound, setAuthRouteNotFound] = useState(false);
   const adminHost = isAdminSubdomain();
 
+  const navigateAuthStep = (step: Exclude<AuthStep, "app">) => {
+    const target = authPathForStep(step);
+    const current = normalizePathname(window.location.pathname);
+    if (current !== target) {
+      window.history.replaceState({}, "", target);
+    }
+    setAuthStep(step);
+  };
+
   useEffect(() => {
     const stepFromPath = authStepFromPath(window.location.pathname, adminHost);
     const path = normalizePathname(window.location.pathname);
+
+    if (!adminHost && path === "/forgot-password") {
+      setAuthRouteNotFound(false);
+      setShowPasswordResetVerify(false);
+      setShowForgotPassword(true);
+      if (authStep !== "login") {
+        setAuthStep("login");
+      }
+      return;
+    }
 
     if (path.startsWith("/auth/") && !stepFromPath) {
       setAuthRouteNotFound(true);
@@ -178,7 +323,11 @@ function AuthFlow() {
     }
 
     setAuthRouteNotFound(false);
-    if (stepFromPath && stepFromPath !== authStep) {
+    if (
+      stepFromPath &&
+      stepFromPath !== authStep &&
+      !(stepFromPath === "splash" && (path === "/" || path === "/auth") && authStep !== "splash")
+    ) {
       setAuthStep(stepFromPath as typeof authStep);
     }
   }, [adminHost, authStep, setAuthStep]);
@@ -207,12 +356,28 @@ function AuthFlow() {
     if (authStep === "app") {
       return;
     }
+    if (showForgotPassword) {
+      const current = normalizePathname(window.location.pathname);
+      if (current !== "/forgot-password") {
+        window.history.replaceState({}, "", "/forgot-password");
+      }
+      return;
+    }
     const target = authPathForStep(authStep);
     const current = normalizePathname(window.location.pathname);
+    const isAdminDeepLink =
+      adminHost &&
+      authStep === "login" &&
+      current !== "/" &&
+      current !== "/sign-in" &&
+      !current.startsWith("/auth");
+    if (isAdminDeepLink) {
+      return;
+    }
     if (current !== target) {
       window.history.replaceState({}, "", target);
     }
-  }, [authStep]);
+  }, [adminHost, authStep, showForgotPassword]);
 
   if (authRouteNotFound) {
     return (
@@ -222,7 +387,7 @@ function AuthFlow() {
           <p className="mt-2 text-sm text-muted-foreground">
             This auth route does not exist.
           </p>
-          <Button className="mt-4" onClick={() => setAuthStep("login")}>
+          <Button className="mt-4" onClick={() => navigateAuthStep("login")}>
             Go to Sign In
           </Button>
         </div>
@@ -244,7 +409,7 @@ function AuthFlow() {
         }}
         onComplete={() => {
           setShowPasswordResetVerify(false);
-          setAuthStep("login");
+          navigateAuthStep("login");
           toast.success("Password updated successfully. Please sign in with your new password.", {
             duration: 5000,
           });
@@ -256,7 +421,10 @@ function AuthFlow() {
   if (showForgotPassword) {
     return (
       <ForgotPassword
-        onBack={() => setShowForgotPassword(false)}
+        onBack={() => {
+          setShowForgotPassword(false);
+          navigateAuthStep("login");
+        }}
         onSent={(email) => {
           setForgotPasswordEmail(email);
           setShowForgotPassword(false);
@@ -279,7 +447,7 @@ function AuthFlow() {
     case "splash":
       return (
         <div className="relative">
-          <Splash onComplete={() => setAuthStep("login")} />
+          <Splash onComplete={() => navigateAuthStep("login")} />
           {demoToolsEnabled && (
             <button
               onClick={handleSkipAuth}
@@ -296,10 +464,13 @@ function AuthFlow() {
         <Login
           onLogin={() => setAuthStep("app")}
           onNavigateToRegister={() => {
-            if (!adminHost) setAuthStep("register");
+            if (!adminHost) navigateAuthStep("register");
           }}
           onNavigateToForgotPassword={() => {
-            if (!adminHost) setShowForgotPassword(true);
+            if (!adminHost) {
+              window.history.replaceState({}, "", "/forgot-password");
+              setShowForgotPassword(true);
+            }
           }}
           hideRegister={adminHost}
           hideForgotPassword={adminHost}
@@ -314,9 +485,9 @@ function AuthFlow() {
           onRegister={(registration) => {
             beginRegistration(registration);
             setRegisteredEmail(registration.email);
-            setAuthStep("otp");
+            navigateAuthStep("otp");
           }}
-          onNavigateToLogin={() => setAuthStep("login")}
+          onNavigateToLogin={() => navigateAuthStep("login")}
         />
       );
 
@@ -325,8 +496,8 @@ function AuthFlow() {
         <OTPVerification
           email={registeredEmail || "user@example.com"}
           purpose="verification"
-          onBack={() => setAuthStep("register")}
-          onVerified={() => setAuthStep("role-select")}
+          onBack={() => navigateAuthStep("register")}
+          onVerified={() => navigateAuthStep("role-select")}
         />
       );
 
@@ -354,7 +525,7 @@ function AuthFlow() {
       );
 
     default:
-      return <Splash onComplete={() => setAuthStep("login")} />;
+      return <Splash onComplete={() => navigateAuthStep("login")} />;
   }
 }
 
@@ -401,12 +572,6 @@ function AppContent() {
 
     const syncFromUrl = () => {
       const path = normalizePathname(window.location.pathname);
-      const isAppPath = path === "/" || path.startsWith("/app");
-      if (!isAppPath) {
-        setAppRouteNotFound(true);
-        return;
-      }
-
       const { tab, invalid } = tabFromAppPath(path, role);
       if (invalid || !tab) {
         setAppRouteNotFound(true);
@@ -431,6 +596,10 @@ function AppContent() {
     }
     const target = appPathFor(role, activeTab);
     const current = normalizePathname(window.location.pathname);
+    const currentRoute = tabFromAppPath(current, role);
+    if (!currentRoute.invalid && currentRoute.tab && currentRoute.tab !== activeTab) {
+      return;
+    }
     if (current !== target) {
       window.history.pushState({}, "", target);
     }
@@ -622,7 +791,11 @@ function AppContent() {
           )}
           {/* Announcement Banner shown only for users */}
           {role === "user" && <AnnouncementBanner className={shellGutters} />}
-          <div className={`${shellGutters} py-4 sm:py-5 lg:py-6`}>{renderPage()}</div>
+          <div className={`${shellGutters} py-4 sm:py-5 lg:py-6`}>
+            <Suspense fallback={<div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>}>
+              {renderPage()}
+            </Suspense>
+          </div>
         </main>
 
         <BottomNav role={role} activeTab={activeTab} onTabChange={setActiveTab} />

@@ -187,7 +187,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
 
   if (step === "otp") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4">
+      <div className="auth-screen">
         <Card className="w-full max-w-md p-8">
           <Button variant="ghost" size="sm" onClick={onBack} className="mb-4 -ml-2 gap-2">
             <ArrowLeft className="size-4" />
@@ -275,7 +275,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4">
+    <div className="auth-screen">
       <Card className="w-full max-w-md p-8">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">

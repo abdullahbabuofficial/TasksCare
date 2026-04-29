@@ -306,3 +306,23 @@
     line-height: 1.5;
   }
 }
+
+@layer components {
+  .auth-screen {
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    background: var(--background);
+    padding: 1rem;
+  }
+
+  @media (max-width: 640px) {
+    .auth-screen {
+      align-items: flex-start;
+      padding-block: 1.5rem;
+    }
+  }
+}

@@ -139,21 +139,21 @@ begin
       and p.status = 'active'
   ),
   earners as (
-    select 'earners'::text as category, row_number() over (order by total_earnings desc, joined_date asc)::int as rank, user_stats.*
-    from user_stats
-    order by total_earnings desc, joined_date asc
+    select 'earners'::text as category, row_number() over (order by us.total_earnings desc, us.joined_date asc)::int as rank, us.*
+    from user_stats us
+    order by us.total_earnings desc, us.joined_date asc
     limit limit_count
   ),
   referrers as (
-    select 'referrers'::text as category, row_number() over (order by total_referrals desc, total_earnings desc)::int as rank, user_stats.*
-    from user_stats
-    order by total_referrals desc, total_earnings desc
+    select 'referrers'::text as category, row_number() over (order by us.total_referrals desc, us.total_earnings desc)::int as rank, us.*
+    from user_stats us
+    order by us.total_referrals desc, us.total_earnings desc
     limit limit_count
   ),
   completers as (
-    select 'completers'::text as category, row_number() over (order by completed_tasks desc, total_earnings desc)::int as rank, user_stats.*
-    from user_stats
-    order by completed_tasks desc, total_earnings desc
+    select 'completers'::text as category, row_number() over (order by us.completed_tasks desc, us.total_earnings desc)::int as rank, us.*
+    from user_stats us
+    order by us.completed_tasks desc, us.total_earnings desc
     limit limit_count
   )
   select * from earners

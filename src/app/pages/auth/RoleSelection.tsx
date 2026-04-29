@@ -9,7 +9,7 @@ interface RoleSelectionProps {
 
 export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4">
+    <div className="auth-screen">
       <div className="w-full max-w-4xl">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-semibold">Choose Your Role</h1>

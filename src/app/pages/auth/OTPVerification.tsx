@@ -147,7 +147,7 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4">
+    <div className="auth-screen">
       <Card className="w-full max-w-md p-8">
         <Button variant="ghost" size="sm" onClick={onBack} className="mb-4 -ml-2 gap-2">
           <ArrowLeft className="size-4" />

@@ -65,28 +65,28 @@ function agentTabMeta(tab: string): { title: string; path: string } {
 
 function adminTabMeta(tab: string): { title: string; path: string } {
   const map: Record<string, { title: string; path: string }> = {
-    home: { title: brandTitle("Admin"), path: "/admin" },
-    users: { title: brandTitle("Users"), path: "/admin/users" },
-    agents: { title: brandTitle("Agents"), path: "/admin/agents" },
-    tasks: { title: brandTitle("Tasks"), path: "/admin/tasks" },
-    submissions: { title: brandTitle("Submissions"), path: "/admin/submissions" },
-    deposits: { title: brandTitle("Deposits"), path: "/admin/deposits" },
-    withdrawals: { title: brandTitle("Withdrawals"), path: "/admin/withdrawals" },
-    transactions: { title: brandTitle("Transactions"), path: "/admin/transactions" },
-    referrals: { title: brandTitle("Referrals"), path: "/admin/referrals" },
-    fraud: { title: brandTitle("Fraud"), path: "/admin/fraud" },
-    currency: { title: brandTitle("Currency"), path: "/admin/currency" },
-    settings: { title: brandTitle("Settings"), path: "/admin/settings" },
-    "role-access": { title: brandTitle("Role access"), path: "/admin/access" },
-    money: { title: brandTitle("Finance"), path: "/admin/finance" },
-    more: { title: brandTitle("More"), path: "/admin/more" },
-    announcements: { title: brandTitle("Announcements"), path: "/admin/announcements" },
-    "wallet-adjust": { title: brandTitle("Wallet adjust"), path: "/admin/wallets" },
-    "kyc-review": { title: brandTitle("KYC review"), path: "/admin/kyc" },
-    broadcast: { title: brandTitle("Broadcast"), path: "/admin/broadcast" },
-    reports: { title: brandTitle("Reports"), path: "/admin/reports" },
-    "system-logs": { title: brandTitle("System logs"), path: "/admin/logs" },
-    "supabase-todo": { title: brandTitle("Checklist"), path: "/admin/checklist" },
+    home: { title: brandTitle("Admin"), path: "/" },
+    users: { title: brandTitle("Users"), path: "/users" },
+    agents: { title: brandTitle("Agents"), path: "/agents" },
+    tasks: { title: brandTitle("Tasks"), path: "/tasks" },
+    submissions: { title: brandTitle("Submissions"), path: "/submissions" },
+    deposits: { title: brandTitle("Deposits"), path: "/deposits" },
+    withdrawals: { title: brandTitle("Withdrawals"), path: "/withdrawals" },
+    transactions: { title: brandTitle("Transactions"), path: "/transactions" },
+    referrals: { title: brandTitle("Referrals"), path: "/referrals" },
+    fraud: { title: brandTitle("Fraud"), path: "/fraud" },
+    currency: { title: brandTitle("Currency"), path: "/currency" },
+    settings: { title: brandTitle("Settings"), path: "/settings" },
+    "role-access": { title: brandTitle("Role access"), path: "/permissions" },
+    money: { title: brandTitle("Finance"), path: "/finance" },
+    more: { title: brandTitle("More"), path: "/more" },
+    announcements: { title: brandTitle("Announcements"), path: "/announcements" },
+    "wallet-adjust": { title: brandTitle("Wallet adjust"), path: "/wallet-adjust" },
+    "kyc-review": { title: brandTitle("KYC review"), path: "/kyc-review" },
+    broadcast: { title: brandTitle("Broadcast"), path: "/broadcast" },
+    reports: { title: brandTitle("Reports"), path: "/reports" },
+    "system-logs": { title: brandTitle("System logs"), path: "/system-logs" },
+    "supabase-todo": { title: brandTitle("Checklist"), path: "/checklist" },
   };
   return map[tab] ?? map.home;
 }
@@ -110,7 +110,8 @@ export function resolveSpaRouteMeta(
   else inner = adminTabMeta(activeTab);
 
   return {
-    ...inner,
+    title: inner.title,
+    path: inner.path,
     description: "TaskCare — micro-task earning platform.",
   };
 }
