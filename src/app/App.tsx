@@ -83,6 +83,7 @@ const AdminReports = lazy(() => import("./pages/admin/AdminReports").then((m) =>
 const AdminSystemLogs = lazy(() => import("./pages/admin/AdminSystemLogs").then((m) => ({ default: m.AdminSystemLogs })));
 const AdminBlogPosts = lazy(() => import("./pages/admin/AdminBlogPosts").then((m) => ({ default: m.AdminBlogPosts })));
 const UserBlog = lazy(() => import("./pages/user/UserBlog").then((m) => ({ default: m.UserBlog })));
+const PublicBlog = lazy(() => import("./pages/public/PublicBlog").then((m) => ({ default: m.PublicBlog })));
 
 function normalizePathname(pathname: string): string {
   if (!pathname) return "/";
@@ -952,7 +953,39 @@ function DarkModeButton() {
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
+/** Returns true when the current path is a public blog route. */
+function isPublicBlogPath(pathname: string): boolean {
+  const p = normalizePathname(pathname);
+  return p === "/blogs" || p.startsWith("/blogs/");
+}
+
 export default function App() {
+  // Track pathname reactively so browser back/forward works between the
+  // public blog and the rest of the site.
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const onPop = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Public blog is only on the main domain (not the admin subdomain).
+  const showPublicBlog = !isAdminSubdomain() && isPublicBlogPath(pathname);
+
+  if (showPublicBlog) {
+    return (
+      <ThemeProvider attribute="class" defaultTheme="light">
+        <ErrorBoundary>
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading…</div>}>
+            <PublicBlog />
+          </Suspense>
+        </ErrorBoundary>
+        <Toaster />
+      </ThemeProvider>
+    );
+  }
+
   return (
     <ThemeProvider attribute="class" defaultTheme="light">
       <AppProvider>

@@ -1,17 +1,20 @@
 import { useState, useEffect } from "react";
-import { BookOpen, Calendar, ArrowRight, X } from "lucide-react";
+import { BookOpen, Calendar, ArrowRight, X, Clock, Share2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { fetchPublishedBlogPostsRemote, type BlogPostRow } from "@/lib/api/mutationApi";
+import { renderMarkdown, estimateReadingTime } from "@/lib/renderMarkdown";
+import { getRuntimePublicOrigin } from "@/lib/siteUrl";
 
 export function UserBlog() {
   const [posts, setPosts] = useState<BlogPostRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [openPost, setOpenPost] = useState<BlogPostRow | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -24,6 +27,21 @@ export function UserBlog() {
       }
     })();
   }, []);
+
+  const handleShare = async (post: BlogPostRow) => {
+    const url = `${getRuntimePublicOrigin()}/blogs/${encodeURIComponent(post.slug)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: post.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // user cancelled share
+    }
+  };
 
   const filtered = searchQuery.trim()
     ? posts.filter(
@@ -93,10 +111,16 @@ export function UserBlog() {
                   </p>
                 )}
                 <div className="mt-auto flex items-center justify-between pt-2">
-                  <Badge variant="secondary" className="gap-1 text-xs">
-                    <Calendar className="size-3" />
-                    {new Date(post.created_at).toLocaleDateString()}
-                  </Badge>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="secondary" className="gap-1 text-xs">
+                      <Calendar className="size-3" />
+                      {new Date(post.created_at).toLocaleDateString()}
+                    </Badge>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Clock className="size-3" />
+                      {estimateReadingTime(post.content)} min
+                    </span>
+                  </div>
                   <ArrowRight className="size-4 text-muted-foreground" />
                 </div>
               </div>
@@ -121,14 +145,35 @@ export function UserBlog() {
                   style={{ maxHeight: 260 }}
                 />
               )}
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Calendar className="size-3" />
-                {new Date(openPost.created_at).toLocaleDateString()}
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1">
+                    <Calendar className="size-3" />
+                    {new Date(openPost.created_at).toLocaleDateString()}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Clock className="size-3" />
+                    {estimateReadingTime(openPost.content)} min read
+                  </span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 gap-1 px-2 text-xs"
+                  onClick={() => handleShare(openPost)}
+                >
+                  <Share2 className="size-3" />
+                  {copied ? "Copied!" : "Share"}
+                </Button>
               </div>
               {openPost.excerpt && (
-                <p className="text-sm font-medium text-muted-foreground">{openPost.excerpt}</p>
+                <p className="border-l-4 border-primary/40 pl-3 text-sm font-medium italic text-muted-foreground">
+                  {openPost.excerpt}
+                </p>
               )}
-              <div className="whitespace-pre-wrap text-sm leading-relaxed">{openPost.content}</div>
+              <div className="text-sm leading-relaxed">
+                {renderMarkdown(openPost.content)}
+              </div>
             </div>
           )}
         </DialogContent>
