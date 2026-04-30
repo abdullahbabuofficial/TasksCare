@@ -10,7 +10,7 @@ import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "../../components/ui/alert";
-import { submitWithdrawalRemote } from "@/lib/api/mutationApi";
+import { submitWithdrawalRemote } from "@/lib/api/safeFinancialApi";
 import { cn } from "@/lib/utils";
 
 const PHONE_REGEX = /^(\+?880|0)?1[3-9]\d{8}$/;
