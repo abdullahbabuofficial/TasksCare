@@ -1,121 +1,210 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  CheckCircle, DollarSign, UserPlus, ArrowUpRight, Gift,
-  Clock, Filter, Download, Calendar, Briefcase, Star, TrendingUp,
+  CheckCircle,
+  DollarSign,
+  UserPlus,
+  ArrowUpRight,
+  Gift,
+  Clock,
+  Filter,
+  Download,
+  Calendar,
+  Briefcase,
+  Star,
+  TrendingUp,
+  Target,
+  Award,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { StatCard } from "../../components/StatCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import { PageContainer } from "../../components/ui/page-container";
+import { KpiCard } from "../../components/ui/kpi-card";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
-type ActivityType = "all" | "tasks" | "referrals" | "financial";
+type ActivityFilter = "all" | "tasks" | "referrals" | "financial";
+type PeriodFilter = "7d" | "30d" | "all";
 
 interface ActivityEntry {
   id: string;
-  type: "task_completed" | "task_submitted" | "commission" | "withdrawal" | "referral_joined" | "level_up" | "deposit";
+  type:
+    | "task_completed"
+    | "task_submitted"
+    | "commission"
+    | "withdrawal"
+    | "referral_joined"
+    | "level_up"
+    | "deposit";
   title: string;
   description: string;
   amount?: number;
-  currency?: "USD" | "BDT";
   date: string;
   time: string;
-  status: "approved" | "pending" | "completed" | "processing";
+  status: "approved" | "pending" | "completed" | "processing" | "rejected" | "cancelled";
   icon: LucideIcon;
   iconBg: string;
   iconColor: string;
 }
 
+const PERIOD_DAYS: Record<PeriodFilter, number | null> = { "7d": 7, "30d": 30, all: null };
+
 export function UserActivity() {
   const { user, currency, transactions, referrals } = useApp();
-  const [period, setPeriod] = useState("7d");
-  const [filterType, setFilterType] = useState<ActivityType>("all");
+  const [period, setPeriod] = useState<PeriodFilter>("30d");
+  const [filterType, setFilterType] = useState<ActivityFilter>("all");
 
-  const userTransactions = transactions.filter((t) => t.userId === user.id);
-  const userReferrals = referrals.filter((r) => r.referrerId === user.id);
+  const userTransactions = useMemo(
+    () => transactions.filter((t) => t.userId === user.id),
+    [transactions, user.id],
+  );
+  const userReferrals = useMemo(
+    () => referrals.filter((r) => r.referrerId === user.id),
+    [referrals, user.id],
+  );
 
-  // Build activity entries from real data
-  const activityEntries: ActivityEntry[] = [
-    ...userTransactions.map((t) => ({
+  const allActivity = useMemo<ActivityEntry[]>(() => {
+    const txEntries: ActivityEntry[] = userTransactions.map((t) => ({
       id: t.id,
-      type: t.type === "earning"
-        ? (t.status === "approved" ? "task_completed" : "task_submitted")
-        : t.type === "commission" ? "commission"
-        : t.type === "withdrawal" ? "withdrawal"
-        : "deposit",
-      title: t.type === "earning"
-        ? (t.status === "approved" ? "Task Completed" : "Task Submitted")
-        : t.type === "commission" ? "Referral Commission"
-        : t.type === "withdrawal" ? "Withdrawal Request"
-        : "Deposit",
+      type:
+        t.type === "earning"
+          ? t.status === "approved"
+            ? "task_completed"
+            : "task_submitted"
+          : t.type === "commission"
+            ? "commission"
+            : t.type === "withdrawal"
+              ? "withdrawal"
+              : "deposit",
+      title:
+        t.type === "earning"
+          ? t.status === "approved"
+            ? "Task Completed"
+            : "Task Submitted"
+          : t.type === "commission"
+            ? "Referral Commission"
+            : t.type === "withdrawal"
+              ? "Withdrawal Request"
+              : "Deposit",
       description: t.description,
       amount: t.amountUSD,
       date: t.date.split(" ")[0],
-      time: t.date.split(" ").slice(1).join(" "),
-      status: t.status as "approved" | "pending" | "completed" | "processing",
-      icon: t.type === "earning" ? CheckCircle
-        : t.type === "commission" ? Gift
-        : t.type === "withdrawal" ? ArrowUpRight
-        : DollarSign,
-      iconBg: t.type === "earning" ? "bg-success/10"
-        : t.type === "commission" ? "bg-accent/10"
-        : t.type === "withdrawal" ? "bg-warning/10"
-        : "bg-primary/10",
-      iconColor: t.type === "earning" ? "text-success"
-        : t.type === "commission" ? "text-accent-foreground"
-        : t.type === "withdrawal" ? "text-warning"
-        : "text-primary",
-    } as ActivityEntry)),
+      time: t.date.split(" ").slice(1).join(" ") || "",
+      status: t.status as ActivityEntry["status"],
+      icon:
+        t.type === "earning"
+          ? CheckCircle
+          : t.type === "commission"
+            ? Gift
+            : t.type === "withdrawal"
+              ? ArrowUpRight
+              : DollarSign,
+      iconBg:
+        t.type === "earning"
+          ? "bg-success/10"
+          : t.type === "commission"
+            ? "bg-accent/15"
+            : t.type === "withdrawal"
+              ? "bg-warning/10"
+              : "bg-primary/10",
+      iconColor:
+        t.type === "earning"
+          ? "text-success"
+          : t.type === "commission"
+            ? "text-accent-foreground"
+            : t.type === "withdrawal"
+              ? "text-warning"
+              : "text-primary",
+    }));
 
-    // Referral joined events
-    ...userReferrals.map((r) => ({
+    const refEntries: ActivityEntry[] = userReferrals.map((r) => ({
       id: `ref-${r.id}`,
-      type: "referral_joined" as const,
+      type: "referral_joined",
       title: "New Referral Joined",
       description: `${r.userName} joined via your referral link`,
       date: r.joinedDate,
-      time: "12:00 PM",
-      status: "completed" as const,
+      time: "",
+      status: "completed",
       icon: UserPlus,
       iconBg: "bg-primary/10",
       iconColor: "text-primary",
-    } as ActivityEntry)),
-  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }));
 
-  const filtered = activityEntries.filter((e) => {
-    if (filterType === "tasks") return e.type === "task_completed" || e.type === "task_submitted";
-    if (filterType === "referrals") return e.type === "referral_joined" || e.type === "commission";
-    if (filterType === "financial") return e.type === "withdrawal" || e.type === "deposit";
-    return true;
-  });
+    return [...txEntries, ...refEntries].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
+  }, [userTransactions, userReferrals]);
 
-  // Stats
-  const tasksDoneCount = userTransactions.filter((t) => t.type === "earning" && t.status === "approved").length;
-  const totalEarned = userTransactions.filter((t) => t.status === "approved" && (t.type === "earning" || t.type === "commission")).reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawn = userTransactions.filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed")).reduce((s, t) => s + t.amountUSD, 0);
-  const commissionsEarned = userTransactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+  const periodCutoff = useMemo(() => {
+    const days = PERIOD_DAYS[period];
+    if (days == null) return null;
+    const d = new Date();
+    d.setDate(d.getDate() - days);
+    return d.toISOString().slice(0, 10);
+  }, [period]);
+
+  const filtered = useMemo(() => {
+    return allActivity.filter((entry) => {
+      if (periodCutoff && entry.date < periodCutoff) return false;
+      if (filterType === "tasks") return entry.type === "task_completed" || entry.type === "task_submitted";
+      if (filterType === "referrals") return entry.type === "referral_joined" || entry.type === "commission";
+      if (filterType === "financial") return entry.type === "withdrawal" || entry.type === "deposit";
+      return true;
+    });
+  }, [allActivity, filterType, periodCutoff]);
+
+  const fmt = (usd: number) =>
+    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+
+  const tasksDoneCount = userTransactions.filter(
+    (t) => t.type === "earning" && t.status === "approved",
+  ).length;
+  const totalEarned = userTransactions
+    .filter((t) => t.status === "approved" && (t.type === "earning" || t.type === "commission"))
+    .reduce((s, t) => s + t.amountUSD, 0);
+  const totalWithdrawn = userTransactions
+    .filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed"))
+    .reduce((s, t) => s + t.amountUSD, 0);
+  const commissionsEarned = userTransactions
+    .filter((t) => t.type === "commission" && t.status === "approved")
+    .reduce((s, t) => s + t.amountUSD, 0);
+
+  // Period-aware metrics
+  const periodTasks = filtered.filter((e) => e.type === "task_completed").length;
+  const periodEarned = filtered
+    .filter((e) => (e.type === "task_completed" || e.type === "commission") && e.status === "approved")
+    .reduce((s, e) => s + (e.amount ?? 0), 0);
+  const periodDays = period === "7d" ? 7 : period === "30d" ? 30 : Math.max(1, allActivity.length > 0 ? Math.ceil((Date.now() - new Date(allActivity[allActivity.length - 1].date).getTime()) / 86400000) : 30);
+  const avgDaily = periodEarned / periodDays;
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "approved": case "completed": return "bg-success/10 text-success";
-      case "pending": return "bg-warning/10 text-warning";
-      case "processing": return "bg-info/10 text-info";
-      default: return "bg-muted text-muted-foreground";
+      case "approved":
+      case "completed":
+        return "bg-success/10 text-success";
+      case "pending":
+        return "bg-warning/10 text-warning";
+      case "processing":
+        return "bg-info/10 text-info";
+      case "rejected":
+        return "bg-destructive/10 text-destructive";
+      default:
+        return "bg-muted text-muted-foreground";
     }
   };
 
-  // Group entries by date
   const groupedByDate: Record<string, ActivityEntry[]> = {};
   filtered.forEach((entry) => {
-    const dateKey = entry.date;
-    if (!groupedByDate[dateKey]) groupedByDate[dateKey] = [];
-    groupedByDate[dateKey].push(entry);
+    if (!groupedByDate[entry.date]) groupedByDate[entry.date] = [];
+    groupedByDate[entry.date].push(entry);
   });
-  const sortedDates = Object.keys(groupedByDate).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+  const sortedDates = Object.keys(groupedByDate).sort(
+    (a, b) => new Date(b).getTime() - new Date(a).getTime(),
+  );
 
   const formatDate = (dateStr: string) => {
     const today = new Date().toISOString().split("T")[0];
@@ -126,8 +215,11 @@ export function UserActivity() {
   };
 
   const handleExport = () => {
-    const csv = "data:text/csv;charset=utf-8,Date,Type,Description,Amount,Status\n" +
-      activityEntries.map((e) => `${e.date},${e.type},${e.description},${e.amount || ""},${e.status}`).join("\n");
+    const csv =
+      "data:text/csv;charset=utf-8,Date,Type,Description,Amount,Status\n" +
+      allActivity
+        .map((e) => `${e.date},${e.type},${e.description},${e.amount ?? ""},${e.status}`)
+        .join("\n");
     const link = document.createElement("a");
     link.setAttribute("href", encodeURI(csv));
     link.setAttribute("download", `activity_${new Date().toISOString().split("T")[0]}.csv`);
@@ -137,175 +229,148 @@ export function UserActivity() {
     toast.success("Activity exported successfully");
   };
 
-  return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary to-secondary p-6 text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
-              <Clock className="size-8" />
-            </div>
-            <div>
-              <h2 className="font-semibold">Activity Timeline</h2>
-              <p className="mt-0.5 text-sm opacity-90">Your complete task & earning history</p>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-4">
-            <div className="text-center">
-              <p className="text-lg font-semibold">{tasksDoneCount}</p>
-              <p className="text-xs opacity-80">Tasks Done</p>
-            </div>
-            <div className="text-center border-x border-white/20">
-              <p className="text-lg font-semibold">
-                {currency === "USD" ? `$${totalEarned.toFixed(2)}` : `৳${convertCurrency(totalEarned, "USD", "BDT").toFixed(0)}`}
-              </p>
-              <p className="text-xs opacity-80">Total Earned</p>
-            </div>
-            <div className="text-center sm:border-x border-white/20">
-              <p className="text-lg font-semibold">
-                {currency === "USD" ? `$${commissionsEarned.toFixed(2)}` : `৳${convertCurrency(commissionsEarned, "USD", "BDT").toFixed(0)}`}
-              </p>
-              <p className="text-xs opacity-80">Commissions</p>
-            </div>
-            <div className="text-center">
-              <p className="text-lg font-semibold">
-                {currency === "USD" ? `$${totalWithdrawn.toFixed(2)}` : `৳${convertCurrency(totalWithdrawn, "USD", "BDT").toFixed(0)}`}
-              </p>
-              <p className="text-xs opacity-80">Withdrawn</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+  const milestones = [
+    { label: "First Task Completed", achieved: tasksDoneCount >= 1, icon: Target },
+    { label: "5 Tasks Completed", achieved: tasksDoneCount >= 5, icon: Star },
+    { label: "First Referral", achieved: userReferrals.length >= 1, icon: UserPlus },
+    { label: "First Withdrawal", achieved: userTransactions.some((t) => t.type === "withdrawal"), icon: ArrowUpRight },
+    { label: "10 Tasks Completed", achieved: tasksDoneCount >= 10, icon: Award },
+    { label: "$10 Total Earned", achieved: totalEarned >= 10, icon: DollarSign },
+  ];
 
-      {/* Quick Stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard
-          icon={Briefcase}
-          label="This Month's Tasks"
-          value={tasksDoneCount.toString()}
-          trend={{ value: "+12%", positive: true }}
-          iconColor="text-primary"
-          iconBgColor="bg-primary/10"
-        />
-        <StatCard
-          icon={TrendingUp}
-          label="Avg Daily Earnings"
-          value={
-            currency === "USD"
-              ? `$${(totalEarned / 30).toFixed(2)}`
-              : `৳${convertCurrency(totalEarned / 30, "USD", "BDT").toFixed(0)}`
-          }
-          iconColor="text-success"
-          iconBgColor="bg-success/10"
-        />
-        <StatCard
-          icon={Star}
-          label="Current Level"
-          value={`Level ${user.level ?? 1}`}
-          iconColor="text-accent-foreground"
-          iconBgColor="bg-accent/10"
-        />
+  return (
+    <PageContainer variant="dashboard">
+      {/* All-time KPI strip is the visual top */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <KpiCard label="Tasks" value={tasksDoneCount.toString()} icon={Briefcase} accent="primary" />
+        <KpiCard label="Earned" value={fmt(totalEarned)} icon={TrendingUp} accent="success" />
+        <KpiCard label="Commission" value={fmt(commissionsEarned)} icon={Gift} accent="accent" />
+        <KpiCard label="Withdrawn" value={fmt(totalWithdrawn)} icon={ArrowUpRight} accent="warning" />
       </div>
 
       {/* Filters Row */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <Select value={period} onValueChange={setPeriod}>
-          <SelectTrigger className="w-36">
-            <Calendar className="mr-2 size-4" />
+      <div className="flex items-center gap-2">
+        <Select value={period} onValueChange={(v) => setPeriod(v as PeriodFilter)}>
+          <SelectTrigger className="h-9 w-32 text-xs">
+            <Calendar className="mr-1.5 size-3.5" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="7d">Last 7 Days</SelectItem>
-            <SelectItem value="30d">Last 30 Days</SelectItem>
-            <SelectItem value="all">All Time</SelectItem>
+            <SelectItem value="7d">7 days</SelectItem>
+            <SelectItem value="30d">30 days</SelectItem>
+            <SelectItem value="all">All time</SelectItem>
           </SelectContent>
         </Select>
 
-        <Select value={filterType} onValueChange={(v) => setFilterType(v as ActivityType)}>
-          <SelectTrigger className="w-36">
-            <Filter className="mr-2 size-4" />
+        <Select value={filterType} onValueChange={(v) => setFilterType(v as ActivityFilter)}>
+          <SelectTrigger className="h-9 w-32 text-xs">
+            <Filter className="mr-1.5 size-3.5" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Types</SelectItem>
-            <SelectItem value="tasks">Tasks Only</SelectItem>
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="tasks">Tasks</SelectItem>
             <SelectItem value="referrals">Referrals</SelectItem>
             <SelectItem value="financial">Financial</SelectItem>
           </SelectContent>
         </Select>
 
-        <Button variant="outline" size="sm" className="ml-auto gap-2" onClick={handleExport}>
-          <Download className="size-4" />
-          Export
+        <Button
+          variant="outline"
+          size="icon"
+          className="ml-auto size-9 shrink-0"
+          onClick={handleExport}
+          aria-label="Export"
+          title="Export"
+        >
+          <Download className="size-3.5" />
         </Button>
+      </div>
+
+      {/* Period-derived insights */}
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <KpiCard
+          label="Period tasks"
+          value={periodTasks.toString()}
+          icon={Briefcase}
+          accent="primary"
+        />
+        <KpiCard
+          label="Avg / day"
+          value={fmt(avgDaily)}
+          icon={TrendingUp}
+          accent="success"
+        />
+        <KpiCard
+          label="Level"
+          value={`Lv ${user.level ?? 1}`}
+          icon={Star}
+          accent="accent"
+        />
       </div>
 
       {/* Timeline */}
       {filtered.length === 0 ? (
         <Card className="p-8 text-center">
-          <Clock className="mx-auto size-12 text-muted-foreground" />
-          <p className="mt-4 font-medium">No activity found</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your task completions, earnings, and referrals will appear here
-          </p>
+          <Clock className="mx-auto size-12 text-muted-foreground/60" />
+          <p className="mt-4 text-sm font-medium text-muted-foreground">No activity</p>
         </Card>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {sortedDates.map((date) => (
             <div key={date}>
-              {/* Date Header */}
               <div className="mb-3 flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />
-                <span className="rounded-full border bg-card px-3 py-0.5 text-xs font-medium text-muted-foreground">
+                <span className="rounded-full border border-border/60 bg-card px-3 py-0.5 text-xs font-medium text-muted-foreground">
                   {formatDate(date)}
                 </span>
                 <div className="h-px flex-1 bg-border" />
               </div>
 
-              {/* Activity Cards for this date */}
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {groupedByDate[date].map((entry, idx) => {
                   const Icon = entry.icon;
                   return (
-                    <Card key={`${entry.id}-${idx}`} className="p-4">
+                    <Card key={`${entry.id}-${idx}`} className="rounded-xl border-border/60 p-4">
                       <div className="flex items-start gap-3">
-                        {/* Timeline line indicator */}
-                        <div className="relative flex flex-col items-center">
-                          <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${entry.iconBg}`}>
-                            <Icon className={`size-5 ${entry.iconColor}`} />
-                          </div>
-                          {idx < groupedByDate[date].length - 1 && (
-                            <div className="absolute top-10 h-full w-px bg-border" />
+                        <div
+                          className={cn(
+                            "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                            entry.iconBg,
                           )}
+                        >
+                          <Icon className={cn("size-4", entry.iconColor)} strokeWidth={2.25} />
                         </div>
 
-                        <div className="flex-1 min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-3">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <p className="font-medium">{entry.title}</p>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-medium">{entry.title}</p>
                                 <Badge
                                   variant="outline"
-                                  className={`py-0 text-xs capitalize ${getStatusColor(entry.status)}`}
+                                  className={cn("py-0 text-[10px] capitalize", getStatusColor(entry.status))}
                                 >
                                   {entry.status}
                                 </Badge>
                               </div>
-                              <p className="mt-0.5 text-sm text-muted-foreground truncate">
+                              <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                                 {entry.description}
                               </p>
-                              <p className="mt-1 text-xs text-muted-foreground">{entry.time}</p>
+                              {entry.time && (
+                                <p className="mt-1 text-[11px] text-muted-foreground">{entry.time}</p>
+                              )}
                             </div>
                             {entry.amount !== undefined && (
-                              <div className="text-right shrink-0">
-                                <p className={`font-semibold ${entry.type === "withdrawal" ? "text-destructive" : "text-success"}`}>
-                                  {entry.type === "withdrawal" ? "-" : "+"}
-                                  {currency === "USD"
-                                    ? `$${entry.amount.toFixed(2)}`
-                                    : `৳${convertCurrency(entry.amount, "USD", "BDT").toFixed(0)}`}
-                                </p>
-                              </div>
+                              <p
+                                className={cn(
+                                  "shrink-0 text-sm font-semibold tabular-nums",
+                                  entry.type === "withdrawal" ? "text-warning" : "text-success",
+                                )}
+                              >
+                                {entry.type === "withdrawal" ? "-" : "+"}
+                                {fmt(entry.amount)}
+                              </p>
                             )}
                           </div>
                         </div>
@@ -319,44 +384,38 @@ export function UserActivity() {
         </div>
       )}
 
-      {/* Milestone Card */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-r from-accent/20 to-warning/20 p-4">
-          <h3 className="font-medium">🏆 Your Milestones</h3>
-        </div>
-        <div className="p-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              { label: "First Task Completed", achieved: tasksDoneCount >= 1, date: "2026-04-20", icon: "🎯" },
-              { label: "5 Tasks Completed", achieved: tasksDoneCount >= 5, date: tasksDoneCount >= 5 ? "2026-04-22" : null, icon: "⭐" },
-              { label: "First Referral", achieved: userReferrals.length >= 1, date: userReferrals[0]?.joinedDate, icon: "👥" },
-              { label: "First Withdrawal", achieved: userTransactions.some((t) => t.type === "withdrawal"), date: "2026-04-24", icon: "💳" },
-              { label: "10 Tasks Completed", achieved: tasksDoneCount >= 10, date: tasksDoneCount >= 10 ? "2026-04-23" : null, icon: "🔥" },
-              { label: "$10 Total Earned", achieved: totalEarned >= 10, date: totalEarned >= 10 ? "2026-04-25" : null, icon: "💰" },
-            ].map((milestone) => (
-              <div
-                key={milestone.label}
-                className={`flex items-center gap-3 rounded-lg border p-3 ${milestone.achieved ? "border-success/30 bg-success/5" : "opacity-50"}`}
-              >
-                <span className="text-2xl">{milestone.icon}</span>
-                <div className="flex-1">
-                  <p className={`text-sm font-medium ${milestone.achieved ? "" : "text-muted-foreground"}`}>
-                    {milestone.label}
-                  </p>
-                  {milestone.achieved && milestone.date && (
-                    <p className="text-xs text-muted-foreground">{milestone.date}</p>
-                  )}
-                </div>
-                {milestone.achieved ? (
-                  <CheckCircle className="size-5 text-success" />
-                ) : (
-                  <Clock className="size-5 text-muted-foreground" />
+      {/* Milestones — visual grid only */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {milestones.map((m) => {
+          const Icon = m.icon;
+          return (
+            <Card
+              key={m.label}
+              className={cn(
+                "flex items-center gap-3 rounded-xl border-border/60 p-4 transition-colors",
+                m.achieved ? "border-success/30 bg-success/5" : "opacity-60",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                  m.achieved ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
                 )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </Card>
-    </div>
+              >
+                <Icon className="size-4" strokeWidth={2.25} />
+              </span>
+              <p className={cn("flex-1 text-xs font-medium leading-tight", !m.achieved && "text-muted-foreground")}>
+                {m.label}
+              </p>
+              {m.achieved ? (
+                <CheckCircle className="size-4 shrink-0 text-success" />
+              ) : (
+                <Clock className="size-4 shrink-0 text-muted-foreground" />
+              )}
+            </Card>
+          );
+        })}
+      </div>
+    </PageContainer>
   );
 }

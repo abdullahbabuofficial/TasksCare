@@ -1,5 +1,15 @@
 import { useState } from "react";
-import { ArrowLeft, Clock, Zap, Users, Calendar, CheckCircle, Upload } from "lucide-react";
+import {
+  ArrowLeft,
+  Clock,
+  Zap,
+  Users,
+  Calendar,
+  CheckCircle,
+  Upload,
+  Sparkles,
+  Briefcase,
+} from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Progress } from "../../components/ui/progress";
@@ -7,11 +17,13 @@ import { StatusBadge } from "../../components/StatusBadge";
 import { UploadProof } from "../../components/UploadProof";
 import { Textarea } from "../../components/ui/textarea";
 import { Label } from "../../components/ui/label";
+import { PageContainer } from "../../components/ui/page-container";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 import { useSupabaseRemoteData } from "@/lib/api/remoteData";
 import { submitTaskProofRemote } from "@/lib/api/mutationApi";
+import { cn } from "@/lib/utils";
 
 interface TaskDetailsProps {
   onBack?: () => void;
@@ -41,6 +53,12 @@ const DEMO_FALLBACK_TASK = {
   ],
 };
 
+const DIFFICULTY_TINT: Record<string, string> = {
+  easy: "bg-success/10 text-success",
+  medium: "bg-warning/10 text-warning",
+  hard: "bg-destructive/10 text-destructive",
+};
+
 export function TaskDetails({ onBack }: TaskDetailsProps) {
   const { currency, selectedTaskId, tasks, user, refreshSubmissions, isDataLoading } = useApp();
   const [taskStatus, setTaskStatus] = useState<"view" | "started">("view");
@@ -54,8 +72,8 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
 
   const foundTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : null;
   const task =
-    foundTask ??
-    (!useRemoteSubmit || isDemoUser ? DEMO_FALLBACK_TASK : null);
+    foundTask ?? (!useRemoteSubmit || isDemoUser ? DEMO_FALLBACK_TASK : null);
+
   const getInstructions = (type: string) => {
     switch (type) {
       case "app_install":
@@ -80,19 +98,20 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
   if (!task) {
     const loadingSelected = useRemoteSubmit && !!selectedTaskId && isDataLoading;
     return (
-      <div className="space-y-6 pb-20 md:pb-6">
+      <PageContainer variant="dashboard">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={onBack} aria-label="Go back">
             <ArrowLeft className="size-5" />
           </Button>
-          <h2 className="font-semibold">Task</h2>
+          <h2 className="text-lg font-semibold">Task</h2>
         </div>
         <Card className="p-8 text-center text-muted-foreground">
           {loadingSelected ? (
-            <p className="text-sm">Loading task…</p>
+            <p className="text-sm">Loading task...</p>
           ) : (
             <>
-              <p className="text-sm">Choose a task from the list to view details and submit proof.</p>
+              <Briefcase className="mx-auto size-8 text-muted-foreground/60" />
+              <p className="mt-3 text-sm">Choose a task from the list to view details and submit proof.</p>
               {onBack && (
                 <Button variant="outline" className="mt-4" onClick={onBack}>
                   Back to tasks
@@ -101,7 +120,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
             </>
           )}
         </Card>
-      </div>
+      </PageContainer>
     );
   }
 
@@ -149,7 +168,6 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
       }
       return;
     }
-
     toast.success("Proof submitted successfully! Waiting for review.");
     clearProof();
     setNote("");
@@ -157,146 +175,151 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={onBack} aria-label="Go back">
-          <ArrowLeft className="size-5" />
-        </Button>
-        <div>
-          <h2 className="font-semibold">{task.title}</h2>
-          <p className="text-sm text-muted-foreground capitalize">{task.type.replace(/_/g, " ")}</p>
+    <>
+      {/* Slimmer container to leave room for fixed action bar on mobile */}
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 sm:px-6 md:space-y-6">
+        {/* Back row */}
+        <div className="flex items-center gap-3 pt-1">
+          <Button variant="ghost" size="icon" onClick={onBack} aria-label="Go back">
+            <ArrowLeft className="size-5" />
+          </Button>
+          <div className="min-w-0">
+            <p className="truncate text-base font-semibold sm:text-lg">{task.title}</p>
+            <p className="truncate text-xs capitalize text-muted-foreground">
+              {task.type.replace(/_/g, " ")}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary/10 to-secondary/10 p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <Zap className="size-5 fill-accent text-accent" />
-                <span className="text-3xl font-semibold">{formatCurrency(task.rewardUSD, currency)}</span>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">Reward per completion</p>
+        {/* Reward strip — single tight card */}
+        <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
+          <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-accent/15 via-card to-card p-5">
+            <div className="flex items-baseline gap-2">
+              <Zap className="size-5 fill-accent text-accent" />
+              <span className="text-3xl font-semibold tabular-nums tracking-tight">
+                {formatCurrency(task.rewardUSD, currency)}
+              </span>
             </div>
             <StatusBadge status={task.status} />
           </div>
-        </div>
 
-        <div className="grid gap-4 p-6 sm:grid-cols-3">
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-2 text-primary">
-              <Clock className="size-5" />
+          <div className="grid grid-cols-3 divide-x divide-border/60 border-t border-border/60">
+            <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Clock className="size-4" />
+              </span>
+              <p className="truncate text-sm font-semibold">{task.timeLeft}</p>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Time Left</p>
-              <p className="font-medium">{task.timeLeft}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-success/10 p-2 text-success">
-              <Users className="size-5" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Slots Available</p>
-              <p className="font-medium">
+            <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
+                <Users className="size-4" />
+              </span>
+              <p className="truncate text-sm font-semibold tabular-nums">
                 {task.slotsAvailable}/{task.totalSlots}
               </p>
             </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-warning/10 p-2 text-warning">
-              <Calendar className="size-5" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Difficulty</p>
-              <p className="font-medium capitalize">{task.difficulty}</p>
+            <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
+              <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", DIFFICULTY_TINT[task.difficulty] ?? "bg-muted")}>
+                <Calendar className="size-4" />
+              </span>
+              <p className="truncate text-sm font-semibold capitalize">{task.difficulty}</p>
             </div>
           </div>
-        </div>
 
-        <div className="px-6 pb-4">
-          <Progress value={completionPercentage} className="h-2" />
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            {completionPercentage.toFixed(0)}% completed by users
-          </p>
-        </div>
-      </Card>
+          <div className="border-t border-border/60 px-4 py-3">
+            <Progress value={completionPercentage} className="h-1.5" />
+          </div>
+        </Card>
 
-      <Card className="p-6">
-        <h3 className="font-medium">Task Description</h3>
-        <p className="mt-3 text-sm text-muted-foreground leading-relaxed">{task.description}</p>
-      </Card>
+        <Card className="rounded-2xl border-border/60 p-5">
+          <p className="text-sm leading-relaxed text-muted-foreground">{task.description}</p>
+        </Card>
 
-      <Card className="p-6">
-        <h3 className="font-medium">Requirements</h3>
-        <div className="mt-4 space-y-3">
-          {(task.requirements ?? []).map((req, idx) => (
-            <div key={`req-${idx}-${req.substring(0, 30)}`} className="flex gap-3">
-              <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <span className="text-xs font-medium">{idx + 1}</span>
+        <Card className="rounded-2xl border-border/60 p-5">
+          <ol className="space-y-3">
+            {(task.requirements ?? []).map((req, idx) => (
+              <li key={`req-${idx}-${req.substring(0, 30)}`} className="flex gap-3">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                  {idx + 1}
+                </span>
+                <p className="text-sm">{req}</p>
+              </li>
+            ))}
+          </ol>
+        </Card>
+
+        <Card className="flex items-start gap-3 rounded-2xl border-border/60 bg-primary/[0.04] p-4">
+          <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
+          <p className="text-sm leading-relaxed text-muted-foreground">{instructions}</p>
+        </Card>
+
+        {taskStatus === "started" && (
+          <Card className="rounded-2xl border-border/60 p-5 sm:p-6">
+            <div className="space-y-4">
+              <div>
+                <Label className="text-xs font-medium text-muted-foreground">Screenshot</Label>
+                <div className="mt-2">
+                  <UploadProof
+                    preview={proofPreview}
+                    onUpload={(file) => {
+                      setProofFile(file);
+                      const reader = new FileReader();
+                      reader.onloadend = () => setProofPreview(reader.result as string);
+                      reader.readAsDataURL(file);
+                    }}
+                    onRemove={clearProof}
+                  />
+                </div>
               </div>
-              <p className="text-sm text-muted-foreground">{req}</p>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card className="p-6">
-        <h3 className="font-medium">Instructions</h3>
-        <p className="mt-3 text-sm text-muted-foreground leading-relaxed">{instructions}</p>
-      </Card>
-
-      {taskStatus === "started" && (
-        <Card className="p-6">
-          <h3 className="mb-4 font-medium">Submit Proof</h3>
-          <div className="space-y-4">
-            <div>
-              <Label>Upload Screenshot</Label>
-              <div className="mt-2">
-                <UploadProof
-                  preview={proofPreview}
-                  onUpload={(file) => {
-                    setProofFile(file);
-                    const reader = new FileReader();
-                    reader.onloadend = () => setProofPreview(reader.result as string);
-                    reader.readAsDataURL(file);
-                  }}
-                  onRemove={clearProof}
+              <div>
+                <Label className="text-xs font-medium text-muted-foreground">
+                  Notes (optional)
+                </Label>
+                <Textarea
+                  placeholder="Optional"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="mt-2"
                 />
               </div>
             </div>
-            <div>
-              <Label>Additional Notes (Optional)</Label>
-              <Textarea
-                placeholder="Add any additional information..."
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="mt-2"
-              />
-            </div>
-          </div>
-        </Card>
-      )}
+          </Card>
+        )}
 
-      <div className="fixed bottom-20 left-0 right-0 border-t bg-card p-4 md:static md:border-0 md:bg-transparent md:p-0">
-        {taskStatus === "view" && (
-          <Button className="w-full gap-2" size="lg" onClick={handleStartTask} disabled={user.tasksDisabled}>
-            <CheckCircle className="size-5" />
-            Start Task
-          </Button>
-        )}
-        {taskStatus === "started" && (
-          <Button
-            className="w-full gap-2"
-            size="lg"
-            onClick={() => void handleSubmitProof()}
-            disabled={!proofFile || isSubmitting || user.tasksDisabled}
-          >
-            <Upload className="size-5" />
-            {isSubmitting ? "Submitting…" : "Submit Proof"}
-          </Button>
-        )}
+        {/* Spacer so fixed action bar doesn't cover content */}
+        <div className="h-20 md:h-0" aria-hidden />
       </div>
-    </div>
+
+      {/* Fixed action bar — sits exactly on top of bottom nav (h-14 + safe-area) */}
+      <div
+        className="fixed inset-x-0 z-30 border-t bg-card/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0"
+        style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom))" }}
+      >
+        <div className="mx-auto w-full max-w-3xl">
+          {taskStatus === "view" && (
+            <Button
+              className="h-11 w-full gap-2 shadow-sm"
+              size="lg"
+              onClick={handleStartTask}
+              disabled={user.tasksDisabled}
+            >
+              <CheckCircle className="size-5" />
+              Start Task
+            </Button>
+          )}
+          {taskStatus === "started" && (
+            <Button
+              className="h-11 w-full gap-2 shadow-sm"
+              size="lg"
+              onClick={() => void handleSubmitProof()}
+              disabled={!proofFile || isSubmitting || user.tasksDisabled}
+            >
+              <Upload className="size-5" />
+              {isSubmitting ? "Submitting..." : "Submit Proof"}
+            </Button>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

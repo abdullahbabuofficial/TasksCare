@@ -22,6 +22,12 @@ interface TransactionItemProps {
   description: string;
   date: string;
   onClick?: () => void;
+  /**
+   * When true, render without the surrounding bordered card surface so the row
+   * can sit inside a parent ListSurface / divide-y container without double
+   * containment.
+   */
+  flat?: boolean;
 }
 
 const transactionConfig: Record<
@@ -68,6 +74,7 @@ export const TransactionItem = React.memo(function TransactionItem({
   description,
   date,
   onClick,
+  flat,
 }: TransactionItemProps) {
   const config = transactionConfig[type];
   const Icon = config.icon;
@@ -76,24 +83,27 @@ export const TransactionItem = React.memo(function TransactionItem({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors",
-        onClick && "cursor-pointer hover:bg-accent/5"
+        "flex items-center gap-3 transition-colors",
+        flat
+          ? "px-4 py-3"
+          : "rounded-lg border bg-card p-3",
+        onClick && (flat ? "cursor-pointer hover:bg-muted/40" : "cursor-pointer hover:bg-accent/5"),
       )}
       onClick={onClick}
     >
-      <div className={cn("rounded-lg p-2", config.colorClass)}>
-        <Icon className="size-4" />
+      <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", config.colorClass)}>
+        <Icon className="size-4" strokeWidth={2.25} />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <p className="font-medium text-sm">{config.label}</p>
+          <p className="truncate text-sm font-medium">{config.label}</p>
           <StatusBadge status={status} />
         </div>
-        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{description}</p>
-        <p className="text-xs text-muted-foreground mt-0.5">{date}</p>
+        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{description}</p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">{date}</p>
       </div>
       <div className="text-right">
-        <p className={cn("font-semibold", isPositive ? "text-success" : "text-foreground")}>
+        <p className={cn("text-sm font-semibold tabular-nums", isPositive ? "text-success" : "text-foreground")}>
           {isPositive ? "+" : "-"}
           {formatCurrency(amount, currency)}
         </p>

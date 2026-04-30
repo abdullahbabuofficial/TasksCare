@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { BookOpen, Calendar, ArrowRight, X, Clock, Share2 } from "lucide-react";
+import { BookOpen, Calendar, ArrowRight, X, Clock, Share2, Search } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
+import { PageContainer } from "../../components/ui/page-container";
 import { fetchPublishedBlogPostsRemote, type BlogPostRow } from "@/lib/api/mutationApi";
 import { renderMarkdown, estimateReadingTime } from "@/lib/renderMarkdown";
 import { getRuntimePublicOrigin } from "@/lib/siteUrl";
@@ -39,7 +40,7 @@ export function UserBlog() {
         setTimeout(() => setCopied(false), 2000);
       }
     } catch {
-      // user cancelled share
+      /* user cancelled share */
     }
   };
 
@@ -52,76 +53,73 @@ export function UserBlog() {
     : posts;
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      {/* Header */}
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <BookOpen className="size-6 text-primary" />
-          Blog
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Tips, updates, and guides from the TasksCare team
-        </p>
+    <PageContainer variant="dashboard">
+      {/* Search is the visual top */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Search posts…"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="h-11 pl-9"
+        />
       </div>
 
-      {/* Search */}
-      <Input
-        placeholder="Search posts…"
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="max-w-sm"
-      />
-
-      {/* Post list */}
       {isLoading ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">Loading…</p>
+        <Card className="p-12 text-center text-sm text-muted-foreground">Loading…</Card>
       ) : filtered.length === 0 ? (
-        <div className="rounded-lg border border-dashed py-16 text-center">
+        <Card className="border-dashed p-12 text-center">
           <BookOpen className="mx-auto mb-3 size-10 text-muted-foreground/40" />
           <p className="text-sm text-muted-foreground">
-            {searchQuery ? "No posts match your search" : "No blog posts published yet"}
+            {searchQuery ? "No matches" : "No posts yet"}
           </p>
           {searchQuery && (
-            <Button variant="ghost" size="sm" className="mt-2" onClick={() => setSearchQuery("")}>
-              <X className="mr-1 size-3" />
-              Clear search
+            <Button variant="ghost" size="sm" className="mt-3 gap-1" onClick={() => setSearchQuery("")}>
+              <X className="size-3" />
+              Clear
             </Button>
           )}
-        </div>
+        </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((post) => (
             <Card
               key={post.id}
-              className="flex cursor-pointer flex-col overflow-hidden transition-shadow hover:shadow-md"
+              className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border-border/60 p-0 transition-shadow hover:shadow-md"
               onClick={() => setOpenPost(post)}
             >
-              {post.cover_image_url && (
-                <img
-                  src={post.cover_image_url}
-                  alt={post.title}
-                  className="h-44 w-full object-cover"
-                />
+              {post.cover_image_url ? (
+                <div className="relative h-44 w-full overflow-hidden bg-muted">
+                  <img
+                    src={post.cover_image_url}
+                    alt={post.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+                </div>
+              ) : (
+                <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-accent/10">
+                  <BookOpen className="size-10 text-muted-foreground/50" />
+                </div>
               )}
-              <div className="flex flex-1 flex-col gap-2 p-4">
-                <h2 className="font-semibold leading-snug">{post.title}</h2>
+              <div className="flex flex-1 flex-col gap-2 p-5">
+                <h2 className="text-base font-semibold leading-snug line-clamp-2">{post.title}</h2>
                 {post.excerpt && (
-                  <p className="line-clamp-3 flex-1 text-sm text-muted-foreground">
+                  <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">
                     {post.excerpt}
                   </p>
                 )}
-                <div className="mt-auto flex items-center justify-between pt-2">
-                  <div className="flex items-center gap-3">
-                    <Badge variant="secondary" className="gap-1 text-xs">
+                <div className="mt-2 flex items-center justify-between border-t border-border/40 pt-3">
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1">
                       <Calendar className="size-3" />
                       {new Date(post.created_at).toLocaleDateString()}
-                    </Badge>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    </span>
+                    <span className="flex items-center gap-1">
                       <Clock className="size-3" />
                       {estimateReadingTime(post.content)} min
                     </span>
                   </div>
-                  <ArrowRight className="size-4 text-muted-foreground" />
+                  <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </div>
               </div>
             </Card>
@@ -133,7 +131,9 @@ export function UserBlog() {
       <Dialog open={!!openPost} onOpenChange={(open) => { if (!open) setOpenPost(null); }}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{openPost?.title}</DialogTitle>
+            <DialogTitle className="text-xl font-semibold tracking-tight">
+              {openPost?.title}
+            </DialogTitle>
           </DialogHeader>
           {openPost && (
             <div className="space-y-4">
@@ -141,8 +141,8 @@ export function UserBlog() {
                 <img
                   src={openPost.cover_image_url}
                   alt={openPost.title}
-                  className="w-full rounded-lg object-cover"
-                  style={{ maxHeight: 260 }}
+                  className="w-full rounded-xl object-cover"
+                  style={{ maxHeight: 280 }}
                 />
               )}
               <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -159,7 +159,7 @@ export function UserBlog() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-6 gap-1 px-2 text-xs"
+                  className="h-7 gap-1 px-2 text-xs"
                   onClick={() => handleShare(openPost)}
                 >
                   <Share2 className="size-3" />
@@ -167,17 +167,20 @@ export function UserBlog() {
                 </Button>
               </div>
               {openPost.excerpt && (
-                <p className="border-l-4 border-primary/40 pl-3 text-sm font-medium italic text-muted-foreground">
+                <p className="border-l-4 border-primary/40 pl-4 text-base font-medium italic text-muted-foreground">
                   {openPost.excerpt}
                 </p>
               )}
-              <div className="text-sm leading-relaxed">
+              <Badge variant="outline" className="text-[11px]">
+                {new Date(openPost.created_at).toLocaleDateString()}
+              </Badge>
+              <div className="text-base leading-relaxed">
                 {renderMarkdown(openPost.content)}
               </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

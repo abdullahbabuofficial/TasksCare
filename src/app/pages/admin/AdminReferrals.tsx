@@ -16,7 +16,7 @@ import {
 } from "@/lib/api/mutationApi";
 
 export function AdminReferrals() {
-  const { referrals, transactions, profiles } = useApp();
+  const { transactions, profiles } = useApp();
 
   // ✅ FIX #24: Fully controlled commission inputs
   const [commissions, setCommissions] = useState({ level1: "20", level2: "5", level3: "2" });
@@ -37,24 +37,33 @@ export function AdminReferrals() {
           level2: String(s.level2_pct),
           level3: String(s.level3_pct),
         });
+        setSwitchSettings({
+          enableReferral:  s.referral_enabled  ?? true,
+          enableLevel2:    s.level2_enabled    ?? true,
+          enableLevel3:    s.level3_enabled    ?? true,
+          fraudDetection:  s.fraud_detection   ?? true,
+        });
       })
       .catch(() => { /* fallback to defaults already in state */ });
   }, []);
 
-  // Real KPI stats
-  const totalReferrals = referrals.length;
-  const activeReferrers = new Set(referrals.map((r) => r.referrerId)).size;
+  // Platform-wide KPI stats derived from profiles (admin scope loads all profiles)
+  // profiles with a referredBy value = users who were referred
+  const referredProfiles = profiles.filter((p) => !!p.referredBy);
+  const totalReferrals = referredProfiles.length;
+  const activeReferrers = new Set(referredProfiles.map((p) => p.referredBy!)).size;
   const commissionPaid = transactions
     .filter((t) => t.type === "commission")
     .reduce((s, t) => s + t.amountUSD, 0);
 
-  // Real top referrers
-  const referrerCounts = referrals.reduce((acc, r) => {
-    acc[r.referrerId] = (acc[r.referrerId] ?? 0) + 1;
+  // Top referrers: count how many profiles each referrer brought in
+  const referralCountById = referredProfiles.reduce((acc, p) => {
+    const rid = p.referredBy!;
+    acc[rid] = (acc[rid] ?? 0) + 1;
     return acc;
   }, {} as Record<string, number>);
 
-  const topReferrers = Object.entries(referrerCounts)
+  const topReferrers = Object.entries(referralCountById)
     .sort(([, a], [, b]) => b - a)
     .slice(0, 10)
     .map(([referrerId, count]) => {
@@ -76,6 +85,10 @@ export function AdminReferrals() {
         level1_pct: parseFloat(commissions.level1) || 0,
         level2_pct: parseFloat(commissions.level2) || 0,
         level3_pct: parseFloat(commissions.level3) || 0,
+        referral_enabled:  switchSettings.enableReferral,
+        level2_enabled:    switchSettings.enableLevel2,
+        level3_enabled:    switchSettings.enableLevel3,
+        fraud_detection:   switchSettings.fraudDetection,
       });
       toast.success(`Referral settings saved — L1: ${commissions.level1}%, L2: ${commissions.level2}%, L3: ${commissions.level3}%`);
     } catch (err) {
@@ -83,8 +96,15 @@ export function AdminReferrals() {
     }
   };
 
-  const handleConfirmReset = () => {
-    setCommissions({ level1: "20", level2: "5", level3: "2" });
+  const handleConfirmReset = async () => {
+    const defaults = { level1: "20", level2: "5", level3: "2" };
+    setCommissions(defaults);
+    try {
+      await saveReferralCommissionSettings({
+        level1_pct: 20, level2_pct: 5, level3_pct: 2,
+        referral_enabled: true, level2_enabled: true, level3_enabled: true, fraud_detection: true,
+      });
+    } catch { /* silently ignore — UI already reset */ }
     toast.success("Referral settings reset to default");
     setShowResetConfirm(false);
   };

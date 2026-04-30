@@ -5,16 +5,16 @@ import { dirname, join } from "node:path";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const a = {
   name: "make-server-83992acc",
-  entrypoint_path: "index.tsx",
+  entrypoint_path: "index.ts",
   verify_jwt: true,
   files: [
     {
-      name: "index.tsx",
-      content: readFileSync(join(root, "supabase/functions/make-server-83992acc/index.tsx"), "utf8"),
+      name: "index.ts",
+      content: readFileSync(join(root, "supabase/functions/make-server-83992acc/index.ts"), "utf8"),
     },
     {
-      name: "kv_store.tsx",
-      content: readFileSync(join(root, "supabase/functions/make-server-83992acc/kv_store.tsx"), "utf8"),
+      name: "kv_store.ts",
+      content: readFileSync(join(root, "supabase/functions/make-server-83992acc/kv_store.ts"), "utf8"),
     },
   ],
 };

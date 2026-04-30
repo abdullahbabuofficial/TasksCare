@@ -94,12 +94,22 @@
 }
 
 .dark {
-  /* Fintech Color System - Dark Mode */
+  /*
+   * Fintech Color System - Dark Mode
+   *
+   * Layered surfaces that sit close together so cards, tabs and buttons feel
+   * like one continuous skin instead of bright slabs floating on a dark page.
+   *
+   *   background      #0a0e1a   ← darkest, page canvas
+   *   card / popover  #0f1729   ← +2% L*, barely lifted from bg
+   *   muted           #1a2440   ← next layer up for chips, pills, tab tracks
+   *   border          #1c2541   ← matches muted so card edges dissolve
+   */
   --background: #0a0e1a;
   --foreground: #f1f5f9;
-  --card: #1e293b;
+  --card: #0f1729;
   --card-foreground: #f1f5f9;
-  --popover: #1e293b;
+  --popover: #0f1729;
   --popover-foreground: #f1f5f9;
 
   /* Primary - Electric Blue (brighter for dark) */
@@ -130,15 +140,18 @@
   --accent: #fcd34d;
   --accent-foreground: #0f172a;
 
-  /* Muted */
-  --muted: #1e293b;
+  /* Muted — one tier above card for nested chips/pills/tabs */
+  --muted: #1a2440;
   --muted-foreground: #94a3b8;
 
-  /* Border & Input */
-  --border: #334155;
-  --input: transparent;
-  --input-background: #1e293b;
-  --switch-background: #475569;
+  /* Border & Input — border tuned to match muted so edges dissolve.
+   * --input matches --border so all `dark:bg-input/30` and
+   * `dark:border-input` overrides resolve to a real, subtle color
+   * instead of disappearing. */
+  --border: #1c2541;
+  --input: #1c2541;
+  --input-background: #0f1729;
+  --switch-background: #1a2440;
 
   /* Typography */
   --font-weight-medium: 500;
@@ -156,14 +169,14 @@
   --chart-4: #a78bfa;
   --chart-5: #f472b6;
 
-  /* Sidebar */
-  --sidebar: #0f172a;
+  /* Sidebar — matches card/muted so the nav sits flush with the page */
+  --sidebar: #0f1729;
   --sidebar-foreground: #f1f5f9;
   --sidebar-primary: #3d8bff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1e293b;
+  --sidebar-accent: #1a2440;
   --sidebar-accent-foreground: #f1f5f9;
-  --sidebar-border: #334155;
+  --sidebar-border: #1c2541;
   --sidebar-ring: #3d8bff;
 
   /* Additional Fintech Colors */
@@ -176,9 +189,9 @@
   --status-rejected: #f87171;
   --status-processing: #60a5fa;
 
-  /* Glass Effect */
-  --glass-bg: rgba(30, 41, 59, 0.7);
-  --glass-border: rgba(255, 255, 255, 0.1);
+  /* Glass Effect — tuned to new card surface */
+  --glass-bg: rgba(15, 23, 41, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.06);
 }
 
 @theme inline {
@@ -265,27 +278,42 @@
   }
 
   h1 {
-    font-size: var(--text-2xl);
+    font-size: var(--text-xl);
     font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+    line-height: 1.4;
   }
 
   h2 {
-    font-size: var(--text-xl);
+    font-size: var(--text-lg);
     font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+    line-height: 1.4;
   }
 
   h3 {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   h4 {
-    font-size: var(--text-base);
+    font-size: var(--text-sm);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
+  }
+
+  @media (min-width: 640px) {
+    h1 {
+      font-size: var(--text-2xl);
+    }
+    h2 {
+      font-size: var(--text-xl);
+    }
+    h3 {
+      font-size: var(--text-lg);
+    }
+    h4 {
+      font-size: var(--text-base);
+    }
   }
 
   label {
@@ -317,12 +345,14 @@
     overflow-x: hidden;
     background: var(--background);
     padding: 1rem;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
 
   @media (max-width: 640px) {
     .auth-screen {
       align-items: flex-start;
-      padding-block: 1.5rem;
+      padding-block: 1.25rem;
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
     }
   }
 }

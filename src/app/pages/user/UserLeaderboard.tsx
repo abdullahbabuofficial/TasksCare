@@ -1,19 +1,22 @@
-import { useState } from "react";
-import { Trophy, Medal, Star, TrendingUp, Users, Briefcase, Crown } from "lucide-react";
+import { Medal, Star, TrendingUp, Users, Briefcase, Crown } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { PageContainer } from "../../components/ui/page-container";
+import { KpiCard } from "../../components/ui/kpi-card";
+import { ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
-const rankColors = [
-  "from-yellow-400 to-yellow-600",   // 1st
-  "from-slate-300 to-slate-500",      // 2nd
-  "from-amber-500 to-amber-700",      // 3rd
-];
+const RANK_ICON: Record<number, typeof Crown> = { 1: Crown, 2: Medal, 3: Star };
 
-const rankIcons = [Crown, Medal, Star];
+const RANK_RING_CLASS: Record<number, string> = {
+  1: "bg-gradient-to-br from-warning to-accent text-warning-foreground",
+  2: "bg-gradient-to-br from-muted-foreground/40 to-muted-foreground/60 text-foreground",
+  3: "bg-gradient-to-br from-warning/70 to-warning text-warning-foreground",
+};
 
 function LeaderRow({
   rank,
@@ -28,120 +31,92 @@ function LeaderRow({
   subValue: string;
   isCurrentUser: boolean;
 }) {
-  const RankIcon = rank <= 3 ? rankIcons[rank - 1] : null;
+  const RankIcon = rank <= 3 ? RANK_ICON[rank] : null;
 
   return (
-      <div
-        className={`flex items-start gap-3 rounded-xl p-3 transition-colors sm:items-center ${
-        isCurrentUser
-          ? "border border-primary/30 bg-primary/5"
-          : "hover:bg-muted/50"
-      }`}
+    <div
+      className={cn(
+        "flex items-center gap-3 px-4 py-3 transition-colors",
+        isCurrentUser && "bg-primary/5",
+      )}
     >
-      {/* Rank */}
-      <div className="flex w-8 items-center justify-center shrink-0">
-        {rank <= 3 ? (
+      <div className="flex w-8 shrink-0 items-center justify-center">
+        {rank <= 3 && RankIcon ? (
           <div
-            className={`flex size-8 items-center justify-center rounded-full bg-gradient-to-b ${rankColors[rank - 1]} shadow-md`}
+            className={cn(
+              "flex size-8 items-center justify-center rounded-full shadow-sm",
+              RANK_RING_CLASS[rank],
+            )}
           >
-            {RankIcon && <RankIcon className="size-4 text-white" />}
+            <RankIcon className="size-4" />
           </div>
         ) : (
-          <span className="text-sm font-semibold text-muted-foreground">#{rank}</span>
+          <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+            #{rank}
+          </span>
         )}
       </div>
 
-      {/* Avatar + Name */}
       <Avatar className="size-9 shrink-0">
         <AvatarFallback
-          className={`text-sm ${isCurrentUser ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+          className={cn(
+            "text-sm font-semibold",
+            isCurrentUser ? "bg-primary text-primary-foreground" : "bg-muted",
+          )}
         >
           {name.charAt(0).toUpperCase()}
         </AvatarFallback>
       </Avatar>
-      <div className="flex-1 min-w-0">
+
+      <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          {name}
+          <span className="truncate">{name}</span>
           {isCurrentUser && (
-            <Badge variant="outline" className="py-0 text-xs text-primary border-primary/40">
+            <Badge variant="outline" className="border-primary/40 py-0 text-[10px] text-primary">
               You
             </Badge>
           )}
         </p>
-        <p className="text-xs text-muted-foreground">{subValue}</p>
+        <p className="truncate text-xs text-muted-foreground">{subValue}</p>
       </div>
 
-      {/* Value */}
-      <div className="text-right shrink-0">
-        <p className="font-semibold text-sm">{value}</p>
-      </div>
+      <p className="shrink-0 text-sm font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
 
 export function UserLeaderboard() {
   const { user, currency, leaderboard } = useApp();
-  const [period, setPeriod] = useState<"all" | "weekly" | "monthly">("all");
 
-  // Find current user's ranks
   const myEarnerRank = leaderboard.topEarners.findIndex((u) => u.id === user.id) + 1;
   const myReferrerRank = leaderboard.topReferrers.findIndex((u) => u.id === user.id) + 1;
   const myCompleterRank = leaderboard.topCompleters.findIndex((u) => u.id === user.id) + 1;
 
+  const fmt = (usd: number) =>
+    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      {/* Header Banner */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-yellow-400 via-primary to-secondary p-6 text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
-              <Trophy className="size-8" />
-            </div>
-            <div>
-              <h2 className="font-semibold">Leaderboard</h2>
-              <p className="mt-0.5 text-sm opacity-90">Top earners on TasksCare</p>
-            </div>
-          </div>
-
-          {/* Your Stats */}
-          <div className="mt-4 grid gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-xs opacity-80">Earner Rank</p>
-              <p className="mt-0.5 font-semibold">
-                {myEarnerRank > 0 ? `#${myEarnerRank}` : "Unranked"}
-              </p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-xs opacity-80">Referrer Rank</p>
-              <p className="mt-0.5 font-semibold">
-                {myReferrerRank > 0 ? `#${myReferrerRank}` : "Unranked"}
-              </p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-xs opacity-80">Completer Rank</p>
-              <p className="mt-0.5 font-semibold">
-                {myCompleterRank > 0 ? `#${myCompleterRank}` : "Unranked"}
-              </p>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* Period Filter */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {(["all", "weekly", "monthly"] as const).map((p) => (
-          <button
-            key={p}
-            onClick={() => setPeriod(p)}
-            className={`shrink-0 rounded-lg px-4 py-2 text-sm capitalize transition-colors ${
-              period === p
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground hover:bg-muted/80"
-            }`}
-          >
-            {p === "all" ? "All Time" : p === "weekly" ? "This Week" : "This Month"}
-          </button>
-        ))}
+    <PageContainer variant="dashboard">
+      {/* Your rank KPIs are the visual top */}
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <KpiCard
+          label="Earner"
+          value={myEarnerRank > 0 ? `#${myEarnerRank}` : "—"}
+          icon={TrendingUp}
+          accent="success"
+        />
+        <KpiCard
+          label="Referrer"
+          value={myReferrerRank > 0 ? `#${myReferrerRank}` : "—"}
+          icon={Users}
+          accent="primary"
+        />
+        <KpiCard
+          label="Tasks"
+          value={myCompleterRank > 0 ? `#${myCompleterRank}` : "—"}
+          icon={Briefcase}
+          accent="accent"
+        />
       </div>
 
       {/* Leaderboard Tabs */}
@@ -161,110 +136,92 @@ export function UserLeaderboard() {
           </TabsTrigger>
         </TabsList>
 
-        {/* Top Earners */}
         <TabsContent value="earners" className="mt-4">
-          <Card className="p-4">
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="font-medium">Top Earners</h3>
-                <Badge variant="outline" className="text-xs">{leaderboard.topEarners.length} users</Badge>
-              </div>
-              <div className="space-y-2">
-               {leaderboard.topEarners.map((u) => (
+          {leaderboard.topEarners.length === 0 ? (
+            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+          ) : (
+            <ListSurface>
+              {leaderboard.topEarners.map((u) => (
                 <LeaderRow
                   key={u.id}
                   rank={u.rank}
                   name={u.name}
-                  value={
-                    currency === "USD"
-                      ? `$${(u.totalEarnings ?? 0).toFixed(2)}`
-                      : `৳${convertCurrency(u.totalEarnings ?? 0, "USD", "BDT").toFixed(0)}`
-                  }
-                  subValue={`Level ${u.level ?? 1} • ${u.completedTasks ?? 0} tasks`}
+                  value={fmt(u.totalEarnings ?? 0)}
+                  subValue={`Lv ${u.level ?? 1} · ${u.completedTasks ?? 0}`}
                   isCurrentUser={u.id === user.id}
                 />
               ))}
-            </div>
-          </Card>
+            </ListSurface>
+          )}
         </TabsContent>
 
-        {/* Top Referrers */}
         <TabsContent value="referrers" className="mt-4">
-          <Card className="p-4">
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="font-medium">Top Referrers</h3>
-                <Badge variant="outline" className="text-xs">{leaderboard.topReferrers.length} users</Badge>
-              </div>
-              <div className="space-y-2">
-               {leaderboard.topReferrers.map((u) => (
+          {leaderboard.topReferrers.length === 0 ? (
+            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+          ) : (
+            <ListSurface>
+              {leaderboard.topReferrers.map((u) => (
                 <LeaderRow
                   key={u.id}
                   rank={u.rank}
                   name={u.name}
-                  value={`${u.totalReferrals ?? 0} referrals`}
-                  subValue={
-                    currency === "USD"
-                      ? `Earned $${(u.totalEarnings ?? 0).toFixed(2)}`
-                      : `Earned ৳${convertCurrency(u.totalEarnings ?? 0, "USD", "BDT").toFixed(0)}`
-                  }
+                  value={`${u.totalReferrals ?? 0} refs`}
+                  subValue={fmt(u.totalEarnings ?? 0)}
                   isCurrentUser={u.id === user.id}
                 />
               ))}
-            </div>
-          </Card>
+            </ListSurface>
+          )}
         </TabsContent>
 
-        {/* Top Task Completers */}
         <TabsContent value="completers" className="mt-4">
-          <Card className="p-4">
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="font-medium">Top Task Completers</h3>
-                <Badge variant="outline" className="text-xs">{leaderboard.topCompleters.length} users</Badge>
-              </div>
-              <div className="space-y-2">
-               {leaderboard.topCompleters.map((u) => (
+          {leaderboard.topCompleters.length === 0 ? (
+            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+          ) : (
+            <ListSurface>
+              {leaderboard.topCompleters.map((u) => (
                 <LeaderRow
                   key={u.id}
                   rank={u.rank}
                   name={u.name}
-                  value={`${u.completedTasks ?? 0} tasks`}
-                  subValue={`Level ${u.level ?? 1} • Joined ${u.joinedDate}`}
+                  value={`${u.completedTasks ?? 0}`}
+                  subValue={`Lv ${u.level ?? 1}`}
                   isCurrentUser={u.id === user.id}
                 />
               ))}
-            </div>
-          </Card>
+            </ListSurface>
+          )}
         </TabsContent>
       </Tabs>
 
-      {/* Levels & Rewards Card */}
-      <Card className="p-4">
-        <h3 className="mb-3 font-medium">🏆 Level Rewards</h3>
-        <div className="space-y-3">
-          {[
-            { level: 1, tasks: "0–10", bonus: "+0%", color: "bg-muted" },
-            { level: 2, tasks: "11–20", bonus: "+2%", color: "bg-info/10 text-info" },
-            { level: 3, tasks: "21–35", bonus: "+5%", color: "bg-secondary/10 text-secondary" },
-            { level: 5, tasks: "36–60", bonus: "+8%", color: "bg-primary/10 text-primary" },
-            { level: 8, tasks: "61–100", bonus: "+12%", color: "bg-warning/10 text-warning" },
-            { level: 10, tasks: "100+", bonus: "+15%", color: "bg-accent/10 text-accent-foreground" },
-          ].map((tier) => (
-            <div key={tier.level} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <div className={`flex size-8 items-center justify-center rounded-lg ${tier.color}`}>
-                  <span className="text-xs font-semibold">L{tier.level}</span>
-                </div>
-                <div>
-                  <p className="text-sm font-medium">Level {tier.level}</p>
-                  <p className="text-xs text-muted-foreground">{tier.tasks} tasks completed</p>
-                </div>
-              </div>
-              <Badge variant="outline" className="font-semibold text-success">
-                {tier.bonus} bonus
-              </Badge>
+      {/* Level rewards — visual grid, no header text */}
+      <ListSurface>
+        {[
+          { level: 1, tasks: "0–10", bonus: "+0%", color: "bg-muted text-muted-foreground" },
+          { level: 2, tasks: "11–20", bonus: "+2%", color: "bg-info/10 text-info" },
+          { level: 3, tasks: "21–35", bonus: "+5%", color: "bg-secondary/10 text-secondary" },
+          { level: 5, tasks: "36–60", bonus: "+8%", color: "bg-primary/10 text-primary" },
+          { level: 8, tasks: "61–100", bonus: "+12%", color: "bg-warning/10 text-warning" },
+          { level: 10, tasks: "100+", bonus: "+15%", color: "bg-accent/15 text-accent-foreground" },
+        ].map((tier) => (
+          <div key={tier.level} className="flex items-center gap-3 px-4 py-3">
+            <div
+              className={cn(
+                "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                tier.color,
+              )}
+            >
+              <span className="text-xs font-bold">L{tier.level}</span>
             </div>
-          ))}
-        </div>
-      </Card>
-    </div>
+            <p className="min-w-0 flex-1 text-sm font-medium tabular-nums text-muted-foreground">
+              {tier.tasks}
+            </p>
+            <Badge variant="outline" className="font-semibold text-success">
+              {tier.bonus}
+            </Badge>
+          </div>
+        ))}
+      </ListSurface>
+    </PageContainer>
   );
 }

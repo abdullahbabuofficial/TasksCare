@@ -17,6 +17,7 @@ edge-mcp-args.json
 mcp-deploy-payload.json
 edge-deploy-for-mcp.json
 .deploy-edge-payload.json
+.edge-deploy-payload.json
 .vercel
 
 # Supabase CLI (linked project metadata; may contain local paths)

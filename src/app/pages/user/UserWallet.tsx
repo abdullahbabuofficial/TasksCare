@@ -1,24 +1,75 @@
-import { Wallet as WalletIcon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Wallet as WalletIcon, Download, TrendingUp, TrendingDown, Gift, Activity } from "lucide-react";
 import { toast } from "sonner";
 import { WalletCard } from "../../components/WalletCard";
 import { TransactionItem } from "../../components/TransactionItem";
 import { EmptyState } from "../../components/EmptyState";
 import { Button } from "../../components/ui/button";
-import { Card } from "../../components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+import { PageContainer } from "../../components/ui/page-container";
+import { KpiCard } from "../../components/ui/kpi-card";
+import { ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
+import { cn } from "@/lib/utils";
+
+const FILTERS = [
+  { id: "all", label: "All", icon: Activity },
+  { id: "earning", label: "Earnings", icon: TrendingUp },
+  { id: "commission", label: "Commission", icon: Gift },
+  { id: "withdrawal", label: "Withdrawals", icon: TrendingDown },
+] as const;
+
+type FilterId = (typeof FILTERS)[number]["id"];
 
 export function UserWallet() {
   const { user, currency, setActiveTab, transactions } = useApp();
+  const [activeFilter, setActiveFilter] = useState<FilterId>("all");
 
-  const userTransactions = transactions.filter((t) => t.userId === user.id);
+  const userTransactions = useMemo(
+    () => transactions.filter((t) => t.userId === user.id),
+    [transactions, user.id],
+  );
+
   const pendingBalance = userTransactions
     .filter((t) => t.status === "pending")
     .reduce((sum, t) => sum + t.amountUSD, 0);
 
+  const totalEarnedUSD = userTransactions
+    .filter((t) => (t.type === "earning" || t.type === "commission") && t.status === "approved")
+    .reduce((s, t) => s + t.amountUSD, 0);
+
+  const totalCommissionUSD = userTransactions
+    .filter((t) => t.type === "commission" && t.status === "approved")
+    .reduce((s, t) => s + t.amountUSD, 0);
+
+  const totalWithdrawnUSD = userTransactions
+    .filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed"))
+    .reduce((s, t) => s + t.amountUSD, 0);
+
+  const filteredTx = useMemo(() => {
+    if (activeFilter === "all") return userTransactions;
+    return userTransactions.filter((t) => t.type === activeFilter);
+  }, [activeFilter, userTransactions]);
+
+  const fmt = (usd: number) =>
+    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+
+  const handleExport = () => {
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      "Date,Type,Amount,Status\n" +
+      userTransactions.map((t) => `${t.date},${t.type},${t.amountUSD},${t.status}`).join("\n");
+    const link = document.createElement("a");
+    link.setAttribute("href", encodeURI(csvContent));
+    link.setAttribute("download", `wallet_transactions_${new Date().toISOString().split("T")[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success("Transactions exported successfully");
+  };
+
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <WalletCard
         totalBalance={currency === "USD" ? user.walletUSD : user.walletBDT}
         availableBalance={
@@ -34,132 +85,77 @@ export function UserWallet() {
         variant="default"
       />
 
-      <Card className="p-4">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="font-medium">Transaction History</h3>
-          <Button variant="outline" size="sm" className="w-full sm:w-auto" aria-label="Export transactions" onClick={() => {
-            const csvContent = "data:text/csv;charset=utf-8," +
-              "Date,Type,Amount,Status\n" +
-              userTransactions.map(t => `${t.date},${t.type},${t.amountUSD},${t.status}`).join("\n");
-            const link = document.createElement("a");
-            link.setAttribute("href", encodeURI(csvContent));
-            link.setAttribute("download", `wallet_transactions_${new Date().toISOString().split('T')[0]}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            toast.success("Transactions exported successfully");
-          }}>
-            Export
+      {/* KPI strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <KpiCard label="Earned" value={fmt(totalEarnedUSD)} icon={TrendingUp} accent="success" />
+        <KpiCard label="Commission" value={fmt(totalCommissionUSD)} icon={Gift} accent="accent" />
+        <KpiCard label="Withdrawn" value={fmt(totalWithdrawnUSD)} icon={TrendingDown} accent="warning" />
+      </div>
+
+      <div className="space-y-3">
+        {/* Filter pills + export icon, no headline */}
+        <div className="flex items-center gap-2">
+          <div className="flex flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {FILTERS.map((f) => {
+              const Icon = f.icon;
+              const isActive = activeFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  onClick={() => setActiveFilter(f.id)}
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                    isActive
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40",
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-9 shrink-0"
+            onClick={handleExport}
+            aria-label="Export CSV"
+            title="Export CSV"
+          >
+            <Download className="size-3.5" />
           </Button>
         </div>
 
-        <Tabs defaultValue="all">
-          <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
-            <TabsTrigger value="all" className="whitespace-nowrap">All</TabsTrigger>
-            <TabsTrigger value="earning" className="whitespace-nowrap">Earning</TabsTrigger>
-            <TabsTrigger value="commission" className="whitespace-nowrap">Commission</TabsTrigger>
-            <TabsTrigger value="withdrawal" className="whitespace-nowrap">Withdrawal</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="all" className="mt-4 space-y-2">
-            {userTransactions.length === 0 ? (
-              <EmptyState
-                icon={WalletIcon}
-                title="No transactions yet"
-                description="Your transaction history will appear here"
+        {filteredTx.length === 0 ? (
+          <EmptyState
+            icon={WalletIcon}
+            title="No transactions yet"
+            description={
+              activeFilter === "all"
+                ? "Your transaction history will appear here"
+                : `No ${activeFilter} transactions yet`
+            }
+          />
+        ) : (
+          <ListSurface>
+            {filteredTx.map((transaction) => (
+              <TransactionItem
+                key={transaction.id}
+                {...transaction}
+                flat
+                amount={
+                  currency === "USD"
+                    ? transaction.amountUSD
+                    : convertCurrency(transaction.amountUSD, "USD", "BDT")
+                }
+                currency={currency}
               />
-            ) : (
-              userTransactions.map((transaction) => (
-                <TransactionItem
-                  key={transaction.id}
-                  {...transaction}
-                  amount={
-                    currency === "USD"
-                      ? transaction.amountUSD
-                      : convertCurrency(transaction.amountUSD, "USD", "BDT")
-                  }
-                  currency={currency}
-                />
-              ))
-            )}
-          </TabsContent>
-
-          <TabsContent value="earning" className="mt-4 space-y-2">
-            {userTransactions.filter((t) => t.type === "earning").length === 0 ? (
-              <EmptyState
-                icon={WalletIcon}
-                title="No earnings yet"
-                description="Your earning transactions will appear here"
-              />
-            ) : (
-              userTransactions
-                .filter((t) => t.type === "earning")
-                .map((transaction) => (
-                  <TransactionItem
-                    key={transaction.id}
-                    {...transaction}
-                    amount={
-                      currency === "USD"
-                        ? transaction.amountUSD
-                        : convertCurrency(transaction.amountUSD, "USD", "BDT")
-                    }
-                    currency={currency}
-                  />
-                ))
-            )}
-          </TabsContent>
-
-          <TabsContent value="commission" className="mt-4 space-y-2">
-            {userTransactions.filter((t) => t.type === "commission").length === 0 ? (
-              <EmptyState
-                icon={WalletIcon}
-                title="No commission yet"
-                description="Your referral commission will appear here"
-              />
-            ) : (
-              userTransactions
-                .filter((t) => t.type === "commission")
-                .map((transaction) => (
-                  <TransactionItem
-                    key={transaction.id}
-                    {...transaction}
-                    amount={
-                      currency === "USD"
-                        ? transaction.amountUSD
-                        : convertCurrency(transaction.amountUSD, "USD", "BDT")
-                    }
-                    currency={currency}
-                  />
-                ))
-            )}
-          </TabsContent>
-
-          <TabsContent value="withdrawal" className="mt-4 space-y-2">
-            {userTransactions.filter((t) => t.type === "withdrawal").length === 0 ? (
-              <EmptyState
-                icon={WalletIcon}
-                title="No withdrawals yet"
-                description="Your withdrawal history will appear here"
-              />
-            ) : (
-              userTransactions
-                .filter((t) => t.type === "withdrawal")
-                .map((transaction) => (
-                  <TransactionItem
-                    key={transaction.id}
-                    {...transaction}
-                    amount={
-                      currency === "USD"
-                        ? transaction.amountUSD
-                        : convertCurrency(transaction.amountUSD, "USD", "BDT")
-                    }
-                    currency={currency}
-                  />
-                ))
-            )}
-          </TabsContent>
-        </Tabs>
-      </Card>
-    </div>
+            ))}
+          </ListSurface>
+        )}
+      </div>
+    </PageContainer>
   );
 }

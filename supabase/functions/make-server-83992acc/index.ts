@@ -586,6 +586,7 @@ app.post("/auth/register-confirmed", async (c) => {
       kycNidUrl,
       kycSelfieUrl,
       metadata = {},
+      referredBy,
     } = await c.req.json();
 
     const normalizedEmail = String(email || "").trim().toLowerCase();
@@ -648,6 +649,72 @@ app.post("/auth/register-confirmed", async (c) => {
     if (profileError) {
       console.error("Confirmed registration profile setup failed:", profileError);
       return c.json({ error: "Account created, but profile setup failed" }, 500);
+    }
+
+    // ── Referral attribution ─────────────────────────────────────────────────
+    if (typeof referredBy === "string" && referredBy.trim()) {
+      try {
+        const raw = referredBy.trim();
+        const uuidRe =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        const normalizedCode = uuidRe.test(raw)
+          ? null
+          : raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+        let l1Profile: { id: string; referred_by: string | null } | null = null;
+
+        if (normalizedCode && normalizedCode.length >= 6) {
+          const { data, error } = await admin
+            .from("profiles")
+            .select("id, referred_by")
+            .eq("referral_code", normalizedCode)
+            .maybeSingle();
+          if (error) throw error;
+          l1Profile = data;
+        }
+
+        // Legacy links used profile UUID in /ref/:id — still resolve if present
+        if (!l1Profile && uuidRe.test(raw)) {
+          const { data, error } = await admin
+            .from("profiles")
+            .select("id, referred_by")
+            .eq("id", raw.toLowerCase())
+            .maybeSingle();
+          if (error) throw error;
+          l1Profile = data;
+        }
+
+        if (l1Profile && l1Profile.id !== authData.user.id) {
+          const { error: rbErr } = await admin
+            .from("profiles")
+            .update({ referred_by: l1Profile.id })
+            .eq("id", authData.user.id);
+          if (rbErr) throw rbErr;
+
+          const referralRows: Array<{ user_id: string; referrer_id: string; level: number }> = [
+            { user_id: authData.user.id, referrer_id: l1Profile.id, level: 1 },
+          ];
+
+          if (l1Profile.referred_by && l1Profile.referred_by !== authData.user.id) {
+            referralRows.push({ user_id: authData.user.id, referrer_id: l1Profile.referred_by, level: 2 });
+
+            const { data: l2Profile, error: l2Err } = await admin
+              .from("profiles")
+              .select("referred_by")
+              .eq("id", l1Profile.referred_by)
+              .maybeSingle();
+            if (l2Err) throw l2Err;
+            if (l2Profile?.referred_by && l2Profile.referred_by !== authData.user.id) {
+              referralRows.push({ user_id: authData.user.id, referrer_id: l2Profile.referred_by, level: 3 });
+            }
+          }
+
+          const { error: insErr } = await admin.from("referrals").insert(referralRows);
+          if (insErr) throw insErr;
+        }
+      } catch (refErr) {
+        console.error("Referral attribution failed (non-fatal):", refErr);
+      }
     }
 
     await kv.del(verified.verifiedKey);
