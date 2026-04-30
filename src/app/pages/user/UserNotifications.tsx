@@ -1,30 +1,50 @@
 import { useState } from "react";
 import {
-  Bell, Check, DollarSign, Briefcase, UserPlus, Trash2, CheckCheck,
-  AlertTriangle, Megaphone, ArrowUpRight, Star, Info, X,
+  Bell,
+  Check,
+  DollarSign,
+  Briefcase,
+  UserPlus,
+  Trash2,
+  CheckCheck,
+  AlertTriangle,
+  Megaphone,
+  ArrowUpRight,
+  Star,
+  Info,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-// ✅ FIX #36: Use shared AppContext notification state (synced with dropdown)
+import { PageContainer } from "../../components/ui/page-container";
 import { useApp, AppNotification } from "../../contexts/AppContext";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 type NotifCategory = "all" | "tasks" | "earnings" | "referrals" | "system";
 
-// Map type → icon/bg/color for display
 function getTypeStyle(type: AppNotification["type"]) {
   switch (type) {
-    case "task": return { icon: Briefcase, iconBg: "bg-primary/10", iconColor: "text-primary" };
-    case "earning": return { icon: DollarSign, iconBg: "bg-success/10", iconColor: "text-success" };
-    case "referral": return { icon: UserPlus, iconBg: "bg-accent/10", iconColor: "text-accent-foreground" };
-    case "withdrawal": return { icon: ArrowUpRight, iconBg: "bg-warning/10", iconColor: "text-warning" };
-    case "announcement": return { icon: Megaphone, iconBg: "bg-primary/10", iconColor: "text-primary" };
-    case "system": return { icon: AlertTriangle, iconBg: "bg-warning/10", iconColor: "text-warning" };
-    case "promotion": return { icon: Star, iconBg: "bg-accent/10", iconColor: "text-accent-foreground" };
-    default: return { icon: Bell, iconBg: "bg-muted", iconColor: "text-muted-foreground" };
+    case "task":
+      return { icon: Briefcase, iconBg: "bg-primary/10", iconColor: "text-primary" };
+    case "earning":
+      return { icon: DollarSign, iconBg: "bg-success/10", iconColor: "text-success" };
+    case "referral":
+      return { icon: UserPlus, iconBg: "bg-accent/15", iconColor: "text-accent-foreground" };
+    case "withdrawal":
+      return { icon: ArrowUpRight, iconBg: "bg-warning/10", iconColor: "text-warning" };
+    case "announcement":
+      return { icon: Megaphone, iconBg: "bg-primary/10", iconColor: "text-primary" };
+    case "system":
+      return { icon: AlertTriangle, iconBg: "bg-warning/10", iconColor: "text-warning" };
+    case "promotion":
+      return { icon: Star, iconBg: "bg-accent/15", iconColor: "text-accent-foreground" };
+    default:
+      return { icon: Bell, iconBg: "bg-muted", iconColor: "text-muted-foreground" };
   }
 }
 
@@ -57,8 +77,16 @@ const categoryFilter: Record<NotifCategory, (n: AppNotification) => boolean> = {
 };
 
 export function UserNotifications() {
-  // ✅ FIX #36: All state lives in context — dropdown and this page are in sync
-  const { setActiveTab, notifications, unreadCount, markNotificationRead, markAllNotificationsRead, deleteNotification, clearAllNotifications } = useApp();
+  const {
+    setActiveTab,
+    notifications,
+    unreadCount,
+    currency,
+    markNotificationRead,
+    markAllNotificationsRead,
+    deleteNotification,
+    clearAllNotifications,
+  } = useApp();
   const [category, setCategory] = useState<NotifCategory>("all");
   const [clearAllOpen, setClearAllOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -67,9 +95,10 @@ export function UserNotifications() {
   const unreadFiltered = filtered.filter((n) => !n.read);
   const readFiltered = filtered.filter((n) => n.read);
 
-  const handleMarkRead = (id: string) => {
-    markNotificationRead(id);
-  };
+  const fmt = (usd: number) =>
+    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+
+  const handleMarkRead = (id: string) => markNotificationRead(id);
 
   const handleMarkAllRead = () => {
     markAllNotificationsRead();
@@ -82,212 +111,244 @@ export function UserNotifications() {
     toast.success("All notifications cleared");
   };
 
-  const NotifCard = ({ notif }: { notif: AppNotification }) => {
+  const NotifRow = ({ notif }: { notif: AppNotification }) => {
     const { icon: Icon, iconBg, iconColor } = getTypeStyle(notif.type);
     const tc = typeLabelColor[notif.type];
     const label = typeLabel[notif.type];
     return (
-      <Card
-        className={`relative p-4 transition-all hover:shadow-sm cursor-pointer ${!notif.read ? "border-primary/30 bg-primary/[0.02]" : ""}`}
+      <button
+        type="button"
+        className={cn(
+          "group flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40",
+          !notif.read && "bg-primary/[0.04]",
+        )}
         onClick={() => {
           if (!notif.read) handleMarkRead(notif.id);
           if (notif.actionTab) setActiveTab(notif.actionTab);
         }}
       >
-        {!notif.read && (
-          <div className="absolute right-4 top-4 size-2 rounded-full bg-primary" />
-        )}
-        <div className="flex items-start gap-3">
-          <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${iconBg}`}>
-            <Icon className={`size-5 ${iconColor}`} />
+        <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", iconBg)}>
+          <Icon className={cn("size-4", iconColor)} strokeWidth={2.25} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className={cn("text-sm", !notif.read ? "font-semibold" : "font-medium")}>
+              {notif.title}
+            </p>
+            <Badge variant="outline" className={cn("py-0 text-[10px]", tc)}>
+              {label}
+            </Badge>
+            {!notif.read && <span className="size-1.5 rounded-full bg-primary" aria-label="Unread" />}
           </div>
-          <div className="flex-1 min-w-0 pr-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className={`text-sm ${!notif.read ? "font-semibold" : "font-medium"}`}>{notif.title}</p>
-                  <Badge variant="outline" className={`py-0 text-xs ${tc}`}>{label}</Badge>
-                </div>
-                <p className="mt-0.5 text-sm text-muted-foreground line-clamp-2">{notif.message}</p>
-                <div className="mt-2 flex items-center gap-3 flex-wrap">
-                  <span className="text-xs text-muted-foreground">{notif.timeAgo}</span>
-                  {notif.amount !== undefined && (
-                    <span className={`text-xs font-semibold ${notif.type === "withdrawal" ? "text-warning" : "text-success"}`}>
-                      {notif.type === "withdrawal" ? "-" : "+"}${notif.amount.toFixed(2)}
-                    </span>
-                  )}
-                  {notif.actionLabel && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!notif.read) handleMarkRead(notif.id);
-                        if (notif.actionTab) setActiveTab(notif.actionTab);
-                      }}
-                      className="text-xs font-medium text-primary hover:underline"
-                    >
-                      {notif.actionLabel} →
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{notif.message}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+            <span className="text-muted-foreground">{notif.timeAgo}</span>
+            {notif.amount !== undefined && (
+              <span
+                className={cn(
+                  "font-semibold tabular-nums",
+                  notif.type === "withdrawal" ? "text-warning" : "text-success",
+                )}
+              >
+                {notif.type === "withdrawal" ? "-" : "+"}
+                {fmt(notif.amount)}
+              </span>
+            )}
+            {notif.actionLabel && notif.actionTab && (
+              <span className="font-medium text-primary">
+                {notif.actionLabel} →
+              </span>
+            )}
           </div>
         </div>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="flex shrink-0 items-start gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           {!notif.read && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 gap-1.5 text-xs"
-              onClick={(e) => { e.stopPropagation(); handleMarkRead(notif.id); }}
+            <span
+              role="button"
+              tabIndex={0}
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleMarkRead(notif.id);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleMarkRead(notif.id);
+                }
+              }}
+              aria-label="Mark read"
             >
-              <Check className="size-3" />Mark read
-            </Button>
+              <Check className="size-3.5" />
+            </span>
           )}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto h-7 text-muted-foreground hover:text-destructive"
-            onClick={(e) => { e.stopPropagation(); setDeleteTarget(notif.id); }}
+          <span
+            role="button"
+            tabIndex={0}
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeleteTarget(notif.id);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                e.stopPropagation();
+                setDeleteTarget(notif.id);
+              }
+            }}
+            aria-label="Remove"
           >
             <X className="size-3.5" />
-          </Button>
+          </span>
         </div>
-      </Card>
+      </button>
     );
   };
 
   const emptyCopy: Record<NotifCategory, { icon: LucideIcon; title: string; desc: string }> = {
-    all: { icon: Bell, title: "No Notifications", desc: "You're all caught up! New notifications will appear here." },
-    tasks: { icon: Briefcase, title: "No Task Alerts", desc: "Task availability and submission updates will appear here." },
-    earnings: { icon: DollarSign, title: "No Earnings Notifications", desc: "Payment approvals and withdrawal updates will appear here." },
-    referrals: { icon: UserPlus, title: "No Referral Alerts", desc: "New referral joins and commission credits will appear here." },
-    system: { icon: Info, title: "No System Alerts", desc: "Announcements, maintenance notices and platform updates." },
+    all: { icon: Bell, title: "No notifications", desc: "You're all caught up." },
+    tasks: { icon: Briefcase, title: "No task alerts", desc: "Task availability and submission updates will appear here." },
+    earnings: { icon: DollarSign, title: "No earnings notifications", desc: "Payment approvals and withdrawal updates will appear here." },
+    referrals: { icon: UserPlus, title: "No referral alerts", desc: "New referral joins and commission credits will appear here." },
+    system: { icon: Info, title: "No system alerts", desc: "Announcements and platform updates will appear here." },
   };
-
   const empty = emptyCopy[category];
 
   return (
-    <div className="space-y-4 pb-20 md:pb-6">
-      {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <Bell className="size-6" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Notifications</h2>
-                <p className="text-sm opacity-90">
-                  {unreadCount > 0 ? `${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}` : "All caught up!"}
-                </p>
-              </div>
-            </div>
-            {notifications.length > 0 && (
-              <div className="flex gap-2 flex-wrap">
-                {unreadCount > 0 && (
-                  <Button size="sm" variant="outline" className="gap-1.5 border-white/30 bg-white/10 text-white hover:bg-white/20" onClick={handleMarkAllRead}>
-                    <CheckCheck className="size-3.5" />Mark All Read
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 border-white/30 bg-white/10 text-white hover:bg-white/20"
-                  onClick={() => setClearAllOpen(true)}
-                >
-                  <Trash2 className="size-3.5" />Clear All
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      </Card>
-
-      {/* Category Pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+    <PageContainer variant="dashboard">
+      {/* Action bar — pills + icons, no text band */}
+      <div className="flex items-center gap-2">
+        <div className="flex flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {(["all", "tasks", "earnings", "referrals", "system"] as NotifCategory[]).map((cat) => {
           const count = notifications.filter(categoryFilter[cat]).filter((n) => !n.read).length;
+          const isActive = category === cat;
           return (
             <button
               key={cat}
               onClick={() => setCategory(cat)}
-              className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-1.5 text-sm transition-colors capitalize ${category === cat ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium capitalize transition-colors",
+                isActive
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40",
+              )}
             >
-              {cat === "all" ? "All" : cat.charAt(0).toUpperCase() + cat.slice(1)}
+              {cat}
               {count > 0 && (
-                <span className={`flex size-5 items-center justify-center rounded-full text-xs ${category === cat ? "bg-white text-primary" : "bg-primary text-primary-foreground"}`}>
+                <span
+                  className={cn(
+                    "flex size-5 items-center justify-center rounded-full text-[10px] font-bold tabular-nums",
+                    isActive ? "bg-card text-primary" : "bg-primary text-primary-foreground",
+                  )}
+                >
                   {count}
                 </span>
               )}
             </button>
           );
         })}
+        </div>
+        {notifications.length > 0 && (
+          <div className="flex shrink-0 gap-1">
+            {unreadCount > 0 && (
+              <Button
+                size="icon"
+                variant="outline"
+                className="size-9"
+                onClick={handleMarkAllRead}
+                aria-label="Mark all read"
+                title="Mark all read"
+              >
+                <CheckCheck className="size-3.5" />
+              </Button>
+            )}
+            <Button
+              size="icon"
+              variant="outline"
+              className="size-9 text-destructive hover:bg-destructive/10"
+              onClick={() => setClearAllOpen(true)}
+              aria-label="Clear all"
+              title="Clear all"
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Notifications */}
+      {/* Notifications list */}
       {filtered.length === 0 ? (
         <Card className="p-10 text-center">
-          <empty.icon className="mx-auto size-12 text-muted-foreground" />
-          <p className="mt-4 font-medium">{empty.title}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{empty.desc}</p>
+          <empty.icon className="mx-auto size-10 text-muted-foreground/60" />
+          <p className="mt-3 text-sm font-medium text-muted-foreground">{empty.title}</p>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-5">
           {unreadFiltered.length > 0 && (
-            <div>
-              <div className="mb-2 flex items-center gap-2">
-                <p className="text-sm font-medium text-primary">New ({unreadFiltered.length})</p>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                  New
+                </p>
+                <Badge variant="outline" className="border-primary/40 py-0 text-[10px] text-primary">
+                  {unreadFiltered.length}
+                </Badge>
                 <div className="h-px flex-1 bg-primary/20" />
               </div>
-              <div className="space-y-2">
-                {unreadFiltered.map((n) => <NotifCard key={n.id} notif={n} />)}
+              <div className="overflow-hidden rounded-xl border border-border/60 bg-card divide-y divide-border/60">
+                {unreadFiltered.map((n) => (
+                  <NotifRow key={n.id} notif={n} />
+                ))}
               </div>
             </div>
           )}
           {readFiltered.length > 0 && (
-            <div>
-              {unreadFiltered.length > 0 && (
-                <div className="mb-2 flex items-center gap-2">
-                  <p className="text-sm font-medium text-muted-foreground">Earlier</p>
-                  <div className="h-px flex-1 bg-border" />
-                </div>
-              )}
-              <div className="space-y-2">
-                {readFiltered.map((n) => <NotifCard key={n.id} notif={n} />)}
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Earlier
+                </p>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+              <div className="overflow-hidden rounded-xl border border-border/60 bg-card divide-y divide-border/60">
+                {readFiltered.map((n) => (
+                  <NotifRow key={n.id} notif={n} />
+                ))}
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Confirm dialogs */}
       <ConfirmDialog
         open={clearAllOpen}
         onOpenChange={setClearAllOpen}
-        title="Clear All Notifications"
-        description="This will permanently remove all notifications. This action cannot be undone."
+        title="Clear all?"
+        description="This permanently removes all notifications."
         onConfirm={handleClearAll}
-        confirmLabel="Clear All"
+        confirmLabel="Clear all"
         variant="destructive"
       />
 
       <ConfirmDialog
         open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        title="Remove Notification"
-        description="Remove this notification from your list?"
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Remove?"
+        description="Remove this notification."
         onConfirm={() => {
           if (deleteTarget) {
             deleteNotification(deleteTarget);
-            toast.success("Notification removed");
+            toast.success("Removed");
             setDeleteTarget(null);
           }
         }}
         confirmLabel="Remove"
         variant="destructive"
       />
-    </div>
+    </PageContainer>
   );
 }

@@ -1,23 +1,49 @@
 import { useState } from "react";
-import { DollarSign, Smartphone, Building } from "lucide-react";
+import { DollarSign, Smartphone, Building, Wallet, Info, Clock, ShieldCheck, CheckCircle } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
+import { PageContainer } from "../../components/ui/page-container";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { submitWithdrawalRemote } from "@/lib/api/mutationApi";
+import { cn } from "@/lib/utils";
 
 const PHONE_REGEX = /^(\+?880|0)?1[3-9]\d{8}$/;
 const BANK_ACCOUNT_REGEX = /^\d{10,20}$/;
 
+const METHODS = [
+  {
+    id: "bkash",
+    label: "bKash",
+    desc: "Mobile wallet",
+    icon: Smartphone,
+    iconClass: "bg-primary/10 text-primary",
+  },
+  {
+    id: "nagad",
+    label: "Nagad",
+    desc: "Mobile wallet",
+    icon: Smartphone,
+    iconClass: "bg-warning/10 text-warning",
+  },
+  {
+    id: "bank",
+    label: "Bank Transfer",
+    desc: "Direct to bank account",
+    icon: Building,
+    iconClass: "bg-info/10 text-info",
+  },
+] as const;
+
 export function UserWithdraw() {
   const { user, currency } = useApp();
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("bkash");
+  const [method, setMethod] = useState<(typeof METHODS)[number]["id"]>("bkash");
   const [accountNumber, setAccountNumber] = useState("");
   const [accountName, setAccountName] = useState(user.name ?? "");
   const [note, setNote] = useState("");
@@ -116,175 +142,200 @@ export function UserWithdraw() {
     currency === "USD" && amount
       ? convertCurrency(parseFloat(amount), "USD", "BDT")
       : currency === "BDT" && amount
-      ? convertCurrency(parseFloat(amount), "BDT", "USD")
-      : 0;
+        ? convertCurrency(parseFloat(amount), "BDT", "USD")
+        : 0;
+
+  const balanceFmt =
+    currency === "USD"
+      ? `$${availableBalance.toFixed(2)}`
+      : `৳${convertCurrency(availableBalance, "USD", "BDT").toFixed(0)}`;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
-      <Card className="p-6">
-        <div className="mb-6">
-          <h2 className="font-semibold">Withdraw Funds</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Request withdrawal from your approved earnings
-          </p>
+    <PageContainer variant="form">
+      {/* Balance hero is the visual top */}
+      <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
+        <div className="flex items-center justify-between gap-4 bg-gradient-to-br from-success/15 via-card to-primary/[0.08] p-5">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Available
+            </p>
+            <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-success">
+              {balanceFmt}
+            </p>
+          </div>
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-success/20 text-success">
+            <Wallet className="size-6" strokeWidth={2.25} />
+          </span>
         </div>
+      </Card>
 
-        <Alert className="mb-6">
+      {withdrawalsBlocked && (
+        <Alert>
           <AlertDescription>
-            {withdrawalsBlocked ? (
-              <span>
-                Withdrawals are currently disabled for your account.
-                {user.accessRestrictionNote ? ` Reason: ${user.accessRestrictionNote}` : " Contact support for details."}
-              </span>
-            ) : (
-              <>
-                Available Balance:{" "}
-                <span className="font-semibold">
-                  {currency === "USD"
-                    ? `$${availableBalance.toFixed(2)}`
-                    : `৳${convertCurrency(availableBalance, "USD", "BDT").toFixed(0)}`}
-                </span>
-              </>
-            )}
+            Withdrawals disabled.
+            {user.accessRestrictionNote ? ` ${user.accessRestrictionNote}` : ""}
           </AlertDescription>
         </Alert>
+      )}
 
-        <div className="space-y-6">
+      <Card className="rounded-2xl border-border/60 p-5 sm:p-6">
+        <div className="space-y-5">
+          {/* Amount */}
           <div>
-            <Label>Withdrawal Amount ({currency})</Label>
+            <Label htmlFor="amount" className="text-xs font-medium text-muted-foreground">
+              Amount ({currency})
+            </Label>
             <Input
+              id="amount"
               type="number"
               inputMode="decimal"
-              placeholder={`Min ${currency === "USD" ? `$${minWithdraw}` : `৳${convertCurrency(minWithdraw, "USD", "BDT")}`}`}
+              placeholder={currency === "USD" ? `Min $${minWithdraw}` : `Min ৳${convertCurrency(minWithdraw, "USD", "BDT")}`}
               value={amount}
               onChange={(e) => {
                 setAmount(e.target.value);
                 if (amountError) validateAmount(e.target.value);
               }}
               onBlur={() => validateAmount(amount)}
-              className={`mt-2 ${amountError ? "border-destructive" : ""}`}
+              className={cn("mt-2 h-11 text-lg font-semibold tabular-nums", amountError && "border-destructive")}
               disabled={withdrawalsBlocked}
             />
             {amountError && <p className="mt-1 text-xs text-destructive">{amountError}</p>}
             {amount && !amountError && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                ≈{" "}
-                {currency === "USD"
-                  ? `৳${convertedAmount.toFixed(0)}`
-                  : `$${convertedAmount.toFixed(2)}`}
+              <p className="mt-2 text-xs text-muted-foreground">
+                ≈ {currency === "USD" ? `৳${convertedAmount.toFixed(0)}` : `$${convertedAmount.toFixed(2)}`}
               </p>
             )}
           </div>
 
-          <div>
-            <Label>Withdrawal Method</Label>
-            <RadioGroup value={method} onValueChange={setMethod} className="mt-2 space-y-3" disabled={withdrawalsBlocked}>
-              <div className="flex items-center space-x-3 rounded-lg border p-4">
-                <RadioGroupItem value="bkash" id="bkash" />
-                <Label htmlFor="bkash" className="flex flex-1 cursor-pointer items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-pink-100 text-pink-600">
-                    <Smartphone className="size-5" />
-                  </div>
-                  <div>
-                    <p className="font-medium">bKash</p>
-                    <p className="text-xs text-muted-foreground">Mobile wallet</p>
-                  </div>
+          {/* Method — visual cards */}
+          <RadioGroup
+            value={method}
+            onValueChange={(v) => setMethod(v as typeof method)}
+            className="grid grid-cols-3 gap-2"
+            disabled={withdrawalsBlocked}
+          >
+            {METHODS.map((m) => {
+              const Icon = m.icon;
+              const isActive = method === m.id;
+              return (
+                <Label
+                  key={m.id}
+                  htmlFor={m.id}
+                  className={cn(
+                    "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-3 transition-colors",
+                    isActive
+                      ? "border-primary bg-primary/5 shadow-sm"
+                      : "border-border/60 hover:bg-muted/40",
+                  )}
+                >
+                  <RadioGroupItem value={m.id} id={m.id} className="sr-only" />
+                  <span
+                    className={cn(
+                      "flex size-10 shrink-0 items-center justify-center rounded-lg",
+                      m.iconClass,
+                    )}
+                  >
+                    <Icon className="size-5" strokeWidth={2.25} />
+                  </span>
+                  <p className="text-xs font-medium">{m.label}</p>
+                  {isActive && (
+                    <CheckCircle className="absolute right-1.5 top-1.5 size-3.5 text-primary" />
+                  )}
                 </Label>
-              </div>
-              <div className="flex items-center space-x-3 rounded-lg border p-4">
-                <RadioGroupItem value="nagad" id="nagad" />
-                <Label htmlFor="nagad" className="flex flex-1 cursor-pointer items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
-                    <Smartphone className="size-5" />
-                  </div>
-                  <div>
-                    <p className="font-medium">Nagad</p>
-                    <p className="text-xs text-muted-foreground">Mobile wallet</p>
-                  </div>
-                </Label>
-              </div>
-              <div className="flex items-center space-x-3 rounded-lg border p-4">
-                <RadioGroupItem value="bank" id="bank" />
-                <Label htmlFor="bank" className="flex flex-1 cursor-pointer items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
-                    <Building className="size-5" />
-                  </div>
-                  <div>
-                    <p className="font-medium">Bank Transfer</p>
-                    <p className="text-xs text-muted-foreground">Direct to bank</p>
-                  </div>
-                </Label>
-              </div>
-            </RadioGroup>
-          </div>
+              );
+            })}
+          </RadioGroup>
 
+          {/* Account number */}
           <div>
-            <Label>
-              {method === "bank" ? "Bank Account Number" : "Mobile Number"}
+            <Label htmlFor="account" className="text-xs font-medium text-muted-foreground">
+              {method === "bank" ? "Account number" : "Mobile number"}
             </Label>
             <Input
+              id="account"
               type={method === "bank" ? "text" : "tel"}
               inputMode={method === "bank" ? "numeric" : "tel"}
-              placeholder={
-                method === "bank" ? "Enter account number" : "01XXXXXXXXX"
-              }
+              placeholder={method === "bank" ? "10–20 digits" : "01XXXXXXXXX"}
               value={accountNumber}
               onChange={(e) => {
                 setAccountNumber(e.target.value);
                 if (accountError) validateAccountNumber(e.target.value, method);
               }}
               onBlur={() => validateAccountNumber(accountNumber, method)}
-              className={`mt-2 ${accountError ? "border-destructive" : ""}`}
+              className={cn("mt-2 h-11", accountError && "border-destructive")}
               disabled={withdrawalsBlocked}
             />
             {accountError && <p className="mt-1 text-xs text-destructive">{accountError}</p>}
-            {method !== "bank" && !accountError && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Bangladesh mobile number format
-              </p>
-            )}
           </div>
 
+          {/* Account name */}
           <div>
-            <Label>Account Holder Name</Label>
+            <Label htmlFor="accountName" className="text-xs font-medium text-muted-foreground">
+              Account name
+            </Label>
             <Input
+              id="accountName"
               type="text"
-              placeholder="Your full name"
+              placeholder="Full name"
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
-              className="mt-2"
+              className="mt-2 h-11"
               disabled={withdrawalsBlocked}
             />
           </div>
 
+          {/* Note */}
           <div>
-            <Label>Note <span className="text-muted-foreground">(optional)</span></Label>
+            <Label htmlFor="note" className="text-xs font-medium text-muted-foreground">
+              Note (optional)
+            </Label>
             <Input
+              id="note"
               type="text"
-              placeholder="Any additional info for admin"
+              placeholder="Optional"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="mt-2"
+              className="mt-2 h-11"
               disabled={withdrawalsBlocked}
             />
           </div>
 
-          <Button className="w-full gap-2" onClick={handleSubmit} disabled={isLoading || withdrawalsBlocked}>
+          <Button
+            className="h-11 w-full gap-2 shadow-sm"
+            onClick={handleSubmit}
+            disabled={isLoading || withdrawalsBlocked}
+          >
             <DollarSign className="size-4" />
-            {isLoading ? "Processing..." : "Request Withdrawal"}
+            {isLoading ? "Processing…" : "Request"}
           </Button>
         </div>
       </Card>
 
-      <Card className="p-4">
-        <h3 className="mb-3 font-medium">Withdrawal Info</h3>
-        <div className="space-y-2 text-sm text-muted-foreground">
-          <p>• Minimum withdrawal: {currency === "USD" ? `$${minWithdraw.toFixed(2)}` : `৳${convertCurrency(minWithdraw, "USD", "BDT").toFixed(0)}`}</p>
-          <p>• Processing time: 24-48 hours</p>
-          <p>• Admin approval required</p>
-          <p>• Only approved earnings can be withdrawn</p>
-        </div>
-      </Card>
-    </div>
+      {/* Compact info chips */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          {
+            icon: DollarSign,
+            text: currency === "USD"
+              ? `Min $${minWithdraw}`
+              : `Min ৳${convertCurrency(minWithdraw, "USD", "BDT").toFixed(0)}`,
+          },
+          { icon: Clock, text: "24–48h" },
+          { icon: ShieldCheck, text: "Admin approval" },
+          { icon: Info, text: "Approved only" },
+        ].map((item, i) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={i}
+              className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
+            >
+              <Icon className="size-3.5 shrink-0" />
+              <span className="truncate">{item.text}</span>
+            </div>
+          );
+        })}
+      </div>
+    </PageContainer>
   );
 }

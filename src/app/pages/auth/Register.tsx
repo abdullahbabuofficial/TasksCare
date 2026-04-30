@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Mail, Lock, User, Eye, EyeOff, CheckCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Mail, Lock, User, Eye, EyeOff, CheckCircle, Gift } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -8,6 +8,7 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { toast } from "sonner";
 import type { PendingRegistrationDraft } from "@/lib/api/auth";
 import { isValidEmail } from "@/lib/validators";
+import { mergeReferralSources } from "@/lib/referralCode";
 
 interface RegisterProps {
   onRegister?: (registration: PendingRegistrationDraft) => void;
@@ -34,6 +35,14 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
 
   const [isLoading, setIsLoading] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
+  /** Invite / referral code (optional). Prefilled from ?ref= or /ref/:code redirect. */
+  const [inviteCode, setInviteCode] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = mergeReferralSources(undefined, localStorage.getItem("pending_referral_code"), params.get("ref"));
+    if (fromUrl) setInviteCode(fromUrl);
+  }, []);
 
   const validateName = (value: string) => {
     if (!value.trim()) {
@@ -117,10 +126,17 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
       return;
     }
 
+    const referredBy = mergeReferralSources(
+      inviteCode,
+      localStorage.getItem("pending_referral_code"),
+      new URLSearchParams(window.location.search).get("ref"),
+    );
+
     const registrationDraft = {
       fullName: formData.name.trim(),
       email: formData.email.trim(),
       password: formData.password,
+      ...(referredBy ? { referredBy } : {}),
     };
 
     setIsLoading(true);
@@ -141,15 +157,15 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
 
   return (
     <div className="auth-screen">
-      <Card className="w-full max-w-md p-8">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark">
-            <svg className="size-10 text-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <Card className="w-full max-w-md p-6 sm:p-8">
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark">
+            <svg className="size-8 text-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h1 className="text-2xl font-semibold">Create Account</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Join TasksCare and start earning</p>
+          <h1 className="text-xl font-semibold">Create Account</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Join TasksCare and start earning</p>
         </div>
 
         <form
@@ -197,6 +213,22 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
               />
             </div>
             {errors.email && <p className="mt-1 text-xs text-destructive">{errors.email}</p>}
+          </div>
+
+          <div>
+            <Label htmlFor="inviteCode">Invite code (optional)</Label>
+            <div className="relative mt-2">
+              <Gift className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="inviteCode"
+                placeholder="Code from invite link (optional)"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                className="pl-10 font-mono text-sm"
+              />
+            </div>
           </div>
 
           <div>

@@ -51,6 +51,7 @@ const AgentUpgrade = lazy(() => import("./pages/user/AgentUpgrade").then((m) => 
 const UserLeaderboard = lazy(() => import("./pages/user/UserLeaderboard").then((m) => ({ default: m.UserLeaderboard })));
 const UserHelp = lazy(() => import("./pages/user/UserHelp").then((m) => ({ default: m.UserHelp })));
 const UserActivity = lazy(() => import("./pages/user/UserActivity").then((m) => ({ default: m.UserActivity })));
+const UserSettings = lazy(() => import("./pages/user/UserSettings").then((m) => ({ default: m.UserSettings })));
 
 const AgentHome = lazy(() => import("./pages/agent/AgentHome").then((m) => ({ default: m.AgentHome })));
 const AgentDeposit = lazy(() => import("./pages/agent/AgentDeposit").then((m) => ({ default: m.AgentDeposit })));
@@ -90,6 +91,27 @@ function normalizePathname(pathname: string): string {
   const normalized = pathname.replace(/\/+$/, "");
   return normalized.length > 0 ? normalized : "/";
 }
+
+// Capture referral codes from /ref/<code> links and redirect to /sign-up
+function captureReferralFromUrl(): void {
+  const match = window.location.pathname.match(/^\/ref\/([^/?#]+)$/i);
+  if (!match) return;
+
+  let code = decodeURIComponent(match[1]).trim();
+  const uuidRe =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (uuidRe.test(code)) {
+    code = code.toLowerCase();
+  } else {
+    code = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  if (code.length < 6 && !uuidRe.test(code)) return;
+
+  localStorage.setItem("pending_referral_code", code);
+  window.history.replaceState({}, "", `/sign-up?ref=${encodeURIComponent(code)}`);
+}
+captureReferralFromUrl();
 
 function authPathForStep(step: string): string {
   switch (step) {
@@ -281,6 +303,7 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     activity: "activity",
     blogs: "blogs",
     blog: "blogs",
+    settings: "settings",
   };
   const agentAliases: Record<string, string> = {
     home: "home",
@@ -752,6 +775,7 @@ function AppContent() {
       case "help": return <UserHelp />;
       case "activity": return <UserActivity />;
       case "blogs": return <UserBlog />;
+      case "settings": return <UserSettings />;
       default: return <UserHome />;
     }
   };
@@ -774,7 +798,7 @@ function AppContent() {
 
   // Admin money tab = combined deposits+withdrawals
   const AdminMoneyPage = () => (
-    <div className="space-y-4 pb-20 md:pb-6">
+    <div className="space-y-4">
       <Tabs defaultValue="deposits">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="deposits">Deposits</TabsTrigger>
@@ -849,9 +873,6 @@ function AppContent() {
         <TopBar
           showSearch={activeTab === "tasks" || activeTab === "users"}
           showFilter={activeTab === "tasks" || activeTab === "users"}
-          showCurrencyToggle={true}
-          currency={currency}
-          onCurrencyToggle={toggleCurrency}
           userName={user.name}
           userEmail={user.email}
           userRole={role}
@@ -864,7 +885,7 @@ function AppContent() {
           className={shellGutters}
         />
 
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <main className="min-w-0 flex-1 overflow-y-auto" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
           {dataLoadError && (
             <div
               className={`${shellGutters} border-b border-destructive/30 bg-destructive/10 py-3 text-sm text-destructive`}
@@ -908,7 +929,7 @@ function AppContent() {
 
 function RoleSwitcher({ currentRole, onRoleChange }: { currentRole: UserRole; onRoleChange: (role: UserRole) => void }) {
   return (
-    <div className="fixed bottom-20 right-4 z-50 flex flex-col gap-2 md:bottom-4">
+    <div className="fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex flex-col gap-2 md:bottom-4">
       <Button
         size="sm"
         variant="outline"
@@ -923,14 +944,14 @@ function RoleSwitcher({ currentRole, onRoleChange }: { currentRole: UserRole; on
         <RefreshCw className="size-3.5" />
         <span className="capitalize">{currentRole}</span>
       </Button>
-      <DarkModeToggle />
+      <DarkModeButton />
     </div>
   );
 }
 
 function DarkModeToggle() {
   return (
-    <div className="fixed bottom-20 right-4 z-50 md:bottom-4">
+    <div className="fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] right-3 z-40 md:bottom-4">
       <DarkModeButton />
     </div>
   );

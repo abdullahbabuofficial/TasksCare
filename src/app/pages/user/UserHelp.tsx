@@ -1,20 +1,31 @@
 import { useState } from "react";
 import {
-  HelpCircle, MessageCircle, Mail, Phone, ChevronDown, ChevronUp,
-  BookOpen, Zap, DollarSign, Users, Shield, ArrowRight,
+  MessageCircle,
+  Mail,
+  Phone,
+  ChevronDown,
+  ChevronUp,
+  BookOpen,
+  Zap,
+  DollarSign,
+  Users,
+  Shield,
+  ArrowRight,
+  Search,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
-import { Badge } from "../../components/ui/badge";
+import { PageContainer } from "../../components/ui/page-container";
+import { ListSurface } from "../../components/ui/list-row";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 const faqs = [
   {
     category: "Getting Started",
     icon: Zap,
-    color: "text-primary bg-primary/10",
+    color: "bg-primary/10 text-primary",
     items: [
       {
         q: "How do I start earning on TasksCare?",
@@ -30,14 +41,14 @@ const faqs = [
       },
       {
         q: "Is TasksCare free to join?",
-        a: "Yes! Creating a user account is completely free. You can start completing tasks and earning immediately after registration and KYC approval.",
+        a: "Yes — creating a user account is completely free. You can start completing tasks and earning immediately after registration and KYC approval.",
       },
     ],
   },
   {
     category: "Earnings & Payments",
     icon: DollarSign,
-    color: "text-success bg-success/10",
+    color: "bg-success/10 text-success",
     items: [
       {
         q: "When will my earnings be credited?",
@@ -64,7 +75,7 @@ const faqs = [
   {
     category: "Referral Program",
     icon: Users,
-    color: "text-accent-foreground bg-accent/10",
+    color: "bg-accent/15 text-accent-foreground",
     items: [
       {
         q: "How does the referral commission work?",
@@ -76,7 +87,7 @@ const faqs = [
       },
       {
         q: "Is there a limit to how many people I can refer?",
-        a: "There is no limit! The more people you refer, the more you earn. Build your network and maximize your passive income.",
+        a: "There is no limit. The more people you refer, the more you earn. Build your network and maximize your passive income.",
       },
       {
         q: "When are referral commissions paid?",
@@ -87,7 +98,7 @@ const faqs = [
   {
     category: "Account & Security",
     icon: Shield,
-    color: "text-secondary bg-secondary/10",
+    color: "bg-secondary/10 text-secondary",
     items: [
       {
         q: "How do I change my password?",
@@ -113,24 +124,21 @@ function FAQItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
   return (
     <button
-      className="w-full text-left"
+      type="button"
+      className="group w-full px-4 py-3 text-left transition-colors hover:bg-muted/40"
       onClick={() => setOpen(!open)}
     >
-      <div className="rounded-lg border p-4 transition-colors hover:bg-muted/50">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-sm font-medium flex-1">{q}</p>
-          {open ? (
-            <ChevronUp className="size-4 shrink-0 text-muted-foreground mt-0.5" />
-          ) : (
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground mt-0.5" />
-          )}
-        </div>
-        {open && (
-          <p className="mt-3 text-sm text-muted-foreground leading-relaxed border-t pt-3">
-            {a}
-          </p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="flex-1 text-sm font-medium">{q}</p>
+        {open ? (
+          <ChevronUp className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         )}
       </div>
+      {open && (
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{a}</p>
+      )}
     </button>
   );
 }
@@ -138,69 +146,48 @@ function FAQItem({ q, a }: { q: string; a: string }) {
 export function UserHelp() {
   const [searchQuery, setSearchQuery] = useState("");
 
-  const allFAQs = faqs.flatMap((cat) =>
-    cat.items.map((item) => ({ ...item, category: cat.category }))
-  );
+  const allFAQs = faqs.flatMap((cat) => cat.items.map((item) => ({ ...item, category: cat.category })));
 
   const filteredFAQs = searchQuery
     ? allFAQs.filter(
         (faq) =>
           faq.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          faq.a.toLowerCase().includes(searchQuery.toLowerCase())
+          faq.a.toLowerCase().includes(searchQuery.toLowerCase()),
       )
     : null;
 
   const handleContactSupport = () => {
-    toast.success("Support request sent! We'll respond within 24 hours.");
+    toast.success("Support request sent. We'll respond within 24 hours.");
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary to-primary-dark p-6 text-primary-foreground">
-          <div className="flex items-center gap-3">
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
-              <HelpCircle className="size-8" />
-            </div>
-            <div>
-              <h2 className="font-semibold">Help & Support</h2>
-              <p className="mt-0.5 text-sm opacity-90">Find answers or contact us</p>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* Search */}
+    <PageContainer variant="form">
+      {/* Search is the visual top */}
       <div className="relative">
-        <HelpCircle className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="Search FAQs..."
+          placeholder="Search help…"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-9"
+          className="h-11 pl-9"
         />
       </div>
 
       {/* Search Results */}
       {searchQuery && filteredFAQs && (
-        <Card className="p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-medium">Search Results</h3>
-            <Badge variant="outline">{filteredFAQs.length} found</Badge>
-          </div>
+        <>
           {filteredFAQs.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No FAQs match your search. Try different keywords or contact support.
-            </p>
+            <Card className="p-8 text-center text-sm text-muted-foreground">
+              No matches
+            </Card>
           ) : (
-            <div className="space-y-2">
+            <ListSurface>
               {filteredFAQs.map((faq, i) => (
                 <FAQItem key={`faq-${i}-${faq.q.substring(0, 30)}`} q={faq.q} a={faq.a} />
               ))}
-            </div>
+            </ListSurface>
           )}
-        </Card>
+        </>
       )}
 
       {/* FAQ Tabs */}
@@ -208,104 +195,95 @@ export function UserHelp() {
         <Tabs defaultValue="getting-started">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="getting-started">
-              <BookOpen className="mr-1 size-4" />
+              <BookOpen className="mr-1.5 size-4" />
               Basics
             </TabsTrigger>
             <TabsTrigger value="earnings">
-              <DollarSign className="mr-1 size-4" />
+              <DollarSign className="mr-1.5 size-4" />
               Earnings
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="getting-started" className="mt-4 space-y-6">
+          <TabsContent value="getting-started" className="mt-5 space-y-5">
             {faqs.slice(0, 2).map((cat) => {
               const Icon = cat.icon;
               return (
-                <Card key={cat.category} className="p-4">
-                  <div className="mb-3 flex items-center gap-2">
-                    <div className={`rounded-lg p-1.5 ${cat.color}`}>
-                      <Icon className="size-4" />
-                    </div>
-                    <h3 className="font-medium">{cat.category}</h3>
+                <div key={cat.category} className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className={cn("flex size-7 items-center justify-center rounded-lg", cat.color)}>
+                      <Icon className="size-3.5" strokeWidth={2.25} />
+                    </span>
+                    <h2 className="text-sm font-semibold">{cat.category}</h2>
                   </div>
-                  <div className="space-y-2">
+                  <ListSurface>
                     {cat.items.map((item, i) => (
                       <FAQItem key={`item-${i}-${item.q.substring(0, 30)}`} q={item.q} a={item.a} />
                     ))}
-                  </div>
-                </Card>
+                  </ListSurface>
+                </div>
               );
             })}
           </TabsContent>
 
-          <TabsContent value="earnings" className="mt-4 space-y-6">
+          <TabsContent value="earnings" className="mt-5 space-y-5">
             {faqs.slice(2).map((cat) => {
               const Icon = cat.icon;
               return (
-                <Card key={cat.category} className="p-4">
-                  <div className="mb-3 flex items-center gap-2">
-                    <div className={`rounded-lg p-1.5 ${cat.color}`}>
-                      <Icon className="size-4" />
-                    </div>
-                    <h3 className="font-medium">{cat.category}</h3>
+                <div key={cat.category} className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className={cn("flex size-7 items-center justify-center rounded-lg", cat.color)}>
+                      <Icon className="size-3.5" strokeWidth={2.25} />
+                    </span>
+                    <h2 className="text-sm font-semibold">{cat.category}</h2>
                   </div>
-                  <div className="space-y-2">
+                  <ListSurface>
                     {cat.items.map((item, i) => (
                       <FAQItem key={`earning-${i}-${item.q.substring(0, 30)}`} q={item.q} a={item.a} />
                     ))}
-                  </div>
-                </Card>
+                  </ListSurface>
+                </div>
               );
             })}
           </TabsContent>
         </Tabs>
       )}
 
-      {/* Contact Support */}
-      <Card className="p-4">
-        <h3 className="mb-3 font-medium">Still need help?</h3>
-        <div className="space-y-3">
-          <button
-            type="button"
-            onClick={handleContactSupport}
-            className="flex w-full items-center gap-3 rounded-lg border p-3 text-left cursor-pointer hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <MessageCircle className="size-5" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium">Live Chat</p>
-              <p className="text-xs text-muted-foreground">Avg. response: ~2 hours</p>
-            </div>
-            <ArrowRight className="size-4 text-muted-foreground" />
-          </button>
+      {/* Contact channels — pure visual */}
+      <ListSurface>
+        <button
+          type="button"
+          onClick={handleContactSupport}
+          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <MessageCircle className="size-4" strokeWidth={2.25} />
+          </span>
+          <p className="min-w-0 flex-1 text-sm font-medium">Live Chat</p>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </button>
 
-          <div className="flex items-center gap-3 rounded-lg border p-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-success/10 text-success">
-              <Mail className="size-5" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium">Email Support</p>
-              <p className="text-xs text-muted-foreground">support@taskscare.com</p>
-            </div>
-          </div>
+        <a
+          href="mailto:support@taskscare.com"
+          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
+            <Mail className="size-4" strokeWidth={2.25} />
+          </span>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">support@taskscare.com</p>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </a>
 
-          <div className="flex items-center gap-3 rounded-lg border p-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-warning/10 text-warning">
-              <Phone className="size-5" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium">WhatsApp Support</p>
-              <p className="text-xs text-muted-foreground">+880 1700-000000 (9AM-6PM BDT)</p>
-            </div>
-          </div>
-        </div>
-
-        <Button className="mt-4 w-full gap-2" onClick={handleContactSupport}>
-          <MessageCircle className="size-4" />
-          Contact Support
-        </Button>
-      </Card>
-    </div>
+        <a
+          href="tel:+8801700000000"
+          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
+            <Phone className="size-4" strokeWidth={2.25} />
+          </span>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">+880 1700-000000</p>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </a>
+      </ListSurface>
+    </PageContainer>
   );
 }

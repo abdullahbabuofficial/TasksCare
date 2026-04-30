@@ -525,6 +525,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRole(accountRole);
     setPendingRegistration(null);
     setPendingRole(null);
+    localStorage.removeItem("pending_referral_code");
     setIsDemoMode(false);
     setIsAuthenticated(true);
     setSelectedTaskId(null);

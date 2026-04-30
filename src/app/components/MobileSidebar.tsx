@@ -22,6 +22,7 @@ import {
   BarChart2,
   Activity,
   BookOpen,
+  User,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -86,7 +87,7 @@ const adminSections: NavSection[] = [
       { id: "announcements", label: "Announcements", icon: Megaphone },
       { id: "broadcast", label: "Broadcast", icon: Send },
       { id: "post", label: "Blog Posts", icon: BookOpen },
-      { id: "currency", label: "Currency", icon: Globe },
+      { id: "currency", label: "Currency Mgmt", icon: Globe },
       { id: "role-access", label: "Permissions", icon: Shield },
       { id: "settings", label: "Settings", icon: Settings },
     ],
@@ -119,7 +120,8 @@ const userSections: NavSection[] = [
       { id: "activity",    label: "Activity",    icon: Clock },
       { id: "blogs",       label: "Blog",        icon: BookOpen },
       { id: "help",        label: "Help & FAQ",  icon: HelpCircle },
-      { id: "profile",     label: "Profile",     icon: Settings },
+      { id: "profile",     label: "Profile",     icon: User },
+      { id: "settings",    label: "Settings",    icon: Settings },
     ],
   },
 ];

@@ -7,6 +7,7 @@ export interface PendingRegistrationDraft {
   fullName: string;
   email: string;
   password: string;
+  referredBy?: string;
 }
 
 export interface KYCSubmissionDraft {
@@ -101,6 +102,7 @@ export async function completeSupabaseOnboarding(args: {
       phone: kyc?.phone,
       address: kyc?.address ? [kyc.address, kyc.city, kyc.country].filter(Boolean).join(", ") : undefined,
       metadata,
+      ...(registration.referredBy ? { referredBy: registration.referredBy } : {}),
     }),
   });
 
@@ -136,26 +138,22 @@ export async function completeSupabaseOnboarding(args: {
     kycSelfieUrl = await uploadImageToStorage("kyc-documents", `${user.id}/selfie.jpg`, kyc.selfiePhotoDataUrl);
   }
 
-  const profileData: Record<string, unknown> = {
-    id: user.id,
-    email: registration.email,
-    full_name: metadata.full_name,
-    role,
-    kyc_status: "pending",
-  };
+  // IMPORTANT: Do not upsert the whole profile row here. `/auth/register-confirmed`
+  // already created `profiles` with `referral_code`, `referred_by`, and wallet fields.
+  // A broad upsert from the browser can clear referral columns (depending on PostgREST
+  // defaults) or trip `guard_profile_sensitive_updates` when fields appear to change.
+  const profilePatch: Record<string, unknown> = {};
+  if (kycNidUrl) profilePatch.kyc_nid_url = kycNidUrl;
+  if (kycSelfieUrl) profilePatch.kyc_selfie_url = kycSelfieUrl;
+  if (kyc?.phone) profilePatch.phone = kyc.phone;
+  const addrLine = [kyc?.address, kyc?.city, kyc?.country].filter(Boolean).join(", ");
+  if (addrLine) profilePatch.address = addrLine;
 
-  // Save optional KYC document URLs (populated when user uploads photos)
-  if (kycNidUrl) profileData.kyc_nid_url = kycNidUrl;
-  if (kycSelfieUrl) profileData.kyc_selfie_url = kycSelfieUrl;
-  if (kyc?.phone) profileData.phone = kyc.phone;
-  if (kyc?.address) profileData.address = [kyc.address, kyc.city, kyc.country].filter(Boolean).join(", ");
-
-  const { error: profileError } = await supabase.from("profiles").upsert(profileData, {
-    onConflict: "id",
-  });
-
-  if (profileError) {
-    throw profileError;
+  if (Object.keys(profilePatch).length > 0) {
+    const { error: profileError } = await supabase.from("profiles").update(profilePatch).eq("id", user.id);
+    if (profileError) {
+      throw profileError;
+    }
   }
 
   const { error: metadataError } = await supabase.auth.updateUser({

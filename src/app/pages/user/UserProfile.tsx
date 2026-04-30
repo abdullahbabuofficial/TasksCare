@@ -4,7 +4,6 @@ import {
   Calendar,
   Shield,
   LogOut,
-  ChevronRight,
   Bell,
   Lock,
   Smartphone,
@@ -17,6 +16,7 @@ import {
   Loader2,
   Upload,
   Trash2,
+  Pencil,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -27,8 +27,12 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { Progress } from "../../components/ui/progress";
+import { PageContainer } from "../../components/ui/page-container";
+import { KpiCard } from "../../components/ui/kpi-card";
+import { ListRow, ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
+import { CurrencyToggle } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 import { useSupabaseRemoteData } from "@/lib/supabase/config";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
@@ -40,7 +44,7 @@ import {
 import { getLevelData } from "@/lib/levels";
 
 export function UserProfile() {
-  const { user, currency, handleLogout, transactions, referrals, userStreak, refreshProfile } = useApp();
+  const { user, currency, toggleCurrency, handleLogout, transactions, referrals, userStreak, refreshProfile } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: user.name, email: user.email });
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
@@ -55,21 +59,19 @@ export function UserProfile() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  // Stats from real mock data
   const userTransactions = transactions.filter((t) => t.userId === user.id);
-  const totalEarned = userTransactions
+  const totalEarnedUSD = userTransactions
     .filter((t) => (t.type === "earning" || t.type === "commission") && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawn = userTransactions
+  const totalWithdrawnUSD = userTransactions
     .filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed"))
     .reduce((s, t) => s + t.amountUSD, 0);
-  const totalCommissions = userTransactions
+  const totalCommissionsUSD = userTransactions
     .filter((t) => t.type === "commission" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
   const l1Referrals = referrals.filter((r) => r.referrerId === user.id && r.level === 1).length;
   const completedTaskCount = userTransactions.filter((t) => t.type === "earning" && t.status === "approved").length;
 
-  // Level progress using shared getLevelData helper
   const ct = user.completedTasks ?? 0;
   const { current: curLvl, next: nextLvl, progress: levelProgress } = getLevelData(ct);
 
@@ -167,182 +169,223 @@ export function UserProfile() {
     }
   };
 
-  const handleMenuItemClick = (label: string) => {
-    if (label === "Personal Information") { setEditForm({ name: user.name, email: user.email }); setActiveDialog("edit"); }
-    else if (label === "KYC Status") setActiveDialog("kyc");
-    else if (label === "Notifications") setActiveDialog("notifications");
-    else if (label === "Security") setActiveDialog("security");
-    else if (label === "Devices") setActiveDialog("devices");
-  };
-
-  const menuItems = [
-    { icon: User, label: "Personal Information", value: "Edit" },
-    { icon: Shield, label: "KYC Status", value: user.kycStatus },
-    { icon: Bell, label: "Notifications", value: "On" },
-    { icon: Lock, label: "Security", value: "Manage" },
-    { icon: Smartphone, label: "Devices", value: "1 device" },
-  ];
-
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
-  return (
-    <div className="space-y-6 pb-20 md:pb-6">
+  const balanceFmt = currency === "USD" ? `$${user.walletUSD.toFixed(2)}` : `৳${user.walletBDT.toFixed(0)}`;
 
-      {/* ── Profile Header ── */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary/10 via-card to-secondary/10 p-6">
-          <div className="flex items-center gap-4">
-            <div className="relative">
-              <UserAvatar
-                name={user.name}
-                avatarUrl={user.avatar}
-                className="size-20 ring-4 ring-primary/20"
-                fallbackClassName="bg-gradient-to-br from-primary to-primary-dark text-2xl"
-              />
-              <div className="absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-warning text-xs font-semibold text-white shadow">
-                {curLvl.level}
+  return (
+    <PageContainer variant="dashboard">
+      {/* Profile hero card is the visual top */}
+      <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
+        <div className="relative overflow-hidden bg-gradient-to-br from-primary/[0.08] via-card to-secondary/[0.06] p-5 sm:p-6">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,hsl(var(--primary)/0.1),transparent)]" />
+          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="relative shrink-0">
+                <UserAvatar
+                  name={user.name}
+                  avatarUrl={user.avatar}
+                  className="size-20 ring-4 ring-card sm:size-24"
+                  fallbackClassName="bg-gradient-to-br from-primary to-primary-dark text-2xl"
+                />
+                <div className="absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-warning text-[11px] font-bold text-warning-foreground shadow-md ring-2 ring-card">
+                  {curLvl.level}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+                    {user.name}
+                  </h2>
+                  {curLvl.level >= 5 && <Star className="size-4 shrink-0 fill-warning text-warning" />}
+                </div>
+                <p className="mt-0.5 truncate text-sm text-muted-foreground">{user.email}</p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <Badge variant="outline" className="bg-success/10 text-[11px] capitalize text-success">
+                    {user.status}
+                  </Badge>
+                  <Badge variant="outline" className="text-[11px] capitalize">
+                    {user.role}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className={`text-[11px] capitalize ${
+                      user.kycStatus === "approved"
+                        ? "bg-primary/10 text-primary"
+                        : user.kycStatus === "pending"
+                          ? "bg-warning/10 text-warning"
+                          : "bg-destructive/10 text-destructive"
+                    }`}
+                  >
+                    KYC: {user.kycStatus}
+                  </Badge>
+                </div>
               </div>
             </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2">
-                <h2 className="font-semibold">{user.name}</h2>
-                {curLvl.level >= 5 && <Star className="size-4 fill-warning text-warning" />}
-              </div>
-              <p className="text-sm text-muted-foreground">{user.email}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="bg-success/10 text-success capitalize">
-                  {user.status}
-                </Badge>
-                <Badge variant="outline" className="capitalize">
-                  {user.role}
-                </Badge>
-                <Badge variant="outline" className={user.kycStatus === "approved" ? "bg-primary/10 text-primary" : "bg-warning/10 text-warning"}>
-                  KYC: {user.kycStatus}
-                </Badge>
-              </div>
+            <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={handleEdit}>
+                <Pencil className="size-3.5" />
+                Edit
+              </Button>
             </div>
-            <Button variant="outline" size="sm" onClick={handleEdit}>Edit</Button>
           </div>
 
-          {/* Level Progress Strip */}
-          <div className="mt-4 rounded-xl border bg-card/70 p-3 backdrop-blur">
-            <div className="mb-1.5 flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Level {curLvl.level} Progress</span>
-              <span className="font-medium text-primary">{levelProgress}%</span>
+          {/* Level progress strip */}
+          <div className="relative mt-5 flex items-center gap-3 rounded-xl border border-border/60 bg-card/80 px-4 py-3 backdrop-blur">
+            <Trophy className="size-4 shrink-0 text-primary" />
+            <div className="min-w-0 flex-1">
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="font-medium">
+                  Lv {curLvl.level} · {curLvl.label}
+                </span>
+                <span className="font-semibold text-primary tabular-nums">{levelProgress}%</span>
+              </div>
+              <Progress value={levelProgress} className="h-1.5" />
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                {nextLvl
+                  ? `${Math.max(0, nextLvl.minTasks - ct)} tasks to Lv ${nextLvl.level}`
+                  : "Max level reached"}
+              </p>
             </div>
-            <Progress value={levelProgress} className="h-2" />
-            <p className="mt-1 text-xs text-muted-foreground">
-              {nextLvl
-                ? `${Math.max(0, nextLvl.minTasks - ct)} more tasks to Level ${nextLvl.level}`
-                : "🏆 You've reached the highest level!"}
-            </p>
+            <div className="shrink-0 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-[11px] font-semibold text-warning tabular-nums">
+              {userStreak ?? 0}d streak
+            </div>
           </div>
         </div>
       </Card>
 
-      {/* ── Key Stats Grid ── */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { icon: TrendingUp, label: "Total Earned", value: fmt(totalEarned), color: "bg-success/10 text-success" },
-          { icon: Briefcase, label: "Tasks Done", value: completedTaskCount.toString(), color: "bg-primary/10 text-primary" },
-          { icon: Users, label: "L1 Referrals", value: `${l1Referrals} users`, color: "bg-warning/10 text-warning" },
-          { icon: Trophy, label: "Commissions", value: fmt(totalCommissions), color: "bg-accent/10 text-accent-foreground" },
-        ].map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <Card key={stat.label} className="p-4">
-              <div className={`flex size-9 items-center justify-center rounded-xl ${stat.color}`}>
-                <Icon className="size-4" />
-              </div>
-              <p className="mt-3 font-semibold">{stat.value}</p>
-              <p className="text-xs text-muted-foreground">{stat.label}</p>
-            </Card>
-          );
-        })}
+      {/* ── KPI strip ─────────────────────────────────────────────────── */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <KpiCard label="Earned" value={fmt(totalEarnedUSD)} icon={TrendingUp} accent="success" />
+        <KpiCard label="Tasks" value={completedTaskCount.toString()} icon={Briefcase} accent="primary" />
+        <KpiCard label="Referrals" value={l1Referrals.toString()} icon={Users} accent="warning" />
+        <KpiCard label="Commission" value={fmt(totalCommissionsUSD)} icon={Trophy} accent="accent" />
       </div>
 
-      {/* ── Achievement Badges ── */}
-      <Card className="p-4">
-        <h3 className="mb-3 font-medium">🏅 Achievements</h3>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {[
-            { emoji: "🎯", label: "First Task", unlocked: completedTaskCount >= 1 },
-            { emoji: "⭐", label: "5 Tasks Done", unlocked: completedTaskCount >= 5 },
-            { emoji: "🔥", label: "7-Day Streak", unlocked: (userStreak ?? 0) >= 7 },
-            { emoji: "👥", label: "First Referral", unlocked: l1Referrals >= 1 },
-            { emoji: "💰", label: "$10 Earned", unlocked: totalEarned >= 10 },
-            { emoji: "💎", label: "Elite Earner", unlocked: curLvl.level >= 6 },
-          ].map((badge) => (
-            <div
-              key={badge.label}
-              className={`flex items-center gap-3 rounded-xl border p-3 transition-colors ${badge.unlocked
-                  ? "border-success/30 bg-success/5"
-                  : "opacity-40"
-                }`}
-            >
-              <span className="text-2xl">{badge.emoji}</span>
-              <div>
-                <p className="text-sm font-medium">{badge.label}</p>
-                <p className={`text-xs ${badge.unlocked ? "text-success" : "text-muted-foreground"}`}>
-                  {badge.unlocked ? "Unlocked" : "Locked"}
-                </p>
+      {/* ── 2-column desktop layout ───────────────────────────────────── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+        {/* Left column — Account + Wallet */}
+        <div className="space-y-4 md:space-y-6 lg:col-span-2">
+          <ListSurface>
+            <ListRow
+              icon={User}
+              accent="primary"
+              title="Personal Info"
+              meta="Edit"
+              showChevron
+              onClick={handleEdit}
+            />
+            <ListRow
+              icon={Shield}
+              accent={user.kycStatus === "approved" ? "success" : user.kycStatus === "pending" ? "warning" : "destructive"}
+              title="KYC"
+              meta={<span className="capitalize">{user.kycStatus}</span>}
+              showChevron
+              onClick={() => setActiveDialog("kyc")}
+            />
+            <ListRow
+              icon={Lock}
+              accent="muted"
+              title="Security"
+              showChevron
+              onClick={() => setActiveDialog("security")}
+            />
+            <ListRow
+              icon={Smartphone}
+              accent="info"
+              title="Devices"
+              meta="1"
+              showChevron
+              onClick={() => setActiveDialog("devices")}
+            />
+          </ListSurface>
+
+          <Card className="rounded-xl border-border/60 p-4 sm:p-5">
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Earned
+                  </p>
+                  <p className="mt-1 text-base font-semibold tabular-nums text-success sm:text-lg">
+                    {fmt(totalEarnedUSD)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Withdrawn
+                  </p>
+                  <p className="mt-1 text-base font-semibold tabular-nums text-warning sm:text-lg">
+                    {fmt(totalWithdrawnUSD)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Balance
+                  </p>
+                  <p className="mt-1 text-base font-semibold tabular-nums text-primary sm:text-lg">
+                    {balanceFmt}
+                  </p>
+                </div>
               </div>
+            </Card>
+        </div>
+
+        {/* Right column — Achievements + Preferences + Footer */}
+        <div className="space-y-4 md:space-y-6 lg:col-span-1">
+          <Card className="rounded-xl border-border/60 p-4">
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { emoji: "🎯", label: "First", unlocked: completedTaskCount >= 1 },
+                { emoji: "⭐", label: "5 Tasks", unlocked: completedTaskCount >= 5 },
+                { emoji: "🔥", label: "7-Day", unlocked: (userStreak ?? 0) >= 7 },
+                { emoji: "👥", label: "Refer", unlocked: l1Referrals >= 1 },
+                { emoji: "💰", label: "$10+", unlocked: totalEarnedUSD >= 10 },
+                { emoji: "💎", label: "Elite", unlocked: curLvl.level >= 6 },
+              ].map((badge) => (
+                <div
+                  key={badge.label}
+                  className={`flex flex-col items-center gap-1 rounded-lg border p-2 text-center transition-colors ${
+                    badge.unlocked ? "border-success/30 bg-success/5" : "border-border/60 opacity-40"
+                  }`}
+                  title={badge.unlocked ? "Unlocked" : "Locked"}
+                >
+                  <span className="text-xl">{badge.emoji}</span>
+                  <p className="text-[10px] font-medium leading-tight">{badge.label}</p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </Card>
+          </Card>
 
-      {/* ── Quick Stats Row ── */}
-      <Card className="p-4">
-        <h3 className="mb-3 font-medium">Wallet Summary</h3>
-        <div className="space-y-2">
-          {[
-            { label: "Total Earnings (All Time)", value: fmt(totalEarned), color: "text-success" },
-            { label: "Total Withdrawn", value: fmt(totalWithdrawn), color: "text-warning" },
-            { label: "Current Balance", value: currency === "USD" ? `$${user.walletUSD.toFixed(2)}` : `৳${user.walletBDT.toFixed(0)}`, color: "text-primary" },
-          ].map((row) => (
-            <div key={row.label} className="flex items-center justify-between rounded-lg border p-3">
-              <p className="text-sm text-muted-foreground">{row.label}</p>
-              <p className={`font-semibold ${row.color}`}>{row.value}</p>
+          <ListSurface>
+            <div className="flex items-center gap-3 px-4 py-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-foreground">
+                <span className="text-sm font-semibold">{currency === "USD" ? "$" : "৳"}</span>
+              </span>
+              <p className="min-w-0 flex-1 text-sm font-medium">Currency</p>
+              <CurrencyToggle currency={currency} onToggle={toggleCurrency} />
             </div>
-          ))}
-        </div>
-      </Card>
+            <ListRow
+              icon={Bell}
+              accent="primary"
+              title="Notifications"
+              meta="On"
+              showChevron
+              onClick={() => setActiveDialog("notifications")}
+            />
+          </ListSurface>
 
-      {/* ── Account Details Menu ── */}
-      <Card className="p-4">
-        <h3 className="mb-3 font-medium">Account Details</h3>
-        <div className="space-y-1">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.label}
-                onClick={() => handleMenuItemClick(item.label)}
-                className="flex w-full items-center gap-3 rounded-lg p-3 transition-colors hover:bg-accent"
-              >
-                <Icon className="size-5 text-muted-foreground" />
-                <span className="flex-1 text-left text-sm">{item.label}</span>
-                <span className="text-sm text-muted-foreground capitalize">{item.value}</span>
-                <ChevronRight className="size-4 text-muted-foreground" />
-              </button>
-            );
-          })}
-        </div>
-      </Card>
+          <Card className="flex items-center gap-2 rounded-xl border-border/60 px-4 py-3 text-xs text-muted-foreground">
+            <Calendar className="size-3.5 shrink-0" />
+            <span>Member since {user.joinedDate}</span>
+          </Card>
 
-      <Card className="p-4">
-        <div className="flex items-center gap-3 text-muted-foreground">
-          <Calendar className="size-4" />
-          <span className="text-sm">Member since {user.joinedDate}</span>
+          <Button variant="destructive" className="w-full gap-2" onClick={handleLogout}>
+            <LogOut className="size-4" />
+            Sign Out
+          </Button>
         </div>
-      </Card>
-
-      <Button variant="destructive" className="w-full gap-2" onClick={handleLogout}>
-        <LogOut className="size-4" />
-        Logout
-      </Button>
+      </div>
 
       {/* ── Edit Profile Dialog ── */}
       <Dialog open={activeDialog === "edit"} onOpenChange={() => setActiveDialog(null)}>
@@ -433,7 +476,16 @@ export function UserProfile() {
                 <p className="font-medium">Verification Status</p>
                 <p className="text-sm text-muted-foreground">Current KYC status</p>
               </div>
-              <Badge variant="outline" className={`capitalize ${user.kycStatus === "approved" ? "bg-success/10 text-success" : user.kycStatus === "pending" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive"}`}>
+              <Badge
+                variant="outline"
+                className={`capitalize ${
+                  user.kycStatus === "approved"
+                    ? "bg-success/10 text-success"
+                    : user.kycStatus === "pending"
+                      ? "bg-warning/10 text-warning"
+                      : "bg-destructive/10 text-destructive"
+                }`}
+              >
                 {user.kycStatus}
               </Badge>
             </div>
@@ -550,6 +602,6 @@ export function UserProfile() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

@@ -1,6 +1,5 @@
 import { Search, Filter, Plus, Menu } from "lucide-react";
 import { Button } from "./ui/button";
-import { CurrencyToggle, Currency } from "./CurrencyToggle";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { ProfileDropdown } from "./ProfileDropdown";
 import { cn } from "@/lib/utils";
@@ -8,11 +7,8 @@ import { cn } from "@/lib/utils";
 interface TopBarProps {
   showSearch?: boolean;
   showFilter?: boolean;
-  showCurrencyToggle?: boolean;
   showCreate?: boolean;
   showMenu?: boolean;
-  currency?: Currency;
-  onCurrencyToggle?: () => void;
   onSearchClick?: () => void;
   onFilterClick?: () => void;
   onCreateClick?: () => void;
@@ -30,11 +26,8 @@ interface TopBarProps {
 export function TopBar({
   showSearch = false,
   showFilter = false,
-  showCurrencyToggle = false,
   showCreate = false,
   showMenu = false,
-  currency,
-  onCurrencyToggle,
   onSearchClick,
   onFilterClick,
   onCreateClick,
@@ -50,32 +43,35 @@ export function TopBar({
 }: TopBarProps) {
   return (
     <header className={cn("sticky top-0 z-40 border-b bg-card/95 backdrop-blur", className)}>
-      <div className="flex h-16 flex-wrap items-center justify-between gap-2 sm:gap-3">
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+      <div className="flex h-14 min-h-0 items-center justify-between gap-2">
+        {/* Left: menu + mobile brand */}
+        <div className="flex min-w-0 shrink-0 items-center gap-1">
           {showMenu && (
-            <Button variant="ghost" size="icon" onClick={onMenuClick} className="md:hidden" aria-label="Open menu">
-              <Menu className="size-5" />
+            <Button variant="ghost" size="icon" onClick={onMenuClick} className="size-9 md:hidden" aria-label="Open menu">
+              <Menu className="size-[1.125rem]" />
             </Button>
           )}
+          {/* Brand visible only on mobile (desktop sidebar has it) */}
+          <span className="select-none text-sm font-bold tracking-tight text-foreground md:hidden">
+            TasksCare
+          </span>
+        </div>
+
+        {/* Right: actions */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {showSearch && (
-            <Button variant="ghost" size="icon" onClick={onSearchClick} aria-label="Search">
-              <Search className="size-5" />
+            <Button variant="ghost" size="icon" onClick={onSearchClick} className="size-9" aria-label="Search">
+              <Search className="size-[1.125rem]" />
             </Button>
           )}
           {showFilter && (
-            <Button variant="ghost" size="icon" onClick={onFilterClick} aria-label="Filter">
-              <Filter className="size-5" />
+            <Button variant="ghost" size="icon" onClick={onFilterClick} className="size-9" aria-label="Filter">
+              <Filter className="size-[1.125rem]" />
             </Button>
           )}
-        </div>
-
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-          {showCurrencyToggle && currency && onCurrencyToggle && (
-            <CurrencyToggle currency={currency} onToggle={onCurrencyToggle} />
-          )}
           {showCreate && (
-            <Button size="sm" onClick={onCreateClick} className="gap-2" aria-label="Create new">
-              <Plus className="size-4" />
+            <Button size="sm" onClick={onCreateClick} className="gap-1.5 px-3 text-xs" aria-label="Create new">
+              <Plus className="size-3.5" />
               <span className="hidden sm:inline">Create</span>
             </Button>
           )}
