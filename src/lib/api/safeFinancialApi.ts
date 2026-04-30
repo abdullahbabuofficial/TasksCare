@@ -10,6 +10,10 @@ export interface WithdrawalPayload {
   note?: string;
 }
 
+/**
+ * Production-safe withdrawal request.
+ * Balance reservation is performed by `request_withdrawal_atomic` in the database.
+ */
 export async function submitWithdrawalRemote(payload: WithdrawalPayload): Promise<Transaction> {
   const sb = getSupabaseBrowserClient();
   const { data: session } = await sb.auth.getSession();
@@ -47,6 +51,10 @@ export async function submitWithdrawalRemote(payload: WithdrawalPayload): Promis
   return mapTransactionRow(data as TransactionRow);
 }
 
+/**
+ * Production-safe deposit approval.
+ * Wallet credit and transaction approval are atomic in the database.
+ */
 export async function approveDepositRemote(
   transactionId: string,
   _userId?: string,
