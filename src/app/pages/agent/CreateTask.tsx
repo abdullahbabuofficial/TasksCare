@@ -16,7 +16,7 @@ import { Badge } from "../../components/ui/badge";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
-import { createTaskRemote } from "@/lib/api/mutationApi";
+import { createTaskRemote } from "@/lib/api/safeTaskApi";
 
 const defaultRequirements = [""];
 
@@ -122,7 +122,6 @@ export function CreateTask() {
       return;
     }
 
-    // Validate reward amount
     const reward = parseFloat(formData.rewardUSD);
     if (isNaN(reward) || reward <= 0) {
       toast.error("Reward must be greater than $0");
@@ -133,7 +132,6 @@ export function CreateTask() {
       return;
     }
 
-    // Validate total slots
     const slots = parseInt(formData.totalSlots);
     if (isNaN(slots) || slots <= 0) {
       toast.error("Total slots must be greater than 0");
@@ -144,7 +142,6 @@ export function CreateTask() {
       return;
     }
 
-    // Validate duration if provided
     if (formData.durationDays) {
       const duration = parseInt(formData.durationDays);
       if (isNaN(duration) || duration <= 0) {
@@ -164,7 +161,7 @@ export function CreateTask() {
     }
     const totalBudget = reward * slots;
 
-    if (user.walletUSD < totalBudget) {
+    if (user.role === "agent" && user.walletUSD < totalBudget) {
       toast.error("Insufficient wallet balance — top up first.");
       return;
     }
@@ -186,7 +183,7 @@ export function CreateTask() {
         requirements: filledReqs,
         expires_at: expiresAt,
       });
-      toast.success(`Task created! Total budget: $${totalBudget.toFixed(2)} locked from wallet`);
+      toast.success(`Task created! Total budget: $${totalBudget.toFixed(2)} ${user.role === "agent" ? "locked from wallet" : "published"}`);
       setFormData({
         title: "",
         type: "",
@@ -242,7 +239,6 @@ export function CreateTask() {
         </div>
 
         <div className="space-y-4">
-          {/* Title */}
           <div>
             <Label htmlFor="title">
               Task Title <span className="text-destructive">*</span>
@@ -256,7 +252,6 @@ export function CreateTask() {
             />
           </div>
 
-          {/* Type */}
           <div>
             <Label htmlFor="type">
               Task Type <span className="text-destructive">*</span>
@@ -280,7 +275,6 @@ export function CreateTask() {
             </Select>
           </div>
 
-          {/* Description */}
           <div>
             <Label htmlFor="description">
               Task Description <span className="text-destructive">*</span>
@@ -295,7 +289,6 @@ export function CreateTask() {
             />
           </div>
 
-          {/* Reward + Slots */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="reward">
@@ -335,7 +328,6 @@ export function CreateTask() {
             </div>
           </div>
 
-          {/* Difficulty + Duration */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="difficulty">Difficulty</Label>
@@ -369,7 +361,6 @@ export function CreateTask() {
             </div>
           </div>
 
-          {/* Budget Preview */}
           {totalBudget > 0 && (
             <Card className="border-primary/20 bg-primary/5 p-4">
               <div className="flex items-center justify-between">
@@ -388,7 +379,6 @@ export function CreateTask() {
         </div>
       </Card>
 
-      {/* Requirements Builder */}
       <Card className="p-6">
         <div className="mb-4 flex items-center justify-between">
           <div>
@@ -445,7 +435,6 @@ export function CreateTask() {
         </Button>
       </Card>
 
-      {/* Actions */}
       <div className="flex gap-3">
         <Button
           type="button"
@@ -466,14 +455,13 @@ export function CreateTask() {
         </Button>
       </div>
 
-      {/* Important Notes */}
       <Card className="p-4">
         <h3 className="mb-3 font-medium">Important Notes</h3>
         <div className="space-y-2 text-sm text-muted-foreground">
-          <p>• Task budget will be locked from your wallet upon publishing</p>
+          <p>• Task budget is locked from wallet only for agent campaigns</p>
+          <p>• Admin and super admin campaigns can be published without wallet blocking</p>
           <p>• You can pause or resume tasks at any time from Task List</p>
           <p>• Review and approve user submissions manually from Reviews page</p>
-          <p>• Unused budget is automatically returned after task expires</p>
           <p>• Clear, specific requirements lead to fewer rejected submissions</p>
         </div>
       </Card>
