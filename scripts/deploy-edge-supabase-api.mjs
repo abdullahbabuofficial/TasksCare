@@ -1,13 +1,12 @@
 /**
- * Deploy Edge function via Supabase Management API (no Docker).
- * Requires: SUPABASE_ACCESS_TOKEN (Dashboard → Account → Access Tokens; scope: edge_functions_write).
+ * Deploy Edge function via Supabase Management API (no Docker, no zip).
+ * Loads SUPABASE_ACCESS_TOKEN from process.env or from .env / .env.local (repo root).
+ * Token: Dashboard → Account → Access Tokens (scope: edge_functions_write).
  *
- * Usage: SUPABASE_ACCESS_TOKEN=sbp_... node scripts/deploy-edge-supabase-api.mjs
+ * Usage: npm run edge:deploy:api
  */
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -15,47 +14,61 @@ const projectRef = "zrkulovinrubcegrnxwv";
 const slug = "make-server-83992acc";
 const fnDir = join(root, "supabase", "functions", slug);
 
+function loadEnvFiles() {
+  for (const name of [".env", ".env.local"]) {
+    const p = join(root, name);
+    if (!existsSync(p)) continue;
+    const text = readFileSync(p, "utf8");
+    for (const rawLine of text.split("\n")) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eq = line.indexOf("=");
+      if (eq === -1) continue;
+      const key = line.slice(0, eq).trim();
+      let val = line.slice(eq + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (process.env[key] === undefined) process.env[key] = val;
+    }
+  }
+}
+
+loadEnvFiles();
+
 const token = process.env.SUPABASE_ACCESS_TOKEN?.trim();
 if (!token) {
   console.error(
-    "Set SUPABASE_ACCESS_TOKEN (https://supabase.com/dashboard/account/tokens) or use: npm run edge:deploy (after supabase login)",
+    "Missing SUPABASE_ACCESS_TOKEN. Add it to .env.local or export it (Dashboard → Account → Access Tokens; edge_functions_write).",
   );
   process.exit(1);
 }
 
-const tmp = mkdtempSync(join(tmpdir(), "taskcare-edge-"));
-try {
-  copyFileSync(join(fnDir, "index.tsx"), join(tmp, "index.tsx"));
-  copyFileSync(join(fnDir, "kv_store.tsx"), join(tmp, "kv_store.tsx"));
-  const zipPath = join(tmp, "bundle.zip");
-  const z = spawnSync("zip", ["-q", "-r", zipPath, "index.tsx", "kv_store.tsx"], {
-    cwd: tmp,
-    encoding: "utf8",
-  });
-  if (z.status !== 0) {
-    console.error("zip failed:", z.stderr || z.stdout);
-    process.exit(1);
-  }
+const indexPath = join(fnDir, "index.ts");
+const kvPath = join(fnDir, "kv_store.ts");
+const indexBuf = readFileSync(indexPath);
+const kvBuf = readFileSync(kvPath);
 
-  const metadata = JSON.stringify({
-    name: slug,
-    entrypoint_path: "index.tsx",
-    verify_jwt: true,
-  });
-  const zipBuf = readFileSync(zipPath);
-  const form = new FormData();
-  form.append("metadata", new Blob([metadata], { type: "application/json" }));
-  form.append("file", new Blob([zipBuf], { type: "application/zip" }), "bundle.zip");
+const metadata = JSON.stringify({
+  name: slug,
+  entrypoint_path: "index.ts",
+  verify_jwt: true,
+});
 
-  const url = `https://api.supabase.com/v1/projects/${projectRef}/functions/deploy?slug=${encodeURIComponent(slug)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    body: form,
-  });
-  const text = await res.text();
-  console.log(res.status, text);
-  if (!res.ok) process.exit(1);
-} finally {
-  rmSync(tmp, { recursive: true, force: true });
-}
+const form = new FormData();
+form.append("metadata", new Blob([metadata], { type: "application/json" }));
+form.append("file", new Blob([indexBuf]), "index.ts");
+form.append("file", new Blob([kvBuf]), "kv_store.ts");
+
+const url = `https://api.supabase.com/v1/projects/${projectRef}/functions/deploy?slug=${encodeURIComponent(slug)}`;
+const res = await fetch(url, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${token}` },
+  body: form,
+});
+const text = await res.text();
+console.log(res.status, text.slice(0, 4000));
+if (!res.ok) process.exit(1);

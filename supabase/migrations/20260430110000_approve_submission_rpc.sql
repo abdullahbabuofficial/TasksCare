@@ -66,7 +66,7 @@ begin
 
   -- Check if referral program is enabled (default enabled)
   if coalesce((select value from public.platform_settings where key = 'referral_enabled'), 'true') = 'false' then
-    -- Referral program disabled — skip commission payouts
+    null; -- Referral program disabled — skip commission payouts
   else
     -- Pay commissions to each referrer in the chain
     for v_ref in

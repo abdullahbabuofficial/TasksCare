@@ -3,9 +3,21 @@
 -- Add self-referral prevention constraint
 
 -- ── 1. Self-referral prevention ──────────────────────────────────────────────
-alter table public.referrals
-  add constraint if not exists referrals_no_self_referral
-  check (user_id <> referrer_id);
+-- (PG-compatible: ADD CONSTRAINT IF NOT EXISTS is not available on all versions.)
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint c
+    join pg_class t on c.conrelid = t.oid
+    join pg_namespace n on t.relnamespace = n.oid
+    where n.nspname = 'public'
+      and t.relname = 'referrals'
+      and c.conname = 'referrals_no_self_referral'
+  ) then
+    alter table public.referrals
+      add constraint referrals_no_self_referral check (user_id <> referrer_id);
+  end if;
+end $$;
 
 -- ── 2. Admin can read the full referrals table ────────────────────────────────
 do $$
