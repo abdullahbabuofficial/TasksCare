@@ -235,7 +235,7 @@ export function AdminBlogPosts() {
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-start gap-2">
-                      <h3 className="font-semibold leading-snug">{post.title}</h3>
+                      <h3 className="font-semibold leading-snug line-clamp-2">{post.title}</h3>
                       <Badge variant={post.published ? "default" : "secondary"}>
                         {post.published ? "Published" : "Draft"}
                       </Badge>

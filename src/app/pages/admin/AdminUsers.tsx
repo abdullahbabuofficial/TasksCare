@@ -343,7 +343,13 @@ export function AdminUsers() {
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map((user) => (
+                {filteredUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="py-10 text-center text-sm text-muted-foreground">
+                      No users match your current filters
+                    </td>
+                  </tr>
+                ) : filteredUsers.map((user) => (
                   <tr
                     key={user.id}
                     className={`border-b transition-colors hover:bg-muted/50 ${selectedIds.includes(user.id) ? "bg-primary/5" : ""}`}
@@ -436,7 +442,9 @@ export function AdminUsers() {
 
       {/* Mobile Cards */}
       <div className="space-y-3 md:hidden">
-        {filteredUsers.map((user) => (
+        {filteredUsers.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">No users match your current filters</p>
+        ) : filteredUsers.map((user) => (
           <Card key={user.id} className={`p-4 ${selectedIds.includes(user.id) ? "border-primary/40 bg-primary/5" : ""}`}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex items-center gap-3">

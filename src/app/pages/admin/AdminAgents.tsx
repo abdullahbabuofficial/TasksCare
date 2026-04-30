@@ -255,7 +255,13 @@ export function AdminAgents() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredAgents.map((agent) => {
+                    {filteredAgents.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                          No agents match your current filters
+                        </td>
+                      </tr>
+                    ) : filteredAgents.map((agent) => {
                       const m = getAgentMetrics(agent.id);
                       return (
                         <tr key={agent.id} className="border-b transition-colors hover:bg-muted/50">
@@ -320,7 +326,9 @@ export function AdminAgents() {
 
           {/* Mobile Cards */}
           <div className="space-y-3 md:hidden">
-            {filteredAgents.map((agent) => {
+            {filteredAgents.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">No agents match your current filters</p>
+            ) : filteredAgents.map((agent) => {
               const m = getAgentMetrics(agent.id);
               return (
                 <Card key={agent.id} className="p-4">

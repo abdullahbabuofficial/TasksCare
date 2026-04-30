@@ -171,7 +171,9 @@ export function AdminReferrals() {
       <Card className="p-6">
         <div className="mb-4"><h3 className="font-medium">Top Referrers</h3></div>
         <div className="space-y-3">
-          {topReferrers.map((referrer, idx) => (
+          {topReferrers.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">No referrers yet</p>
+          ) : topReferrers.map((referrer, idx) => (
             <div key={referrer.name} className="flex items-center justify-between rounded-lg border p-3">
               <div className="flex items-center gap-3">
                 <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary">#{idx + 1}</div>

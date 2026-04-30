@@ -71,7 +71,7 @@ export const TransactionItem = React.memo(function TransactionItem({
 }: TransactionItemProps) {
   const config = transactionConfig[type];
   const Icon = config.icon;
-  const isPositive = type === "earning" || type === "commission" || type === "deposit";
+  const isPositive = type === "earning" || type === "commission" || type === "deposit" || type === "refund";
 
   return (
     <div

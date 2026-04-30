@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import {
   ClipboardList, X, CheckCircle2, Circle, ChevronDown, ChevronRight,
-  RotateCcw, Trophy, Bug, Zap, Database, Layout, Sparkles, Shield,
+  RotateCcw, Trophy, Bug, Zap, Database, Layout, Sparkles, Shield, Layers,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Progress } from "./ui/progress";
@@ -9,7 +9,7 @@ import { ScrollArea } from "./ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 type Severity = "critical" | "high" | "medium" | "low";
-type Phase = 1 | 2 | 3 | 4 | 5 | 6;
+type Phase = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 type FilterType = "all" | "todo" | "done";
 
 interface AuditTodo {
@@ -28,6 +28,7 @@ const PHASE_META: Record<Phase, { label: string; icon: React.ReactNode; color: s
   4: { label: "Missing Features", icon: <Layout className="size-3.5" />, color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800" },
   5: { label: "UX & Code Quality", icon: <Sparkles className="size-3.5" />, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800" },
   6: { label: "Code Health (Round 2)", icon: <Shield className="size-3.5" />, color: "text-violet-600 dark:text-violet-400", bg: "bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800" },
+  7: { label: "Design & Features (Round 3)", icon: <Layers className="size-3.5" />, color: "text-sky-600 dark:text-sky-400", bg: "bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800" },
 };
 
 const SEVERITY_DOT: Record<Severity, string> = {
@@ -107,9 +108,38 @@ const TODOS: AuditTodo[] = [
   { id: 54, phase: 6, severity: "high",     file: "NotificationDropdown.tsx",   desc: "Bell icon button missing aria-label — added aria-label='Notifications' for a11y",  category: "A11y" },
   { id: 55, phase: 6, severity: "medium",   file: "NotificationDropdown.tsx",   desc: "typeIconMap typed as `typeof Briefcase` — fixed to use proper `LucideIcon` type",  category: "Types" },
   { id: 56, phase: 6, severity: "high",     file: "mutationApi.ts",             desc: "submitTaskSubmissionRemote had wrong role check (agent-only) and wrong error messages — fixed to allow user/agent/admin", category: "Logic" },
+  // ─── Phase 7: Design Audit & Missing Features (Round 3 Audit) ───
+  { id: 57, phase: 7, severity: "high",     file: "TransactionItem.tsx",         desc: "Refund type showed as negative (−) — added 'refund' to isPositive condition so it shows as income", category: "Bug" },
+  { id: 58, phase: 7, severity: "medium",   file: "OTPVerification.tsx",         desc: "phone undefined in toast: `phone ${phone}` → 'phone undefined'; replaced with safe targetLabel fallback", category: "Bug" },
+  { id: 59, phase: 7, severity: "medium",   file: "AdminDeposits.tsx",           desc: "Raw Tailwind colors text-pink-500/orange-500/blue-500 for payment method icons → replaced with design tokens", category: "Design" },
+  { id: 60, phase: 7, severity: "high",     file: "AdminUsers.tsx",              desc: "Table tbody and mobile cards showed blank when filter returns 0 users — added empty-state rows", category: "UX" },
+  { id: 61, phase: 7, severity: "high",     file: "AdminAgents.tsx",             desc: "Table tbody and mobile cards showed blank when filter returns 0 agents — added empty-state rows", category: "UX" },
+  { id: 62, phase: 7, severity: "low",      file: "AdminBlogPosts.tsx",          desc: "Blog post title had no line-clamp — overflows card on long titles; added line-clamp-2", category: "Design" },
+  { id: 63, phase: 7, severity: "medium",   file: "AdminReferrals.tsx",          desc: "Top Referrers section showed nothing when list is empty — added 'No referrers yet' empty state", category: "UX" },
+  // ─── Phase 7: Remaining Design Issues (tracked, not yet fixed) ───
+  { id: 64, phase: 7, severity: "medium",   file: "UserTasks.tsx",               desc: "Shows plain 'Loading…' text while filtering — should use LoadingSkeletons component", category: "UX" },
+  { id: 65, phase: 7, severity: "medium",   file: "UserEarnings.tsx",            desc: "Empty state uses raw <p> text — should use EmptyState component for consistency", category: "UX" },
+  { id: 66, phase: 7, severity: "medium",   file: "AdminKYCReview.tsx",          desc: "No loading skeleton while fetching KYC applications — page appears blank during load", category: "UX" },
+  { id: 67, phase: 7, severity: "medium",   file: "AdminFraud.tsx",              desc: "No loading skeleton while fetching flagged submissions — page appears blank during load", category: "UX" },
+  { id: 68, phase: 7, severity: "medium",   file: "AdminSettings.tsx",           desc: "No loading skeleton while loading platform settings", category: "UX" },
+  { id: 69, phase: 7, severity: "medium",   file: "AgentReviews.tsx",            desc: "Submissions fetch has no loading skeleton — page appears blank until data loads", category: "UX" },
+  { id: 70, phase: 7, severity: "low",      file: "AgentHome.tsx",               desc: "Stats grid missing md:grid-cols-2 — jumps from 1-col to 4-col without tablet step", category: "Design" },
+  { id: 71, phase: 7, severity: "low",      file: "AgentTaskList.tsx",           desc: "Card flex items missing min-w-0 — long task titles can overflow card on small screens", category: "Design" },
+  { id: 72, phase: 7, severity: "medium",   file: "LoadingSkeletons.tsx",        desc: "Only 5 skeleton types — missing: Leaderboard row, Notification item, Blog card, User profile", category: "Code" },
+  { id: 73, phase: 7, severity: "medium",   file: "TopBar.tsx",                  desc: "Search button calls onSearchClick but no search UI is rendered inside — button is decorative", category: "Feature" },
+  { id: 74, phase: 7, severity: "low",      file: "UploadProof.tsx",             desc: "Hard-coded 'Upload Screenshot' title used for KYC documents — should accept a title prop", category: "UX" },
+  { id: 75, phase: 7, severity: "low",      file: "AnnouncementBanner.tsx",      desc: "No role-based filtering — agent/admin-targeted announcements show to all users", category: "Feature" },
+  { id: 76, phase: 7, severity: "low",      file: "navSections.ts",              desc: "User 'profile' in desktop nav but missing from BottomNav.userNavItems — mobile/desktop diverge", category: "Nav" },
+  // ─── Phase 7: Missing Pages / Features (tracked for future work) ───
+  { id: 77, phase: 7, severity: "high",     file: "App.tsx + AdminUsers/AgentsTasks", desc: "No pagination on admin list pages — all rows shown; will lag/crash with real data at scale", category: "Feature" },
+  { id: 78, phase: 7, severity: "medium",   file: "TaskDetails.tsx",             desc: "No submission receipt/confirmation page after user submits task proof — only toast shown", category: "Feature" },
+  { id: 79, phase: 7, severity: "medium",   file: "UserActivity.tsx",            desc: "Task submission status changes not reflected in activity feed", category: "Feature" },
+  { id: 80, phase: 7, severity: "low",      file: "Missing page",                desc: "No Agent Public Profile page — users can't evaluate agent quality before accepting tasks", category: "Feature" },
+  { id: 81, phase: 7, severity: "low",      file: "Missing page",                desc: "No Withdrawal Success Confirmation page — user gets toast only; no receipt with TX ID", category: "Feature" },
+  { id: 82, phase: 7, severity: "low",      file: "OTPVerification.tsx",         desc: "No UI to change email/phone if user entered wrong address during registration", category: "UX" },
 ];
 
-const PHASES: Phase[] = [1, 2, 3, 4, 5, 6];
+const PHASES: Phase[] = [1, 2, 3, 4, 5, 6, 7];
 
 const STORAGE_KEY = "earntask_audit_done";
 

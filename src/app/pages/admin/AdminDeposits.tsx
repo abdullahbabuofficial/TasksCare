@@ -51,9 +51,9 @@ interface Deposit {
 }
 
 const methodIcon = (method: string) => {
-  if (method === "bKash") return <Smartphone className="size-4 text-pink-500" />;
-  if (method === "Nagad") return <Smartphone className="size-4 text-orange-500" />;
-  return <Building className="size-4 text-blue-500" />;
+  if (method === "bKash") return <Smartphone className="size-4 text-warning" />;
+  if (method === "Nagad") return <Smartphone className="size-4 text-destructive" />;
+  return <Building className="size-4 text-primary" />;
 };
 
 function mapTransactionToDeposit(t: Transaction): Deposit {

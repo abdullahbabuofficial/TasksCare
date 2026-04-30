@@ -140,8 +140,8 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
         return;
       }
 
-      const target = email ? `email ${email}` : `phone ${phone}`;
-      toast.success(`New verification code sent to your ${target}!`, {
+      const target = targetLabel ?? "your contact";
+      toast.success(`New verification code sent to ${target}!`, {
         icon: <CheckCircle2 className="size-4" />,
         duration: 4000,
       });
