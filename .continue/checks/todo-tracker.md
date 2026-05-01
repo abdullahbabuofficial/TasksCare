@@ -131,7 +131,7 @@ Automated tech debt tracker.
 - Preserve all formatting except the issue number insertion
 - If no TODOs found, exit without commenting
 - If GitHub API fails, post comment with error details for manual review
-- **ALWAYS check for existing comment before posting. Editing exiting comments**
+- **ALWAYS check for existing comment before posting. Editing existing comments**
 
 ## Edge Cases
 

@@ -27,7 +27,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Typecheck
         run: npm run typecheck
@@ -51,6 +51,7 @@ jobs:
         run: npm run test:e2e:playwright
         env:
           CI: true
+          PW_BUILT: 1
 
       - name: Upload Playwright report
         if: always()

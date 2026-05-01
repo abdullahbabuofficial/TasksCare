@@ -100,7 +100,10 @@ export function AdminDeposits() {
   useEffect(() => {
     fetchDepositsForAdmin()
       .then((data) => setDeposits(data.map(mapTransactionToDeposit)))
-      .catch(() => { /* data not available yet; UI shows empty state */ });
+      .catch((error) => {
+        console.warn("Failed to load admin deposits.", error);
+        toast.error("Unable to load deposits right now.");
+      });
   }, []);
 
   const fmt = (usd: number) =>

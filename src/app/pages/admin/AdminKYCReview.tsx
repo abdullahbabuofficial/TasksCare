@@ -104,7 +104,10 @@ export function AdminKYCReview() {
     setIsLoading(true);
     fetchKYCApplications()
       .then((data) => setApplications(data.map(mapKYCRow)))
-      .catch(() => { /* data not available yet; UI shows empty state */ })
+      .catch((error) => {
+        console.warn("Failed to load KYC applications.", error);
+        toast.error("Unable to load KYC applications right now.");
+      })
       .finally(() => setIsLoading(false));
   }, []);
 

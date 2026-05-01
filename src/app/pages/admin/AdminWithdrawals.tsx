@@ -115,7 +115,10 @@ export function AdminWithdrawals() {
     setIsLoading(true);
     fetchWithdrawalsForAdmin()
       .then((data) => setWithdrawals(data.map(mapTransactionToWithdrawal)))
-      .catch(() => { /* data not available yet; UI shows empty state */ })
+      .catch((error) => {
+        console.warn("Failed to load withdrawals for admin.", error);
+        toast.error("Unable to load withdrawals right now.");
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
