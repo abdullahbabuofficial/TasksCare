@@ -134,15 +134,13 @@ export async function submitTaskSubmissionRemote(payload: SubmitTaskPayload): Pr
 
   const { data: profile, error: profileError } = await sb
     .from("profiles")
-    .select("role, status, tasks_disabled")
+    .select("status, tasks_disabled")
     .eq("id", userId)
     .single();
   if (profileError) throw new Error(profileError.message);
   if (profile?.status === "suspended") throw new Error("Your account is suspended.");
   if (profile?.tasks_disabled) throw new Error("Task creation is disabled for this account.");
-  if (profile?.role !== "agent" && profile?.role !== "admin") {
-    throw new Error("Agent access required to create tasks.");
-  }
+  // Role is not restricted for task proof submission — any active user can submit
 
   const { data, error } = await sb
     .from("task_submissions")
@@ -206,6 +204,10 @@ export interface WithdrawalPayload {
   note?: string;
 }
 
+/**
+ * @deprecated Use `submitWithdrawalRemote` from `safeFinancialApi` instead.
+ * This version is non-atomic and does not deduct from the user wallet balance.
+ */
 export async function submitWithdrawalRemote(payload: WithdrawalPayload): Promise<Transaction> {
   const sb = getSupabaseBrowserClient();
   const { data: session } = await sb.auth.getSession();
@@ -245,6 +247,10 @@ export async function submitWithdrawalRemote(payload: WithdrawalPayload): Promis
   return mapTransactionRow(data as TransactionRow);
 }
 
+/**
+ * @deprecated Use `approveWithdrawalRemote` from `safeFinancialApi` instead.
+ * This version is non-atomic and does not guard against double-approval.
+ */
 export async function approveWithdrawalRemote(transactionId: string): Promise<void> {
   const sb = getSupabaseBrowserClient();
   const { error } = await sb
@@ -254,6 +260,10 @@ export async function approveWithdrawalRemote(transactionId: string): Promise<vo
   if (error) throw new Error(error.message);
 }
 
+/**
+ * @deprecated Use `rejectWithdrawalRemote` from `safeFinancialApi` instead.
+ * This version is non-atomic and does not return reserved funds to the user wallet.
+ */
 export async function rejectWithdrawalRemote(
   transactionId: string,
   reason: string,
@@ -310,6 +320,10 @@ export async function submitDepositRemote(payload: DepositPayload): Promise<Tran
   return mapTransactionRow(data as TransactionRow);
 }
 
+/**
+ * @deprecated Use `approveDepositRemote` from `safeFinancialApi` instead.
+ * This version uses a non-atomic read-modify-write fallback for wallet updates.
+ */
 export async function approveDepositRemote(transactionId: string, userId: string, amountUsd: number): Promise<void> {
   const sb = getSupabaseBrowserClient();
   const { error: txError } = await sb

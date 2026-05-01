@@ -27,10 +27,12 @@ import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import {
   fetchWithdrawalsForAdmin,
-  approveWithdrawalRemote,
   logAdminExportRemote,
-  rejectWithdrawalRemote,
 } from "@/lib/api/mutationApi";
+import {
+  approveWithdrawalRemote,
+  rejectWithdrawalRemote,
+} from "@/lib/api/safeFinancialApi";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import type { Transaction } from "@/lib/models";
 
