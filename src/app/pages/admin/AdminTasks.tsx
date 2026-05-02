@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Filter, CheckCircle, XCircle, Eye, Pause, Plus, DollarSign, Users } from "lucide-react";
+import { Search, Filter, CheckCircle, XCircle, Eye, Pause, DollarSign, Users } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
@@ -15,7 +15,6 @@ import { Separator } from "../../components/ui/separator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { MoreVertical } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { PageHeader } from "../../components/ui/page-header";
 import type { Task } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
@@ -30,7 +29,7 @@ import {
 import { useSupabaseRemoteData } from "@/lib/api/remoteData";
 
 export function AdminTasks() {
-  const { currency, setActiveTab, tasks, profiles, refreshTasks, refreshSubmissions } = useApp();
+  const { currency, tasks, profiles, refreshTasks, refreshSubmissions } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   const [showFilter, setShowFilter] = useState(false);
@@ -207,18 +206,6 @@ export function AdminTasks() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
-      <PageHeader
-        eyebrow="Admin"
-        title="Tasks"
-        description="Moderate agent campaigns, approve new submissions for publish, and pause or expire active tasks."
-        action={
-          <Button className="gap-2" onClick={() => setActiveTab("create-task")}>
-            <Plus className="size-4" />
-            <span className="hidden sm:inline">Create Task</span>
-            <span className="sm:hidden">Create</span>
-          </Button>
-        }
-      />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
