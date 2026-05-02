@@ -31,6 +31,11 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
   const [filters, setFilters] = useState<TaskFilters>(initialFilters);
 
   const taskTypes = [
+    "google_search_visit",
+    "website_visit_browse",
+    "multi_page_tour",
+    "brand_engagement",
+    "video_watch_engage",
     "app_install",
     "website_signup",
     "social_follow",
@@ -38,9 +43,15 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
     "youtube_subscribe",
     "survey",
     "review",
+    "data_entry",
   ];
 
   const taskTypeLabels: Record<string, string> = {
+    google_search_visit: "Search & Visit",
+    website_visit_browse: "Site Browse",
+    multi_page_tour: "Page Tour",
+    brand_engagement: "Brand Engage",
+    video_watch_engage: "Video Watch",
     app_install: "App Install",
     website_signup: "Website Signup",
     social_follow: "Social Follow",
@@ -48,6 +59,7 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
     youtube_subscribe: "YouTube Subscribe",
     survey: "Survey",
     review: "Review",
+    data_entry: "Data Entry",
   };
 
   const difficulties = ["easy", "medium", "hard"];

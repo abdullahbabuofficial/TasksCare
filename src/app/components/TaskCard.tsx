@@ -10,6 +10,11 @@ import {
   Camera,
   Star,
   BarChart,
+  Search,
+  Compass,
+  PlayCircle,
+  Layers,
+  Heart,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "./ui/card";
@@ -28,7 +33,13 @@ export type TaskType =
   | "survey"
   | "review"
   | "data_entry"
-  | "cpa_offer";
+  | "cpa_offer"
+  // Advertiser-client templates (richer, multi-step instructions)
+  | "google_search_visit"
+  | "website_visit_browse"
+  | "video_watch_engage"
+  | "multi_page_tour"
+  | "brand_engagement";
 
 interface TaskCardProps {
   id: string;
@@ -55,6 +66,11 @@ const taskTypeIcons: Record<TaskType, { icon: LucideIcon; label: string }> = {
   review: { icon: Star, label: "Review" },
   data_entry: { icon: FileText, label: "Data Entry" },
   cpa_offer: { icon: BarChart, label: "CPA" },
+  google_search_visit: { icon: Search, label: "Search & Visit" },
+  website_visit_browse: { icon: Compass, label: "Site Browse" },
+  video_watch_engage: { icon: PlayCircle, label: "Video Watch" },
+  multi_page_tour: { icon: Layers, label: "Page Tour" },
+  brand_engagement: { icon: Heart, label: "Brand Engage" },
 };
 
 const difficultyColors = {
