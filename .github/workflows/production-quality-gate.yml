@@ -40,9 +40,19 @@ jobs:
 
       - name: Build public bundle
         run: npm run build:public
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
+          VITE_USE_SUPABASE_DATA: "true"
 
       - name: Build admin bundle
         run: npm run build:admin
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
+          VITE_USE_SUPABASE_DATA: "true"
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
@@ -51,6 +61,13 @@ jobs:
         run: npm run test:e2e:playwright
         env:
           CI: true
+          # Playwright config rebuilds in-process (`npm run build && vite preview`),
+          # so the build sub-step also needs the Supabase env to satisfy
+          # supabase/config.ts in production mode.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
+          VITE_USE_SUPABASE_DATA: "true"
 
       - name: Upload Playwright report
         if: always()
