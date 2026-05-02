@@ -98,16 +98,41 @@ export async function deleteTaskRemote(taskId: string): Promise<void> {
 export interface EditTaskPayload {
   title?: string;
   description?: string;
+  /**
+   * Reward is editable only while no submissions exist on the task.
+   * The `guard_task_updates` trigger rejects changes after the first submission
+   * arrives so accounting stays consistent for everyone in flight.
+   */
   reward_usd?: number;
-  slots_available?: number;
   requirements?: string[];
 }
 
+const ALLOWED_EDIT_TASK_FIELDS: ReadonlyArray<keyof EditTaskPayload> = [
+  "title",
+  "description",
+  "reward_usd",
+  "requirements",
+];
+
 export async function editTaskRemote(taskId: string, payload: EditTaskPayload): Promise<Task> {
   const sb = getSupabaseBrowserClient();
+  // Whitelist the keys that get sent to PostgREST — other columns (created_by,
+  // status, total_slots, slots_available) are protected by the guard trigger
+  // and the agents UI must not be able to bypass that by passing extra fields.
+  const safe: Record<string, unknown> = {};
+  for (const key of ALLOWED_EDIT_TASK_FIELDS) {
+    const value = payload[key];
+    if (value !== undefined) {
+      safe[key] = value;
+    }
+  }
+  if (Object.keys(safe).length === 0) {
+    throw new Error("No editable fields provided");
+  }
+
   const { data, error } = await sb
     .from("tasks")
-    .update(payload)
+    .update(safe)
     .eq("id", taskId)
     .select()
     .single();
@@ -123,50 +148,46 @@ export interface SubmitTaskPayload {
   task_id: string;
   proof_url?: string;
   note?: string;
-  reward_usd: number;
 }
 
+/**
+ * Insert a pending task submission via the server-side `submit_task_proof_atomic` RPC.
+ * The reward is sourced from the task row server-side; clients can no longer choose it.
+ */
 export async function submitTaskSubmissionRemote(payload: SubmitTaskPayload): Promise<Submission> {
   const sb = getSupabaseBrowserClient();
-  const { data: session } = await sb.auth.getSession();
-  const userId = session.session?.user?.id;
-  if (!userId) throw new Error("Not authenticated");
 
-  const { data: profile, error: profileError } = await sb
-    .from("profiles")
-    .select("status, tasks_disabled")
-    .eq("id", userId)
-    .single();
-  if (profileError) throw new Error(profileError.message);
-  if (profile?.status === "suspended") throw new Error("Your account is suspended.");
-  if (profile?.tasks_disabled) throw new Error("Task creation is disabled for this account.");
-  // Role is not restricted for task proof submission — any active user can submit
+  const { data: subId, error: rpcError } = await sb.rpc("submit_task_proof_atomic", {
+    p_task_id: payload.task_id,
+    p_proof_url: payload.proof_url ?? null,
+    p_note: payload.note ?? null,
+  });
+  if (rpcError) throw new Error(rpcError.message);
 
   const { data, error } = await sb
     .from("task_submissions")
-    .insert([
-      {
-        task_id: payload.task_id,
-        user_id: userId,
-        proof_url: payload.proof_url ?? null,
-        note: payload.note ?? null,
-        reward_usd: payload.reward_usd,
-        status: "pending",
-      },
-    ])
-    .select()
+    .select("*")
+    .eq("id", subId as string)
     .single();
-
   if (error) throw new Error(error.message);
   return mapSubmissionRow(data as SubmissionRow);
 }
 
+/**
+ * Admin-only approval. Calls the canonical `approve_submission(p_submission_id, p_admin_id)` RPC,
+ * which credits the worker, debits the task creator (when creator is an agent), decrements the
+ * remaining task slots, pays referral commissions, and audit-logs the action atomically.
+ */
 export async function approveSubmissionRemote(submissionId: string): Promise<void> {
   const sb = getSupabaseBrowserClient();
   const { error } = await sb.rpc("approve_submission", { p_submission_id: submissionId });
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Admin-only rejection. Allowed to perform a direct UPDATE because of the
+ * `submissions_update_admin` policy on `task_submissions`.
+ */
 export async function rejectSubmissionRemote(
   submissionId: string,
   reason: string,
@@ -180,6 +201,31 @@ export async function rejectSubmissionRemote(
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", submissionId);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Agent-scoped approval. Only the task creator may call this; the RPC enforces ownership,
+ * does the same atomic money flow as the admin path, and writes an audit log row.
+ */
+export async function agentApproveSubmissionRemote(submissionId: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("agent_approve_submission", { p_submission_id: submissionId });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Agent-scoped rejection. The RPC enforces task ownership and writes an audit log row.
+ */
+export async function agentRejectSubmissionRemote(
+  submissionId: string,
+  reason: string,
+): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("agent_reject_submission", {
+    p_submission_id: submissionId,
+    p_reason: reason,
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -204,81 +250,10 @@ export interface WithdrawalPayload {
   note?: string;
 }
 
-/**
- * @deprecated Use `submitWithdrawalRemote` from `safeFinancialApi` instead.
- * This version is non-atomic and does not deduct from the user wallet balance.
- */
-export async function submitWithdrawalRemote(payload: WithdrawalPayload): Promise<Transaction> {
-  const sb = getSupabaseBrowserClient();
-  const { data: session } = await sb.auth.getSession();
-  const userId = session.session?.user?.id;
-  if (!userId) throw new Error("Not authenticated");
-
-  const { data: profile, error: profileError } = await sb
-    .from("profiles")
-    .select("status, withdrawals_disabled")
-    .eq("id", userId)
-    .single();
-  if (profileError) throw new Error(profileError.message);
-  if (profile?.status === "suspended") throw new Error("Your account is suspended.");
-  if (profile?.withdrawals_disabled) throw new Error("Withdrawals are disabled for this account.");
-
-  const { data, error } = await sb
-    .from("transactions")
-    .insert([
-      {
-        user_id: userId,
-        type: "withdrawal",
-        amount_usd: payload.amount_usd,
-        status: "pending",
-        description: `Withdrawal via ${payload.method} to ${payload.account_number}`,
-        meta: {
-          method: payload.method,
-          account_number: payload.account_number,
-          account_name: payload.account_name,
-          note: payload.note,
-        },
-      },
-    ])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return mapTransactionRow(data as TransactionRow);
-}
-
-/**
- * @deprecated Use `approveWithdrawalRemote` from `safeFinancialApi` instead.
- * This version is non-atomic and does not guard against double-approval.
- */
-export async function approveWithdrawalRemote(transactionId: string): Promise<void> {
-  const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("transactions")
-    .update({ status: "approved", reviewed_at: new Date().toISOString() })
-    .eq("id", transactionId);
-  if (error) throw new Error(error.message);
-}
-
-/**
- * @deprecated Use `rejectWithdrawalRemote` from `safeFinancialApi` instead.
- * This version is non-atomic and does not return reserved funds to the user wallet.
- */
-export async function rejectWithdrawalRemote(
-  transactionId: string,
-  reason: string,
-): Promise<void> {
-  const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("transactions")
-    .update({
-      status: "rejected",
-      rejection_reason: reason,
-      reviewed_at: new Date().toISOString(),
-    })
-    .eq("id", transactionId);
-  if (error) throw new Error(error.message);
-}
+// Removed: insecure non-atomic withdrawal/deposit helpers. All callers now use
+// the atomic versions in `src/lib/api/safeFinancialApi.ts`, which call the
+// SECURITY DEFINER RPCs (`request_withdrawal_atomic`, `approve_withdrawal_atomic`,
+// `reject_withdrawal_atomic`, `approve_deposit_atomic`).
 
 // ---------------------------------------------------------------------------
 // Deposits
@@ -318,49 +293,6 @@ export async function submitDepositRemote(payload: DepositPayload): Promise<Tran
 
   if (error) throw new Error(error.message);
   return mapTransactionRow(data as TransactionRow);
-}
-
-/**
- * @deprecated Use `approveDepositRemote` from `safeFinancialApi` instead.
- * This version uses a non-atomic read-modify-write fallback for wallet updates.
- */
-export async function approveDepositRemote(transactionId: string, userId: string, amountUsd: number): Promise<void> {
-  const sb = getSupabaseBrowserClient();
-  const { error: txError } = await sb
-    .from("transactions")
-    .update({ status: "approved", reviewed_at: new Date().toISOString() })
-    .eq("id", transactionId);
-  if (txError) throw new Error(txError.message);
-
-  // Credit the agent's wallet via RPC; fall back to a direct column read-modify-write if the RPC is not yet deployed.
-  const { error: walletError } = await sb.rpc("increment_wallet_usd", {
-    p_user_id: userId,
-    p_amount: amountUsd,
-  });
-  if (walletError) {
-    // Fallback: read current balance and write the incremented value.
-    const { data: profile, error: readError } = await sb
-      .from("profiles")
-      .select("wallet_usd")
-      .eq("id", userId)
-      .single();
-    if (readError || !profile) {
-      throw new Error(
-        `Deposit approved but wallet credit failed: ${walletError.message}. Please credit manually.`,
-      );
-    }
-    const currentBalance = profile.wallet_usd != null ? Number(profile.wallet_usd) : 0;
-    const newBalance = currentBalance + amountUsd;
-    const { error: writeError } = await sb
-      .from("profiles")
-      .update({ wallet_usd: newBalance })
-      .eq("id", userId);
-    if (writeError) {
-      throw new Error(
-        `Deposit approved but wallet credit failed: ${writeError.message}. Please credit manually.`,
-      );
-    }
-  }
 }
 
 export async function rejectDepositRemote(transactionId: string, reason: string): Promise<void> {
@@ -516,11 +448,15 @@ function assertProofImageFile(file: File): void {
 }
 
 /**
- * Upload proof image to public `avatars` bucket at `{userId}/proofs/...` and insert a pending submission.
+ * Upload proof image to the `avatars/{userId}/proofs/...` path and insert a pending submission
+ * via the server-side `submit_task_proof_atomic` RPC. The reward is sourced from the parent task
+ * server-side; the second `_rewardUsd` parameter is accepted for backwards compatibility but
+ * ignored. If the RPC is missing on the deployed database the legacy direct-insert path is
+ * used as a fallback.
  */
 export async function submitTaskProofRemote(
   taskId: string,
-  rewardUsd: number,
+  _rewardUsd: number,
   file: File,
   note: string,
 ): Promise<void> {
@@ -529,15 +465,6 @@ export async function submitTaskProofRemote(
   const { data: session } = await sb.auth.getSession();
   const userId = session.session?.user?.id;
   if (!userId) throw new Error("Not authenticated");
-
-  const { data: profile, error: profileError } = await sb
-    .from("profiles")
-    .select("status, tasks_disabled")
-    .eq("id", userId)
-    .single();
-  if (profileError) throw new Error(profileError.message);
-  if (profile?.status === "suspended") throw new Error("Your account is suspended.");
-  if (profile?.tasks_disabled) throw new Error("Task picking is disabled for this account.");
 
   const extRaw = (file.name.split(".").pop() || "jpg").toLowerCase();
   const ext = /^[a-z0-9]+$/.test(extRaw) ? extRaw : "jpg";
@@ -553,17 +480,66 @@ export async function submitTaskProofRemote(
 
   const { data: pub } = sb.storage.from(AVATAR_STORAGE_BUCKET).getPublicUrl(path);
   const proofUrl = pub.publicUrl;
+  const trimmedNote = note.trim() || null;
+
+  const { error: rpcError } = await sb.rpc("submit_task_proof_atomic", {
+    p_task_id: taskId,
+    p_proof_url: proofUrl,
+    p_note: trimmedNote,
+  });
+
+  if (!rpcError) {
+    return;
+  }
+
+  // Only fall back when the RPC literally does not exist on the deployed database.
+  if (!/function .* does not exist/i.test(rpcError.message)) {
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
+    throw new Error(rpcError.message);
+  }
+
+  // Legacy fallback: direct insert. Server-side RLS still enforces active+tasks-enabled,
+  // and the partial unique index prevents duplicate pending submissions.
+  const { data: task, error: taskError } = await sb
+    .from("tasks")
+    .select("reward_usd, status, slots_available, expires_at, created_by")
+    .eq("id", taskId)
+    .single();
+  if (taskError) {
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
+    throw new Error(taskError.message);
+  }
+  if (!task) {
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
+    throw new Error("Task not found");
+  }
+  if (task.created_by === userId) {
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
+    throw new Error("Task creators cannot submit on their own task");
+  }
+  if (task.status !== "available") {
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
+    throw new Error("Task is not accepting submissions");
+  }
+  if ((task.slots_available ?? 0) <= 0) {
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
+    throw new Error("Task has no remaining slots");
+  }
+  if (task.expires_at && new Date(task.expires_at).getTime() < Date.now()) {
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
+    throw new Error("Task has expired");
+  }
 
   const { error: insError } = await sb.from("task_submissions").insert({
     task_id: taskId,
     user_id: userId,
     proof_url: proofUrl,
-    note: note.trim() || null,
-    reward_usd: rewardUsd,
+    note: trimmedNote,
+    reward_usd: Number(task.reward_usd),
     status: "pending",
   });
   if (insError) {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]);
+    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
     throw new Error(insError.message);
   }
 }

@@ -14,8 +14,42 @@ export interface CreateTaskPayload {
   expires_at: string | null;
 }
 
+/**
+ * Race-safe task creation. Calls the `create_task_atomic` RPC which locks the
+ * caller profile, validates role/budget/expiry consistently, inserts the task,
+ * and writes an audit log row in one transaction. Falls back to a direct insert
+ * with a non-atomic balance check if the RPC is not yet deployed (e.g. while a
+ * migration is still pending in production).
+ */
 export async function createTaskRemote(payload: CreateTaskPayload): Promise<Task> {
   const sb = getSupabaseBrowserClient();
+
+  const { data: rpcId, error: rpcError } = await sb.rpc("create_task_atomic", {
+    p_title: payload.title,
+    p_type: payload.type,
+    p_description: payload.description,
+    p_reward_usd: payload.reward_usd,
+    p_difficulty: payload.difficulty,
+    p_total_slots: payload.total_slots,
+    p_requirements: payload.requirements,
+    p_expires_at: payload.expires_at,
+  });
+
+  if (!rpcError && rpcId) {
+    const { data, error } = await sb
+      .from("tasks")
+      .select("*")
+      .eq("id", rpcId as string)
+      .single();
+    if (error) throw new Error(error.message);
+    return mapTaskRow(data as TaskRow);
+  }
+
+  // RPC missing (older DB): fall through to legacy non-atomic path.
+  if (rpcError && !/function .* does not exist/i.test(rpcError.message)) {
+    throw new Error(rpcError.message);
+  }
+
   const { data: session } = await sb.auth.getSession();
   const userId = session.session?.user?.id;
   if (!userId) throw new Error("Not authenticated");
@@ -30,7 +64,7 @@ export async function createTaskRemote(payload: CreateTaskPayload): Promise<Task
   if (!profile) throw new Error("Profile not found");
   if (profile.status === "suspended") throw new Error("Your account is suspended.");
   if (profile.tasks_disabled) throw new Error("Task creation is disabled for this account.");
-  if (!["agent", "admin", "super_admin"].includes(String(profile.role))) {
+  if (!["agent", "admin"].includes(String(profile.role))) {
     throw new Error("Only agents or admins can create tasks.");
   }
 

@@ -271,6 +271,7 @@ export async function fetchSubmissionsRemote(
     .select(`
       id,
       task_id,
+      user_id,
       proof_url,
       note,
       status,
