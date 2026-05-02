@@ -1,4 +1,4 @@
-import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
+import type { Announcement, EventClaim, EventClaimStatus, LeaderboardData, PrizeEvent, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import { getSupabaseBrowserClient } from "./supabaseClient";
 import { useSupabaseRemoteData } from "../supabase/config";
 import {
@@ -425,6 +425,162 @@ export async function fetchAuditLogsRemote(limitCount = 50): Promise<AuditLogEnt
     details: (r.details as Record<string, unknown>) ?? {},
     createdAt: r.created_at as string,
   })) ?? [];
+}
+
+// ─── Events & Prize Milestones ────────────────────────────────────────────────
+
+type EventRow = {
+  id: string;
+  title: string;
+  prize_name: string;
+  prize_image_url: string | null;
+  prize_value_usd: number | string;
+  description: string | null;
+  threshold_tasks: number;
+  active: boolean;
+  sort_order: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+function mapEventRow(row: EventRow): PrizeEvent {
+  return {
+    id: row.id,
+    title: row.title,
+    prizeName: row.prize_name,
+    prizeImageUrl: row.prize_image_url,
+    prizeValueUsd: Number(row.prize_value_usd ?? 0),
+    description: row.description,
+    thresholdTasks: Number(row.threshold_tasks),
+    active: Boolean(row.active),
+    sortOrder: Number(row.sort_order ?? 0),
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+type EventClaimRow = {
+  id: string;
+  event_id: string;
+  user_id: string;
+  status: EventClaimStatus;
+  shipping_name: string | null;
+  shipping_phone: string | null;
+  shipping_address: string | null;
+  shipping_city: string | null;
+  shipping_country: string | null;
+  shipping_notes: string | null;
+  rejection_reason: string | null;
+  tracking_id: string | null;
+  claimed_at: string;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  events?: { prize_name?: string; threshold_tasks?: number; prize_image_url?: string | null } | null;
+  user?: { full_name?: string | null; email?: string | null } | null;
+};
+
+function mapEventClaimRow(row: EventClaimRow): EventClaim {
+  return {
+    id: row.id,
+    eventId: row.event_id,
+    userId: row.user_id,
+    status: row.status,
+    shippingName: row.shipping_name,
+    shippingPhone: row.shipping_phone,
+    shippingAddress: row.shipping_address,
+    shippingCity: row.shipping_city,
+    shippingCountry: row.shipping_country,
+    shippingNotes: row.shipping_notes,
+    rejectionReason: row.rejection_reason,
+    trackingId: row.tracking_id,
+    claimedAt: row.claimed_at,
+    reviewedAt: row.reviewed_at,
+    reviewedBy: row.reviewed_by,
+    prizeName: row.events?.prize_name ?? undefined,
+    thresholdTasks: row.events?.threshold_tasks != null ? Number(row.events.threshold_tasks) : undefined,
+    prizeImageUrl: row.events?.prize_image_url ?? undefined,
+    workerName: row.user?.full_name ?? undefined,
+    workerEmail: row.user?.email ?? undefined,
+  };
+}
+
+/**
+ * Fetches active prize events (worker-facing) or every event (admin).
+ * Anyone authenticated can read active rows via the events_select_active
+ * RLS policy; admins additionally see inactive rows via events_admin_all.
+ */
+export async function fetchEventsRemote(opts?: { includeInactive?: boolean }): Promise<PrizeEvent[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  let query = sb
+    .from("events")
+    .select("*")
+    .order("sort_order", { ascending: true })
+    .order("threshold_tasks", { ascending: true });
+  if (!opts?.includeInactive) {
+    query = query.eq("active", true);
+  }
+  const { data, error } = await query;
+  if (error) {
+    console.warn("[remoteData] events fetch:", error.message);
+    return null;
+  }
+  return (data as EventRow[] | null)?.map(mapEventRow) ?? [];
+}
+
+/** Fetches the current user's claim history (any status) ordered by most recent. */
+export async function fetchMyEventClaimsRemote(): Promise<EventClaim[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+  const { data, error } = await sb
+    .from("event_claims")
+    .select("*, events(prize_name, threshold_tasks, prize_image_url)")
+    .eq("user_id", userId)
+    .order("claimed_at", { ascending: false });
+  if (error) {
+    console.warn("[remoteData] my event claims:", error.message);
+    return null;
+  }
+  return (data as EventClaimRow[] | null)?.map(mapEventClaimRow) ?? [];
+}
+
+/** Admin-only: every claim with the prize + worker join populated. */
+export async function fetchAdminEventClaimsRemote(): Promise<EventClaim[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("event_claims")
+    .select("*, events(prize_name, threshold_tasks, prize_image_url), user:profiles(full_name, email)")
+    .order("claimed_at", { ascending: false })
+    .limit(500);
+  if (error) {
+    console.warn("[remoteData] admin event claims:", error.message);
+    return null;
+  }
+  return (data as EventClaimRow[] | null)?.map(mapEventClaimRow) ?? [];
+}
+
+/** Total count of approved task submissions for the current user — drives the
+ *  Earn-and-Win progress bars. */
+export async function fetchMyApprovedTaskCountRemote(): Promise<number | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+  const { count, error } = await sb
+    .from("task_submissions")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("status", "approved");
+  if (error) {
+    console.warn("[remoteData] approved task count:", error.message);
+    return null;
+  }
+  return Number(count ?? 0);
 }
 
 /** Fetches the current user's activity streak in days */

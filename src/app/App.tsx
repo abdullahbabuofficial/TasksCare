@@ -82,7 +82,9 @@ const AdminBroadcast = lazy(() => import("./pages/admin/AdminBroadcast").then((m
 const AdminReports = lazy(() => import("./pages/admin/AdminReports").then((m) => ({ default: m.AdminReports })));
 const AdminSystemLogs = lazy(() => import("./pages/admin/AdminSystemLogs").then((m) => ({ default: m.AdminSystemLogs })));
 const AdminBlogPosts = lazy(() => import("./pages/admin/AdminBlogPosts").then((m) => ({ default: m.AdminBlogPosts })));
+const AdminEvents = lazy(() => import("./pages/admin/AdminEvents").then((m) => ({ default: m.AdminEvents })));
 const UserBlog = lazy(() => import("./pages/user/UserBlog").then((m) => ({ default: m.UserBlog })));
+const UserEvents = lazy(() => import("./pages/user/UserEvents").then((m) => ({ default: m.UserEvents })));
 const PublicBlog = lazy(() => import("./pages/public/PublicBlog").then((m) => ({ default: m.PublicBlog })));
 
 function normalizePathname(pathname: string): string {
@@ -199,6 +201,7 @@ function appPathFor(role: UserRole, tab: string): string {
     "system-logs": "/system-logs",
     "supabase-todo": "/checklist",
     post: "/post",
+    events: "/events",
   };
   const appPaths: Record<string, string> = {
     home: "/home",
@@ -220,6 +223,7 @@ function appPathFor(role: UserRole, tab: string): string {
     reports: "/reports",
     settings: "/settings",
     blogs: "/blogs",
+    events: "/events",
   };
   if (role === "admin") return adminPaths[tab] ?? "/";
   return appPaths[tab] ?? "/home";
@@ -284,6 +288,8 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     post: "post",
     posts: "post",
     blog: "post",
+    events: "events",
+    event: "events",
   };
   const userAliases: Record<string, string> = {
     home: "home",
@@ -303,6 +309,8 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     blogs: "blogs",
     blog: "blogs",
     settings: "settings",
+    events: "events",
+    event: "events",
   };
   const agentAliases: Record<string, string> = {
     home: "home",
@@ -774,6 +782,7 @@ function AppContent() {
       case "help": return <UserHelp />;
       case "activity": return <UserActivity />;
       case "blogs": return <UserBlog />;
+      case "events": return <UserEvents />;
       case "settings": return <UserSettings />;
       default: return <UserHome />;
     }
@@ -833,6 +842,7 @@ function AppContent() {
       case "reports": return <AdminReports />;
       case "system-logs": return <AdminSystemLogs />;
       case "post": return <AdminBlogPosts />;
+      case "events": return <AdminEvents />;
       case "supabase-todo":
         if (!demoToolsEnabled || !SupabaseTODODashboardPage) return <AdminHome />;
         return (
