@@ -1,7 +1,8 @@
 import { getSupabase } from "@/lib/supabase";
 import type { ProfileLite } from "@/types/support";
 
-const PROFILE_COLS = "id,email,full_name,role,avatar_url,status";
+const PROFILE_COLS =
+  "id,email,full_name,role,avatar_url,status,kyc_status,wallet_usd,wallet_bdt,currency,level,created_at";
 
 export async function getMyProfile(): Promise<ProfileLite | null> {
   const sb = getSupabase();

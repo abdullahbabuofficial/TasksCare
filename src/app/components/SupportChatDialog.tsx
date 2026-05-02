@@ -14,6 +14,17 @@
  *   3. Thread — the chat conversation for a chosen ticket, with a Realtime
  *               subscription that streams in consultant replies. Internal
  *               notes are hidden by RLS so users never see them.
+ *
+ * Enterprise behaviors:
+ *   - Optimistic message rendering: outgoing messages appear immediately
+ *     and are reconciled with the server row when it arrives.
+ *   - In-place state patches from realtime payloads (no whole-table
+ *     refetch on every event).
+ *   - Sticky-bottom scroll only when the user is already near the
+ *     bottom; reading older messages is never interrupted.
+ *   - Date separators (Today / Yesterday / explicit date).
+ *   - Unread dot per ticket in the conversations list.
+ *   - System messages are rendered as quiet activity entries.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,9 +33,11 @@ import {
   CheckCircle2,
   Loader2,
   MessageCircle,
+  Paperclip,
   Plus,
   Send,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -45,10 +58,22 @@ import {
   listMyTickets,
   listSupportMessages,
   postUserMessage,
+  removeSupportMessageAttachment,
   resolveMyTicket,
+  uploadSupportAttachment,
+  SUPPORT_ATTACHMENT_ALLOWED_MIME,
+  SUPPORT_ATTACHMENT_MAX_BYTES,
   type SupportMessage,
   type SupportTicket,
 } from "@/lib/api/supportApi";
+import { SupportAttachmentBlock } from "./SupportAttachmentBlock";
+import {
+  dayLabel,
+  groupByDay,
+  makeOptimisticId,
+  mergeMessage,
+} from "@/lib/support/chat";
+import { markTicketSeen } from "@/lib/support/useSupportUnread";
 
 interface SupportChatDialogProps {
   open: boolean;
@@ -88,12 +113,18 @@ function shortDate(iso: string): string {
   return d.toLocaleDateString();
 }
 
+function timeOnly(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
 export function SupportChatDialog({ open, onOpenChange }: SupportChatDialogProps) {
   const { user } = useApp();
   const userId = user?.id ?? "";
   const [view, setView] = useState<View>({ kind: "list" });
 
-  // Reset view when dialog closes/reopens.
+  // Reset view when dialog reopens.
   useEffect(() => {
     if (open) setView({ kind: "list" });
   }, [open]);
@@ -191,6 +222,24 @@ function TicketsList({
 }) {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [seen, setSeen] = useState<Record<string, string>>(() =>
+    typeof localStorage !== "undefined"
+      ? (JSON.parse(localStorage.getItem("taskscare.support.lastSeen") ?? "{}") as Record<string, string>)
+      : {},
+  );
+
+  // Pull fresh "seen" state when the dialog reopens or another tab updates it.
+  useEffect(() => {
+    function refresh() {
+      try {
+        setSeen(JSON.parse(localStorage.getItem("taskscare.support.lastSeen") ?? "{}"));
+      } catch {
+        setSeen({});
+      }
+    }
+    window.addEventListener("taskscare:support-seen-changed", refresh);
+    return () => window.removeEventListener("taskscare:support-seen-changed", refresh);
+  }, []);
 
   const reload = useCallback(async () => {
     try {
@@ -207,28 +256,46 @@ function TicketsList({
     void reload();
   }, [reload]);
 
-  // Realtime: refresh list when any of this user's tickets change.
+  // In-place patches from realtime; no full refetch on every event.
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
-    const ch = sb
+    const ch: RealtimeChannel = sb
       .channel(`support-mine-${userId}`)
       .on(
         "postgres_changes",
         {
-          event: "*",
+          event: "INSERT",
           schema: "public",
           table: "support_tickets",
           filter: `user_id=eq.${userId}`,
         },
-        () => {
-          void reload();
+        (payload) => {
+          const row = payload.new as SupportTicket;
+          setTickets((prev) =>
+            sortByLastMessage([row, ...prev.filter((t) => t.id !== row.id)]),
+          );
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "support_tickets",
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          const row = payload.new as SupportTicket;
+          setTickets((prev) =>
+            sortByLastMessage(prev.map((t) => (t.id === row.id ? row : t))),
+          );
         },
       )
       .subscribe();
     return () => {
       void sb.removeChannel(ch);
     };
-  }, [userId, reload]);
+  }, [userId]);
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
@@ -249,37 +316,57 @@ function TicketsList({
           <EmptyTicketsCTA onNew={onNew} />
         ) : (
           <ul className="divide-y">
-            {tickets.map((t) => (
-              <li key={t.id}>
-                <button
-                  onClick={() => onOpenTicket(t.id)}
-                  className="w-full text-left px-4 py-3 hover:bg-muted/40 transition-colors"
-                  type="button"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-medium line-clamp-1">{t.subject}</p>
-                    <span className="text-[11px] text-muted-foreground shrink-0">
-                      {shortDate(t.last_message_at)}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                        STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {STATUS_LABEL[t.status] ?? t.status}
-                    </span>
-                    {t.assignee_id && (
-                      <span className="text-[10px] text-muted-foreground">
-                        Consultant assigned
-                      </span>
+            {tickets.map((t) => {
+              const seenAt = seen[t.id];
+              const unread =
+                t.status !== "closed" &&
+                t.status !== "resolved" &&
+                (!seenAt || seenAt < t.last_message_at);
+              return (
+                <li key={t.id}>
+                  <button
+                    onClick={() => onOpenTicket(t.id)}
+                    className="relative w-full text-left px-4 py-3 hover:bg-muted/40 transition-colors"
+                    type="button"
+                  >
+                    {unread && (
+                      <span
+                        aria-label="Unread"
+                        className="absolute left-1 top-4 w-1.5 h-1.5 rounded-full bg-primary"
+                      />
                     )}
-                  </div>
-                </button>
-              </li>
-            ))}
+                    <div className="flex items-start justify-between gap-3">
+                      <p
+                        className={cn(
+                          "text-sm line-clamp-1",
+                          unread ? "font-semibold" : "font-medium",
+                        )}
+                      >
+                        {t.subject}
+                      </p>
+                      <span className="text-[11px] text-muted-foreground shrink-0">
+                        {shortDate(t.last_message_at)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                          STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {STATUS_LABEL[t.status] ?? t.status}
+                      </span>
+                      {t.assignee_id && (
+                        <span className="text-[10px] text-muted-foreground">
+                          Consultant assigned
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -398,10 +485,37 @@ function ChatThread({
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const channelRef = useRef<RealtimeChannel | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [removingAttachmentId, setRemovingAttachmentId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const wasAtBottom = useRef(true);
 
-  const reload = useCallback(async () => {
+  function chooseFile(f: File | null) {
+    setFileError(null);
+    if (!f) {
+      setPendingFile(null);
+      return;
+    }
+    if (f.size > SUPPORT_ATTACHMENT_MAX_BYTES) {
+      setFileError("File too large (max 5 MB).");
+      return;
+    }
+    if (!SUPPORT_ATTACHMENT_ALLOWED_MIME.includes(f.type)) {
+      setFileError("Unsupported file type. PNG, JPG, GIF, WEBP, or PDF only.");
+      return;
+    }
+    setPendingFile(f);
+  }
+
+  // Mark this conversation seen as soon as it opens / messages arrive.
+  useEffect(() => {
+    if (!ticket) return;
+    markTicketSeen(ticket.id, ticket.last_message_at);
+  }, [ticket]);
+
+  const loadAll = useCallback(async () => {
     try {
       const sb = getSupabaseBrowserClient();
       const [{ data: tRow, error: tErr }, msgs] = await Promise.all([
@@ -426,12 +540,12 @@ function ChatThread({
 
   useEffect(() => {
     setLoading(true);
-    void reload();
-  }, [reload]);
+    void loadAll();
+  }, [loadAll]);
 
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
-    const ch = sb
+    const ch: RealtimeChannel = sb
       .channel(`support-thread-${ticketId}`)
       .on(
         "postgres_changes",
@@ -441,8 +555,24 @@ function ChatThread({
           table: "support_messages",
           filter: `ticket_id=eq.${ticketId}`,
         },
-        () => {
-          void reload();
+        (payload) => {
+          const row = payload.new as SupportMessage;
+          if (row.internal) return; // RLS already hides these, but be defensive.
+          setMessages((prev) => mergeMessage(prev, row));
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "support_messages",
+          filter: `ticket_id=eq.${ticketId}`,
+        },
+        (payload) => {
+          const row = payload.new as SupportMessage;
+          if (row.internal) return;
+          setMessages((prev) => mergeMessage(prev, row));
         },
       )
       .on(
@@ -453,21 +583,37 @@ function ChatThread({
           table: "support_tickets",
           filter: `id=eq.${ticketId}`,
         },
-        () => {
-          void reload();
+        (payload) => {
+          const row = payload.new as SupportTicket;
+          setTicket((prev) => (prev ? { ...prev, ...row } : row));
         },
       )
       .subscribe();
-    channelRef.current = ch;
     return () => {
       void sb.removeChannel(ch);
-      channelRef.current = null;
     };
-  }, [ticketId, reload]);
+  }, [ticketId]);
+
+  // Sticky bottom only when the user is already near the bottom.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    function onScroll() {
+      const node = scrollRef.current;
+      if (!node) return;
+      wasAtBottom.current =
+        node.scrollHeight - (node.scrollTop + node.clientHeight) <= 64;
+    }
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (wasAtBottom.current) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [messages.length]);
 
   const closed = useMemo(
@@ -477,18 +623,78 @@ function ChatThread({
 
   async function send() {
     const body = draft.trim();
-    if (!body || sending) return;
+    if ((!body && !pendingFile) || sending) return;
     setSending(true);
+    const fileForUpload = pendingFile;
+    const optimistic: SupportMessage = {
+      id: makeOptimisticId(),
+      ticket_id: ticketId,
+      author_id: userId,
+      author_role: "user",
+      body: body || (fileForUpload ? "(attachment)" : ""),
+      internal: false,
+      created_at: new Date().toISOString(),
+      attachment_path: null,
+      attachment_name: fileForUpload?.name ?? null,
+      attachment_mime: fileForUpload?.type ?? null,
+      attachment_size: fileForUpload?.size ?? null,
+    };
+    setMessages((prev) => mergeMessage(prev, optimistic));
+    setDraft("");
+    setPendingFile(null);
+    setFileError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    wasAtBottom.current = true;
     try {
-      await postUserMessage({ ticketId, authorId: userId, body });
-      setDraft("");
-      await reload();
+      let attachment = null;
+      if (fileForUpload) {
+        attachment = await uploadSupportAttachment({ ticketId, file: fileForUpload });
+      }
+      const real = await postUserMessage({
+        ticketId,
+        authorId: userId,
+        body,
+        attachment,
+      });
+      setMessages((prev) => mergeMessage(prev, real));
     } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
       toast.error(err instanceof Error ? err.message : "Could not send message");
     } finally {
       setSending(false);
     }
   }
+
+  const removeAttachment = useCallback(
+    async (messageId: string) => {
+      const prev = messages;
+      setRemovingAttachmentId(messageId);
+      setMessages((list) =>
+        list.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                attachment_path: null,
+                attachment_name: null,
+                attachment_mime: null,
+                attachment_size: null,
+                body:
+                  m.body.trim() === "(attachment)" ? "Attachment removed." : m.body,
+              }
+            : m,
+        ),
+      );
+      try {
+        await removeSupportMessageAttachment(messageId);
+      } catch (err) {
+        setMessages(prev);
+        toast.error(err instanceof Error ? err.message : "Could not remove attachment");
+      } finally {
+        setRemovingAttachmentId(null);
+      }
+    },
+    [messages],
+  );
 
   async function markResolved() {
     try {
@@ -516,6 +722,8 @@ function ChatThread({
     );
   }
 
+  const groups = groupByDay(messages);
+
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="px-4 py-2.5 border-b bg-muted/30 flex items-center justify-between gap-3">
@@ -542,60 +750,148 @@ function ChatThread({
         )}
       </div>
 
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-2">
-        {messages.length === 0 ? (
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-3">
+        {groups.length === 0 ? (
           <div className="text-center text-muted-foreground text-sm py-8">No messages yet.</div>
         ) : (
-          messages.map((m) => <Bubble key={m.id} message={m} mine={m.author_id === userId} />)
+          <div className="space-y-3">
+            {groups.map((g) => (
+              <div key={g.dayKey} className="space-y-2">
+                <div className="flex items-center justify-center my-2">
+                  <div className="h-px flex-1 bg-border" />
+                  <span className="px-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                    {dayLabel(g.dayKey)}
+                  </span>
+                  <div className="h-px flex-1 bg-border" />
+                </div>
+                {g.messages.map((m) => (
+                  <Bubble
+                    key={m.id}
+                    message={m}
+                    mine={m.author_id === userId}
+                    onRemoveAttachment={removeAttachment}
+                    removingAttachmentId={removingAttachmentId}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
         )}
       </div>
 
-      <div className="border-t bg-background p-2.5 flex items-end gap-2">
-        <textarea
-          rows={2}
-          maxLength={10_000}
-          disabled={sending || closed}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          placeholder={closed ? "This conversation is closed." : "Type a message…"}
-          className={cn(
-            "flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm",
-            "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            "disabled:cursor-not-allowed disabled:opacity-50",
-          )}
-        />
-        <Button
-          size="icon"
-          onClick={() => void send()}
-          disabled={sending || closed || !draft.trim()}
-          aria-label="Send message"
-        >
-          {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-        </Button>
+      <div className="border-t bg-background p-2.5 flex flex-col gap-2">
+        {(pendingFile || fileError) && (
+          <div
+            className={cn(
+              "text-xs rounded-md px-2.5 py-1.5 ring-1 flex items-center gap-2",
+              fileError
+                ? "bg-destructive/10 ring-destructive/40 text-destructive"
+                : "bg-muted ring-border text-foreground",
+            )}
+          >
+            <Paperclip className="size-3.5 shrink-0 opacity-70" />
+            <span className="truncate flex-1">
+              {fileError ?? `${pendingFile!.name} · ${(pendingFile!.size / 1024).toFixed(0)} KB`}
+            </span>
+            {!fileError && (
+              <button
+                type="button"
+                aria-label="Remove file"
+                onClick={() => {
+                  setPendingFile(null);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+        <div className="flex items-end gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept={SUPPORT_ATTACHMENT_ALLOWED_MIME.join(",")}
+            className="hidden"
+            onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={sending || closed}
+            aria-label="Attach file"
+            title="Attach a file (PNG, JPG, GIF, WEBP, or PDF — max 5 MB)"
+            className={cn(
+              "size-9 shrink-0 inline-flex items-center justify-center rounded-md",
+              "border border-input bg-background hover:bg-muted/50",
+              "disabled:cursor-not-allowed disabled:opacity-50",
+            )}
+          >
+            <Paperclip className="size-4 text-muted-foreground" />
+          </button>
+          <textarea
+            rows={2}
+            maxLength={10_000}
+            disabled={sending || closed}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            placeholder={closed ? "This conversation is closed." : "Type a message…"}
+            className={cn(
+              "flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm",
+              "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "disabled:cursor-not-allowed disabled:opacity-50",
+            )}
+          />
+          <Button
+            size="icon"
+            onClick={() => void send()}
+            disabled={sending || closed || (!draft.trim() && !pendingFile)}
+            aria-label="Send message"
+          >
+            {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+          </Button>
+        </div>
       </div>
     </div>
   );
 }
 
-function Bubble({ message, mine }: { message: SupportMessage; mine: boolean }) {
+function Bubble({
+  message,
+  mine,
+  onRemoveAttachment,
+  removingAttachmentId,
+}: {
+  message: SupportMessage;
+  mine: boolean;
+  onRemoveAttachment?: (messageId: string) => void;
+  removingAttachmentId?: string | null;
+}) {
   if (message.author_role === "system") {
     return (
-      <div className="text-center text-[11px] text-muted-foreground py-1">
-        {message.body} · {shortDate(message.created_at)}
+      <div className="text-center text-[11px] text-muted-foreground py-1 italic">
+        {message.body}
       </div>
     );
   }
+  const hideBodyAsRedundant =
+    message.body === "(attachment)" && !!message.attachment_path;
+  const hasBody = !!message.body && !hideBodyAsRedundant;
+  const hasAttachment = !!message.attachment_path;
+  const canRemove =
+    mine && hasAttachment && message.author_id != null && onRemoveAttachment != null;
   return (
     <div className={cn("flex w-full", mine ? "justify-end" : "justify-start")}>
       <div
         className={cn(
-          "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words shadow-sm",
+          "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-sm",
           mine
             ? "bg-primary text-primary-foreground rounded-br-md"
             : "bg-muted text-foreground rounded-bl-md",
@@ -606,16 +902,33 @@ function Bubble({ message, mine }: { message: SupportMessage; mine: boolean }) {
             Consultant
           </div>
         )}
-        <div className="leading-relaxed">{message.body}</div>
+        {hasBody && (
+          <div className="leading-relaxed whitespace-pre-wrap break-words">{message.body}</div>
+        )}
+        {hasAttachment && (
+          <SupportAttachmentBlock
+            path={message.attachment_path!}
+            name={message.attachment_name ?? "attachment"}
+            mime={message.attachment_mime ?? null}
+            size={message.attachment_size}
+            side={mine ? "mine" : "theirs"}
+            onRemove={canRemove ? () => onRemoveAttachment!(message.id) : undefined}
+            removing={removingAttachmentId === message.id}
+          />
+        )}
         <div
           className={cn(
             "mt-1 text-[10px] text-right",
             mine ? "text-primary-foreground/70" : "text-muted-foreground",
           )}
         >
-          {shortDate(message.created_at)}
+          {timeOnly(message.created_at)}
         </div>
       </div>
     </div>
   );
+}
+
+function sortByLastMessage(rows: SupportTicket[]): SupportTicket[] {
+  return rows.slice().sort((a, b) => b.last_message_at.localeCompare(a.last_message_at));
 }

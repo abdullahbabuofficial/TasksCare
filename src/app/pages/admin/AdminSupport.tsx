@@ -1,0 +1,399 @@
+/**
+ * AdminSupport
+ * ------------
+ * Operations dashboard for the support system. Surfaces:
+ *
+ *   - KPI cards (open total, urgent open, unassigned, resolved in window).
+ *   - Average first-response and resolution times.
+ *   - Status + priority breakdown (in-window).
+ *   - Top consultants table (assigned / resolved / avg first response).
+ *   - Recent open tickets ranked by last_message_at.
+ *
+ * Backed by two SECURITY DEFINER RPCs in
+ * `supabase/migrations/20260502222000_support_analytics_rpcs.sql`. RLS on
+ * the underlying tables already restricts who can SELECT, so even direct
+ * data falls under admin/consultant scope.
+ */
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Inbox,
+  LifeBuoy,
+  RefreshCcw,
+  Timer,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Card } from "../../components/ui/card";
+import { Button } from "../../components/ui/button";
+import { PageHeader } from "../../components/ui/page-header";
+import { StatCard } from "../../components/StatCard";
+import {
+  fetchSupportAnalyticsConsultants,
+  fetchSupportAnalyticsSummary,
+  listAllOpenSupportTickets,
+  type SupportAnalyticsSummary,
+  type SupportConsultantRow,
+  type SupportTicket,
+} from "@/lib/api/supportApi";
+import { cn } from "@/lib/utils";
+
+const WINDOWS: { value: number; label: string }[] = [
+  { value: 7, label: "7 days" },
+  { value: 30, label: "30 days" },
+  { value: 90, label: "90 days" },
+];
+
+const STATUS_LABEL: Record<string, string> = {
+  open: "Open",
+  pending_user: "Awaiting user",
+  pending_staff: "Awaiting staff",
+  resolved: "Resolved",
+  closed: "Closed",
+};
+
+const STATUS_TONE: Record<string, string> = {
+  open: "bg-primary/10 text-primary",
+  pending_user: "bg-warning/15 text-warning",
+  pending_staff: "bg-accent/15 text-accent-foreground",
+  resolved: "bg-success/10 text-success",
+  closed: "bg-muted text-muted-foreground",
+};
+
+const PRIORITY_TONE: Record<string, string> = {
+  low: "bg-muted text-muted-foreground",
+  normal: "bg-primary/10 text-primary",
+  high: "bg-warning/15 text-warning",
+  urgent: "bg-destructive/15 text-destructive",
+};
+
+function fmtDuration(secs: number | null | undefined): string {
+  if (secs === null || secs === undefined || !Number.isFinite(secs)) return "—";
+  if (secs < 60) return `${Math.round(secs)} sec`;
+  const m = secs / 60;
+  if (m < 60) return `${m.toFixed(1)} min`;
+  const h = m / 60;
+  if (h < 24) return `${h.toFixed(1)} h`;
+  return `${(h / 24).toFixed(1)} d`;
+}
+
+function fmtRelative(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const diffMs = Date.now() - d.getTime();
+  if (diffMs < 60_000) return "just now";
+  const m = Math.floor(diffMs / 60_000);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+export function AdminSupport() {
+  const [windowDays, setWindowDays] = useState(30);
+  const [summary, setSummary] = useState<SupportAnalyticsSummary | null>(null);
+  const [consultants, setConsultants] = useState<SupportConsultantRow[]>([]);
+  const [openTickets, setOpenTickets] = useState<SupportTicket[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const reload = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const [s, c, o] = await Promise.all([
+        fetchSupportAnalyticsSummary(windowDays),
+        fetchSupportAnalyticsConsultants(windowDays, 20),
+        listAllOpenSupportTickets(50),
+      ]);
+      setSummary(s);
+      setConsultants(c);
+      setOpenTickets(o);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to load analytics");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [windowDays]);
+
+  useEffect(() => {
+    setLoading(true);
+    void reload();
+  }, [reload]);
+
+  const statusEntries = useMemo(() => {
+    if (!summary) return [];
+    return Object.entries(summary.by_status).sort((a, b) => Number(b[1]) - Number(a[1]));
+  }, [summary]);
+
+  const priorityEntries = useMemo(() => {
+    if (!summary) return [];
+    return Object.entries(summary.by_priority).sort((a, b) => Number(b[1]) - Number(a[1]));
+  }, [summary]);
+
+  return (
+    <div className="space-y-4 md:space-y-6">
+      <PageHeader
+        title="Support analytics"
+        description="Live metrics for the consultant desk. Open tickets, response times, and team load."
+      />
+
+      {/* Window picker + refresh */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
+          {WINDOWS.map((w) => (
+            <button
+              key={w.value}
+              onClick={() => setWindowDays(w.value)}
+              className={cn(
+                "px-3 py-1.5 text-xs font-medium rounded-md transition",
+                windowDays === w.value
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {w.label}
+            </button>
+          ))}
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void reload()}
+          disabled={refreshing}
+        >
+          <RefreshCcw className={cn("size-3.5 mr-1.5", refreshing && "animate-spin")} />
+          Refresh
+        </Button>
+      </div>
+
+      {/* KPI grid */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatCard
+          icon={Inbox}
+          label="Open tickets"
+          value={loading ? "…" : (summary?.open_total ?? 0)}
+          presentation="kpi"
+        />
+        <StatCard
+          icon={AlertTriangle}
+          label="Urgent open"
+          value={loading ? "…" : (summary?.urgent_open ?? 0)}
+          presentation="kpi"
+          iconColor="text-destructive"
+          iconBgColor="bg-destructive/10"
+        />
+        <StatCard
+          icon={LifeBuoy}
+          label="Unassigned"
+          value={loading ? "…" : (summary?.unassigned_open ?? 0)}
+          presentation="kpi"
+          iconColor="text-warning"
+          iconBgColor="bg-warning/15"
+        />
+        <StatCard
+          icon={CheckCircle2}
+          label={`Resolved · ${windowDays}d`}
+          value={loading ? "…" : (summary?.resolved_window ?? 0)}
+          presentation="kpi"
+          iconColor="text-success"
+          iconBgColor="bg-success/10"
+        />
+      </div>
+
+      {/* Response time + breakdown */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className="p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Timer className="size-4 text-primary" />
+            <h3 className="text-sm font-semibold">Response &amp; resolution</h3>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-lg border border-border/60 p-3">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Avg first response
+              </div>
+              <div className="mt-1 text-lg font-semibold">
+                {loading ? "…" : fmtDuration(summary?.avg_first_response_secs)}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border/60 p-3">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Avg resolution
+              </div>
+              <div className="mt-1 text-lg font-semibold">
+                {loading ? "…" : fmtDuration(summary?.avg_resolution_secs)}
+              </div>
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-muted-foreground">
+            Window: last {windowDays} days. First response measures time between ticket
+            creation and the first non-internal consultant message.
+          </p>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <TrendingUp className="size-4 text-primary" />
+            <h3 className="text-sm font-semibold">Tickets by status</h3>
+          </div>
+          {loading ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : statusEntries.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No tickets yet.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {statusEntries.map(([key, value]) => (
+                <li key={key} className="flex items-center justify-between gap-3">
+                  <span
+                    className={cn(
+                      "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                      STATUS_TONE[key] ?? "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {STATUS_LABEL[key] ?? key}
+                  </span>
+                  <span className="text-sm font-semibold tabular-nums">{Number(value)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {priorityEntries.length > 0 && (
+            <>
+              <div className="my-3 h-px bg-border" />
+              <h4 className="text-xs font-semibold mb-1.5 text-muted-foreground">
+                Open by priority
+              </h4>
+              <ul className="space-y-1">
+                {priorityEntries.map(([key, value]) => (
+                  <li key={key} className="flex items-center justify-between gap-3">
+                    <span
+                      className={cn(
+                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider",
+                        PRIORITY_TONE[key] ?? "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {key}
+                    </span>
+                    <span className="text-sm font-semibold tabular-nums">{Number(value)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Card>
+      </div>
+
+      {/* Top consultants */}
+      <Card className="p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <Users className="size-4 text-primary" />
+          <h3 className="text-sm font-semibold">Top consultants · {windowDays}d</h3>
+        </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : consultants.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No consultant activity in this window.
+          </p>
+        ) : (
+          <div className="overflow-x-auto -mx-4">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="text-left border-b border-border">
+                  <th className="px-4 py-2 text-xs font-semibold text-muted-foreground">
+                    Consultant
+                  </th>
+                  <th className="px-2 py-2 text-xs font-semibold text-muted-foreground text-right">
+                    Assigned
+                  </th>
+                  <th className="px-2 py-2 text-xs font-semibold text-muted-foreground text-right">
+                    Resolved
+                  </th>
+                  <th className="px-4 py-2 text-xs font-semibold text-muted-foreground text-right">
+                    Avg first reply
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {consultants.map((c) => (
+                  <tr key={c.consultant_id} className="border-b border-border/60 last:border-0">
+                    <td className="px-4 py-2.5">
+                      <div className="font-medium truncate">{c.full_name ?? "—"}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">
+                        {c.email ?? c.consultant_id}
+                      </div>
+                    </td>
+                    <td className="px-2 py-2.5 text-right tabular-nums">{c.assigned_count}</td>
+                    <td className="px-2 py-2.5 text-right tabular-nums">
+                      <span
+                        className={cn(
+                          "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
+                          c.resolved_count > 0
+                            ? "bg-success/10 text-success"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {c.resolved_count}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      {fmtDuration(c.avg_first_response_secs)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {/* Recent open tickets */}
+      <Card className="p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold">Recent open tickets</h3>
+          <span className="text-[11px] text-muted-foreground">{openTickets.length} listed</span>
+        </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : openTickets.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No open tickets right now.</p>
+        ) : (
+          <ul className="divide-y divide-border/60">
+            {openTickets.slice(0, 20).map((t) => (
+              <li key={t.id} className="py-2.5 flex items-start gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium truncate">{t.subject}</span>
+                    <span
+                      className={cn(
+                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                        STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {STATUS_LABEL[t.status] ?? t.status}
+                    </span>
+                    <span
+                      className={cn(
+                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider",
+                        PRIORITY_TONE[t.priority] ?? "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {t.priority}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground truncate mt-0.5">
+                    {t.assignee_id ? "Assigned" : "Unassigned"} · {fmtRelative(t.last_message_at)}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}

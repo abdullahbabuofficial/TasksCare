@@ -27,6 +27,8 @@ npm run consultant:dev
 # desk runs on http://localhost:5182
 ```
 
+**Dev sign-in:** from repo root run **`npm run seed:test-accounts:auto`** if `.env` has `SUPABASE_ACCESS_TOKEN` (Management API fetches `service_role`, does not store it), or **`npm run seed:test-accounts`** with `SUPABASE_SERVICE_ROLE_KEY` set. Then use **`test@consultant.com`** / **`Test@1234`**. Admins from the same seed (`test@admin.com`, etc.) can also open this desk.
+
 The dev fallback in `src/lib/env.ts` points at the same Supabase project
 the main app uses (`zrkulovinrubcegrnxwv`). For any production build you
 **must** set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the

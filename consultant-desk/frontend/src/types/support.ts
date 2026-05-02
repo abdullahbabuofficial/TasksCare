@@ -33,6 +33,10 @@ export interface SupportMessage {
   body: string;
   internal: boolean;
   created_at: string;
+  attachment_path?: string | null;
+  attachment_name?: string | null;
+  attachment_mime?: string | null;
+  attachment_size?: number | null;
 }
 
 export interface ProfileLite {
@@ -42,6 +46,12 @@ export interface ProfileLite {
   role: "user" | "agent" | "admin" | "consultant" | string;
   avatar_url: string | null;
   status?: string;
+  kyc_status?: string;
+  wallet_usd?: number | string;
+  wallet_bdt?: number | string;
+  currency?: string;
+  level?: number;
+  created_at?: string;
 }
 
 export type InboxFilter = "mine" | "unassigned" | "all";

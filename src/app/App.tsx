@@ -39,6 +39,10 @@ const SupabaseTODODashboardPage = demoToolsEnabled
   ? lazy(() => import("./components/SupabaseTODODashboard").then((m) => ({ default: m.SupabaseTODODashboard })))
   : null;
 
+const SupportLauncher = lazy(() =>
+  import("./components/SupportLauncher").then((m) => ({ default: m.SupportLauncher })),
+);
+
 // App pages are only needed after auth and tab selection, so keep them out of the initial bundle.
 const UserHome = lazy(() => import("./pages/user/UserHome").then((m) => ({ default: m.UserHome })));
 const UserTasks = lazy(() => import("./pages/user/UserTasks").then((m) => ({ default: m.UserTasks })));
@@ -85,6 +89,7 @@ const AdminReports = lazy(() => import("./pages/admin/AdminReports").then((m) =>
 const AdminSystemLogs = lazy(() => import("./pages/admin/AdminSystemLogs").then((m) => ({ default: m.AdminSystemLogs })));
 const AdminBlogPosts = lazy(() => import("./pages/admin/AdminBlogPosts").then((m) => ({ default: m.AdminBlogPosts })));
 const AdminEvents = lazy(() => import("./pages/admin/AdminEvents").then((m) => ({ default: m.AdminEvents })));
+const AdminSupport = lazy(() => import("./pages/admin/AdminSupport").then((m) => ({ default: m.AdminSupport })));
 const UserBlog = lazy(() => import("./pages/user/UserBlog").then((m) => ({ default: m.UserBlog })));
 const UserEvents = lazy(() => import("./pages/user/UserEvents").then((m) => ({ default: m.UserEvents })));
 const PublicSite = lazy(() => import("./pages/public/PublicSite").then((m) => ({ default: m.PublicSite })));
@@ -876,6 +881,7 @@ function AppContent() {
       case "system-logs": return <AdminSystemLogs />;
       case "post": return <AdminBlogPosts />;
       case "events": return <AdminEvents />;
+      case "support": return <AdminSupport />;
       case "supabase-todo":
         if (!demoToolsEnabled || !SupabaseTODODashboardPage) return <AdminHome />;
         return (
@@ -957,6 +963,11 @@ function AppContent() {
         </main>
 
         <BottomNav role={role} activeTab={activeTab} onTabChange={navigateTab} />
+        {role !== "admin" && (
+          <Suspense fallback={null}>
+            <SupportLauncher hideOnTabs={["help"]} />
+          </Suspense>
+        )}
         {demoToolsEnabled ? (
           <RoleSwitcher currentRole={role} onRoleChange={switchRole} />
         ) : (

@@ -22,6 +22,7 @@ import {
   BarChart2,
   Activity,
   BookOpen,
+  LifeBuoy,
   User,
   Sparkles,
   type LucideIcon,
@@ -70,6 +71,7 @@ const adminSections: NavSection[] = [
       { id: "submissions", label: "Submissions", icon: FileText },
       { id: "kyc-review", label: "KYC Review", icon: ScanLine },
       { id: "events", label: "Events", icon: Sparkles },
+      { id: "support", label: "Support Desk", icon: LifeBuoy },
     ],
   },
   {

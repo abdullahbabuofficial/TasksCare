@@ -1,33 +1,119 @@
 #!/usr/bin/env node
 /**
- * Seed 4 deterministic test accounts on the live database.
+ * Seed deterministic test accounts on the live database.
  * Idempotent: if an account already exists, the role is patched and the
  * password is reset to the canonical test password.
  *
+ * Loads `.env.local` then `.env` from the repo root (does not override
+ * variables already set in the environment).
+ *
  * Usage:
- *   $env:SUPABASE_SERVICE_ROLE_KEY = "<service role>"
- *   node scripts/seed-test-accounts.mjs
+ *   npm run seed:test-accounts
+ *   # or: SUPABASE_SERVICE_ROLE_KEY=... node scripts/seed-test-accounts.mjs
  */
+import fs from "node:fs";
+import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
-const SUPABASE_URL =
-  process.env.VITE_SUPABASE_URL ??
-  process.env.SUPABASE_URL ??
-  "https://zrkulovinrubcegrnxwv.supabase.co";
+function loadEnvFiles() {
+  for (const name of [".env.local", ".env"]) {
+    const filePath = path.join(process.cwd(), name);
+    if (!fs.existsSync(filePath)) continue;
+    const text = fs.readFileSync(filePath, "utf8");
+    for (let line of text.split("\n")) {
+      line = line.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eq = line.indexOf("=");
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      let val = line.slice(eq + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (process.env[key] === undefined) process.env[key] = val;
+    }
+  }
+}
+
+loadEnvFiles();
+
+/** Decode `ref` from a Supabase JWT (anon or service_role). */
+function jwtProjectRef(jwt) {
+  if (!jwt || typeof jwt !== "string") return null;
+  try {
+    const part = jwt.split(".")[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+    const payload = JSON.parse(Buffer.from(b64 + pad, "base64").toString("utf8"));
+    return payload.ref ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function urlProjectRef(url) {
+  if (!url || typeof url !== "string") return null;
+  try {
+    const host = new URL(url.trim()).hostname;
+    const m = host.match(/^([a-z0-9]+)\.supabase\.co$/i);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 if (!SERVICE_ROLE_KEY) {
-  console.error("[seed] SUPABASE_SERVICE_ROLE_KEY is required");
+  console.error(
+    "[seed] SUPABASE_SERVICE_ROLE_KEY is required (set in .env or the shell).",
+  );
   process.exit(1);
 }
+
+const keyRef = jwtProjectRef(SERVICE_ROLE_KEY);
+const viteRef = urlProjectRef(process.env.VITE_SUPABASE_URL ?? "");
+const explicitSeedUrl = process.env.SUPABASE_URL?.trim();
+
+if (
+  keyRef &&
+  viteRef &&
+  keyRef !== viteRef &&
+  !explicitSeedUrl
+) {
+  console.error(
+    "[seed] SUPABASE_SERVICE_ROLE_KEY belongs to a different Supabase project than VITE_SUPABASE_URL.",
+  );
+  console.error(`      service_role JWT ref: ${keyRef}`);
+  console.error(`      VITE_SUPABASE_URL ref:  ${viteRef}`);
+  console.error(
+    "      Fix: copy Settings → API → service_role from the SAME project as VITE_SUPABASE_URL,",
+  );
+  console.error(
+    "      or set SUPABASE_URL=https://<matching-ref>.supabase.co if you intentionally seed another project.",
+  );
+  process.exit(1);
+}
+
+const SUPABASE_URL =
+  explicitSeedUrl ||
+  process.env.VITE_SUPABASE_URL ||
+  process.env.SUPABASE_URL ||
+  (keyRef ? `https://${keyRef}.supabase.co` : null) ||
+  "https://zrkulovinrubcegrnxwv.supabase.co";
 
 const PASSWORD = "Test@1234";
 
 const ACCOUNTS = [
-  { email: "test@user.com",       role: "user",  name: "Test User" },
-  { email: "test@agents.com",     role: "agent", name: "Test Agent" },
-  { email: "test@superadmin.com", role: "admin", name: "Test Super Admin", isSuperAdmin: true },
-  { email: "test@admin.com",      role: "admin", name: "Test Admin" },
+  { email: "test@user.com",        role: "user",       name: "Test User" },
+  { email: "test@agents.com",      role: "agent",      name: "Test Agent" },
+  { email: "test@consultant.com", role: "consultant", name: "Test Consultant" },
+  { email: "test@superadmin.com",  role: "admin",      name: "Test Super Admin", isSuperAdmin: true },
+  { email: "test@admin.com",       role: "admin",      name: "Test Admin" },
 ];
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {

@@ -4,15 +4,22 @@ import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useAuth } from "@/auth/AuthProvider";
 import { getTicket } from "@/api/tickets";
-import { listMessages, postMessage } from "@/api/messages";
+import {
+  listMessages,
+  postMessage,
+  removeSupportMessageAttachment,
+  uploadSupportAttachment,
+} from "@/api/messages";
 import { getProfile } from "@/api/profiles";
 import { getSupabase } from "@/lib/supabase";
+import { makeOptimisticId, mergeMessage } from "@/lib/chat";
+import { useStickyScroll } from "@/lib/useStickyScroll";
 import type { ProfileLite, SupportMessage, SupportTicket } from "@/types/support";
-import { ChatBubble } from "@/components/ChatBubble";
 import { ChatComposer } from "@/components/ChatComposer";
 import { TicketSidebar } from "@/components/TicketSidebar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PriorityBadge } from "@/components/PriorityBadge";
+import { MessageList } from "@/components/MessageList";
 
 interface Props {
   ticketId: string;
@@ -26,8 +33,9 @@ export function TicketPage({ ticketId }: Props) {
   const [user, setUser] = useState<ProfileLite | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [removingAttachmentId, setRemovingAttachmentId] = useState<string | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const { ref: scrollRef, stick } = useStickyScroll<HTMLDivElement>();
 
   const reloadTicket = useCallback(async () => {
     try {
@@ -64,11 +72,10 @@ export function TicketPage({ ticketId }: Props) {
     };
   }, [reloadTicket, reloadMessages]);
 
-  // Realtime: subscribe to messages for this specific ticket.
   useEffect(() => {
     const sb = getSupabase();
     const ch = sb
-      .channel(`ticket-${ticketId}`)
+      .channel(`ticket-${ticketId}-${meId}`)
       .on(
         "postgres_changes",
         {
@@ -77,8 +84,22 @@ export function TicketPage({ ticketId }: Props) {
           table: "support_messages",
           filter: `ticket_id=eq.${ticketId}`,
         },
-        () => {
-          void reloadMessages();
+        (payload) => {
+          const row = payload.new as SupportMessage;
+          setMessages((prev) => mergeMessage(prev, row));
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "support_messages",
+          filter: `ticket_id=eq.${ticketId}`,
+        },
+        (payload) => {
+          const row = payload.new as SupportMessage;
+          setMessages((prev) => mergeMessage(prev, row));
         },
       )
       .on(
@@ -89,8 +110,9 @@ export function TicketPage({ ticketId }: Props) {
           table: "support_tickets",
           filter: `id=eq.${ticketId}`,
         },
-        () => {
-          void reloadTicket();
+        (payload) => {
+          const row = payload.new as SupportTicket;
+          setTicket((prev) => (prev ? { ...prev, ...row } : row));
         },
       )
       .subscribe();
@@ -99,28 +121,82 @@ export function TicketPage({ ticketId }: Props) {
       void sb.removeChannel(ch);
       channelRef.current = null;
     };
-  }, [ticketId, reloadMessages, reloadTicket]);
+  }, [ticketId, meId]);
 
-  // Auto-scroll to bottom when new messages arrive.
   useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
+    stick();
+  }, [messages.length, stick]);
 
   const handleSend = useCallback(
-    async (body: string, internal: boolean) => {
+    async (body: string, internal: boolean, file: File | null) => {
       if (!meId) {
         toast.error("Not signed in");
         return;
       }
+      const optimistic: SupportMessage = {
+        id: makeOptimisticId(),
+        ticket_id: ticketId,
+        author_id: meId,
+        author_role: "consultant",
+        body: body || (file ? "(attachment)" : ""),
+        internal,
+        created_at: new Date().toISOString(),
+        attachment_path: null,
+        attachment_name: file?.name ?? null,
+        attachment_mime: file?.type ?? null,
+        attachment_size: file?.size ?? null,
+      };
+      setMessages((prev) => mergeMessage(prev, optimistic));
       try {
-        await postMessage({ ticketId, authorId: meId, body, internal });
-        await reloadMessages();
+        let attachment = null;
+        if (file) {
+          attachment = await uploadSupportAttachment({ ticketId, file });
+        }
+        const real = await postMessage({
+          ticketId,
+          authorId: meId,
+          body,
+          internal,
+          attachment,
+        });
+        setMessages((prev) => mergeMessage(prev, real));
       } catch (err) {
+        setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
         toast.error(err instanceof Error ? err.message : "Failed to send message");
       }
     },
-    [ticketId, meId, reloadMessages],
+    [ticketId, meId],
+  );
+
+  const handleRemoveAttachment = useCallback(
+    async (messageId: string) => {
+      const prev = messages;
+      setRemovingAttachmentId(messageId);
+      setMessages((list) =>
+        list.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                attachment_path: null,
+                attachment_name: null,
+                attachment_mime: null,
+                attachment_size: null,
+                body:
+                  m.body.trim() === "(attachment)" ? "Attachment removed." : m.body,
+              }
+            : m,
+        ),
+      );
+      try {
+        await removeSupportMessageAttachment(messageId);
+      } catch (err) {
+        setMessages(prev);
+        toast.error(err instanceof Error ? err.message : "Could not remove attachment");
+      } finally {
+        setRemovingAttachmentId(null);
+      }
+    },
+    [messages],
   );
 
   if (loading || !ticket) {
@@ -152,32 +228,28 @@ export function TicketPage({ ticketId }: Props) {
           </div>
         </div>
 
-        <div
-          ref={scrollRef}
-          className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3 bg-slate-950"
-        >
-          {messages.length === 0 ? (
-            <div className="text-center text-slate-500 text-sm py-10">No messages yet.</div>
-          ) : (
-            messages.map((m) => (
-              <ChatBubble
-                key={m.id}
-                message={m}
-                authorName={
-                  m.author_role === "consultant"
-                    ? m.author_id === meId
-                      ? "You"
-                      : "Consultant"
-                    : (user?.full_name ?? user?.email ?? "User")
-                }
-              />
-            ))
-          )}
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-5 py-4 bg-slate-950">
+          <MessageList
+            messages={messages}
+            meId={meId}
+            customerName={user?.full_name ?? user?.email}
+            onRemoveAttachment={handleRemoveAttachment}
+            removingAttachmentId={removingAttachmentId}
+          />
         </div>
 
-        <ChatComposer onSubmit={handleSend} />
+        <ChatComposer
+          onSubmit={handleSend}
+          customerName={user?.full_name ?? user?.email}
+          ticketSubject={ticket.subject}
+        />
       </div>
-      <TicketSidebar ticket={ticket} user={user} meId={meId} onChanged={() => void reloadTicket()} />
+      <TicketSidebar
+        ticket={ticket}
+        user={user}
+        meId={meId}
+        onChanged={() => void reloadTicket()}
+      />
     </div>
   );
 }
