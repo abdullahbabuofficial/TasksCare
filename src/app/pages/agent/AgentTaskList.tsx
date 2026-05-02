@@ -29,8 +29,7 @@ export function AgentTaskList() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [showFilter, setShowFilter] = useState(false);
   const [editForm, setEditForm] = useState({
-    title: "", description: "", rewardUSD: "", totalSlots: "",
-    difficulty: "easy" as "easy" | "medium" | "hard",
+    title: "", description: "", rewardUSD: "",
   });
   const [localTasks, setLocalTasks] = useState<Task[]>(tasks);
 
@@ -78,22 +77,30 @@ export function AgentTaskList() {
     const task = allAgentTasks.find((t) => t.id === taskId);
     if (task) {
       setSelectedTask(task);
-      setEditForm({ title: task.title, description: task.description, rewardUSD: task.rewardUSD.toString(), totalSlots: task.totalSlots.toString(), difficulty: task.difficulty });
+      setEditForm({
+        title: task.title,
+        description: task.description,
+        rewardUSD: task.rewardUSD.toString(),
+      });
       setActiveDialog("edit");
     }
   };
 
   const handleSaveEdit = async () => {
-    if (!editForm.title || !editForm.description || !editForm.rewardUSD || !editForm.totalSlots) {
-      toast.error("Please fill all fields"); return;
+    if (!editForm.title || !editForm.description || !editForm.rewardUSD) {
+      toast.error("Please fill all editable fields"); return;
     }
     if (!selectedTask) return;
+    const reward = parseFloat(editForm.rewardUSD);
+    if (Number.isNaN(reward) || reward <= 0) {
+      toast.error("Reward must be greater than 0");
+      return;
+    }
     try {
       const updated = await editTaskRemote(selectedTask.id, {
         title: editForm.title,
         description: editForm.description,
-        reward_usd: parseFloat(editForm.rewardUSD),
-        slots_available: parseInt(editForm.totalSlots),
+        reward_usd: reward,
       });
       setLocalTasks((prev) => prev.map((t) => t.id === updated.id ? updated : t));
       toast.success("Task updated successfully");
@@ -301,29 +308,12 @@ export function AgentTaskList() {
               <Label htmlFor="edit-description">Description</Label>
               <Textarea id="edit-description" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="mt-2" rows={4} />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="edit-reward">Reward (USD)</Label>
-                <Input id="edit-reward" type="number" step="0.01" value={editForm.rewardUSD} onChange={(e) => setEditForm({ ...editForm, rewardUSD: e.target.value })} className="mt-2" />
-              </div>
-              <div>
-                <Label htmlFor="edit-slots">Total Slots</Label>
-                <Input id="edit-slots" type="number" value={editForm.totalSlots} onChange={(e) => setEditForm({ ...editForm, totalSlots: e.target.value })} className="mt-2" />
-              </div>
-            </div>
             <div>
-              <Label htmlFor="edit-difficulty">Difficulty</Label>
-              <Select value={editForm.difficulty} onValueChange={(val: "easy" | "medium" | "hard") => setEditForm({ ...editForm, difficulty: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="easy">Easy</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="hard">Hard</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="edit-reward">Reward (USD)</Label>
+              <Input id="edit-reward" type="number" step="0.01" min="0.10" value={editForm.rewardUSD} onChange={(e) => setEditForm({ ...editForm, rewardUSD: e.target.value })} className="mt-2" />
             </div>
             <div className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
-              Note: Editing a task with active submissions may affect users currently working on it.
+              Reward edits are blocked once a worker has submitted on this task. Slot count and difficulty cannot be changed after creation.
             </div>
           </div>
           <DialogFooter>

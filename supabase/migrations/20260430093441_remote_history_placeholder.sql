@@ -1,0 +1,2 @@
+-- Remote migration already exists in the linked Supabase project.
+-- Kept locally to reconcile migration history and prevent future drift.

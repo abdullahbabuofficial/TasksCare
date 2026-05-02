@@ -17,7 +17,11 @@ import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
-import { fetchSubmissionsForAgent, approveSubmissionRemote, rejectSubmissionRemote } from "@/lib/api/mutationApi";
+import {
+  fetchSubmissionsForAgent,
+  agentApproveSubmissionRemote,
+  agentRejectSubmissionRemote,
+} from "@/lib/api/mutationApi";
 import type { Submission } from "@/lib/models";
 
 export function AgentReviews() {
@@ -44,13 +48,13 @@ export function AgentReviews() {
     }
     try {
       if (reviewAction === "approve") {
-        await approveSubmissionRemote(selectedSubmission.id);
+        await agentApproveSubmissionRemote(selectedSubmission.id);
         setLocalSubmissions((prev) =>
           prev.map((s) => s.id === selectedSubmission.id ? { ...s, status: "approved" as const } : s)
         );
-        toast.success("Submission approved! Reward credited to user.");
+        toast.success("Submission approved. Reward credited to worker, balance debited from your wallet.");
       } else {
-        await rejectSubmissionRemote(selectedSubmission.id, rejectionReason);
+        await agentRejectSubmissionRemote(selectedSubmission.id, rejectionReason);
         setLocalSubmissions((prev) =>
           prev.map((s) => s.id === selectedSubmission.id ? { ...s, status: "rejected" as const, rejectionReason } : s)
         );
