@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bell,
   Lock,
@@ -19,7 +19,6 @@ import {
   Mail,
   Phone,
   Languages,
-  Building,
   User as UserIcon,
   CheckCircle2,
   Sparkles,
@@ -48,22 +47,19 @@ import { ListRow, ListSurface } from "../../components/ui/list-row";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { CurrencyToggle } from "../../components/CurrencyToggle";
 import { UserAvatar } from "../../components/UserAvatar";
+import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { useSupabaseRemoteData } from "@/lib/supabase/config";
 import { updateProfileRemote } from "@/lib/api/mutationApi";
-
-type DialogKey =
-  | "password"
-  | "phone"
-  | "bkash"
-  | "bank"
-  | "notifications"
-  | "language"
-  | "about"
-  | null;
+import {
+  PAYMENT_METHODS,
+  validateAccountForMethod,
+  resolvePaymentMethod,
+  type PaymentMethodId,
+} from "@/lib/paymentMethods";
 
 const APP_VERSION = "1.0.0";
 
@@ -74,6 +70,14 @@ const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: LucideIcon }
   { value: "dark", label: "Dark", icon: Moon },
   { value: "system", label: "Auto", icon: Monitor },
 ];
+
+type DialogKey =
+  | "password"
+  | "phone"
+  | "language"
+  | "about"
+  | { kind: "method"; id: PaymentMethodId }
+  | null;
 
 export function UserSettings() {
   const { user, currency, toggleCurrency, handleLogout, refreshProfile, transactions, setActiveTab } =
@@ -86,35 +90,91 @@ export function UserSettings() {
 
   // Account editable fields
   const [phone, setPhone] = useState(user.phone ?? "");
+  useEffect(() => setPhone(user.phone ?? ""), [user.phone]);
 
   // Security — password change
   const [pwd, setPwd] = useState({ next: "", confirm: "" });
 
-  // Payments
-  const [bkash, setBkash] = useState(user.paymentMethods?.bkash ?? "");
-  const [bank, setBank] = useState({
-    bankName: user.paymentMethods?.bank?.bankName ?? "",
-    accountNumber: user.paymentMethods?.bank?.accountNumber ?? "",
-    accountName: user.paymentMethods?.bank?.accountName ?? "",
-    branchName: user.paymentMethods?.bank?.branchName ?? "",
+  // ── Payment method dialog state ──
+  // Single dialog drives all 7 methods. The active method id picks which
+  // form fields to render and how to validate.
+  const [methodForm, setMethodForm] = useState<{
+    value: string; // for mobile-wallet / crypto: single field (phone or address)
+    accountError: string;
+    bankName: string;
+    bankAccountNumber: string;
+    bankAccountHolder: string;
+    bankBranch: string;
+  }>({
+    value: "",
+    accountError: "",
+    bankName: "",
+    bankAccountNumber: "",
+    bankAccountHolder: "",
+    bankBranch: "",
   });
 
-  // Notifications (locally toggled, persisted on save)
+  const openMethodDialog = (id: PaymentMethodId) => {
+    const pm = user.paymentMethods;
+    setMethodForm({
+      value:
+        id === "bkash"
+          ? pm?.bkash ?? ""
+          : id === "nagad"
+            ? pm?.nagad ?? ""
+            : id === "rocket"
+              ? pm?.rocket ?? ""
+              : id === "upay"
+                ? pm?.upay ?? ""
+                : id === "usdt_trc20"
+                  ? pm?.usdt_trc20 ?? ""
+                  : id === "usdt_erc20"
+                    ? pm?.usdt_erc20 ?? ""
+                    : "",
+      accountError: "",
+      bankName: pm?.bank?.bankName ?? "",
+      bankAccountNumber: pm?.bank?.accountNumber ?? "",
+      bankAccountHolder: pm?.bank?.accountName ?? "",
+      bankBranch: pm?.bank?.branchName ?? "",
+    });
+    setActiveDialog({ kind: "method", id });
+  };
+
+  // ── Notification prefs (load from server, save back) ──
   const [notifs, setNotifs] = useState({
-    push: true,
-    tasks: true,
-    earnings: true,
-    withdrawals: true,
-    referrals: true,
-    promotions: false,
-    email: false,
+    push: user.notificationPrefs?.push ?? true,
+    tasks: user.notificationPrefs?.tasks ?? true,
+    earnings: user.notificationPrefs?.earnings ?? true,
+    withdrawals: user.notificationPrefs?.withdrawals ?? true,
+    referrals: user.notificationPrefs?.referrals ?? true,
+    promotions: user.notificationPrefs?.promotions ?? false,
+    email: user.notificationPrefs?.email ?? false,
   });
+  useEffect(() => {
+    if (!user.notificationPrefs) return;
+    setNotifs({
+      push: user.notificationPrefs.push ?? true,
+      tasks: user.notificationPrefs.tasks ?? true,
+      earnings: user.notificationPrefs.earnings ?? true,
+      withdrawals: user.notificationPrefs.withdrawals ?? true,
+      referrals: user.notificationPrefs.referrals ?? true,
+      promotions: user.notificationPrefs.promotions ?? false,
+      email: user.notificationPrefs.email ?? false,
+    });
+  }, [user.notificationPrefs]);
 
-  // Privacy
+  // ── Privacy prefs (load from server, save back) ──
   const [privacy, setPrivacy] = useState({
-    showOnLeaderboard: true,
-    allowAnalytics: true,
+    showOnLeaderboard: user.privacyPrefs?.showOnLeaderboard ?? true,
+    allowAnalytics: user.privacyPrefs?.allowAnalytics ?? true,
   });
+  useEffect(() => {
+    if (!user.privacyPrefs) return;
+    setPrivacy({
+      showOnLeaderboard: user.privacyPrefs.showOnLeaderboard ?? true,
+      allowAnalytics: user.privacyPrefs.allowAnalytics ?? true,
+    });
+  }, [user.privacyPrefs]);
 
   const liveBackend = useSupabaseRemoteData;
   const close = () => setActiveDialog(null);
@@ -158,49 +218,70 @@ export function UserSettings() {
     }
   };
 
-  const onSaveBkash = async () => {
-    const digits = bkash.replace(/\D/g, "");
-    if (digits.length !== 11) return toast.error("Enter an 11-digit number");
+  const onSaveMethod = async (methodId: PaymentMethodId) => {
     if (!liveBackend) {
       toast.info("Connect to Supabase to save");
       return;
     }
+    const meta = resolvePaymentMethod(methodId)!;
+
     setBusy(true);
     try {
-      await updateProfileRemote({ platform_settings: { bkash: digits } });
+      if (meta.kind === "bank") {
+        if (!methodForm.bankName.trim() || !methodForm.bankAccountNumber.trim() || !methodForm.bankAccountHolder.trim()) {
+          toast.error("Bank name, account number and holder are required");
+          setBusy(false);
+          return;
+        }
+        await updateProfileRemote({
+          platform_settings: {
+            payment_bank_name: methodForm.bankName.trim(),
+            payment_bank_account_number: methodForm.bankAccountNumber.trim(),
+            payment_bank_account_name: methodForm.bankAccountHolder.trim(),
+            payment_bank_branch: methodForm.bankBranch.trim() || null,
+          },
+        });
+      } else {
+        const trimmed = methodForm.value.trim();
+        const err = validateAccountForMethod(trimmed, methodId);
+        if (err) {
+          setMethodForm((prev) => ({ ...prev, accountError: err }));
+          setBusy(false);
+          return;
+        }
+        const settingsKey = `payment_${methodId}`;
+        await updateProfileRemote({ platform_settings: { [settingsKey]: trimmed } });
+      }
       await refreshProfile();
-      toast.success("bKash saved");
+      toast.success(`${meta.label} saved`);
       close();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save bKash");
+      toast.error(e instanceof Error ? e.message : "Could not save method");
     } finally {
       setBusy(false);
     }
   };
 
-  const onSaveBank = async () => {
-    if (!bank.bankName.trim() || !bank.accountNumber.trim() || !bank.accountName.trim()) {
-      return toast.error("Fill required fields");
-    }
-    if (!liveBackend) {
-      toast.info("Connect to Supabase to save");
-      return;
-    }
+  const onRemoveMethod = async (methodId: PaymentMethodId) => {
+    if (!liveBackend) return;
+    const meta = resolvePaymentMethod(methodId)!;
     setBusy(true);
     try {
-      await updateProfileRemote({
-        platform_settings: {
-          bank_name: bank.bankName.trim(),
-          bank_account_number: bank.accountNumber.trim(),
-          bank_account_name: bank.accountName.trim(),
-          bank_branch: bank.branchName.trim(),
-        },
-      });
+      const patch: Record<string, null> =
+        meta.kind === "bank"
+          ? {
+              payment_bank_name: null,
+              payment_bank_account_number: null,
+              payment_bank_account_name: null,
+              payment_bank_branch: null,
+            }
+          : { [`payment_${methodId}`]: null };
+      await updateProfileRemote({ platform_settings: patch });
       await refreshProfile();
-      toast.success("Bank account saved");
+      toast.success(`${meta.label} removed`);
       close();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save bank");
+      toast.error(e instanceof Error ? e.message : "Could not remove method");
     } finally {
       setBusy(false);
     }
@@ -208,8 +289,7 @@ export function UserSettings() {
 
   const onSaveNotifs = async () => {
     if (!liveBackend) {
-      toast.success("Preferences updated");
-      close();
+      toast.success("Preferences updated (offline)");
       return;
     }
     setBusy(true);
@@ -225,8 +305,30 @@ export function UserSettings() {
           notif_email: notifs.email,
         },
       });
+      await refreshProfile();
       toast.success("Notification preferences saved");
-      close();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save preferences");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onSavePrivacy = async () => {
+    if (!liveBackend) {
+      toast.success("Preferences updated (offline)");
+      return;
+    }
+    setBusy(true);
+    try {
+      await updateProfileRemote({
+        platform_settings: {
+          privacy_leaderboard: privacy.showOnLeaderboard,
+          privacy_analytics: privacy.allowAnalytics,
+        },
+      });
+      await refreshProfile();
+      toast.success("Privacy preferences saved");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save preferences");
     } finally {
@@ -303,8 +405,21 @@ export function UserSettings() {
     }
   })();
 
-  const hasBkash = Boolean(user.paymentMethods?.bkash);
-  const hasBank = Boolean(user.paymentMethods?.bank?.accountNumber);
+  const methodValue = (id: PaymentMethodId): string | undefined => {
+    const pm = user.paymentMethods;
+    if (!pm) return undefined;
+    if (id === "bank") return pm.bank?.bankName;
+    if (id === "bkash") return pm.bkash;
+    if (id === "nagad") return pm.nagad;
+    if (id === "rocket") return pm.rocket;
+    if (id === "upay") return pm.upay;
+    if (id === "usdt_trc20") return pm.usdt_trc20;
+    if (id === "usdt_erc20") return pm.usdt_erc20;
+    return undefined;
+  };
+
+  const activeMethodId = activeDialog && typeof activeDialog === "object" ? activeDialog.id : null;
+  const activeMethodMeta = activeMethodId ? resolvePaymentMethod(activeMethodId) : null;
 
   return (
     <PageContainer variant="dashboard">
@@ -325,9 +440,6 @@ export function UserSettings() {
               </p>
               <p className="truncate text-xs text-muted-foreground sm:text-sm">{user.email}</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <Badge variant="outline" className="text-[10px] capitalize">
-                  {user.role}
-                </Badge>
                 <Badge
                   variant="outline"
                   className={cn(
@@ -536,7 +648,7 @@ export function UserSettings() {
               icon={Smartphone}
               accent="info"
               title="Active devices"
-              meta="1 device"
+              meta={<span className="text-xs text-muted-foreground">This device</span>}
             />
             <ListRow
               icon={LogOut}
@@ -548,35 +660,40 @@ export function UserSettings() {
           </ListSurface>
         </section>
 
-        {/* ── Payment methods ────────────────────────────────────────── */}
-        <section className="space-y-3">
+        {/* ── Payment methods (all 7) ────────────────────────────────── */}
+        <section className="space-y-3 lg:col-span-2">
           <SectionTitle icon={CreditCard} accent="success">
             Payment methods
           </SectionTitle>
-          <ListSurface>
-            <ListRow
-              icon={CreditCard}
-              accent="primary"
-              title="bKash"
-              meta={
-                hasBkash ? user.paymentMethods?.bkash : <span className="text-muted-foreground">Add</span>
-              }
-              showChevron
-              onClick={() => setActiveDialog("bkash")}
-            />
-            <ListRow
-              icon={Building}
-              accent="info"
-              title="Bank account"
-              meta={
-                hasBank ? user.paymentMethods?.bank?.bankName : (
-                  <span className="text-muted-foreground">Add</span>
-                )
-              }
-              showChevron
-              onClick={() => setActiveDialog("bank")}
-            />
-          </ListSurface>
+          <p className="px-1 text-xs text-muted-foreground">
+            Add the accounts you want withdrawals sent to. Each one is saved separately and used by
+            the Withdraw page.
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {PAYMENT_METHODS.map((m) => {
+              const saved = methodValue(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => openMethodDialog(m.id)}
+                  className={cn(
+                    "group flex items-center gap-3 rounded-xl border p-3 text-left transition-all hover:border-primary/40 hover:bg-primary/[0.03]",
+                    saved ? "border-success/30 bg-success/[0.04]" : "border-border/60",
+                  )}
+                >
+                  <PaymentMethodIcon method={m} className="size-10" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{m.label}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      {saved ? saved : <span className="text-muted-foreground/70">Add</span>}
+                    </p>
+                  </div>
+                  {saved && <CheckCircle2 className="size-4 shrink-0 text-success" />}
+                </button>
+              );
+            })}
+          </div>
         </section>
 
         {/* ── Privacy & Data ─────────────────────────────────────────── */}
@@ -607,10 +724,20 @@ export function UserSettings() {
               onClick={onExportData}
             />
           </ListSurface>
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full gap-1.5"
+            disabled={busy}
+            onClick={() => void onSavePrivacy()}
+          >
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+            Save preferences
+          </Button>
         </section>
 
         {/* ── Support ────────────────────────────────────────────────── */}
-        <section className="space-y-3 lg:col-span-2">
+        <section className="space-y-3">
           <SectionTitle icon={HelpCircle} accent="accent">
             Support
           </SectionTitle>
@@ -751,103 +878,143 @@ export function UserSettings() {
         </DialogContent>
       </Dialog>
 
-      {/* bKash */}
-      <Dialog open={activeDialog === "bkash"} onOpenChange={(o) => !o && close()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>bKash account</DialogTitle>
-            <DialogDescription>Used for withdrawals</DialogDescription>
-          </DialogHeader>
-          <div>
-            <Label htmlFor="bkash-input">Mobile number</Label>
-            <Input
-              id="bkash-input"
-              placeholder="01XXXXXXXXX"
-              value={bkash}
-              onChange={(e) => setBkash(e.target.value)}
-              maxLength={11}
-              className="mt-2"
-              inputMode="numeric"
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={close} disabled={busy}>
-              Cancel
-            </Button>
-            <Button onClick={() => void onSaveBkash()} disabled={busy}>
-              {busy ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Save className="mr-1 size-3.5" />}
-              Save
-            </Button>
-          </DialogFooter>
+      {/* ── Adaptive payment-method dialog ── */}
+      <Dialog
+        open={activeDialog !== null && typeof activeDialog === "object"}
+        onOpenChange={(o) => !o && close()}
+      >
+        <DialogContent className="max-w-md">
+          {activeMethodMeta && activeMethodId && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2.5">
+                  <PaymentMethodIcon method={activeMethodMeta} className="size-9" />
+                  {activeMethodMeta.label}
+                </DialogTitle>
+                <DialogDescription>
+                  Used by the Withdraw page when this method is selected.
+                </DialogDescription>
+              </DialogHeader>
+
+              {activeMethodMeta.kind === "bank" ? (
+                <div className="space-y-3">
+                  <div>
+                    <Label htmlFor="bank-name">
+                      Bank name <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="bank-name"
+                      placeholder="e.g. Dutch Bangla Bank"
+                      value={methodForm.bankName}
+                      onChange={(e) => setMethodForm({ ...methodForm, bankName: e.target.value })}
+                      className="mt-2"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="bank-account">
+                      Account number <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="bank-account"
+                      value={methodForm.bankAccountNumber}
+                      onChange={(e) =>
+                        setMethodForm({ ...methodForm, bankAccountNumber: e.target.value })
+                      }
+                      className="mt-2"
+                      inputMode="numeric"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="bank-holder">
+                      Account holder <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="bank-holder"
+                      value={methodForm.bankAccountHolder}
+                      onChange={(e) =>
+                        setMethodForm({ ...methodForm, bankAccountHolder: e.target.value })
+                      }
+                      className="mt-2"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="bank-branch">Branch (optional)</Label>
+                    <Input
+                      id="bank-branch"
+                      value={methodForm.bankBranch}
+                      onChange={(e) =>
+                        setMethodForm({ ...methodForm, bankBranch: e.target.value })
+                      }
+                      className="mt-2"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <Label htmlFor="method-value">{activeMethodMeta.accountLabel}</Label>
+                  <Input
+                    id="method-value"
+                    placeholder={activeMethodMeta.accountPlaceholder}
+                    value={methodForm.value}
+                    onChange={(e) =>
+                      setMethodForm({ ...methodForm, value: e.target.value, accountError: "" })
+                    }
+                    className={cn(
+                      "mt-2",
+                      activeMethodMeta.kind === "crypto" && "font-mono text-xs",
+                      methodForm.accountError && "border-destructive",
+                    )}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    inputMode={activeMethodMeta.kind === "crypto" ? "text" : "tel"}
+                  />
+                  {methodForm.accountError && (
+                    <p className="mt-1 text-xs text-destructive">{methodForm.accountError}</p>
+                  )}
+                  {activeMethodMeta.kind === "crypto" && (
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                      Make sure the address is on the {activeMethodMeta.badge} network — funds sent on the
+                      wrong network can&apos;t be recovered.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <DialogFooter className="flex-row sm:justify-between">
+                <div>
+                  {methodValue(activeMethodId) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-1.5 text-destructive hover:bg-destructive/10"
+                      disabled={busy}
+                      onClick={() => void onRemoveMethod(activeMethodId)}
+                    >
+                      <Trash2 className="size-3.5" /> Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={close} disabled={busy}>
+                    Cancel
+                  </Button>
+                  <Button onClick={() => void onSaveMethod(activeMethodId)} disabled={busy}>
+                    {busy ? (
+                      <Loader2 className="mr-1 size-3.5 animate-spin" />
+                    ) : (
+                      <Save className="mr-1 size-3.5" />
+                    )}
+                    Save
+                  </Button>
+                </div>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 
-      {/* Bank */}
-      <Dialog open={activeDialog === "bank"} onOpenChange={(o) => !o && close()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Bank account</DialogTitle>
-            <DialogDescription>Used for withdrawals</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <Label htmlFor="bank-name">
-                Bank name <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="bank-name"
-                placeholder="e.g. Dutch Bangla Bank"
-                value={bank.bankName}
-                onChange={(e) => setBank({ ...bank, bankName: e.target.value })}
-                className="mt-2"
-              />
-            </div>
-            <div>
-              <Label htmlFor="bank-account">
-                Account number <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="bank-account"
-                value={bank.accountNumber}
-                onChange={(e) => setBank({ ...bank, accountNumber: e.target.value })}
-                className="mt-2"
-                inputMode="numeric"
-              />
-            </div>
-            <div>
-              <Label htmlFor="bank-holder">
-                Account holder <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="bank-holder"
-                value={bank.accountName}
-                onChange={(e) => setBank({ ...bank, accountName: e.target.value })}
-                className="mt-2"
-              />
-            </div>
-            <div>
-              <Label htmlFor="bank-branch">Branch (optional)</Label>
-              <Input
-                id="bank-branch"
-                value={bank.branchName}
-                onChange={(e) => setBank({ ...bank, branchName: e.target.value })}
-                className="mt-2"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={close} disabled={busy}>
-              Cancel
-            </Button>
-            <Button onClick={() => void onSaveBank()} disabled={busy}>
-              {busy ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Save className="mr-1 size-3.5" />}
-              Save
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Language (placeholder — single language for now) */}
+      {/* Language */}
       <Dialog open={activeDialog === "language"} onOpenChange={(o) => !o && close()}>
         <DialogContent>
           <DialogHeader>

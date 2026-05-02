@@ -42,6 +42,41 @@ export type ProfileRow = {
 };
 
 export function mapProfileToUser(row: ProfileRow): User {
+  const settings = (row.platform_settings ?? {}) as Record<string, unknown>;
+  const str = (k: string): string | undefined => {
+    const v = settings[k];
+    return typeof v === "string" && v.trim() ? v : undefined;
+  };
+  const bool = (k: string, fallback: boolean): boolean => {
+    const v = settings[k];
+    return typeof v === "boolean" ? v : fallback;
+  };
+
+  // Saved payment methods are persisted as flat keys on platform_settings so
+  // they survive partial updates (see updateProfileRemote merge logic).
+  const bankName = str("payment_bank_name");
+  const bankAcct = str("payment_bank_account_number");
+  const bankHolder = str("payment_bank_account_name");
+  const paymentMethods: User["paymentMethods"] = {
+    bkash: str("payment_bkash") ?? str("bkash"),
+    nagad: str("payment_nagad"),
+    rocket: str("payment_rocket"),
+    upay: str("payment_upay"),
+    usdt_trc20: str("payment_usdt_trc20"),
+    usdt_erc20: str("payment_usdt_erc20"),
+    ...(bankName && bankAcct && bankHolder
+      ? {
+          bank: {
+            bankName,
+            accountNumber: bankAcct,
+            accountName: bankHolder,
+            branchName: str("payment_bank_branch"),
+          },
+        }
+      : {}),
+  };
+  const hasAnyPaymentMethod = Object.values(paymentMethods).some((v) => v != null);
+
   return {
     id: row.id,
     name: row.full_name || "User",
@@ -68,6 +103,20 @@ export function mapProfileToUser(row: ProfileRow): User {
     accessRestrictionNote: row.access_restriction_note || undefined,
     accessRestrictedAt: row.access_restricted_at || undefined,
     accessRestrictedBy: row.access_restricted_by || undefined,
+    paymentMethods: hasAnyPaymentMethod ? paymentMethods : undefined,
+    notificationPrefs: {
+      push: bool("notif_push", true),
+      tasks: bool("notif_tasks", true),
+      earnings: bool("notif_earnings", true),
+      withdrawals: bool("notif_withdrawals", true),
+      referrals: bool("notif_referrals", true),
+      promotions: bool("notif_promotions", false),
+      email: bool("notif_email", false),
+    },
+    privacyPrefs: {
+      showOnLeaderboard: bool("privacy_leaderboard", true),
+      allowAnalytics: bool("privacy_analytics", true),
+    },
     platformSettings: row.platform_settings || undefined,
   };
 }
