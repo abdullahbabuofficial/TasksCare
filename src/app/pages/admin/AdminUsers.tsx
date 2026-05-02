@@ -28,7 +28,7 @@ import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
-import { banUserRemote, logAdminExportRemote, unbanUserRemote, updateUserAccessControlsRemote } from "@/lib/api/mutationApi";
+import { adminResetPasswordRemote, banUserRemote, logAdminExportRemote, unbanUserRemote, updateUserAccessControlsRemote } from "@/lib/api/mutationApi";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 
 export function AdminUsers() {
@@ -43,6 +43,31 @@ export function AdminUsers() {
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all", level: "all" });
   const [restrictionNote, setRestrictionNote] = useState("");
   const [isSavingAccess, setIsSavingAccess] = useState(false);
+  // Password-reset dialog state
+  const [resetTarget, setResetTarget] = useState<User | null>(null);
+  const [resetPwd, setResetPwd] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
+
+  const handleResetPassword = async () => {
+    if (!resetTarget) return;
+    if (resetPwd.length < 8) {
+      toast.error("Password must be at least 8 characters");
+      return;
+    }
+    setResetBusy(true);
+    try {
+      await adminResetPasswordRemote(resetTarget.email, resetPwd);
+      toast.success(`Password reset for ${resetTarget.email}`, {
+        description: "Share the new password with the user securely. They should change it on next login.",
+      });
+      setResetTarget(null);
+      setResetPwd("");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to reset password");
+    } finally {
+      setResetBusy(false);
+    }
+  };
 
   const users = profiles.filter((profile) => profile.role === "user");
   const filteredUsers = users.filter((user) => {
@@ -407,6 +432,9 @@ export function AdminUsers() {
                               <ScanLine className="mr-2 size-4" />Review KYC
                             </DropdownMenuItem>
                           )}
+                          <DropdownMenuItem onClick={() => { setResetTarget(user); setResetPwd(""); }}>
+                            <Lock className="mr-2 size-4" />Reset password
+                          </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           {user.status === "active" ? (
                             <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(user)}>
@@ -459,8 +487,19 @@ export function AdminUsers() {
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => handleViewUser(user.id)}><Eye className="mr-2 size-4" />View Profile</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => toast.info(`Email sent to ${user.name}`)}><Send className="mr-2 size-4" />Send Email</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => { setResetTarget(user); setResetPwd(""); }}>
+                    <Lock className="mr-2 size-4" />Reset password
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(user)}><Ban className="mr-2 size-4" />Suspend</DropdownMenuItem>
+                  {user.status === "active" ? (
+                    <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(user)}>
+                      <Ban className="mr-2 size-4" />Suspend
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem className="text-success" onClick={() => setReactivateTarget(user)}>
+                      <UserCheck className="mr-2 size-4" />Reactivate
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -847,11 +886,89 @@ export function AdminUsers() {
           )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setSelectedUser(null)}>Close</Button>
+            {selectedUser && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const target = selectedUser;
+                  setSelectedUser(null);
+                  setResetTarget(target);
+                  setResetPwd("");
+                }}
+              >
+                <Lock className="size-4 mr-2" />Reset password
+              </Button>
+            )}
             {selectedUser && selectedUser.status === "active" && (
               <Button variant="destructive" onClick={() => { setSuspendTarget(selectedUser); setSelectedUser(null); }}>
                 <Ban className="size-4 mr-2" />Suspend User
               </Button>
             )}
+            {selectedUser && selectedUser.status === "suspended" && (
+              <Button
+                className="bg-success text-success-foreground hover:bg-success/90"
+                onClick={() => { setReactivateTarget(selectedUser); setSelectedUser(null); }}
+              >
+                <UserCheck className="size-4 mr-2" />Reactivate
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Admin password reset */}
+      <Dialog
+        open={resetTarget !== null}
+        onOpenChange={(o) => {
+          if (!o && !resetBusy) {
+            setResetTarget(null);
+            setResetPwd("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset password</DialogTitle>
+            <DialogDescription>
+              Set a new password for <span className="font-medium">{resetTarget?.email}</span>. The user
+              will be able to sign in with this password immediately. Share it through a secure
+              channel and ask them to change it after their next login.
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label htmlFor="reset-pwd">New password (min 8 characters)</Label>
+            <Input
+              id="reset-pwd"
+              type="text"
+              value={resetPwd}
+              onChange={(e) => setResetPwd(e.target.value)}
+              autoComplete="new-password"
+              className="mt-2 font-mono"
+              placeholder="Type or paste a temporary password"
+            />
+            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+              This action is logged in audit_logs and only available to admins.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setResetTarget(null);
+                setResetPwd("");
+              }}
+              disabled={resetBusy}
+            >
+              Cancel
+            </Button>
+            <Button onClick={() => void handleResetPassword()} disabled={resetBusy || resetPwd.length < 8}>
+              {resetBusy ? (
+                <RefreshCw className="mr-1 size-3.5 animate-spin" />
+              ) : (
+                <Lock className="mr-1 size-3.5" />
+              )}
+              Reset password
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

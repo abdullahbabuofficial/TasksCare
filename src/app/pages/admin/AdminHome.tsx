@@ -1,15 +1,34 @@
-import { Users, Shield, DollarSign, Briefcase, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Activity, ScanLine, ArrowRight, FileText, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Users, Shield, DollarSign, Briefcase, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Activity, ScanLine, ArrowRight, FileText, Zap, UserPlus } from "lucide-react";
 import { StatCard } from "../../components/StatCard";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { PageHeader } from "../../components/ui/page-header";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { Progress } from "../../components/ui/progress";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { fetchAgentUpgradeRequestsRemote } from "@/lib/api/mutationApi";
 
 export function AdminHome() {
   const { currency, setActiveTab, profiles, tasks, transactions, submissions, dailyStats } = useApp();
+  const [pendingAgentUpgrades, setPendingAgentUpgrades] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const rows = await fetchAgentUpgradeRequestsRemote();
+        if (!cancelled) setPendingAgentUpgrades(Array.isArray(rows) ? rows.length : 0);
+      } catch {
+        // RPC already swallows errors; keep count at 0 to avoid blocking the dashboard.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const totalUsers = profiles.filter((profile) => profile.role === "user").length;
   const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
@@ -77,6 +96,11 @@ export function AdminHome() {
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Dashboard"
+        description="Platform health, action items, and recent activity at a glance."
+      />
 
       {/* ── KPI Stats Row ── */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -171,7 +195,7 @@ export function AdminHome() {
               <p className="font-medium">Action Required</p>
             </div>
             <Badge variant="outline" className="text-xs text-destructive border-destructive/30">
-              {pendingDeposits + pendingWithdrawals + pendingSubmissions + pendingKYC} pending
+              {pendingDeposits + pendingWithdrawals + pendingSubmissions + pendingKYC + pendingAgentUpgrades} pending
             </Badge>
           </div>
           <div className="space-y-2">
@@ -199,6 +223,12 @@ export function AdminHome() {
                 count: pendingKYC, tab: "kyc-review",
                 color: "border-info/40 bg-info/5",
                 iconColor: "text-info bg-info/10",
+              },
+              {
+                icon: UserPlus, label: "Agent Upgrade Requests",
+                count: pendingAgentUpgrades, tab: "agents",
+                color: "border-accent/40 bg-accent/[0.06]",
+                iconColor: "text-accent-foreground bg-accent/15",
               },
               {
                 icon: AlertTriangle, label: "Fraud Flags",
