@@ -4,11 +4,92 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="TasksCare — earn, grow, succeed." />
-    <title>TasksCare</title>
+    <meta name="theme-color" content="#0F172A" />
+
+    <!-- Primary meta -->
+    <title>TasksCare — Work Smart. Earn More. Grow Without Limits.</title>
+    <meta
+      name="description"
+      content="Join TasksCare, a trusted microtask platform where freelancers earn real rewards. Every campaign is escrow-funded, payouts are instant, and seven withdrawal methods are supported including bKash, Nagad, USDT TRC20 and ERC20."
+    />
+    <meta name="keywords" content="TasksCare, microtasks, online earning, bKash withdrawal, Nagad, Rocket, Upay, USDT TRC20, USDT ERC20, freelance Bangladesh, escrow tasks, refer and earn" />
+    <meta name="author" content="TasksCare" />
+    <meta name="robots" content="index, follow" />
+
+    <!-- Open Graph (Facebook / LinkedIn / WhatsApp) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TasksCare" />
+    <meta property="og:title" content="TasksCare — Work Smart. Earn More. Grow Without Limits." />
+    <meta
+      property="og:description"
+      content="Real microtasks from trusted brands, paid into your wallet within minutes. Every campaign is escrow-funded, so payouts are guaranteed."
+    />
+    <meta property="og:url" content="https://taskscare.app/" />
+    <meta property="og:image" content="https://taskscare.app/auth-hero.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TasksCare — Work Smart. Earn More. Grow Without Limits." />
+    <meta
+      name="twitter:description"
+      content="Real microtasks from trusted brands, paid into your wallet within minutes. Every campaign is escrow-funded, so payouts are guaranteed."
+    />
+    <meta name="twitter:image" content="https://taskscare.app/auth-hero.jpg" />
+
+    <!-- Structured data: Organization -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "TasksCare",
+        "url": "https://taskscare.app",
+        "logo": "https://taskscare.app/favicon.svg",
+        "description": "TasksCare is a microtask marketplace where freelancers earn real money for completing simple online tasks. Every campaign is escrow-funded.",
+        "sameAs": [
+          "https://facebook.com",
+          "https://twitter.com",
+          "https://instagram.com",
+          "https://linkedin.com"
+        ],
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "customer support",
+          "email": "hello@taskscare.app",
+          "areaServed": ["BD", "WW"],
+          "availableLanguage": ["English", "Bengali"]
+        }
+      }
+    </script>
+
+    <!-- Structured data: WebSite (search-action eligibility) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "TasksCare",
+        "url": "https://taskscare.app/",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://taskscare.app/blogs?q={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div style="padding: 2rem; font-family: system-ui, sans-serif; text-align: center;">
+        <h1>TasksCare</h1>
+        <p>
+          TasksCare is a microtask earning platform. Please enable JavaScript to use the site,
+          or visit our blog at <a href="/blogs">/blogs</a> for articles.
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

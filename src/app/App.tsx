@@ -85,7 +85,7 @@ const AdminBlogPosts = lazy(() => import("./pages/admin/AdminBlogPosts").then((m
 const AdminEvents = lazy(() => import("./pages/admin/AdminEvents").then((m) => ({ default: m.AdminEvents })));
 const UserBlog = lazy(() => import("./pages/user/UserBlog").then((m) => ({ default: m.UserBlog })));
 const UserEvents = lazy(() => import("./pages/user/UserEvents").then((m) => ({ default: m.UserEvents })));
-const PublicBlog = lazy(() => import("./pages/public/PublicBlog").then((m) => ({ default: m.PublicBlog })));
+const PublicSite = lazy(() => import("./pages/public/PublicSite").then((m) => ({ default: m.PublicSite })));
 
 function normalizePathname(pathname: string): string {
   if (!pathname) return "/";
@@ -989,15 +989,28 @@ function DarkModeButton() {
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
-/** Returns true when the current path is a public blog route. */
-function isPublicBlogPath(pathname: string): boolean {
+/**
+ * Returns true when the current path belongs to the public marketing site
+ * (Home, About, Contact, Terms, Privacy, Blog). These paths render outside
+ * `AppProvider` so first-paint is instant for crawlers and unauthenticated
+ * visitors.
+ */
+function isPublicSitePath(pathname: string): boolean {
   const p = normalizePathname(pathname);
-  return p === "/blogs" || p.startsWith("/blogs/");
+  return (
+    p === "/" ||
+    p === "/about" ||
+    p === "/contact" ||
+    p === "/terms" ||
+    p === "/privacy" ||
+    p === "/blogs" ||
+    p.startsWith("/blogs/")
+  );
 }
 
 export default function App() {
   // Track pathname reactively so browser back/forward works between the
-  // public blog and the rest of the site.
+  // public site and the rest of the app.
   const [pathname, setPathname] = useState(() => window.location.pathname);
 
   useEffect(() => {
@@ -1006,15 +1019,16 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // Public blog is only on the main domain (not the admin subdomain).
-  const showPublicBlog = !isAdminSubdomain() && isPublicBlogPath(pathname);
+  // Public marketing pages are only served on the main domain (not the
+  // admin subdomain, which always lands on the admin login).
+  const showPublicSite = !isAdminSubdomain() && isPublicSitePath(pathname);
 
-  if (showPublicBlog) {
+  if (showPublicSite) {
     return (
       <ThemeProvider attribute="class" defaultTheme="light">
         <ErrorBoundary>
           <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading…</div>}>
-            <PublicBlog />
+            <PublicSite />
           </Suspense>
         </ErrorBoundary>
         <Toaster />
