@@ -68,7 +68,7 @@ const adminSections: NavSection[] = [
       { id: "tasks", label: "Tasks", icon: Briefcase },
       { id: "submissions", label: "Submissions", icon: FileText },
       { id: "kyc-review", label: "KYC Review", icon: ScanLine },
-      { id: "events", label: "Prize Events", icon: Sparkles },
+      { id: "events", label: "Events", icon: Sparkles },
     ],
   },
   {
@@ -117,7 +117,7 @@ const userSections: NavSection[] = [
       { id: "tasks",       label: "Tasks",       icon: Briefcase },
       { id: "earnings",    label: "Earnings",    icon: TrendingUp },
       { id: "wallet",      label: "Wallet",      icon: DollarSign },
-      { id: "events",      label: "Earn-and-Win", icon: Sparkles },
+      { id: "events",      label: "Events",      icon: Sparkles },
       { id: "referral",    label: "Referral",    icon: Gift },
       { id: "leaderboard", label: "Leaderboard", icon: Trophy },
       { id: "activity",    label: "Activity",    icon: Clock },
