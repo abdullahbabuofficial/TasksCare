@@ -87,6 +87,17 @@ suite("money-flow e2e (live Supabase)", () => {
     return data!;
   }
 
+  // Agent-created tasks now start in `pending_review` — service-role flips to
+  // `available` to simulate an admin approving the task for publish.
+  async function publishTaskAsAdmin(id: string) {
+    const { error } = await admin
+      .from("tasks")
+      .update({ status: "available" })
+      .eq("id", id)
+      .eq("status", "pending_review");
+    expect(error, "publish task as admin").toBeNull();
+  }
+
   async function createTestUser(email: string, role: "user" | "agent", initialWalletUsd = 0) {
     const { data, error } = await admin.auth.admin.createUser({
       email,
@@ -174,7 +185,7 @@ suite("money-flow e2e (live Supabase)", () => {
 
   // ── 2. Happy path: escrow at creation, credit-only at approval ────────────
 
-  it("agent creates a $1 × 2-slot task; budget is reserved from agent wallet", async () => {
+  it("agent creates a $1 × 2-slot task; budget is reserved; status starts as pending_review", async () => {
     const { data, error } = await agentClient.rpc("create_task_atomic", {
       p_title: `e2e money-flow ${ts}`,
       p_type: "app_install",
@@ -192,7 +203,13 @@ suite("money-flow e2e (live Supabase)", () => {
     const agent = await getProfile(agent1Id);
     expect(Number(agent.wallet_usd)).toBe(8);
 
-    const task = await getTask(taskId);
+    // Agent tasks now require admin approval before going live
+    let task = await getTask(taskId);
+    expect(task.status).toBe("pending_review");
+
+    await publishTaskAsAdmin(taskId);
+
+    task = await getTask(taskId);
     expect(task.status).toBe("available");
     expect(task.slots_available).toBe(2);
     expect(task.total_slots).toBe(2);
@@ -345,6 +362,9 @@ suite("money-flow e2e (live Supabase)", () => {
     });
     expect(cErr).toBeNull();
     archiveTaskId = createId as unknown as string;
+
+    // Publish past the admin-review gate so workers can submit.
+    await publishTaskAsAdmin(archiveTaskId);
 
     let agent2 = await getProfile(agent2Id);
     expect(Number(agent2.wallet_usd)).toBe(3);

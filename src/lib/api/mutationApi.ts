@@ -95,6 +95,40 @@ export async function deleteTaskRemote(taskId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Soft-close a task by flipping it to `expired`. Refunds the unspent campaign
+ * budget (slots_available × reward_usd) for agent creators. Allowed for the
+ * task creator or any admin.
+ */
+export async function archiveTaskRemote(taskId: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("archive_task", { p_task_id: taskId });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Admin-only: publish a `pending_review` task. Calls the
+ * `approve_task_publish(p_task_id)` RPC which validates state and audit-logs.
+ */
+export async function approveTaskPublishRemote(taskId: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("approve_task_publish", { p_task_id: taskId });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Admin-only: reject a `pending_review` task. Refunds the agent's reserved
+ * campaign budget and audit-logs the reason.
+ */
+export async function rejectTaskReviewRemote(taskId: string, reason: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("reject_task_review", {
+    p_task_id: taskId,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export interface EditTaskPayload {
   title?: string;
   description?: string;

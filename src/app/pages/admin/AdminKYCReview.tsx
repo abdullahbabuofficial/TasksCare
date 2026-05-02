@@ -21,6 +21,15 @@ import { StatCard } from "../../components/StatCard";
 import { toast } from "sonner";
 import { approveKYCRemote, rejectKYCRemote, fetchKYCApplications } from "@/lib/api/mutationApi";
 
+const KYC_REJECTION_TEMPLATES: { value: string; label: string }[] = [
+  { value: "NID document photo is too blurry to verify. Please resubmit with a clearer scan or photo.", label: "Document photo unclear" },
+  { value: "Selfie does not match the photo on the NID document.", label: "Selfie doesn't match NID" },
+  { value: "Document appears expired or invalid.", label: "Document expired / invalid" },
+  { value: "Wrong document type submitted. Please upload a valid government-issued NID.", label: "Wrong document type" },
+  { value: "Submitted documents appear to be edited or fraudulent.", label: "Suspected fraudulent documents" },
+  { value: "Personal details on the document do not match the account profile.", label: "Details don't match profile" },
+];
+
 type KYCStatus = "pending" | "approved" | "rejected";
 
 interface KYCApplication {
@@ -440,8 +449,18 @@ export function AdminKYCReview() {
                 : "Reject with reason. The user will be notified and can resubmit."}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-3">
             <Label>{reviewAction === "approve" ? "Approval Note (Optional)" : "Rejection Reason *"}</Label>
+            {reviewAction === "reject" && (
+              <Select value="" onValueChange={(v) => setReviewNote(v)}>
+                <SelectTrigger><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
+                <SelectContent>
+                  {KYC_REJECTION_TEMPLATES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Textarea
               placeholder={reviewAction === "approve" ? "Verified — all documents genuine" : "e.g., NID documents are blurry, selfie doesn't match NID photo..."}
               value={reviewNote}

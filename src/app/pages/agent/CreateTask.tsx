@@ -183,7 +183,11 @@ export function CreateTask() {
         requirements: filledReqs,
         expires_at: expiresAt,
       });
-      toast.success(`Task created! Total budget: $${totalBudget.toFixed(2)} ${user.role === "agent" ? "locked from wallet" : "published"}`);
+      if (user.role === "agent") {
+        toast.success(`Task submitted for admin review. $${totalBudget.toFixed(2)} reserved from your wallet.`);
+      } else {
+        toast.success(`Task published. Budget: $${totalBudget.toFixed(2)}.`);
+      }
       setFormData({
         title: "",
         type: "",
@@ -458,11 +462,22 @@ export function CreateTask() {
       <Card className="p-4">
         <h3 className="mb-3 font-medium">Important Notes</h3>
         <div className="space-y-2 text-sm text-muted-foreground">
-          <p>• Task budget is locked from wallet only for agent campaigns</p>
-          <p>• Admin and super admin campaigns can be published without wallet blocking</p>
-          <p>• You can pause or resume tasks at any time from Task List</p>
-          <p>• Review and approve user submissions manually from Reviews page</p>
-          <p>• Clear, specific requirements lead to fewer rejected submissions</p>
+          {user.role === "agent" ? (
+            <>
+              <p>• Total budget is locked from your wallet at submission time.</p>
+              <p>• A platform admin reviews every campaign before it goes live to workers.</p>
+              <p>• If the campaign is rejected, the full budget is refunded to your wallet.</p>
+              <p>• If you archive a half-spent campaign, the unspent slots are refunded.</p>
+              <p>• Clear, specific requirements lead to fewer rejected submissions.</p>
+            </>
+          ) : (
+            <>
+              <p>• Admin and super admin campaigns publish immediately without wallet blocking.</p>
+              <p>• You can pause or expire any task from the Tasks page.</p>
+              <p>• Review and approve worker submissions from the Submissions page.</p>
+              <p>• Clear, specific requirements lead to fewer rejected submissions.</p>
+            </>
+          )}
         </div>
       </Card>
     </div>

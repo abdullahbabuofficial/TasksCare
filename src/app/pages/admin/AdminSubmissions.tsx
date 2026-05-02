@@ -10,7 +10,9 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "../../components/ui/dialog";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
 import {
@@ -19,6 +21,14 @@ import {
   fetchSubmissionsForAdmin,
 } from "@/lib/api/mutationApi";
 import type { Submission } from "@/lib/models";
+
+const SUBMISSION_REJECTION_TEMPLATES: { value: string; label: string }[] = [
+  { value: "Proof image is unclear or cropped — please resubmit with the full screen visible.", label: "Proof image unclear / cropped" },
+  { value: "Proof does not match the task requirements.", label: "Doesn't match requirements" },
+  { value: "Image appears edited or manipulated.", label: "Image edited / manipulated" },
+  { value: "This task has already been completed by you on a different account.", label: "Duplicate / multi-accounting" },
+  { value: "Account violation detected; submission rejected.", label: "Account violation" },
+];
 
 export function AdminSubmissions() {
   const { submissions: contextSubmissions } = useApp();
@@ -182,6 +192,11 @@ export function AdminSubmissions() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Submissions"
+        description="Review proof submissions from workers. Approve to credit the worker; reject to refund the slot."
+      />
       <div className="relative">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input placeholder="Search by user or task..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
@@ -252,7 +267,7 @@ export function AdminSubmissions() {
           {flaggedList.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No flagged submissions</p>
           ) : (
-            flaggedList.map((s) => <SubmissionCard key={s.id} submission={s} />)
+            flaggedList.map((s) => <SubmissionCard key={s.id} submission={s} showCheckbox />)
           )}
         </TabsContent>
       </Tabs>
@@ -314,11 +329,19 @@ export function AdminSubmissions() {
           </DialogHeader>
           <div className="space-y-4">
             {reviewAction === "approve" ? (
-              <p className="text-sm text-muted-foreground">Reward will be credited to user and agent will be charged.</p>
+              <p className="text-sm text-muted-foreground">Reward will be credited to user. Agent budget was reserved at task creation; this approval consumes one slot.</p>
             ) : (
-              <div>
+              <div className="space-y-3">
                 <Label>Reason for Rejection</Label>
-                <Textarea placeholder="Explain why..." value={note} onChange={(e) => setNote(e.target.value)} className="mt-2" rows={4} />
+                <Select value="" onValueChange={(v) => setNote(v)}>
+                  <SelectTrigger><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
+                  <SelectContent>
+                    {SUBMISSION_REJECTION_TEMPLATES.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Textarea placeholder="Explain why..." value={note} onChange={(e) => setNote(e.target.value)} rows={4} />
               </div>
             )}
           </div>

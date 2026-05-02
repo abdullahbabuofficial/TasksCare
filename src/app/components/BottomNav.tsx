@@ -1,4 +1,4 @@
-import { Home, Briefcase, Gift, User, Users, DollarSign, MoreHorizontal, ClipboardList, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
+import { Home, Briefcase, Gift, User, Users, DollarSign, ClipboardList, TrendingUp, Trophy, FileText, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type UserRole = "user" | "agent" | "admin";
@@ -27,8 +27,8 @@ const adminNavItems: NavItem[] = [
   { id: "home", label: "Home", icon: Home },
   { id: "users", label: "Users", icon: Users },
   { id: "tasks", label: "Tasks", icon: Briefcase },
+  { id: "submissions", label: "Reviews", icon: FileText },
   { id: "money", label: "Finance", icon: DollarSign },
-  { id: "more", label: "More", icon: MoreHorizontal },
 ];
 
 export function BottomNav({ role, activeTab, onTabChange }: BottomNavProps) {
