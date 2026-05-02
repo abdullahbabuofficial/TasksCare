@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Mail, Lock, Eye, EyeOff } from "lucide-react";
-import { Card } from "../../components/ui/card";
+import { motion } from "motion/react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Checkbox } from "../../components/ui/checkbox";
+import { AuthLayout } from "../../components/AuthLayout";
 import { toast } from "sonner";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { isValidEmail } from "@/lib/validators";
@@ -25,8 +26,8 @@ export function Login({
   onNavigateToForgotPassword,
   hideRegister = false,
   hideForgotPassword = false,
-  title = "Welcome Back",
-  subtitle = "Sign in to continue to TasksCare",
+  title = "Welcome back",
+  subtitle = "Sign in to keep earning on TasksCare.",
 }: LoginProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -114,124 +115,142 @@ export function Login({
   };
 
   return (
-    <div className="auth-screen">
-      <Card className="w-full max-w-md p-6 sm:p-8">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark">
-            <svg className="size-8 text-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+    <AuthLayout
+      eyebrow="Welcome back"
+      heroTitle="Pick up where you left off."
+      heroSubtitle="Your campaigns, earnings, and submissions are right where you left them."
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+      >
+        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
+        <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
+      </motion.div>
+
+      <motion.form
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.05 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleLogin();
+        }}
+        noValidate
+        className="mt-7 space-y-4"
+      >
+        <div>
+          <Label htmlFor="email" className="text-sm font-medium">Email Address</Label>
+          <div className="relative mt-2">
+            <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) validateEmail(e.target.value);
+              }}
+              onBlur={() => validateEmail(email)}
+              className={`h-11 pl-10 ${emailError ? "border-destructive" : ""}`}
+            />
           </div>
-          <h1 className="text-xl font-semibold">{title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+          {emailError && (
+            <p className="mt-1 text-xs text-destructive">{emailError}</p>
+          )}
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleLogin();
-          }}
-          noValidate
-          className="space-y-4"
-        >
-          <div>
-            <Label htmlFor="email">Email Address</Label>
-            <div className="relative mt-2">
-              <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (emailError) validateEmail(e.target.value);
-                }}
-                onBlur={() => validateEmail(email)}
-                className={`pl-10 ${emailError ? "border-destructive" : ""}`}
-              />
-            </div>
-            {emailError && (
-              <p className="mt-1 text-xs text-destructive">{emailError}</p>
-            )}
-          </div>
-
-          <div>
-            <Label htmlFor="password">Password</Label>
-            <div className="relative mt-2">
-              <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (passwordError) validatePassword(e.target.value);
-                }}
-                onBlur={() => validatePassword(password)}
-                className={`pl-10 pr-10 ${passwordError ? "border-destructive" : ""}`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </button>
-            </div>
-            {passwordError && (
-              <p className="mt-1 text-xs text-destructive">{passwordError}</p>
-            )}
-          </div>
-
+        <div>
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Checkbox id="remember" checked={rememberMe} onCheckedChange={(v) => setRememberMe(!!v)} />
-              <label htmlFor="remember" className="text-sm text-muted-foreground cursor-pointer">
-                Remember me
-              </label>
-            </div>
+            <Label htmlFor="password" className="text-sm font-medium">Password</Label>
             {!hideForgotPassword && (
               <Button
                 type="button"
                 variant="link"
-                className="h-auto p-0 text-sm"
+                className="h-auto p-0 text-xs font-medium"
                 disabled={isNavigating || isLoading}
                 onClick={() => {
                   setIsNavigating(true);
                   onNavigateToForgotPassword?.();
                 }}
               >
-                Forgot Password?
+                Forgot password?
               </Button>
             )}
           </div>
-
-          <Button className="w-full" type="submit" size="lg" disabled={isLoading}>
-            {isLoading ? "Signing in..." : "Sign In"}
-          </Button>
-
-          {!hideRegister && (
-            <div className="text-center text-sm text-muted-foreground">
-              Don't have an account?{" "}
-              <Button
-                type="button"
-                variant="link"
-                className="h-auto p-0"
-                disabled={isNavigating || isLoading}
-                onClick={() => {
-                  setIsNavigating(true);
-                  onNavigateToRegister?.();
-                }}
-              >
-                Sign Up
-              </Button>
-            </div>
+          <div className="relative mt-2">
+            <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (passwordError) validatePassword(e.target.value);
+              }}
+              onBlur={() => validatePassword(password)}
+              className={`h-11 pl-10 pr-10 ${passwordError ? "border-destructive" : ""}`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
+          {passwordError && (
+            <p className="mt-1 text-xs text-destructive">{passwordError}</p>
           )}
-        </form>
-      </Card>
-    </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Checkbox id="remember" checked={rememberMe} onCheckedChange={(v) => setRememberMe(!!v)} />
+          <label htmlFor="remember" className="cursor-pointer text-sm text-muted-foreground">
+            Keep me signed in
+          </label>
+        </div>
+
+        <Button
+          className="group h-11 w-full gap-2 text-sm font-semibold"
+          type="submit"
+          size="lg"
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            "Signing in..."
+          ) : (
+            <>
+              Sign in
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </>
+          )}
+        </Button>
+
+        {!hideRegister && (
+          <p className="pt-1 text-center text-sm text-muted-foreground">
+            New to TasksCare?{" "}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0 text-sm font-semibold"
+              disabled={isNavigating || isLoading}
+              onClick={() => {
+                setIsNavigating(true);
+                onNavigateToRegister?.();
+              }}
+            >
+              Create an account
+            </Button>
+          </p>
+        )}
+      </motion.form>
+    </AuthLayout>
   );
 }
