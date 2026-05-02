@@ -96,30 +96,32 @@ comment on function public.archive_task(uuid) is
   'Soft-closes a task by setting status=expired. Allowed for the task creator or any admin.';
 
 -- ─── Verify the parent migration RPCs landed ─────────────────────────────────
--- DO blocks raise a clear error if any of the canonical RPCs from
--- 20260502120000 went missing — easier to spot than a silent regression.
+-- Raises a clear warning if any of the canonical RPCs from 20260502120000 went
+-- missing — easier to spot than a silent regression.
 
 do $$
 declare
-  v_missing text[];
+  v_expected text[] := array[
+    'approve_submission(uuid,uuid)',
+    'agent_approve_submission(uuid,uuid)',
+    'agent_reject_submission(uuid,text,uuid)',
+    'submit_task_proof_atomic(uuid,text,text)',
+    'create_task_atomic(text,text,text,numeric,text,integer,jsonb,timestamp with time zone)'
+  ];
+  v_signature text;
+  v_missing text[] := array[]::text[];
 begin
-  v_missing := array(
-    select unnest(arr) as fn
-    from (values (array[
-      'approve_submission(uuid,uuid)',
-      'agent_approve_submission(uuid,uuid)',
-      'agent_reject_submission(uuid,text,uuid)',
-      'submit_task_proof_atomic(uuid,text,text)',
-      'create_task_atomic(text,text,text,numeric,text,integer,jsonb,timestamp with time zone)'
-    ])) t(arr)
-    where not exists (
+  foreach v_signature in array v_expected loop
+    if not exists (
       select 1
       from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public'
-        and p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' = unnest
-    )
-  );
+        and p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' = v_signature
+    ) then
+      v_missing := array_append(v_missing, v_signature);
+    end if;
+  end loop;
 
   if array_length(v_missing, 1) is not null then
     raise warning 'TasksCare hardening: parent migration RPC(s) missing: %', v_missing;
