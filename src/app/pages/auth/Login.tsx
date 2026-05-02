@@ -116,9 +116,9 @@ export function Login({
 
   return (
     <AuthLayout
-      eyebrow="Welcome back"
-      heroTitle="Pick up where you left off."
-      heroSubtitle="Your campaigns, earnings, and submissions are right where you left them."
+      eyebrow="Welcome"
+      heroTitle="Work Smart. Earn More. Grow Without Limits."
+      heroSubtitle="Join a trusted platform where freelancers complete simple tasks, earn real rewards, and build a steady income stream — all in one place."
     >
       <motion.div
         initial={{ opacity: 0, y: 8 }}
