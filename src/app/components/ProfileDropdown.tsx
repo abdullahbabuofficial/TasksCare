@@ -1,4 +1,4 @@
-import { User, Settings, LogOut, Shield } from "lucide-react";
+import { User, Settings, LogOut } from "lucide-react";
 import { UserAvatar } from "./UserAvatar";
 import { Button } from "./ui/button";
 import {
@@ -54,11 +54,7 @@ export function ProfileDropdown({
               <p className="mt-0.5 truncate text-xs leading-snug text-muted-foreground" title={userEmail}>
                 {userEmail}
               </p>
-              <div className="mt-2.5 flex items-center gap-1.5">
-                <Shield className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Role
-                </span>
+              <div className="mt-2.5">
                 <Badge variant="secondary" className="h-5 px-2 text-[10px] font-semibold">
                   {roleLabel(userRole)}
                 </Badge>
