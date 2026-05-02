@@ -74,7 +74,7 @@ npm run mobile:open       # Android Studio
 npm run mobile:apk:debug  # Gradle debug APK → mobile/TasksCare-debug.apk (needs SDK + JDK)
 ```
 
-Full steps, signing, env notes, and sideload path: [mobile/README.md](./mobile/README.md).
+Full steps, signing, env notes, sideload path, and **FCM task push** setup: [mobile/README.md](./mobile/README.md).
 
 ## Local Setup
 

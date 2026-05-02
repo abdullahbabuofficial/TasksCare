@@ -28,6 +28,7 @@ import { UserRole } from "./components/BottomNav";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
 import { demoToolsEnabled } from "@/lib/appConfig";
 import { isNativeApp } from "@/lib/nativePlatform";
+import { initWorkerPushNotifications } from "@/lib/pushNotifications";
 import { toast } from "sonner";
 
 const AuditTrackerPanel = demoToolsEnabled
@@ -634,6 +635,7 @@ function AppContent() {
     refreshProfile,
     dataLoadError,
     clearDataLoadError,
+    setSelectedTaskId,
   } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [appRouteNotFound, setAppRouteNotFound] = useState(false);
@@ -710,6 +712,48 @@ function AppContent() {
     }
   }, [authStep, role, activeTab, appRouteNotFound]);
 
+  const navigateTab = useCallback(
+    (tab: string) => {
+      const target = appPathFor(role, tab);
+      const current = normalizePathname(window.location.pathname);
+      activeTabRef.current = tab;
+      skipNextRouteWriteRef.current = false;
+      setAppRouteNotFound(false);
+      if (current !== target) {
+        window.history.pushState({}, "", target);
+      }
+      setActiveTab(tab);
+    },
+    [role, setActiveTab],
+  );
+
+  useEffect(() => {
+    const fn = (e: Event) => {
+      const d = (e as CustomEvent<{ tab?: string; taskId?: string }>).detail;
+      if (d?.tab) navigateTab(d.tab);
+      if (d?.taskId) setSelectedTaskId(d.taskId);
+    };
+    window.addEventListener("taskcare:deeplink", fn);
+    return () => window.removeEventListener("taskcare:deeplink", fn);
+  }, [navigateTab, setSelectedTaskId]);
+
+  useEffect(() => {
+    if (authStep !== "app" || !remoteDataEnabled || isDemoMode || !isAuthenticated) return;
+    if (role !== "user" && role !== "agent") return;
+    const pushOk =
+      (user.notificationPrefs?.push !== false) && (user.notificationPrefs?.tasks !== false);
+    void initWorkerPushNotifications({ enabled: pushOk, role });
+  }, [
+    authStep,
+    remoteDataEnabled,
+    isDemoMode,
+    isAuthenticated,
+    role,
+    user.notificationPrefs?.push,
+    user.notificationPrefs?.tasks,
+    user.id,
+  ]);
+
   if (!authSessionResolved) {
     return <AppLoadingScreen message="Checking session…" />;
   }
@@ -751,18 +795,6 @@ function AppContent() {
   if (isAdminSubdomain() && role !== "admin") {
     return <AppLoadingScreen message="Redirecting to the main site…" />;
   }
-
-  const navigateTab = (tab: string) => {
-    const target = appPathFor(role, tab);
-    const current = normalizePathname(window.location.pathname);
-    activeTabRef.current = tab;
-    skipNextRouteWriteRef.current = false;
-    setAppRouteNotFound(false);
-    if (current !== target) {
-      window.history.pushState({}, "", target);
-    }
-    setActiveTab(tab);
-  };
 
   const handleNavigateToProfile = () => navigateTab("profile");
   const handleNavigateToSettings = () => navigateTab("settings");

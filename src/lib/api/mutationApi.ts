@@ -9,6 +9,22 @@ import type { Submission, Task, Transaction } from "@/lib/models";
 import { mapSubmissionRow, mapTaskRow, mapTransactionRow, type SubmissionRow, type TaskRow, type TransactionRow } from "./mappers";
 import { edgeAuthUrl } from "@/lib/supabase/config";
 
+/** FCM device token for mobile push (see upsert_push_token migration). */
+export async function upsertPushTokenRemote(fcmToken: string, platform: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("upsert_push_token", {
+    p_fcm_token: fcmToken,
+    p_platform: platform,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteMyPushTokensRemote(): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("delete_my_push_tokens");
+  if (error) throw new Error(error.message);
+}
+
 export async function logAdminExportRemote(
   exportName: string,
   rowCount: number,

@@ -31,6 +31,7 @@ import {
 } from "@/lib/api/auth";
 import {
   clearAllNotificationsRemote,
+  deleteMyPushTokensRemote,
   deleteNotificationRemote,
   markAllNotificationsReadRemote,
   markNotificationReadRemote,
@@ -602,6 +603,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const handleLogout = async () => {
+    if (isNativeApp()) {
+      try {
+        await deleteMyPushTokensRemote();
+      } catch {
+        // best-effort: still sign out
+      }
+    }
     try {
       await getSupabaseBrowserClient().auth.signOut();
     } catch (error) {
