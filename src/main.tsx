@@ -1,7 +1,10 @@
 import { createRoot } from "react-dom/client";
 import App from "./app/App";
+import { initNativeShell } from "./lib/nativeBootstrap";
 import { publicSiteOrigin } from "./lib/siteUrl";
 import "./styles/index.css";
+
+initNativeShell();
 
 const c = document.createElement("link");
 c.setAttribute("rel", "canonical");

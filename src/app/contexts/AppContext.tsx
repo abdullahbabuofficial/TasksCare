@@ -21,6 +21,7 @@ import {
 } from "@/lib/api/remoteData";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { demoToolsEnabled } from "@/lib/appConfig";
+import { isNativeApp } from "@/lib/nativePlatform";
 import { isAdminSubdomain } from "@/lib/siteUrl";
 import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import {
@@ -230,6 +231,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAuthStep("login");
     };
 
+    /** Admin dashboard is web-only; Capacitor APK must not host admin sessions. */
+    const rejectAdminOnNativeApp = async () => {
+      await sb.auth.signOut();
+      if (!isActive) {
+        return;
+      }
+      setRemoteUser(null);
+      setSessionStubUser(null);
+      setHasSessionWithoutProfile(false);
+      setIsAuthenticated(false);
+      setRole("user");
+      setAuthStep("login");
+      toast.error(
+        "Admin access is not available in the mobile app. Sign in from the web admin dashboard on a desktop browser.",
+        { duration: 8000 },
+      );
+    };
+
     const syncSessionState = async (session: Session | null) => {
       try {
         if (!isActive) {
@@ -262,6 +281,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return;
         }
 
+        if (isNativeApp() && metadataRole === "admin") {
+          await rejectAdminOnNativeApp();
+          return;
+        }
+
         if (metadataRole) {
           setRole(metadataRole);
         }
@@ -283,6 +307,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         if (adminHost && profile?.role !== "admin") {
           await rejectNonAdminSession();
+          return;
+        }
+
+        if (profile?.role === "admin" && isNativeApp()) {
+          await rejectAdminOnNativeApp();
           return;
         }
 
@@ -414,6 +443,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!useSupabaseRemoteData) return;
     const profile = await fetchSessionProfile();
     if (profile) {
+      if (isNativeApp() && profile.role === "admin") {
+        toast.error(
+          "Admin access is not available in the mobile app. Use the web admin dashboard.",
+          { duration: 8000 },
+        );
+        await getSupabaseBrowserClient().auth.signOut();
+        return;
+      }
       setRemoteUser(profile);
       setRole(profile.role);
       setHasSessionWithoutProfile(false);

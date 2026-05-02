@@ -50,8 +50,10 @@ Latest launch notes are in [docs/LAUNCH_STATUS_2026-04-29.md](./docs/LAUNCH_STAT
 ```text
 TasksCare/
 ├── .github/workflows/       # CI and deployment workflows
+├── capacitor.config.ts      # Capacitor: webDir dist, Android under mobile/android
 ├── docs/                    # Current architecture and launch notes
 ├── e2e/                     # Playwright tests
+├── mobile/                  # Android shell docs; Gradle project in mobile/android
 ├── scripts/                 # Deploy, smoke, and Supabase helper scripts
 ├── src/
 │   ├── app/                 # React shell, contexts, components, and pages
@@ -61,6 +63,17 @@ TasksCare/
 │   └── migrations/          # PostgreSQL migrations
 └── utils/                   # Supabase utility helpers
 ```
+
+## Android app (Capacitor)
+
+The same Vite bundle is wrapped with **Capacitor** for a Play Store–style APK. **Admin accounts are blocked on native** (web admin only); workers and agents can use the app.
+
+```bash
+npm run mobile:sync    # build:mobile + cap sync android
+npm run mobile:open    # Android Studio
+```
+
+Full steps, signing, and env notes: [mobile/README.md](./mobile/README.md).
 
 ## Local Setup
 

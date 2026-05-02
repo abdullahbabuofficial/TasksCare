@@ -3,9 +3,13 @@ import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 
+const capacitorBuild =
+  process.env.CAPACITOR_BUILD === '1' || process.env.CAPACITOR_BUILD === 'true'
+
 export default defineConfig({
-  // GitLab Pages: set VITE_BASE_PATH=/taskscare/ in CI (project URL path)
-  base: process.env.VITE_BASE_PATH || '/',
+  // Capacitor WebView: relative base so chunks resolve from android_asset.
+  // GitLab Pages: set VITE_BASE_PATH=/taskscare/ in CI (project URL path).
+  base: capacitorBuild ? './' : process.env.VITE_BASE_PATH || '/',
   plugins: [
     // The React and Tailwind plugins are both required for Make, even if
     // Tailwind is not being actively used – do not remove them

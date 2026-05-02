@@ -26,3 +26,14 @@ edge-deploy-for-mcp.json
 # Split frontend deploy outputs (see Build Frontend/README.txt)
 Build Frontend/Admin/
 Build Frontend/Public/
+
+# Capacitor Android (keep source; ignore local machine / build outputs)
+mobile/android/.gradle/
+mobile/android/**/build/
+mobile/android/local.properties
+mobile/android/.idea/
+mobile/android/*.iml
+mobile/android/captures/
+mobile/android/.cxx/
+# Web bundle copied from dist on `cap sync` — regenerate with npm run mobile:sync
+mobile/android/app/src/main/assets/public/
