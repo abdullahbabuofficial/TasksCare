@@ -34,6 +34,11 @@
     "cf:pages:verify": "bash scripts/cloudflare-pages-verify.sh",
     "cf:pages:deploy:public": "bash scripts/with-pages-env.sh npm run build:public && npx wrangler@latest pages deploy \"Build Frontend/Public\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_PUBLIC:-taskscare-frontend}\" --commit-dirty=true",
     "cf:pages:deploy:admin": "bash scripts/with-pages-env.sh npm run build:admin && npx wrangler@latest pages deploy \"Build Frontend/Admin\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_ADMIN:-taskscare-admin}\" --commit-dirty=true",
+    "consultant:install": "npm --prefix consultant-desk/frontend install",
+    "consultant:dev": "npm --prefix consultant-desk/frontend run dev",
+    "consultant:build": "npm --prefix consultant-desk/frontend run build",
+    "consultant:typecheck": "npm --prefix consultant-desk/frontend run typecheck",
+    "cf:pages:deploy:consultant": "bash scripts/cloudflare-pages-deploy-consultant.sh",
     "push:gitlab": "bash scripts/push-gitlab.sh"
   },
   "dependencies": {

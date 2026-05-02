@@ -18,7 +18,7 @@ import { Input } from "../../components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { PageContainer } from "../../components/ui/page-container";
 import { ListSurface } from "../../components/ui/list-row";
-import { toast } from "sonner";
+import { SupportChatDialog } from "../../components/SupportChatDialog";
 import { cn } from "@/lib/utils";
 
 const faqs = [
@@ -145,6 +145,7 @@ function FAQItem({ q, a }: { q: string; a: string }) {
 
 export function UserHelp() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [chatOpen, setChatOpen] = useState(false);
 
   const allFAQs = faqs.flatMap((cat) => cat.items.map((item) => ({ ...item, category: cat.category })));
 
@@ -155,10 +156,6 @@ export function UserHelp() {
           faq.a.toLowerCase().includes(searchQuery.toLowerCase()),
       )
     : null;
-
-  const handleContactSupport = () => {
-    toast.success("Support request sent. We'll respond within 24 hours.");
-  };
 
   return (
     <PageContainer variant="form">
@@ -248,17 +245,22 @@ export function UserHelp() {
         </Tabs>
       )}
 
-      {/* Contact channels — pure visual */}
+      {/* Contact channels */}
       <ListSurface>
         <button
           type="button"
-          onClick={handleContactSupport}
+          onClick={() => setChatOpen(true)}
           className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <MessageCircle className="size-4" strokeWidth={2.25} />
           </span>
-          <p className="min-w-0 flex-1 text-sm font-medium">Live Chat</p>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">Live Chat</span>
+            <span className="block text-[11px] text-muted-foreground">
+              Talk to a consultant — replies arrive in real time
+            </span>
+          </span>
           <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </button>
 
@@ -284,6 +286,8 @@ export function UserHelp() {
           <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </a>
       </ListSurface>
+
+      <SupportChatDialog open={chatOpen} onOpenChange={setChatOpen} />
     </PageContainer>
   );
 }
