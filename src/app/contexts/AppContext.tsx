@@ -347,6 +347,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDataLoadError(null);
     setIsDataLoading(true);
 
+    // Admin-only RPCs (admin_audit_logs, admin_daily_stats) are gated below
+    // so non-admin sessions don't fire the call and get a noisy 400.
+    const isAdminScope = scope === "admin";
+
     const batch = Promise.all([
       listTasksRemote().then((r) => { if (active && r !== null) setTasks(r); }),
       fetchNotificationsRemote().then((r) => { if (active && r !== null) setNotifications(r as AppNotification[]); }),
@@ -356,8 +360,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       fetchLeaderboardRemote().then((r) => { if (active && r !== null) setLeaderboard(r); }),
       fetchProfilesRemote(scope).then((r) => { if (active && r !== null) setProfiles(r); }),
       fetchSubmissionsRemote(scope, remoteUser?.id ?? sessionStubUser?.id).then((r) => { if (active && r !== null) setSubmissions(r); }),
-      fetchAuditLogsRemote().then((r) => { if (active && r !== null) setAuditLogs(r); }),
-      fetchAdminDailyStatsRemote(30).then((r) => { if (active && r !== null) setDailyStats(r); }),
+      isAdminScope
+        ? fetchAuditLogsRemote().then((r) => { if (active && r !== null) setAuditLogs(r); })
+        : Promise.resolve(),
+      isAdminScope
+        ? fetchAdminDailyStatsRemote(30).then((r) => { if (active && r !== null) setDailyStats(r); })
+        : Promise.resolve(),
       fetchUserStreakRemote().then((r) => { if (active && r !== null) setUserStreak(r); }),
     ]);
 
