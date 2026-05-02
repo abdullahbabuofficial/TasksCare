@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import {
   CheckCircle, XCircle, Eye, Search, Download, Filter,
-  Clock, AlertTriangle, Smartphone, Building, Send, RefreshCw, Banknote,
+  Clock, AlertTriangle, Send, RefreshCw, Banknote,
 } from "lucide-react";
+import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
+import { paymentMethodLabel } from "@/lib/paymentMethods";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -62,20 +64,12 @@ const riskConfig = {
   high: { label: "HIGH RISK", color: "bg-destructive/10 text-destructive border-destructive/30" },
 };
 
-const methodIcon = (method: string) => {
-  if (method === "bKash") return <Smartphone className="size-4 text-pink-500" />;
-  if (method === "Nagad") return <Smartphone className="size-4 text-orange-500" />;
-  return <Building className="size-4 text-blue-500" />;
-};
-
 function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
   const meta = (t.meta ?? {}) as Record<string, string>;
-  let method = meta.method ?? "Bank Transfer";
-  if (!meta.method) {
-    const desc = t.description ?? "";
-    if (desc.toLowerCase().includes("bkash")) method = "bKash";
-    else if (desc.toLowerCase().includes("nagad")) method = "Nagad";
-  }
+  // Resolve method via the shared helper — accepts both new ids ("bkash",
+  // "usdt_trc20") and legacy display labels persisted on older transactions.
+  const rawMethod = meta.method ?? t.description ?? "bank";
+  const method = paymentMethodLabel(rawMethod);
 
   const txStatus = t.status as string;
   let status: WStatus = "pending";
@@ -287,7 +281,7 @@ export function AdminWithdrawals() {
                 </div>
                 <p className="text-xs text-muted-foreground">{w.userEmail}</p>
                 <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
-                  {methodIcon(w.method)}
+                  <PaymentMethodIcon method={w.method} className="size-5 rounded-md" hideBadge />
                   <span>{w.method}</span>
                   <span>{w.accountNumber}</span>
                 </div>
@@ -498,7 +492,7 @@ export function AdminWithdrawals() {
               <div className="grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Amount</p><p className="font-semibold">{fmt(selectedW.amountUSD)}</p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wallet Balance</p><p className="font-semibold">{fmt(selectedW.walletBalance)}</p></div>
-                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Method</p><p className="font-medium flex items-center gap-1">{methodIcon(selectedW.method)}{selectedW.method}</p></div>
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Method</p><p className="font-medium flex items-center gap-2"><PaymentMethodIcon method={selectedW.method} className="size-5 rounded-md" hideBadge />{selectedW.method}</p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Account</p><p className="font-mono text-sm">{selectedW.accountNumber}</p></div>
               </div>
               {selectedW.completedTasksCount !== undefined && (

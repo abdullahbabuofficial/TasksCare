@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import {
   CheckCircle, XCircle, Eye, Search, Download, Filter,
-  Clock, Banknote, Building, Smartphone, TrendingUp,
+  Clock, Banknote, TrendingUp,
 } from "lucide-react";
+import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
+import { paymentMethodLabel, PAYMENT_METHODS } from "@/lib/paymentMethods";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -50,20 +52,12 @@ interface Deposit {
   processedAt?: string;
 }
 
-const methodIcon = (method: string) => {
-  if (method === "bKash") return <Smartphone className="size-4 text-pink-500" />;
-  if (method === "Nagad") return <Smartphone className="size-4 text-orange-500" />;
-  return <Building className="size-4 text-blue-500" />;
-};
-
 function mapTransactionToDeposit(t: Transaction): Deposit {
   const meta = (t.meta ?? {}) as Record<string, string>;
-  let method = meta.method ?? "Bank Transfer";
-  if (!meta.method) {
-    const desc = t.description ?? "";
-    if (desc.toLowerCase().includes("bkash")) method = "bKash";
-    else if (desc.toLowerCase().includes("nagad")) method = "Nagad";
-  }
+  // Resolve via the shared helper so legacy ("bKash") and new ("usdt_trc20")
+  // values both render with the proper brand label.
+  const rawMethod = meta.method ?? t.description ?? "bank";
+  const method = paymentMethodLabel(rawMethod);
 
   const status: Deposit["status"] =
     t.status === "approved" || t.status === "rejected" ? t.status : "pending";
@@ -249,7 +243,8 @@ export function AdminDeposits() {
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">{deposit.agentEmail}</p>
               <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
-                {methodIcon(deposit.method)}
+                <PaymentMethodIcon method={deposit.method} className="size-5 rounded-md" hideBadge />
+                <span>{deposit.method}</span>
                 <span>{deposit.accountNumber}</span>
                 <span className="font-mono">Ref: {deposit.transactionRef}</span>
               </div>
@@ -344,9 +339,11 @@ export function AdminDeposits() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Methods</SelectItem>
-            <SelectItem value="bKash">bKash</SelectItem>
-            <SelectItem value="Nagad">Nagad</SelectItem>
-            <SelectItem value="Bank Transfer">Bank</SelectItem>
+            {PAYMENT_METHODS.map((m) => (
+              <SelectItem key={m.id} value={m.label}>
+                {m.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -422,7 +419,7 @@ export function AdminDeposits() {
                 </div>
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">Method</p>
-                  <p className="font-medium flex items-center gap-2">{methodIcon(selectedDeposit.method)}{selectedDeposit.method}</p>
+                  <p className="font-medium flex items-center gap-2"><PaymentMethodIcon method={selectedDeposit.method} className="size-5 rounded-md" hideBadge />{selectedDeposit.method}</p>
                 </div>
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">Reference</p>

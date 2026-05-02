@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DollarSign, Smartphone, Building, Wallet, Info, Clock, ShieldCheck, CheckCircle } from "lucide-react";
+import { DollarSign, Wallet, Info, Clock, ShieldCheck, CheckCircle } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -12,38 +12,18 @@ import { toast } from "sonner";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { submitWithdrawalRemote } from "@/lib/api/safeFinancialApi";
 import { cn } from "@/lib/utils";
-
-const PHONE_REGEX = /^(\+?880|0)?1[3-9]\d{8}$/;
-const BANK_ACCOUNT_REGEX = /^\d{10,20}$/;
-
-const METHODS = [
-  {
-    id: "bkash",
-    label: "bKash",
-    desc: "Mobile wallet",
-    icon: Smartphone,
-    iconClass: "bg-primary/10 text-primary",
-  },
-  {
-    id: "nagad",
-    label: "Nagad",
-    desc: "Mobile wallet",
-    icon: Smartphone,
-    iconClass: "bg-warning/10 text-warning",
-  },
-  {
-    id: "bank",
-    label: "Bank Transfer",
-    desc: "Direct to bank account",
-    icon: Building,
-    iconClass: "bg-info/10 text-info",
-  },
-] as const;
+import {
+  PAYMENT_METHODS,
+  validateAccountForMethod,
+  resolvePaymentMethod,
+  type PaymentMethodId,
+} from "@/lib/paymentMethods";
+import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 
 export function UserWithdraw() {
   const { user, currency } = useApp();
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<(typeof METHODS)[number]["id"]>("bkash");
+  const [method, setMethod] = useState<PaymentMethodId>("bkash");
   const [accountNumber, setAccountNumber] = useState("");
   const [accountName, setAccountName] = useState(user.name ?? "");
   const [note, setNote] = useState("");
@@ -54,6 +34,8 @@ export function UserWithdraw() {
   const minWithdraw = 5;
   const availableBalance = user.walletUSD;
   const withdrawalsBlocked = Boolean(user.withdrawalsDisabled);
+  const activeMeta = resolvePaymentMethod(method)!;
+  const isCrypto = activeMeta.kind === "crypto";
 
   const validateAmount = (value: string) => {
     if (!value) {
@@ -78,24 +60,10 @@ export function UserWithdraw() {
     return true;
   };
 
-  const validateAccountNumber = (value: string, paymentMethod: string) => {
-    if (!value) {
-      setAccountError("Account number is required");
-      return false;
-    }
-    if (paymentMethod === "bkash" || paymentMethod === "nagad") {
-      if (!PHONE_REGEX.test(value.replace(/\s/g, ""))) {
-        setAccountError("Invalid phone number format (e.g., 01XXXXXXXXX)");
-        return false;
-      }
-    } else if (paymentMethod === "bank") {
-      if (!BANK_ACCOUNT_REGEX.test(value)) {
-        setAccountError("Invalid bank account number (10-20 digits)");
-        return false;
-      }
-    }
-    setAccountError("");
-    return true;
+  const validateAccount = (value: string, methodId: PaymentMethodId) => {
+    const err = validateAccountForMethod(value, methodId);
+    setAccountError(err ?? "");
+    return err === null;
   };
 
   const handleSubmit = async () => {
@@ -104,7 +72,7 @@ export function UserWithdraw() {
       return;
     }
     const isAmountValid = validateAmount(amount);
-    const isAccountValid = validateAccountNumber(accountNumber, method);
+    const isAccountValid = validateAccount(accountNumber, method);
 
     if (!isAmountValid || !isAccountValid) {
       toast.error("Please fix the errors before submitting");
@@ -120,8 +88,8 @@ export function UserWithdraw() {
       await submitWithdrawalRemote({
         amount_usd: amountUsd,
         method,
-        account_number: accountNumber,
-        account_name: accountName,
+        account_number: accountNumber.trim(),
+        account_name: isCrypto ? (accountName.trim() || "—") : accountName.trim(),
         note: note || undefined,
       });
       toast.success("Withdrawal request submitted for admin approval");
@@ -152,7 +120,7 @@ export function UserWithdraw() {
 
   return (
     <PageContainer variant="form">
-      {/* Balance hero is the visual top */}
+      {/* Balance hero */}
       <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
         <div className="flex items-center justify-between gap-4 bg-gradient-to-br from-success/15 via-card to-primary/[0.08] p-5">
           <div>
@@ -189,14 +157,21 @@ export function UserWithdraw() {
               id="amount"
               type="number"
               inputMode="decimal"
-              placeholder={currency === "USD" ? `Min $${minWithdraw}` : `Min ৳${convertCurrency(minWithdraw, "USD", "BDT")}`}
+              placeholder={
+                currency === "USD"
+                  ? `Min $${minWithdraw}`
+                  : `Min ৳${convertCurrency(minWithdraw, "USD", "BDT")}`
+              }
               value={amount}
               onChange={(e) => {
                 setAmount(e.target.value);
                 if (amountError) validateAmount(e.target.value);
               }}
               onBlur={() => validateAmount(amount)}
-              className={cn("mt-2 h-11 text-lg font-semibold tabular-nums", amountError && "border-destructive")}
+              className={cn(
+                "mt-2 h-11 text-lg font-semibold tabular-nums",
+                amountError && "border-destructive",
+              )}
               disabled={withdrawalsBlocked}
             />
             {amountError && <p className="mt-1 text-xs text-destructive">{amountError}</p>}
@@ -207,82 +182,96 @@ export function UserWithdraw() {
             )}
           </div>
 
-          {/* Method — visual cards */}
-          <RadioGroup
-            value={method}
-            onValueChange={(v) => setMethod(v as typeof method)}
-            className="grid grid-cols-3 gap-2"
-            disabled={withdrawalsBlocked}
-          >
-            {METHODS.map((m) => {
-              const Icon = m.icon;
-              const isActive = method === m.id;
-              return (
-                <Label
-                  key={m.id}
-                  htmlFor={m.id}
-                  className={cn(
-                    "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-3 transition-colors",
-                    isActive
-                      ? "border-primary bg-primary/5 shadow-sm"
-                      : "border-border/60 hover:bg-muted/40",
-                  )}
-                >
-                  <RadioGroupItem value={m.id} id={m.id} className="sr-only" />
-                  <span
+          {/* Method picker */}
+          <div>
+            <Label className="text-xs font-medium text-muted-foreground">Payment method</Label>
+            <RadioGroup
+              value={method}
+              onValueChange={(v) => {
+                const next = v as PaymentMethodId;
+                setMethod(next);
+                if (accountNumber) validateAccount(accountNumber, next);
+                else setAccountError("");
+              }}
+              className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
+              disabled={withdrawalsBlocked}
+            >
+              {PAYMENT_METHODS.map((m) => {
+                const isActive = method === m.id;
+                return (
+                  <Label
+                    key={m.id}
+                    htmlFor={`wm-${m.id}`}
                     className={cn(
-                      "flex size-10 shrink-0 items-center justify-center rounded-lg",
-                      m.iconClass,
+                      "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-3 transition-colors",
+                      isActive
+                        ? "border-primary bg-primary/5 shadow-sm"
+                        : "border-border/60 hover:bg-muted/40",
                     )}
                   >
-                    <Icon className="size-5" strokeWidth={2.25} />
-                  </span>
-                  <p className="text-xs font-medium">{m.label}</p>
-                  {isActive && (
-                    <CheckCircle className="absolute right-1.5 top-1.5 size-3.5 text-primary" />
-                  )}
-                </Label>
-              );
-            })}
-          </RadioGroup>
+                    <RadioGroupItem value={m.id} id={`wm-${m.id}`} className="sr-only" />
+                    <PaymentMethodIcon method={m} className="size-10" />
+                    <p className="text-[11px] font-medium leading-tight text-center">{m.label}</p>
+                    {isActive && (
+                      <CheckCircle className="absolute right-1.5 top-1.5 size-3.5 text-primary" />
+                    )}
+                  </Label>
+                );
+              })}
+            </RadioGroup>
+          </div>
 
-          {/* Account number */}
+          {/* Account field — varies by method */}
           <div>
             <Label htmlFor="account" className="text-xs font-medium text-muted-foreground">
-              {method === "bank" ? "Account number" : "Mobile number"}
+              {activeMeta.accountLabel}
             </Label>
             <Input
               id="account"
-              type={method === "bank" ? "text" : "tel"}
-              inputMode={method === "bank" ? "numeric" : "tel"}
-              placeholder={method === "bank" ? "10–20 digits" : "01XXXXXXXXX"}
+              type={isCrypto || activeMeta.kind === "bank" ? "text" : "tel"}
+              inputMode={isCrypto ? "text" : activeMeta.kind === "bank" ? "numeric" : "tel"}
+              placeholder={activeMeta.accountPlaceholder}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
               value={accountNumber}
               onChange={(e) => {
                 setAccountNumber(e.target.value);
-                if (accountError) validateAccountNumber(e.target.value, method);
+                if (accountError) validateAccount(e.target.value, method);
               }}
-              onBlur={() => validateAccountNumber(accountNumber, method)}
-              className={cn("mt-2 h-11", accountError && "border-destructive")}
+              onBlur={() => validateAccount(accountNumber, method)}
+              className={cn(
+                "mt-2 h-11",
+                isCrypto && "font-mono text-xs",
+                accountError && "border-destructive",
+              )}
               disabled={withdrawalsBlocked}
             />
             {accountError && <p className="mt-1 text-xs text-destructive">{accountError}</p>}
+            {isCrypto && !accountError && (
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                Double-check the address and network — funds sent to the wrong network can&apos;t be recovered.
+              </p>
+            )}
           </div>
 
-          {/* Account name */}
-          <div>
-            <Label htmlFor="accountName" className="text-xs font-medium text-muted-foreground">
-              Account name
-            </Label>
-            <Input
-              id="accountName"
-              type="text"
-              placeholder="Full name"
-              value={accountName}
-              onChange={(e) => setAccountName(e.target.value)}
-              className="mt-2 h-11"
-              disabled={withdrawalsBlocked}
-            />
-          </div>
+          {/* Account name (skipped for crypto) */}
+          {!isCrypto && (
+            <div>
+              <Label htmlFor="accountName" className="text-xs font-medium text-muted-foreground">
+                Account name
+              </Label>
+              <Input
+                id="accountName"
+                type="text"
+                placeholder="Full name on the account"
+                value={accountName}
+                onChange={(e) => setAccountName(e.target.value)}
+                className="mt-2 h-11"
+                disabled={withdrawalsBlocked}
+              />
+            </div>
+          )}
 
           {/* Note */}
           <div>
@@ -316,9 +305,10 @@ export function UserWithdraw() {
         {[
           {
             icon: DollarSign,
-            text: currency === "USD"
-              ? `Min $${minWithdraw}`
-              : `Min ৳${convertCurrency(minWithdraw, "USD", "BDT").toFixed(0)}`,
+            text:
+              currency === "USD"
+                ? `Min $${minWithdraw}`
+                : `Min ৳${convertCurrency(minWithdraw, "USD", "BDT").toFixed(0)}`,
           },
           { icon: Clock, text: "24–48h" },
           { icon: ShieldCheck, text: "Admin approval" },
