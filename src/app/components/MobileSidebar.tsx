@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { UserRole } from "./BottomNav";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
+import { roleLabel } from "@/lib/roles";
 
 interface NavItem {
   id: string;
@@ -155,7 +156,7 @@ export function MobileSidebar({
             </div>
             <div>
               <SheetTitle className="text-base leading-tight">TasksCare</SheetTitle>
-              <p className="text-xs text-muted-foreground capitalize">{role}</p>
+              <p className="text-xs text-muted-foreground">{roleLabel(role)}</p>
             </div>
           </div>
         </SheetHeader>

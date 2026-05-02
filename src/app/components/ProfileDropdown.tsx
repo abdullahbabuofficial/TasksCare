@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Badge } from "./ui/badge";
+import { roleLabel } from "@/lib/roles";
 
 interface ProfileDropdownProps {
   userName: string;
@@ -58,8 +59,8 @@ export function ProfileDropdown({
                 <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                   Role
                 </span>
-                <Badge variant="secondary" className="h-5 px-2 text-[10px] font-semibold capitalize">
-                  {userRole}
+                <Badge variant="secondary" className="h-5 px-2 text-[10px] font-semibold">
+                  {roleLabel(userRole)}
                 </Badge>
               </div>
             </div>
