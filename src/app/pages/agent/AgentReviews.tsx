@@ -25,7 +25,7 @@ import {
 import type { Submission } from "@/lib/models";
 
 export function AgentReviews() {
-  const { user } = useApp();
+  const { user, refreshTasks, refreshSubmissions, refreshProfile } = useApp();
   const [localSubmissions, setLocalSubmissions] = useState<Submission[]>([]);
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
@@ -35,6 +35,16 @@ export function AgentReviews() {
     if (!user.id) return;
     void fetchSubmissionsForAgent(user.id).then((data) => setLocalSubmissions(data));
   }, [user.id]);
+
+  const refreshAfterReview = async () => {
+    if (user.id) {
+      const fresh = await fetchSubmissionsForAgent(user.id);
+      setLocalSubmissions(fresh);
+    }
+    void refreshTasks();
+    void refreshSubmissions();
+    void refreshProfile();
+  };
 
   const pendingList = localSubmissions.filter(s => s.status === "pending");
   const approvedList = localSubmissions.filter(s => s.status === "approved");
@@ -49,17 +59,12 @@ export function AgentReviews() {
     try {
       if (reviewAction === "approve") {
         await agentApproveSubmissionRemote(selectedSubmission.id);
-        setLocalSubmissions((prev) =>
-          prev.map((s) => s.id === selectedSubmission.id ? { ...s, status: "approved" as const } : s)
-        );
-        toast.success("Submission approved. Reward credited to worker, balance debited from your wallet.");
+        toast.success("Submission approved. Reward credited to the worker.");
       } else {
         await agentRejectSubmissionRemote(selectedSubmission.id, rejectionReason);
-        setLocalSubmissions((prev) =>
-          prev.map((s) => s.id === selectedSubmission.id ? { ...s, status: "rejected" as const, rejectionReason } : s)
-        );
         toast.success("Submission rejected. User notified.");
       }
+      await refreshAfterReview();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
     } finally {

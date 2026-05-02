@@ -30,7 +30,7 @@ const SUBMISSION_REJECTION_TEMPLATES: { value: string; label: string }[] = [
 ];
 
 export function AdminSubmissions() {
-  const { submissions: contextSubmissions } = useApp();
+  const { submissions: contextSubmissions, refreshTasks, refreshSubmissions, refreshData } = useApp();
   const [localSubmissions, setLocalSubmissions] = useState<Submission[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -68,21 +68,24 @@ export function AdminSubmissions() {
   const rejectedList = filtered("rejected");
   const flaggedList = filtered("flagged");
 
+  const refreshAfterAction = async () => {
+    const fresh = await fetchSubmissionsForAdmin();
+    setLocalSubmissions(fresh);
+    void refreshTasks();
+    void refreshSubmissions();
+    void refreshData();
+  };
+
   const handleBulkApprove = async () => {
     const ids = [...selectedSubmissions];
     setSelectedSubmissions([]);
     let failed = 0;
     await Promise.all(
       ids.map((id) =>
-        approveSubmissionRemote(id)
-          .then(() =>
-            setLocalSubmissions((prev) =>
-              prev.map((s) => (s.id === id ? { ...s, status: "approved" as const } : s))
-            )
-          )
-          .catch(() => { failed++; })
+        approveSubmissionRemote(id).catch(() => { failed++; })
       )
     );
+    await refreshAfterAction();
     if (failed > 0) toast.error(`${failed} approval(s) failed`);
     else toast.success(`${ids.length} submissions approved`);
   };
@@ -94,15 +97,10 @@ export function AdminSubmissions() {
     let failed = 0;
     await Promise.all(
       ids.map((id) =>
-        rejectSubmissionRemote(id, "Bulk rejected by admin")
-          .then(() =>
-            setLocalSubmissions((prev) =>
-              prev.map((s) => (s.id === id ? { ...s, status: "rejected" as const } : s))
-            )
-          )
-          .catch(() => { failed++; })
+        rejectSubmissionRemote(id, "Bulk rejected by admin").catch(() => { failed++; })
       )
     );
+    await refreshAfterAction();
     if (failed > 0) toast.error(`${failed} rejection(s) failed`);
     else toast.success(`${ids.length} submissions rejected`);
   };
@@ -112,21 +110,12 @@ export function AdminSubmissions() {
     try {
       if (reviewAction === "approve") {
         await approveSubmissionRemote(selectedSubmission.id);
-        setLocalSubmissions((prev) =>
-          prev.map((s) => (s.id === selectedSubmission.id ? { ...s, status: "approved" as const } : s))
-        );
-        toast.success("Submission approved");
+        toast.success("Submission approved. Worker has been credited.");
       } else {
         await rejectSubmissionRemote(selectedSubmission.id, note || "Rejected by admin");
-        setLocalSubmissions((prev) =>
-          prev.map((s) =>
-            s.id === selectedSubmission.id
-              ? { ...s, status: "rejected" as const, rejectionReason: note || "Rejected by admin" }
-              : s
-          )
-        );
-        toast.success("Submission rejected");
+        toast.success("Submission rejected.");
       }
+      await refreshAfterAction();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
     }

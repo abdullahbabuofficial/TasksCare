@@ -32,7 +32,7 @@ import { banUserRemote, logAdminExportRemote, unbanUserRemote, updateUserAccessC
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 
 export function AdminUsers() {
-  const { currency, setActiveTab, profiles, transactions, refreshData } = useApp();
+  const { currency, setActiveTab, profiles, transactions, submissions, tasks, refreshData } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -752,6 +752,72 @@ export function AdminUsers() {
                   </div>
                 </div>
               </div>
+
+              {/* Working History — submissions this user has made */}
+              {(() => {
+                const userSubs = submissions
+                  .filter((sub) => sub.userId === selectedUser.id)
+                  .slice(0, 8);
+                if (userSubs.length === 0) {
+                  return (
+                    <div>
+                      <Label className="text-sm font-medium">Working History</Label>
+                      <p className="mt-2 rounded-lg border p-3 text-sm text-muted-foreground">
+                        This user has not submitted any task proofs yet.
+                      </p>
+                    </div>
+                  );
+                }
+                const approved = userSubs.filter((s) => s.status === "approved").length;
+                const pending = userSubs.filter((s) => s.status === "pending").length;
+                const rejected = userSubs.filter((s) => s.status === "rejected").length;
+                return (
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-medium">Working History</Label>
+                      <div className="flex gap-2 text-xs">
+                        <Badge variant="outline" className="bg-success/10 text-success border-success/30">{approved} approved</Badge>
+                        <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">{pending} pending</Badge>
+                        <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30">{rejected} rejected</Badge>
+                      </div>
+                    </div>
+                    <div className="mt-2 space-y-2">
+                      {userSubs.map((sub) => {
+                        const parentTask = tasks.find((t) => t.id === sub.taskId);
+                        return (
+                          <div key={sub.id} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm font-medium truncate">{sub.taskTitle || parentTask?.title || "Task"}</p>
+                                <Badge variant="outline" className={`text-xs capitalize ${
+                                  sub.status === "approved" ? "bg-success/10 text-success border-success/30" :
+                                  sub.status === "pending" ? "bg-warning/10 text-warning border-warning/30" :
+                                  "bg-destructive/10 text-destructive border-destructive/30"
+                                }`}>{sub.status}</Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground">Submitted {sub.submittedAt}</p>
+                              {sub.rejectionReason && (
+                                <p className="mt-1 text-xs text-destructive">Reason: {sub.rejectionReason}</p>
+                              )}
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="text-sm font-semibold text-success">+${sub.rewardUSD.toFixed(2)}</p>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="mt-1 h-auto px-2 py-1 text-xs"
+                                onClick={() => { setSelectedUser(null); setActiveTab("submissions"); }}
+                              >
+                                Open in Submissions
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Recent Transactions */}
               <div>

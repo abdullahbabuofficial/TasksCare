@@ -69,21 +69,90 @@ export async function fetchSessionProfile(): Promise<User | null> {
   return mapProfileToUser(data as ProfileRow);
 }
 
-/** Lists tasks from Supabase (open listing). */
+/**
+ * Lists tasks from Supabase. The filtering is role-aware:
+ *
+ * - Workers (role='user') only see `available` tasks they have not already
+ *   submitted on (regardless of pending vs. approved). This prevents the
+ *   "task still showing for users who already completed it" bug and hides
+ *   `pending_review` campaigns waiting on admin moderation.
+ * - Agents see every task they created (any status) plus `available` platform
+ *   tasks — they need to manage their own pipeline including drafts.
+ * - Admins see everything.
+ */
 export async function listTasksRemote(): Promise<Task[] | null> {
   if (!useSupabaseRemoteData) {
     return null;
   }
   const sb = getSupabaseBrowserClient();
-  const { data, error } = await sb.from("tasks").select("*").order("created_at", { ascending: false }).limit(200);
-  if (error) {
-    console.warn("[remoteData] tasks fetch:", error.message);
-    return null;
-  }
-  if (!data?.length) {
+
+  const { data: sessionData } = await sb.auth.getSession();
+  const userId = sessionData.session?.user?.id;
+  if (!userId) {
     return [];
   }
-  return (data as TaskRow[]).map(mapTaskRow);
+
+  // Resolve the caller's role once so we can apply the right filter.
+  const { data: profile } = await sb
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .maybeSingle();
+  const role = (profile?.role as "user" | "agent" | "admin" | null) ?? "user";
+
+  if (role === "admin") {
+    const { data, error } = await sb
+      .from("tasks")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error) {
+      console.warn("[remoteData] tasks fetch (admin):", error.message);
+      return null;
+    }
+    return (data as TaskRow[] | null)?.map(mapTaskRow) ?? [];
+  }
+
+  if (role === "agent") {
+    const { data, error } = await sb
+      .from("tasks")
+      .select("*")
+      .or(`created_by.eq.${userId},status.eq.available`)
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (error) {
+      console.warn("[remoteData] tasks fetch (agent):", error.message);
+      return null;
+    }
+    return (data as TaskRow[] | null)?.map(mapTaskRow) ?? [];
+  }
+
+  // Worker: open tasks not yet submitted by this user.
+  const { data: taken, error: takenError } = await sb
+    .from("task_submissions")
+    .select("task_id")
+    .eq("user_id", userId)
+    .in("status", ["pending", "approved"]);
+  if (takenError) {
+    console.warn("[remoteData] taken tasks lookup:", takenError.message);
+  }
+  const takenIds = (taken ?? []).map((row) => row.task_id as string).filter(Boolean);
+
+  let query = sb
+    .from("tasks")
+    .select("*")
+    .eq("status", "available")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (takenIds.length > 0) {
+    query = query.not("id", "in", `(${takenIds.join(",")})`);
+  }
+  const { data, error } = await query;
+  if (error) {
+    console.warn("[remoteData] tasks fetch (user):", error.message);
+    return null;
+  }
+  return (data as TaskRow[] | null)?.map(mapTaskRow) ?? [];
 }
 
 /**
