@@ -12,6 +12,7 @@
 
 - **Admin accounts cannot use the mobile app.** The SPA signs out admin sessions when running inside the Capacitor shell (`src/lib/nativePlatform.ts` + `AppContext`). Server-side RLS remains the real enforcement; this is a surface restriction.
 - Workers and agents use the same APK as the public web app.
+- **No marketing homepage in the APK:** the public site (`/`, `/about`, …) is disabled in the native shell. Users see the **in-app splash screen**, then **sign-in** (same as web after `AppProvider`), not `PublicSite`.
 
 ## One-time setup
 

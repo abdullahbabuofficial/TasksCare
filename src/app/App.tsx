@@ -27,6 +27,7 @@ import { PasswordResetVerify } from "./pages/auth/PasswordResetVerify";
 import { UserRole } from "./components/BottomNav";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
 import { demoToolsEnabled } from "@/lib/appConfig";
+import { isNativeApp } from "@/lib/nativePlatform";
 import { toast } from "sonner";
 
 const AuditTrackerPanel = demoToolsEnabled
@@ -1019,9 +1020,11 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // Public marketing pages are only served on the main domain (not the
-  // admin subdomain, which always lands on the admin login).
-  const showPublicSite = !isAdminSubdomain() && isPublicSitePath(pathname);
+  // Public marketing pages are only on the main web domain. Native Android/iOS
+  // always uses the in-app splash → sign-in flow (no marketing homepage).
+  // Admin subdomain always lands on admin login.
+  const showPublicSite =
+    !isAdminSubdomain() && !isNativeApp() && isPublicSitePath(pathname);
 
   if (showPublicSite) {
     return (
