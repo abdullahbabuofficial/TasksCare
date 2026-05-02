@@ -33,13 +33,16 @@ import { ListRow, ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { CurrencyToggle } from "../../components/CurrencyToggle";
+import { UploadProof } from "../../components/UploadProof";
 import { toast } from "sonner";
 import { useSupabaseRemoteData } from "@/lib/supabase/config";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import {
   removeAvatarRemote,
+  requestKycReviewRemote,
   updateProfileRemote,
   uploadAvatarAndUpdateProfile,
+  uploadImageToStorage,
 } from "@/lib/api/mutationApi";
 import { getLevelData } from "@/lib/levels";
 
@@ -65,6 +68,55 @@ export function UserProfile() {
   const [saveBusy, setSaveBusy] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  // KYC re-submit state
+  const [kycResubmit, setKycResubmit] = useState<{
+    nidDataUrl?: string;
+    selfieDataUrl?: string;
+    submitting: boolean;
+  }>({ submitting: false });
+
+  const handleResubmitKyc = async () => {
+    if (!kycResubmit.nidDataUrl || !kycResubmit.selfieDataUrl) {
+      toast.error("Please attach both NID/document and selfie photos");
+      return;
+    }
+    if (!useSupabaseRemoteData) {
+      toast.info("Connect to Supabase to submit KYC");
+      return;
+    }
+    setKycResubmit((s) => ({ ...s, submitting: true }));
+    try {
+      const sb = getSupabaseBrowserClient();
+      const { data: session } = await sb.auth.getSession();
+      const uid = session.session?.user?.id;
+      if (!uid) throw new Error("Not authenticated");
+
+      const stamp = Date.now();
+      const nidUrl = await uploadImageToStorage("kyc-documents", `${uid}/nid-${stamp}.jpg`, kycResubmit.nidDataUrl);
+      const selfieUrl = await uploadImageToStorage("kyc-documents", `${uid}/selfie-${stamp}.jpg`, kycResubmit.selfieDataUrl);
+      await requestKycReviewRemote(nidUrl, selfieUrl);
+      await refreshProfile();
+      toast.success("KYC documents submitted — review usually takes 24–48h.");
+      setKycResubmit({ submitting: false });
+      setActiveDialog(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not submit KYC";
+      // Translate the well-known server error code into something readable.
+      toast.error(/kyc_already_pending/i.test(message)
+        ? "Your KYC is already in review."
+        : message);
+      setKycResubmit((s) => ({ ...s, submitting: false }));
+    }
+  };
+
+  const fileToDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
 
   const userTransactions = transactions.filter((t) => t.userId === user.id);
   const totalEarnedUSD = userTransactions
@@ -596,20 +648,104 @@ export function UserProfile() {
                 <Button
                   className="w-full"
                   onClick={() => {
-                    setActiveDialog(null);
-                    setActiveTab("settings");
-                    toast.message("Please contact support to re-open KYC verification.", {
-                      description: "Our team will guide you through resubmission within 24h.",
-                    });
+                    setKycResubmit({ submitting: false });
+                    setActiveDialog("kyc-resubmit");
                   }}
                 >
-                  Request KYC re-review
+                  Resubmit KYC documents
                 </Button>
               </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setActiveDialog(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── KYC Resubmit Dialog ── */}
+      <Dialog
+        open={activeDialog === "kyc-resubmit"}
+        onOpenChange={(o) => {
+          if (!o) {
+            if (kycResubmit.submitting) return;
+            setActiveDialog(null);
+            setKycResubmit({ submitting: false });
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Resubmit KYC documents</DialogTitle>
+            <DialogDescription>
+              Upload a clear photo of your government-issued ID (NID/passport) and a selfie. Our
+              team will review within 24–48 hours.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-xs font-medium text-muted-foreground">NID / Document photo</Label>
+              <div className="mt-2">
+                <UploadProof
+                  preview={kycResubmit.nidDataUrl}
+                  onUpload={async (file) => {
+                    try {
+                      const dataUrl = await fileToDataUrl(file);
+                      setKycResubmit((s) => ({ ...s, nidDataUrl: dataUrl }));
+                    } catch {
+                      toast.error("Could not read file");
+                    }
+                  }}
+                  onRemove={() => setKycResubmit((s) => ({ ...s, nidDataUrl: undefined }))}
+                />
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs font-medium text-muted-foreground">Selfie photo</Label>
+              <div className="mt-2">
+                <UploadProof
+                  preview={kycResubmit.selfieDataUrl}
+                  onUpload={async (file) => {
+                    try {
+                      const dataUrl = await fileToDataUrl(file);
+                      setKycResubmit((s) => ({ ...s, selfieDataUrl: dataUrl }));
+                    } catch {
+                      toast.error("Could not read file");
+                    }
+                  }}
+                  onRemove={() => setKycResubmit((s) => ({ ...s, selfieDataUrl: undefined }))}
+                />
+              </div>
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Once submitted, your KYC status switches to <span className="font-medium">pending</span> until
+              an admin reviews. You won&apos;t be able to edit again until the review is complete.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setActiveDialog(null);
+                setKycResubmit({ submitting: false });
+              }}
+              disabled={kycResubmit.submitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void handleResubmitKyc()}
+              disabled={
+                kycResubmit.submitting || !kycResubmit.nidDataUrl || !kycResubmit.selfieDataUrl
+              }
+            >
+              {kycResubmit.submitting ? (
+                <Loader2 className="mr-1 size-3.5 animate-spin" />
+              ) : (
+                <Save className="mr-1 size-3.5" />
+              )}
+              Submit for review
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
