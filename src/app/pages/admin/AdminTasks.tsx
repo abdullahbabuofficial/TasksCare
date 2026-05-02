@@ -7,6 +7,7 @@ import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Progress } from "../../components/ui/progress";
 import { Checkbox } from "../../components/ui/checkbox";
+import { PageHeader } from "../../components/ui/page-header";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
@@ -23,9 +24,11 @@ import { toast } from "sonner";
 import {
   approveTaskPublishRemote,
   deleteTaskRemote,
+  editTaskRemote,
   rejectTaskReviewRemote,
   updateTaskStatusRemote,
 } from "@/lib/api/mutationApi";
+import { Pencil } from "lucide-react";
 import { useSupabaseRemoteData } from "@/lib/api/remoteData";
 
 export function AdminTasks() {
@@ -39,6 +42,66 @@ export function AdminTasks() {
   const [reviewRejectReason, setReviewRejectReason] = useState("");
   const [filters, setFilters] = useState({ status: "all", type: "all", difficulty: "all" });
   const [actionLoading, setActionLoading] = useState(false);
+
+  // ── Edit-task dialog state ──
+  const [editTarget, setEditTarget] = useState<Task | null>(null);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    description: "",
+    rewardUsd: 0,
+    requirements: "",
+  });
+  const [editBusy, setEditBusy] = useState(false);
+
+  const openEditDialog = (task: Task) => {
+    setEditTarget(task);
+    setEditForm({
+      title: task.title,
+      description: task.description,
+      rewardUsd: task.rewardUSD,
+      requirements: (task.requirements ?? []).join("\n"),
+    });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editTarget) return;
+    if (editForm.title.trim().length < 3) {
+      toast.error("Title must be at least 3 characters");
+      return;
+    }
+    if (editForm.description.trim().length < 10) {
+      toast.error("Description must be at least 10 characters");
+      return;
+    }
+    if (editForm.rewardUsd <= 0) {
+      toast.error("Reward must be greater than 0");
+      return;
+    }
+    setEditBusy(true);
+    try {
+      await editTaskRemote(editTarget.id, {
+        title: editForm.title.trim(),
+        description: editForm.description.trim(),
+        reward_usd: editForm.rewardUsd,
+        requirements: editForm.requirements
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+      });
+      await refreshTasks();
+      toast.success("Task updated");
+      setEditTarget(null);
+      setSelectedTask(null);
+    } catch (e) {
+      // The DB trigger guard rejects edits to reward after submissions exist.
+      const msg = e instanceof Error ? e.message : "Failed to update task";
+      toast.error(/cannot.*reward/i.test(msg)
+        ? "Reward can't be edited after the first submission. Other fields were not saved."
+        : msg);
+    } finally {
+      setEditBusy(false);
+    }
+  };
 
   // BUG-02 fix: this page is for tasks only. Submission moderation lives in AdminSubmissions.
   const filteredTasks = tasks.filter((task) => {
@@ -206,6 +269,11 @@ export function AdminTasks() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Tasks"
+        description="Approve agent submissions, moderate live campaigns, and review the entire task queue."
+      />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -481,6 +549,77 @@ export function AdminTasks() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setSelectedTask(null)}>Close</Button>
+            {selectedTask && (
+              <Button onClick={() => openEditDialog(selectedTask)}>
+                <Pencil className="mr-1 size-3.5" />
+                Edit task
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Task Dialog */}
+      <Dialog open={editTarget !== null} onOpenChange={(o) => { if (!o && !editBusy) setEditTarget(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit task</DialogTitle>
+            <DialogDescription>
+              Update the title, description, reward or requirements. The DB enforces that the
+              reward can&apos;t change after the first submission has been received.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="edit-title">Title</Label>
+              <Input
+                id="edit-title"
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-reward">Reward (USD)</Label>
+              <Input
+                id="edit-reward"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                value={editForm.rewardUsd}
+                onChange={(e) => setEditForm({ ...editForm, rewardUsd: parseFloat(e.target.value) || 0 })}
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                rows={4}
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-requirements">Requirements (one per line)</Label>
+              <Textarea
+                id="edit-requirements"
+                rows={4}
+                placeholder={"Follow the YouTube channel\nLeave a comment\nUpload screenshot"}
+                value={editForm.requirements}
+                onChange={(e) => setEditForm({ ...editForm, requirements: e.target.value })}
+                className="mt-2 font-mono text-xs"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)} disabled={editBusy}>
+              Cancel
+            </Button>
+            <Button onClick={() => void handleSaveEdit()} disabled={editBusy}>
+              {editBusy ? "Saving…" : "Save changes"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
