@@ -17,8 +17,6 @@ import {
   Clock,
   Search,
   X,
-  Moon,
-  Sun,
   Share2,
   LogIn,
   UserPlus,
@@ -27,10 +25,8 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
-import { useTheme } from "next-themes";
 import { fetchPublishedBlogPostsRemote, type BlogPostRow } from "@/lib/api/mutationApi";
 import { renderMarkdown, estimateReadingTime } from "@/lib/renderMarkdown";
-import { publicSiteOrigin } from "@/lib/siteUrl";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -41,75 +37,6 @@ function getSlugFromPath(): string | null {
     return decodeURIComponent(parts[1]);
   }
   return null;
-}
-
-// ── dark-mode toggle ─────────────────────────────────────────────────────────
-
-function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  return (
-    <Button
-      size="icon"
-      variant="ghost"
-      className="size-9"
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-      title="Toggle dark mode"
-    >
-      <Sun className="size-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon className="absolute size-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-    </Button>
-  );
-}
-
-// ── public header ─────────────────────────────────────────────────────────────
-
-function PublicHeader({ onHome }: { onHome: () => void }) {
-  return (
-    <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-        {/* Logo */}
-        <button
-          className="flex items-center gap-2 text-sm font-semibold"
-          onClick={onHome}
-        >
-          <div className="flex size-7 items-center justify-center rounded-md bg-gradient-to-br from-primary to-primary/80 text-primary-foreground">
-            <BookOpen className="size-4" />
-          </div>
-          <span>TasksCare Blog</span>
-        </button>
-
-        {/* Actions */}
-        <div className="flex items-center gap-1">
-          <ThemeToggle />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="hidden gap-1.5 sm:flex"
-            onClick={() => { window.location.href = publicSiteOrigin; }}
-          >
-            Home
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => { window.location.href = "/sign-up"; }}
-          >
-            <UserPlus className="size-3.5" />
-            <span className="hidden sm:inline">Register</span>
-          </Button>
-          <Button
-            size="sm"
-            className="gap-1.5"
-            onClick={() => { window.location.href = "/sign-in"; }}
-          >
-            <LogIn className="size-3.5" />
-            Sign In
-          </Button>
-        </div>
-      </div>
-    </header>
-  );
 }
 
 // ── post card ──────────────────────────────────────────────────────────────────
@@ -411,26 +338,12 @@ export function PublicBlog() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <PublicHeader onHome={navigateToList} />
-
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-        {currentPost ? (
-          <PostDetail post={currentPost} onBack={navigateToList} />
-        ) : (
-          <PostList posts={posts} isLoading={isLoading} onPostClick={navigateToPost} />
-        )}
-      </main>
-
-      <footer className="mt-16 border-t py-6 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} TasksCare · All rights reserved ·{" "}
-        <a
-          href={publicSiteOrigin}
-          className="underline underline-offset-2 hover:text-foreground"
-        >
-          Visit taskscare.com
-        </a>
-      </footer>
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+      {currentPost ? (
+        <PostDetail post={currentPost} onBack={navigateToList} />
+      ) : (
+        <PostList posts={posts} isLoading={isLoading} onPostClick={navigateToPost} />
+      )}
     </div>
   );
 }

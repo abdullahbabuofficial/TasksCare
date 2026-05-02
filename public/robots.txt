@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /verify
+Disallow: /choose-role
+Disallow: /onboarding
+Disallow: /home
+Disallow: /tasks
+Disallow: /wallet
+Disallow: /withdraw
+Disallow: /profile
+Disallow: /settings
+Disallow: /admin
+Disallow: /auth/
+
+Sitemap: https://taskscare.app/sitemap.xml

@@ -2,7 +2,7 @@ import type { AuthStep } from "@/app/contexts/AppContext";
 import type { UserRole } from "@/app/components/BottomNav";
 
 /** Shown in the browser tab — never include emails, IDs, or tokens */
-export const SITE_BRAND = "TaskCare";
+export const SITE_BRAND = "TasksCare";
 
 function brandTitle(page: string): string {
   return `${page} · ${SITE_BRAND}`;
@@ -103,7 +103,7 @@ export function resolveSpaRouteMeta(
     const m = AUTH_META[authStep];
     return {
       ...m,
-      description: "Earn rewards with TaskCare — tasks, wallet, and referrals.",
+      description: "Earn rewards with TasksCare — tasks, wallet, and referrals.",
     };
   }
 
@@ -115,6 +115,6 @@ export function resolveSpaRouteMeta(
   return {
     title: inner.title,
     path: inner.path,
-    description: "TaskCare — micro-task earning platform.",
+    description: "TasksCare — microtask earning platform.",
   };
 }
