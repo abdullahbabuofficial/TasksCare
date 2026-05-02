@@ -128,3 +128,44 @@ export interface LeaderboardData {
   topReferrers: LeaderboardEntry[];
   topCompleters: LeaderboardEntry[];
 }
+
+export interface PrizeEvent {
+  id: string;
+  title: string;
+  prizeName: string;
+  prizeImageUrl: string | null;
+  prizeValueUsd: number;
+  description: string | null;
+  thresholdTasks: number;
+  active: boolean;
+  sortOrder: number;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type EventClaimStatus = "pending" | "approved" | "rejected" | "shipped";
+
+export interface EventClaim {
+  id: string;
+  eventId: string;
+  userId: string;
+  status: EventClaimStatus;
+  shippingName: string | null;
+  shippingPhone: string | null;
+  shippingAddress: string | null;
+  shippingCity: string | null;
+  shippingCountry: string | null;
+  shippingNotes: string | null;
+  rejectionReason: string | null;
+  trackingId: string | null;
+  claimedAt: string;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  /** Optional joined fields when the admin queue fetches them. */
+  prizeName?: string;
+  thresholdTasks?: number;
+  prizeImageUrl?: string | null;
+  workerName?: string;
+  workerEmail?: string;
+}

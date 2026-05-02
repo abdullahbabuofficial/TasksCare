@@ -1322,3 +1322,146 @@ export async function deleteBlogPostRemote(id: string): Promise<void> {
   const { error } = await sb.from("blog_posts").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }
+
+// ---------------------------------------------------------------------------
+// Events & Prize Milestones
+// ---------------------------------------------------------------------------
+
+export interface EventPayload {
+  title: string;
+  prize_name: string;
+  prize_image_url?: string | null;
+  prize_value_usd?: number;
+  description?: string | null;
+  threshold_tasks: number;
+  active?: boolean;
+  sort_order?: number;
+}
+
+/** Admin: create a new prize event. */
+export async function createEventRemote(payload: EventPayload): Promise<{ id: string }> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const userId = session.session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+
+  const { data, error } = await sb
+    .from("events")
+    .insert([
+      {
+        ...payload,
+        prize_image_url: payload.prize_image_url ?? null,
+        description: payload.description ?? null,
+        prize_value_usd: payload.prize_value_usd ?? 0,
+        active: payload.active ?? true,
+        sort_order: payload.sort_order ?? 0,
+        created_by: userId,
+      },
+    ])
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return { id: data!.id as string };
+}
+
+/** Admin: update an existing prize event. */
+export async function updateEventRemote(id: string, payload: Partial<EventPayload>): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.from("events").update(payload).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/** Admin: delete a prize event (only safe when no claims reference it). */
+export async function deleteEventRemote(id: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.from("events").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Admin: upload a custom prize photo to the event-images bucket and patch
+ * the event row's `prize_image_url`. Falls back to the bucket's public URL.
+ */
+export async function uploadEventImageAndUpdate(eventId: string, file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please choose an image file (JPEG, PNG, GIF, or WebP).");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Image must be 10 MB or smaller.");
+  }
+  const sb = getSupabaseBrowserClient();
+  const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+  const safeExt = /^[a-z0-9]+$/.test(ext) ? ext : "jpg";
+  const path = `${eventId}/${Date.now()}.${safeExt}`;
+  const { error: uploadError } = await sb.storage.from("event-images").upload(path, file, {
+    upsert: true,
+    cacheControl: "3600",
+    contentType: file.type || "image/jpeg",
+  });
+  if (uploadError) throw new Error(uploadError.message);
+
+  const { data: pub } = sb.storage.from("event-images").getPublicUrl(path);
+  const url = pub.publicUrl;
+
+  const { error: updErr } = await sb.from("events").update({ prize_image_url: url }).eq("id", eventId);
+  if (updErr) throw new Error(updErr.message);
+  return url;
+}
+
+/**
+ * Worker: claim a prize. Calls the SECURITY DEFINER `claim_event_prize` RPC
+ * which validates milestone, role, active state, and inserts a pending row.
+ */
+export interface ClaimEventPayload {
+  shippingName: string;
+  shippingPhone: string;
+  shippingAddress: string;
+  shippingCity: string;
+  shippingCountry: string;
+  shippingNotes?: string;
+}
+
+export async function claimEventPrizeRemote(eventId: string, payload: ClaimEventPayload): Promise<string> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("claim_event_prize", {
+    p_event_id: eventId,
+    p_shipping_name: payload.shippingName,
+    p_shipping_phone: payload.shippingPhone,
+    p_shipping_address: payload.shippingAddress,
+    p_shipping_city: payload.shippingCity,
+    p_shipping_country: payload.shippingCountry,
+    p_shipping_notes: payload.shippingNotes ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as unknown as string;
+}
+
+/** Admin: approve a pending claim, optionally attaching a tracking ID. */
+export async function approveEventClaimRemote(claimId: string, trackingId?: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("approve_event_claim", {
+    p_claim_id: claimId,
+    p_tracking_id: trackingId ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Admin: reject a claim with a reason. */
+export async function rejectEventClaimRemote(claimId: string, reason: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("reject_event_claim", {
+    p_claim_id: claimId,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Admin: mark a claim as shipped, optionally attaching/updating a tracking ID. */
+export async function markEventClaimShippedRemote(claimId: string, trackingId?: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("mark_event_claim_shipped", {
+    p_claim_id: claimId,
+    p_tracking_id: trackingId ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
