@@ -450,21 +450,49 @@ export interface UpdateProfilePayload {
   website?: string;
   address?: string;
   description?: string;
-  platform_settings?: Record<string, boolean | string | number>;
+  /**
+   * Partial patch for the `profiles.platform_settings` JSONB column. Keys in
+   * this object are merged on top of the existing settings — keys not listed
+   * here are preserved. Pass `null` for a key to delete it.
+   */
+  platform_settings?: Record<string, boolean | string | number | null | object>;
   /** Public URL from Storage `avatars` bucket, or null to clear */
   avatar_url?: string | null;
 }
 
+/**
+ * Update the current user's profile. When `platform_settings` is supplied the
+ * JSONB column is read-merge-written so that a partial save (e.g. just
+ * updating bKash) does not wipe out other previously saved keys (bank,
+ * notifications, privacy). Without this merge the entire JSONB value would be
+ * replaced on every PATCH — confirmed data-loss bug observed in production.
+ */
 export async function updateProfileRemote(payload: UpdateProfilePayload): Promise<void> {
   const sb = getSupabaseBrowserClient();
   const { data: session } = await sb.auth.getSession();
   const userId = session.session?.user?.id;
   if (!userId) throw new Error("Not authenticated");
 
-  const { error } = await sb
-    .from("profiles")
-    .update(payload)
-    .eq("id", userId);
+  let merged: Record<string, unknown> | undefined;
+  if (payload.platform_settings) {
+    const { data: current, error: readError } = await sb
+      .from("profiles")
+      .select("platform_settings")
+      .eq("id", userId)
+      .single();
+    if (readError) throw new Error(readError.message);
+    const existing = (current?.platform_settings ?? {}) as Record<string, unknown>;
+    merged = { ...existing };
+    for (const [key, value] of Object.entries(payload.platform_settings)) {
+      if (value === null) delete merged[key];
+      else merged[key] = value;
+    }
+  }
+
+  const dbPayload: Record<string, unknown> = { ...payload };
+  if (merged) dbPayload.platform_settings = merged;
+
+  const { error } = await sb.from("profiles").update(dbPayload).eq("id", userId);
   if (error) throw new Error(error.message);
 }
 

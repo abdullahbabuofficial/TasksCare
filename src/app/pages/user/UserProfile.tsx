@@ -44,16 +44,23 @@ import {
 import { getLevelData } from "@/lib/levels";
 
 export function UserProfile() {
-  const { user, currency, toggleCurrency, handleLogout, transactions, referrals, userStreak, refreshProfile } = useApp();
+  const { user, currency, toggleCurrency, handleLogout, transactions, referrals, userStreak, refreshProfile, setActiveTab } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ name: user.name, email: user.email });
+  const [editForm, setEditForm] = useState({
+    name: user.name,
+    email: user.email,
+    phone: user.phone ?? "",
+    address: user.address ?? "",
+    website: user.website ?? "",
+    description: user.description ?? "",
+  });
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
   const [notificationSettings, setNotificationSettings] = useState({
-    taskAlerts: true,
-    earningUpdates: true,
-    withdrawalNotifications: true,
-    referralAlerts: true,
-    emailNotifications: false,
+    taskAlerts: user.notificationPrefs?.tasks ?? true,
+    earningUpdates: user.notificationPrefs?.earnings ?? true,
+    withdrawalNotifications: user.notificationPrefs?.withdrawals ?? true,
+    referralAlerts: user.notificationPrefs?.referrals ?? true,
+    emailNotifications: user.notificationPrefs?.email ?? false,
   });
   const [saveBusy, setSaveBusy] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -76,19 +83,32 @@ export function UserProfile() {
   const { current: curLvl, next: nextLvl, progress: levelProgress } = getLevelData(ct);
 
   const handleEdit = () => {
-    setEditForm({ name: user.name, email: user.email });
+    setEditForm({
+      name: user.name,
+      email: user.email,
+      phone: user.phone ?? "",
+      address: user.address ?? "",
+      website: user.website ?? "",
+      description: user.description ?? "",
+    });
     setActiveDialog("edit");
   };
 
   const handleSaveProfile = async () => {
     if (!editForm.name?.trim() || !editForm.email?.trim()) {
-      toast.error("Please fill all fields");
+      toast.error("Name and email are required");
       return;
     }
     setSaveBusy(true);
     try {
       if (useSupabaseRemoteData) {
-        await updateProfileRemote({ full_name: editForm.name.trim() });
+        await updateProfileRemote({
+          full_name: editForm.name.trim(),
+          phone: editForm.phone.trim() || undefined,
+          address: editForm.address.trim() || undefined,
+          website: editForm.website.trim() || undefined,
+          description: editForm.description.trim() || undefined,
+        });
         const emailTrim = editForm.email.trim();
         if (emailTrim !== user.email) {
           const { error } = await getSupabaseBrowserClient().auth.updateUser({ email: emailTrim });
@@ -160,7 +180,16 @@ export function UserProfile() {
 
   const handleSaveNotifications = async () => {
     try {
-      await updateProfileRemote({ platform_settings: notificationSettings });
+      await updateProfileRemote({
+        platform_settings: {
+          notif_tasks: notificationSettings.taskAlerts,
+          notif_earnings: notificationSettings.earningUpdates,
+          notif_withdrawals: notificationSettings.withdrawalNotifications,
+          notif_referrals: notificationSettings.referralAlerts,
+          notif_email: notificationSettings.emailNotifications,
+        },
+      });
+      await refreshProfile();
       toast.success("Notification settings saved");
       setActiveDialog(null);
     } catch (err) {
@@ -295,7 +324,7 @@ export function UserProfile() {
               icon={Smartphone}
               accent="info"
               title="Devices"
-              meta="1"
+              meta={<span className="text-xs text-muted-foreground">This device</span>}
               showChevron
               onClick={() => setActiveDialog("devices")}
             />
@@ -437,18 +466,81 @@ export function UserProfile() {
                 )}
               </div>
             </div>
-            <div>
-              <Label htmlFor="name">Full Name</Label>
-              <Input id="name" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="mt-2" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="name">Full name</Label>
+                <Input
+                  id="name"
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  className="mt-2"
+                  autoComplete="name"
+                />
+              </div>
+              <div>
+                <Label htmlFor="phone">Phone</Label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="01XXXXXXXXX"
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                  className="mt-2"
+                  autoComplete="tel"
+                />
+              </div>
             </div>
             <div>
-              <Label htmlFor="email">Email Address</Label>
-              <Input id="email" type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} className="mt-2" />
+              <Label htmlFor="email">Email address</Label>
+              <Input
+                id="email"
+                type="email"
+                value={editForm.email}
+                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                className="mt-2"
+                autoComplete="email"
+              />
               {useSupabaseRemoteData && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   Changing email may require confirmation from your inbox.
                 </p>
               )}
+            </div>
+            <div>
+              <Label htmlFor="address">Address</Label>
+              <Input
+                id="address"
+                placeholder="Street, City, Country"
+                value={editForm.address}
+                onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                className="mt-2"
+                autoComplete="street-address"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="website">Website (optional)</Label>
+                <Input
+                  id="website"
+                  type="url"
+                  placeholder="https://"
+                  value={editForm.website}
+                  onChange={(e) => setEditForm({ ...editForm, website: e.target.value })}
+                  className="mt-2"
+                  autoComplete="url"
+                />
+              </div>
+              <div>
+                <Label htmlFor="description">About (optional)</Label>
+                <Input
+                  id="description"
+                  placeholder="A short bio"
+                  value={editForm.description}
+                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  className="mt-2"
+                />
+              </div>
             </div>
           </div>
           <DialogFooter>
@@ -497,8 +589,22 @@ export function UserProfile() {
             )}
             {user.kycStatus === "rejected" && (
               <div className="space-y-3">
-                <div className="rounded-lg bg-destructive/10 p-4 text-sm text-destructive">Your KYC verification was rejected. Please resubmit with valid documents.</div>
-                <Button className="w-full">Resubmit KYC Documents</Button>
+                <div className="rounded-lg bg-destructive/10 p-4 text-sm text-destructive">
+                  Your KYC verification was rejected.
+                  {user.kycRejectionReason ? ` Reason: ${user.kycRejectionReason}` : ""}
+                </div>
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    setActiveDialog(null);
+                    setActiveTab("settings");
+                    toast.message("Please contact support to re-open KYC verification.", {
+                      description: "Our team will guide you through resubmission within 24h.",
+                    });
+                  }}
+                >
+                  Request KYC re-review
+                </Button>
               </div>
             )}
           </div>

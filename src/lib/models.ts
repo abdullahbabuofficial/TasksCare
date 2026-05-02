@@ -38,7 +38,27 @@ export interface User {
   kycRejectionReason?: string;
   paymentMethods?: {
     bkash?: string;
+    nagad?: string;
+    rocket?: string;
+    upay?: string;
     bank?: { bankName: string; accountNumber: string; accountName: string; branchName?: string };
+    usdt_trc20?: string;
+    usdt_erc20?: string;
+  };
+  /** Persisted notification preferences (subset of `profiles.platform_settings`). */
+  notificationPrefs?: {
+    push?: boolean;
+    tasks?: boolean;
+    earnings?: boolean;
+    withdrawals?: boolean;
+    referrals?: boolean;
+    promotions?: boolean;
+    email?: boolean;
+  };
+  /** Persisted privacy toggles (subset of `profiles.platform_settings`). */
+  privacyPrefs?: {
+    showOnLeaderboard?: boolean;
+    allowAnalytics?: boolean;
   };
   platformSettings?: AgentCapabilitySettings;
 }
