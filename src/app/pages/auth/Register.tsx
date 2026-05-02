@@ -140,8 +140,8 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
   return (
     <AuthLayout
       eyebrow="Join TasksCare"
-      heroTitle="Get paid for tasks you actually enjoy."
-      heroSubtitle="Sign up free, verify your identity once, and start earning from real campaigns within minutes."
+      heroTitle="Turn Your Time Into Real Income"
+      heroSubtitle="Start earning today by completing tasks, growing your network, and unlocking new opportunities designed for freelancers like you."
     >
       <motion.div
         initial={{ opacity: 0, y: 8 }}
