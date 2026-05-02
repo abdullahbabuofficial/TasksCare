@@ -1493,3 +1493,73 @@ export async function markEventClaimShippedRemote(claimId: string, trackingId?: 
   });
   if (error) throw new Error(error.message);
 }
+
+// ---------------------------------------------------------------------------
+// User self-service: KYC re-review, account deletion, active sessions
+// ---------------------------------------------------------------------------
+
+/**
+ * Re-submit KYC documents and reset status to `pending`. Server enforces
+ * that the caller's profile is in 'rejected' or 'approved' state — pending
+ * raises kyc_already_pending so the UI can show a helpful message.
+ */
+export async function requestKycReviewRemote(nidUrl: string, selfieUrl: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("request_kyc_review", {
+    p_nid_url: nidUrl,
+    p_selfie_url: selfieUrl,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Queue an account-deletion request and immediately suspend the account.
+ * Returns the queued request id. Idempotent — re-submitting reuses the
+ * pending row instead of stacking duplicates.
+ */
+export async function requestAccountDeletionRemote(reason?: string): Promise<string> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("request_account_deletion", {
+    p_reason: reason?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  return data as unknown as string;
+}
+
+export interface SessionRow {
+  id: string;
+  userAgent: string | null;
+  ip: string | null;
+  createdAt: string | null;
+  refreshedAt: string | null;
+  notAfter: string | null;
+}
+
+/** Lists the calling user's active auth.sessions rows (newest first). */
+export async function listMySessionsRemote(): Promise<SessionRow[]> {
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("list_my_sessions");
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Array<{
+    id: string;
+    user_agent: string | null;
+    ip: string | null;
+    created_at: string | null;
+    refreshed_at: string | null;
+    not_after: string | null;
+  }>).map((r) => ({
+    id: r.id,
+    userAgent: r.user_agent,
+    ip: r.ip,
+    createdAt: r.created_at,
+    refreshedAt: r.refreshed_at,
+    notAfter: r.not_after,
+  }));
+}
+
+/** Revoke a single session by id. Server checks ownership via auth.uid(). */
+export async function revokeMySessionRemote(sessionId: string): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("revoke_my_session", { p_session_id: sessionId });
+  if (error) throw new Error(error.message);
+}

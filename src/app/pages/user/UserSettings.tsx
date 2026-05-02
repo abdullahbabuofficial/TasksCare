@@ -53,7 +53,13 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { useSupabaseRemoteData } from "@/lib/supabase/config";
-import { updateProfileRemote } from "@/lib/api/mutationApi";
+import {
+  listMySessionsRemote,
+  requestAccountDeletionRemote,
+  revokeMySessionRemote,
+  type SessionRow,
+  updateProfileRemote,
+} from "@/lib/api/mutationApi";
 import {
   PAYMENT_METHODS,
   validateAccountForMethod,
@@ -76,8 +82,56 @@ type DialogKey =
   | "phone"
   | "language"
   | "about"
+  | "sessions"
   | { kind: "method"; id: PaymentMethodId }
   | null;
+
+/** Cheap user-agent classifier — good enough for "Chrome on Windows" labels. */
+function describeUserAgent(ua: string | null | undefined): { device: string; browser: string } {
+  if (!ua) return { device: "Unknown device", browser: "Unknown browser" };
+  let device = "Computer";
+  if (/iPhone/i.test(ua)) device = "iPhone";
+  else if (/iPad/i.test(ua)) device = "iPad";
+  else if (/Android/i.test(ua)) device = "Android";
+  else if (/Mac OS X/i.test(ua) || /Macintosh/i.test(ua)) device = "Mac";
+  else if (/Windows/i.test(ua)) device = "Windows";
+  else if (/Linux/i.test(ua)) device = "Linux";
+  let browser = "Browser";
+  if (/Edg\//i.test(ua)) browser = "Edge";
+  else if (/OPR\//i.test(ua) || /Opera/i.test(ua)) browser = "Opera";
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = "Chrome";
+  else if (/Firefox\//i.test(ua)) browser = "Firefox";
+  else if (/Safari\//i.test(ua)) browser = "Safari";
+  return { device, browser };
+}
+
+/**
+ * Decode the `session_id` claim from the user's current access JWT so we can
+ * mark the matching row in list_my_sessions() as "this device".
+ */
+function decodeCurrentSessionId(accessToken: string | undefined | null): string | null {
+  if (!accessToken) return null;
+  try {
+    const payload = accessToken.split(".")[1];
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    const data = JSON.parse(json) as { session_id?: string };
+    return data.session_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function relativeTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "—";
+  const diffSec = Math.max(0, (Date.now() - t) / 1000);
+  if (diffSec < 60) return "Just now";
+  if (diffSec < 3600) return `${Math.round(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.round(diffSec / 3600)}h ago`;
+  if (diffSec < 86400 * 7) return `${Math.round(diffSec / 86400)}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
 
 export function UserSettings() {
   const { user, currency, toggleCurrency, handleLogout, refreshProfile, transactions, setActiveTab } =
@@ -178,6 +232,89 @@ export function UserSettings() {
 
   const liveBackend = useSupabaseRemoteData;
   const close = () => setActiveDialog(null);
+
+  // ── Email verification (read from auth.user.email_confirmed_at) ──
+  const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!liveBackend) return;
+    const sb = getSupabaseBrowserClient();
+    void sb.auth.getUser().then(({ data }) => {
+      const confirmed = Boolean(data.user?.email_confirmed_at || data.user?.confirmed_at);
+      setEmailVerified(confirmed);
+    });
+  }, [liveBackend]);
+
+  // ── Active sessions ──
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+
+  const refreshSessions = async () => {
+    if (!liveBackend) return;
+    setSessionsLoading(true);
+    try {
+      const sb = getSupabaseBrowserClient();
+      const { data: session } = await sb.auth.getSession();
+      setCurrentSessionId(decodeCurrentSessionId(session.session?.access_token));
+      const rows = await listMySessionsRemote();
+      setSessions(rows);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not load sessions");
+    } finally {
+      setSessionsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeDialog === "sessions") void refreshSessions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDialog]);
+
+  const onRevokeSession = async (id: string) => {
+    if (!liveBackend) return;
+    setBusy(true);
+    try {
+      await revokeMySessionRemote(id);
+      toast.success("Session revoked");
+      // If the user revoked their own current session, sign them out fully.
+      if (id === currentSessionId) {
+        const sb = getSupabaseBrowserClient();
+        await sb.auth.signOut();
+        return;
+      }
+      await refreshSessions();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not revoke session");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ── Account deletion ──
+  const [deletionReason, setDeletionReason] = useState("");
+  const [deletionBusy, setDeletionBusy] = useState(false);
+
+  const onConfirmDelete = async () => {
+    if (!liveBackend) {
+      toast.info("Connect to Supabase to use this");
+      setConfirmKey(null);
+      return;
+    }
+    setDeletionBusy(true);
+    try {
+      await requestAccountDeletionRemote(deletionReason);
+      toast.success("Account deletion requested. You will be signed out now.", {
+        description: "Our team will review your request within 48 hours.",
+      });
+      const sb = getSupabaseBrowserClient();
+      await sb.auth.signOut();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not request deletion");
+      setDeletionBusy(false);
+    } finally {
+      setConfirmKey(null);
+    }
+  };
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
@@ -385,12 +522,6 @@ export function UserSettings() {
     toast.success("Data exported");
   };
 
-  const onRequestDelete = () => {
-    toast.message("Account deletion requested", {
-      description: "Our team will review and contact you within 48 hours.",
-    });
-    setConfirmKey(null);
-  };
 
   // ── Derived ──────────────────────────────────────────────────────────────
 
@@ -607,9 +738,17 @@ export function UserSettings() {
               accent="info"
               title="Email"
               meta={
-                <span className="inline-flex items-center gap-1 text-success">
-                  <CheckCircle2 className="size-3" /> Verified
-                </span>
+                emailVerified === null ? (
+                  <span className="text-xs text-muted-foreground">…</span>
+                ) : emailVerified ? (
+                  <span className="inline-flex items-center gap-1 text-success">
+                    <CheckCircle2 className="size-3" /> Verified
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-warning">
+                    <Loader2 className="size-3" /> Unverified
+                  </span>
+                )
               }
             />
             <ListRow
@@ -648,7 +787,13 @@ export function UserSettings() {
               icon={Smartphone}
               accent="info"
               title="Active devices"
-              meta={<span className="text-xs text-muted-foreground">This device</span>}
+              meta={
+                <span className="text-xs text-muted-foreground">
+                  {sessions.length > 0 ? `${sessions.length} session${sessions.length === 1 ? "" : "s"}` : "View"}
+                </span>
+              }
+              showChevron
+              onClick={() => setActiveDialog("sessions")}
             />
             <ListRow
               icon={LogOut}
@@ -1014,6 +1159,87 @@ export function UserSettings() {
         </DialogContent>
       </Dialog>
 
+      {/* Active sessions */}
+      <Dialog open={activeDialog === "sessions"} onOpenChange={(o) => !o && close()}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Active sessions</DialogTitle>
+            <DialogDescription>
+              These are the devices currently signed into your account. Revoke any session you don&apos;t recognise.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {sessionsLoading && sessions.length === 0 ? (
+              <div className="flex justify-center py-8 text-muted-foreground">
+                <Loader2 className="size-5 animate-spin" />
+              </div>
+            ) : sessions.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No active sessions.</p>
+            ) : (
+              sessions.map((s) => {
+                const { device, browser } = describeUserAgent(s.userAgent);
+                const isCurrent = s.id === currentSessionId;
+                return (
+                  <div
+                    key={s.id}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl border p-3",
+                      isCurrent ? "border-success/40 bg-success/[0.04]" : "border-border/60",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                        isCurrent ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      <Smartphone className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {browser} on {device}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {s.ip ? `${s.ip.replace(/\/\d+$/, "")} · ` : ""}
+                        Active {relativeTime(s.refreshedAt ?? s.createdAt)}
+                      </p>
+                    </div>
+                    {isCurrent ? (
+                      <Badge variant="outline" className="bg-success/10 text-[10px] text-success">
+                        This device
+                      </Badge>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/10"
+                        disabled={busy}
+                        onClick={() => void onRevokeSession(s.id)}
+                      >
+                        Revoke
+                      </Button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refreshSessions()}
+              disabled={sessionsLoading}
+            >
+              {sessionsLoading ? <Loader2 className="size-3.5 animate-spin" /> : "Refresh"}
+            </Button>
+            <Button variant="outline" onClick={close}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Language */}
       <Dialog open={activeDialog === "language"} onOpenChange={(o) => !o && close()}>
         <DialogContent>
@@ -1075,15 +1301,61 @@ export function UserSettings() {
         variant="default"
         onConfirm={() => void onSignOutOthers()}
       />
-      <ConfirmDialog
+      {/* Account deletion */}
+      <Dialog
         open={confirmKey === "delete-account"}
-        onOpenChange={(o) => !o && setConfirmKey(null)}
-        title="Delete your account?"
-        description="This will request permanent deletion of your account and data. Our team will contact you to confirm within 48 hours."
-        confirmLabel="Request deletion"
-        variant="destructive"
-        onConfirm={onRequestDelete}
-      />
+        onOpenChange={(o) => {
+          if (!o && !deletionBusy) {
+            setConfirmKey(null);
+            setDeletionReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Delete your account?</DialogTitle>
+            <DialogDescription>
+              Your account will be suspended immediately and queued for permanent deletion. An admin
+              will reconcile any outstanding balance before processing. This action is irreversible
+              once approved.
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label htmlFor="del-reason">Reason (optional)</Label>
+            <Input
+              id="del-reason"
+              placeholder="Help us improve — why are you leaving?"
+              value={deletionReason}
+              onChange={(e) => setDeletionReason(e.target.value)}
+              className="mt-2"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirmKey(null);
+                setDeletionReason("");
+              }}
+              disabled={deletionBusy}
+            >
+              Keep account
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void onConfirmDelete()}
+              disabled={deletionBusy}
+            >
+              {deletionBusy ? (
+                <Loader2 className="mr-1 size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="mr-1 size-3.5" />
+              )}
+              Request deletion
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }
