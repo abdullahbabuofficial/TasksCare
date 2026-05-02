@@ -3,6 +3,7 @@ import { Badge } from "./ui/badge";
 
 export type TaskStatus =
   | "available"
+  | "pending_review"
   | "in_progress"
   | "submitted"
   | "approved"
@@ -32,6 +33,11 @@ const statusConfig: Record<
     label: "Available",
     variant: "default",
     className: "bg-primary/10 text-primary hover:bg-primary/20",
+  },
+  pending_review: {
+    label: "Pending Review",
+    variant: "default",
+    className: "bg-warning/10 text-warning hover:bg-warning/20",
   },
   in_progress: {
     label: "In Progress",

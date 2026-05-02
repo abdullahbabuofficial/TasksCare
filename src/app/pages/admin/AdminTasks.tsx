@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Filter, CheckCircle, XCircle, Eye, Pause, DollarSign, Users } from "lucide-react";
+import { Search, Filter, CheckCircle, XCircle, Eye, Pause, Plus, DollarSign, Users } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
@@ -9,35 +9,39 @@ import { Progress } from "../../components/ui/progress";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Label } from "../../components/ui/label";
+import { Textarea } from "../../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Separator } from "../../components/ui/separator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { MoreVertical } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageHeader } from "../../components/ui/page-header";
 import type { Task } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
+import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import {
+  approveTaskPublishRemote,
   deleteTaskRemote,
+  rejectTaskReviewRemote,
   updateTaskStatusRemote,
 } from "@/lib/api/mutationApi";
 import { useSupabaseRemoteData } from "@/lib/api/remoteData";
 
 export function AdminTasks() {
-  const { currency, tasks, profiles, submissions, refreshTasks, refreshSubmissions } = useApp();
+  const { currency, setActiveTab, tasks, profiles, refreshTasks, refreshSubmissions } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   const [showFilter, setShowFilter] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [rejectTarget, setRejectTarget] = useState<string | null>(null);
+  const [reviewRejectTarget, setReviewRejectTarget] = useState<string | null>(null);
+  const [reviewRejectReason, setReviewRejectReason] = useState("");
   const [filters, setFilters] = useState({ status: "all", type: "all", difficulty: "all" });
   const [actionLoading, setActionLoading] = useState(false);
 
-  const pendingSubmissionCount = submissions.filter((s) => s.status === "pending").length;
-  const flaggedSubmissionCount = submissions.filter((s) => s.status === "flagged").length;
-
-  // ✅ FIX #3: Apply search + filters
+  // BUG-02 fix: this page is for tasks only. Submission moderation lives in AdminSubmissions.
   const filteredTasks = tasks.filter((task) => {
     const matchesSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = filters.status === "all" || task.status === filters.status;
@@ -45,6 +49,11 @@ export function AdminTasks() {
     const matchesDifficulty = filters.difficulty === "all" || task.difficulty === filters.difficulty;
     return matchesSearch && matchesStatus && matchesType && matchesDifficulty;
   });
+
+  const pendingReviewTasks = filteredTasks.filter((t) => t.status === "pending_review");
+  const activeTasks = filteredTasks.filter((t) => t.status === "available");
+  const pausedTasks = filteredTasks.filter((t) => t.status === "paused");
+  const expiredTasks = filteredTasks.filter((t) => t.status === "expired");
 
   const getCreatorName = (createdBy: string) => {
     const user = profiles.find((profile) => profile.id === createdBy);
@@ -132,6 +141,28 @@ export function AdminTasks() {
   const handleApplyFilters = () => { setShowFilter(false); toast.success("Filters applied"); };
   const handleResetFilters = () => { setFilters({ status: "all", type: "all", difficulty: "all" }); toast.success("Filters reset"); };
 
+  const handleApprovePublish = (taskId: string) => {
+    void runWithRefresh(async () => {
+      await approveTaskPublishRemote(taskId);
+      toast.success("Task approved and published");
+    });
+  };
+  const handleConfirmReviewReject = () => {
+    if (!reviewRejectTarget) return;
+    if (!reviewRejectReason.trim()) {
+      toast.error("Please provide a rejection reason");
+      return;
+    }
+    const id = reviewRejectTarget;
+    const reason = reviewRejectReason.trim();
+    setReviewRejectTarget(null);
+    setReviewRejectReason("");
+    void runWithRefresh(async () => {
+      await rejectTaskReviewRemote(id, reason);
+      toast.success("Task rejected; budget refunded to agent");
+    });
+  };
+
   const TaskCardItem = ({ task }: { task: Task }) => {
     const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
     return (
@@ -176,6 +207,18 @@ export function AdminTasks() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Tasks"
+        description="Moderate agent campaigns, approve new submissions for publish, and pause or expire active tasks."
+        action={
+          <Button className="gap-2" onClick={() => setActiveTab("create-task")}>
+            <Plus className="size-4" />
+            <span className="hidden sm:inline">Create Task</span>
+            <span className="sm:hidden">Create</span>
+          </Button>
+        }
+      />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -197,12 +240,16 @@ export function AdminTasks() {
         </Card>
       )}
 
-      <Tabs defaultValue="all">
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
-          <TabsTrigger value="all" className="whitespace-nowrap">All Tasks ({filteredTasks.length})</TabsTrigger>
-          <TabsTrigger value="active" className="whitespace-nowrap">Active ({filteredTasks.filter(t => t.status === "available").length})</TabsTrigger>
-          <TabsTrigger value="pending" className="whitespace-nowrap">Pending Review ({pendingSubmissionCount})</TabsTrigger>
-          <TabsTrigger value="flagged" className="whitespace-nowrap">Flagged ({flaggedSubmissionCount})</TabsTrigger>
+      <Tabs defaultValue={pendingReviewTasks.length > 0 ? "pending" : "all"}>
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-5">
+          <TabsTrigger value="all" className="whitespace-nowrap">All ({filteredTasks.length})</TabsTrigger>
+          <TabsTrigger value="pending" className="whitespace-nowrap">
+            Pending Review ({pendingReviewTasks.length})
+            {pendingReviewTasks.length > 0 && <Badge variant="outline" className="ml-2 border-warning/40 text-warning">!</Badge>}
+          </TabsTrigger>
+          <TabsTrigger value="active" className="whitespace-nowrap">Active ({activeTasks.length})</TabsTrigger>
+          <TabsTrigger value="paused" className="whitespace-nowrap">Paused ({pausedTasks.length})</TabsTrigger>
+          <TabsTrigger value="expired" className="whitespace-nowrap">Expired ({expiredTasks.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-4 space-y-3">
@@ -219,11 +266,49 @@ export function AdminTasks() {
           )}
         </TabsContent>
 
+        <TabsContent value="pending" className="mt-4 space-y-3">
+          {pendingReviewTasks.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No tasks waiting for admin approval</p>
+          ) : (
+            pendingReviewTasks.map((task) => (
+              <Card key={task.id} className="p-4 border-l-4 border-l-warning">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-medium">{task.title}</h3>
+                      <Badge variant="outline" className="bg-warning/10 text-warning capitalize">{task.type.replace(/_/g, " ")}</Badge>
+                      <Badge variant="outline" className="capitalize">{task.difficulty}</Badge>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">Submitted by: {getCreatorName(task.createdBy)} · {task.createdAt}</p>
+                    <p className="mt-2 text-sm line-clamp-2 text-muted-foreground">{task.description}</p>
+                    <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                      <span className="rounded-md bg-muted px-2 py-0.5">{formatCurrency(task.rewardUSD, currency)} per slot</span>
+                      <span className="rounded-md bg-muted px-2 py-0.5">{task.totalSlots} slots</span>
+                      <span className="rounded-md bg-muted px-2 py-0.5">Budget {formatCurrency(task.rewardUSD * task.totalSlots, currency)}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" className="gap-1.5" onClick={() => handleViewTask(task.id)}>
+                      <Eye className="size-3.5" />Review
+                    </Button>
+                    <Button size="sm" className="gap-1.5" disabled={actionLoading} onClick={() => handleApprovePublish(task.id)}>
+                      <CheckCircle className="size-3.5" />Approve
+                    </Button>
+                    <Button size="sm" variant="destructive" className="gap-1.5" disabled={actionLoading} onClick={() => { setReviewRejectTarget(task.id); setReviewRejectReason(""); }}>
+                      <XCircle className="size-3.5" />Reject
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            ))
+          )}
+        </TabsContent>
+
         <TabsContent value="active" className="mt-4 space-y-3">
-          {filteredTasks.filter(t => t.status === "available").length === 0 ? (
+          {activeTasks.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No active tasks</p>
           ) : (
-            filteredTasks.filter(t => t.status === "available").map((task) => {
+            activeTasks.map((task) => {
               const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
               return (
                 <Card key={task.id} className="p-4">
@@ -244,40 +329,24 @@ export function AdminTasks() {
           )}
         </TabsContent>
 
-        <TabsContent value="pending" className="mt-4 space-y-2">
-          {pendingSubmissionCount === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No submissions pending review</p>
+        <TabsContent value="paused" className="mt-4 space-y-3">
+          {pausedTasks.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No paused tasks</p>
           ) : (
-            submissions
-              .filter((s) => s.status === "pending")
-              .slice(0, 50)
-              .map((s) => (
-                <Card key={s.id} className="p-4">
-                  <p className="font-medium">{s.taskTitle || "Task"}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{s.userName} · {s.submittedAt}</p>
-                  <p className="text-sm mt-2 line-clamp-2">{s.note || "No note"}</p>
-                </Card>
-              ))
+            pausedTasks.map((task) => <TaskCardItem key={task.id} task={task} />)
           )}
         </TabsContent>
-        <TabsContent value="flagged" className="mt-4 space-y-2">
-          {flaggedSubmissionCount === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No flagged submissions</p>
+
+        <TabsContent value="expired" className="mt-4 space-y-3">
+          {expiredTasks.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No expired tasks</p>
           ) : (
-            submissions
-              .filter((s) => s.status === "flagged")
-              .slice(0, 50)
-              .map((s) => (
-                <Card key={s.id} className="p-4">
-                  <p className="font-medium">{s.taskTitle || "Task"}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{s.userName} · {s.submittedAt}</p>
-                </Card>
-              ))
+            expiredTasks.map((task) => <TaskCardItem key={task.id} task={task} />)
           )}
         </TabsContent>
       </Tabs>
 
-      {/* Reject Confirm */}
+      {/* Reject Confirm (active task — hard delete) */}
       <ConfirmDialog
         open={rejectTarget !== null}
         onOpenChange={(open) => { if (!open) setRejectTarget(null); }}
@@ -286,6 +355,41 @@ export function AdminTasks() {
         confirmLabel="Reject & Delete"
         onConfirm={handleConfirmReject}
       />
+
+      {/* Review Reject (pending_review task — refund + reject) */}
+      <Dialog open={reviewRejectTarget !== null} onOpenChange={(open) => { if (!open) { setReviewRejectTarget(null); setReviewRejectReason(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject Task Submission</DialogTitle>
+            <DialogDescription>The agent's reserved budget will be refunded. The agent is notified with your reason.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Label>Reason for rejection</Label>
+            <Select value="" onValueChange={(v) => setReviewRejectReason(v)}>
+              <SelectTrigger><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Insufficient task description or requirements.">Insufficient description / requirements</SelectItem>
+                <SelectItem value="Task violates community or content policy.">Violates community/content policy</SelectItem>
+                <SelectItem value="Reward is below the platform minimum for this task type.">Reward below minimum</SelectItem>
+                <SelectItem value="Suspected duplicate of an active campaign.">Duplicate of active campaign</SelectItem>
+                <SelectItem value="Task type not currently supported on the platform.">Task type not supported</SelectItem>
+              </SelectContent>
+            </Select>
+            <Textarea
+              placeholder="Explain why this task was rejected..."
+              value={reviewRejectReason}
+              onChange={(e) => setReviewRejectReason(e.target.value)}
+              rows={4}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setReviewRejectTarget(null); setReviewRejectReason(""); }}>Cancel</Button>
+            <Button variant="destructive" onClick={handleConfirmReviewReject} disabled={actionLoading || !reviewRejectReason.trim()}>
+              Reject &amp; Refund
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Filter Dialog */}
       <Dialog open={showFilter} onOpenChange={setShowFilter}>
@@ -358,7 +462,7 @@ export function AdminTasks() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="rounded-lg border p-3">
                   <div className="flex items-center gap-2 text-muted-foreground"><DollarSign className="size-4" /><p className="text-xs">Reward</p></div>
-                  <p className="mt-1 font-semibold">{formatCurrency(currency === "USD" ? selectedTask.rewardUSD : selectedTask.rewardUSD * 120, currency)}</p>
+                  <p className="mt-1 font-semibold">{formatCurrency(currency === "USD" ? selectedTask.rewardUSD : convertCurrency(selectedTask.rewardUSD, "USD", "BDT"), currency)}</p>
                 </div>
                 <div className="rounded-lg border p-3">
                   <div className="flex items-center gap-2 text-muted-foreground"><Users className="size-4" /><p className="text-xs">Slots</p></div>

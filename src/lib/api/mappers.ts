@@ -104,6 +104,7 @@ const TASK_TYPES: TaskType[] = [
 
 const STATUSES: TaskStatus[] = [
   "available",
+  "pending_review",
   "in_progress",
   "submitted",
   "approved",

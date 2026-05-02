@@ -75,7 +75,6 @@ const AdminCurrency = lazy(() => import("./pages/admin/AdminCurrency").then((m) 
 const AdminRoleAccess = lazy(() => import("./pages/admin/AdminRoleAccess").then((m) => ({ default: m.AdminRoleAccess })));
 const AdminFraud = lazy(() => import("./pages/admin/AdminFraud").then((m) => ({ default: m.AdminFraud })));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings").then((m) => ({ default: m.AdminSettings })));
-const AdminMore = lazy(() => import("./pages/admin/AdminMore").then((m) => ({ default: m.AdminMore })));
 const AdminAnnouncements = lazy(() => import("./pages/admin/AdminAnnouncements").then((m) => ({ default: m.AdminAnnouncements })));
 const AdminWalletAdjust = lazy(() => import("./pages/admin/AdminWalletAdjust").then((m) => ({ default: m.AdminWalletAdjust })));
 const AdminKYCReview = lazy(() => import("./pages/admin/AdminKYCReview").then((m) => ({ default: m.AdminKYCReview })));
@@ -181,6 +180,7 @@ function appPathFor(role: UserRole, tab: string): string {
     users: "/users",
     agents: "/agents",
     tasks: "/tasks",
+    "create-task": "/tasks/new",
     submissions: "/submissions",
     deposits: "/deposits",
     withdrawals: "/withdrawals",
@@ -191,7 +191,6 @@ function appPathFor(role: UserRole, tab: string): string {
     settings: "/settings",
     "role-access": "/permissions",
     money: "/finance",
-    more: "/more",
     announcements: "/announcements",
     "wallet-adjust": "/wallet-adjust",
     "kyc-review": "/kyc-review",
@@ -257,6 +256,7 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     agent: "agents",
     tasks: "tasks",
     task: "tasks",
+    "tasks-new": "create-task",
     submissions: "submissions",
     submission: "submissions",
     deposits: "deposits",
@@ -270,7 +270,6 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     permissions: "role-access",
     access: "role-access",
     finance: "money",
-    more: "more",
     announcements: "announcements",
     announcement: "announcements",
     "wallet-adjust": "wallet-adjust",
@@ -826,7 +825,7 @@ function AppContent() {
       case "settings": return <AdminSettings />;
       case "role-access": return <AdminRoleAccess />;
       case "money": return <AdminMoneyPage />;
-      case "more": return <AdminMore />;
+      case "create-task": return <CreateTask />;
       case "announcements": return <AdminAnnouncements />;
       case "wallet-adjust": return <AdminWalletAdjust />;
       case "kyc-review": return <AdminKYCReview />;
@@ -871,8 +870,11 @@ function AppContent() {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar
-          showSearch={activeTab === "tasks" || activeTab === "users"}
-          showFilter={activeTab === "tasks" || activeTab === "users"}
+          // BUG-01 fix: header search/filter were dead — onSearchClick/onFilterClick
+          // were never wired. Each page renders its own working search/filter inline.
+          // BUG-01 + P1: enable Create button only where a creation flow exists.
+          showCreate={role === "admin" && activeTab === "tasks"}
+          onCreateClick={role === "admin" && activeTab === "tasks" ? () => navigateTab("create-task") : undefined}
           userName={user.name}
           userEmail={user.email}
           userRole={role}
