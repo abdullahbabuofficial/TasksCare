@@ -41,7 +41,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: "20"
+  # wrangler v4 requires Node 22+. Keeping this in sync with package.json engines.
+  NODE_VERSION: "22"
   PUBLIC_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT_PUBLIC || 'taskscare-frontend' }}
   ADMIN_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT_ADMIN || 'taskscare-admin' }}
   SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'zrkulovinrubcegrnxwv' }}
