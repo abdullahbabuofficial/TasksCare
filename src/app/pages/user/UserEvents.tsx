@@ -160,7 +160,7 @@ export function UserEvents() {
         <div className="bg-gradient-to-br from-violet-700 via-fuchsia-600 to-rose-500 p-5 text-white sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">Earn-and-Win</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">Events</p>
               <h2 className="mt-1 text-2xl font-semibold leading-tight sm:text-3xl">
                 Complete tasks. Unlock real-world prizes.
               </h2>
