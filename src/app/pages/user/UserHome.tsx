@@ -39,6 +39,11 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   review: "Review",
   data_entry: "Data Entry",
   cpa_offer: "CPA",
+  google_search_visit: "Search & Visit",
+  website_visit_browse: "Site Browse",
+  video_watch_engage: "Video Watch",
+  multi_page_tour: "Page Tour",
+  brand_engagement: "Brand Engage",
 };
 
 const TX_TYPE_ACCENT: Record<

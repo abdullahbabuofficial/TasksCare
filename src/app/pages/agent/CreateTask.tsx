@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Briefcase, Trash2 } from "lucide-react";
+import { Plus, Briefcase, Trash2, Sparkles } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -17,6 +17,7 @@ import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import { createTaskRemote } from "@/lib/api/safeTaskApi";
+import { TaskTemplatePicker } from "../../components/TaskTemplatePicker";
 
 const defaultRequirements = [""];
 
@@ -89,11 +90,36 @@ export function CreateTask() {
     durationDays: "",
   });
   const [requirements, setRequirements] = useState<string[]>(defaultRequirements);
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
 
   const handleTypeChange = (type: string) => {
     setFormData({ ...formData, type });
     const hints = TASK_TYPE_HINTS[type] || TASK_TYPE_HINTS.default;
     setRequirements(hints);
+  };
+
+  /** Populated by the template picker — fills every field in one shot. */
+  const handleTemplateApply = (draft: {
+    type: string;
+    title: string;
+    description: string;
+    requirements: string[];
+    rewardUsd: number;
+    difficulty: "easy" | "medium" | "hard";
+    durationDays: number;
+    totalSlots: number;
+  }) => {
+    setFormData({
+      title: draft.title,
+      type: draft.type,
+      description: draft.description,
+      rewardUSD: draft.rewardUsd.toString(),
+      totalSlots: draft.totalSlots.toString(),
+      difficulty: draft.difficulty,
+      durationDays: draft.durationDays.toString(),
+    });
+    setRequirements(draft.requirements.length > 0 ? draft.requirements : defaultRequirements);
+    toast.success("Template applied — review and tweak any fields before publishing");
   };
 
   const addRequirement = () => {
@@ -232,14 +258,36 @@ export function CreateTask() {
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
       <Card className="p-6">
-        <div className="mb-6 flex items-center gap-3">
+        <div className="mb-4 flex items-center gap-3">
           <div className="rounded-lg bg-primary/10 p-2 text-primary">
             <Briefcase className="size-6" />
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="font-semibold">Create New Task</h2>
             <p className="text-sm text-muted-foreground">Set up a new task campaign</p>
           </div>
+        </div>
+
+        {/* Template picker CTA — fills every field below from a vetted blueprint */}
+        <div className="mb-6 flex flex-col gap-2 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/[0.06] via-card to-primary/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+              <Sparkles className="size-4 text-primary" />
+              Start from a template
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              Pick a battle-tested campaign template (Google Search & Visit, Multi-page Tour, YouTube Engage, App Install, …) and just fill in the variables.
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            className="shrink-0 gap-1.5"
+            onClick={() => setTemplatePickerOpen(true)}
+          >
+            <Sparkles className="size-3.5" />
+            Pick a template
+          </Button>
         </div>
 
         <div className="space-y-4">
@@ -265,6 +313,11 @@ export function CreateTask() {
                 <SelectValue placeholder="Select task type" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="google_search_visit">Google Search & Visit</SelectItem>
+                <SelectItem value="website_visit_browse">Website Browse</SelectItem>
+                <SelectItem value="multi_page_tour">Multi-Page Screenshot Tour</SelectItem>
+                <SelectItem value="brand_engagement">Brand Engagement</SelectItem>
+                <SelectItem value="video_watch_engage">Video Watch & Engage</SelectItem>
                 <SelectItem value="app_install">App Install</SelectItem>
                 <SelectItem value="website_signup">Website Signup</SelectItem>
                 <SelectItem value="social_follow">Social Media Follow</SelectItem>
@@ -480,6 +533,12 @@ export function CreateTask() {
           )}
         </div>
       </Card>
+
+      <TaskTemplatePicker
+        open={templatePickerOpen}
+        onOpenChange={setTemplatePickerOpen}
+        onApply={handleTemplateApply}
+      />
     </div>
   );
 }

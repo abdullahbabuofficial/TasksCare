@@ -149,6 +149,11 @@ const TASK_TYPES: TaskType[] = [
   "review",
   "data_entry",
   "cpa_offer",
+  "google_search_visit",
+  "website_visit_browse",
+  "video_watch_engage",
+  "multi_page_tour",
+  "brand_engagement",
 ];
 
 const STATUSES: TaskStatus[] = [
