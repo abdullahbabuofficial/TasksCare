@@ -11,6 +11,7 @@
     "build:mobile": "cross-env CAPACITOR_BUILD=1 npm run build",
     "mobile:sync": "npm run build:mobile && npx cap sync android",
     "mobile:open": "npx cap open android",
+    "mobile:apk:debug": "node scripts/android-build-debug.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",

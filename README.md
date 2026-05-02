@@ -69,11 +69,12 @@ TasksCare/
 The same Vite bundle is wrapped with **Capacitor** for a Play Store–style APK. **Admin accounts are blocked on native** (web admin only); workers and agents can use the app.
 
 ```bash
-npm run mobile:sync    # build:mobile + cap sync android
-npm run mobile:open    # Android Studio
+npm run mobile:sync       # build:mobile + cap sync android
+npm run mobile:open       # Android Studio
+npm run mobile:apk:debug  # Gradle debug APK → mobile/TasksCare-debug.apk (needs SDK + JDK)
 ```
 
-Full steps, signing, and env notes: [mobile/README.md](./mobile/README.md).
+Full steps, signing, env notes, and sideload path: [mobile/README.md](./mobile/README.md).
 
 ## Local Setup
 

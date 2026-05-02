@@ -37,3 +37,7 @@ mobile/android/captures/
 mobile/android/.cxx/
 # Web bundle copied from dist on `cap sync` — regenerate with npm run mobile:sync
 mobile/android/app/src/main/assets/public/
+
+# Local debug APK copy (regenerate with npm run mobile:apk:debug)
+mobile/TasksCare-debug.apk
+mobile/*.apk

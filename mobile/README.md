@@ -41,6 +41,18 @@
 
 5. In Android Studio: **Build → Build Bundle(s) / APK(s)** for debug; use **Generate Signed Bundle / APK** for Play release (configure keystore first).
 
+### Command-line debug APK (install on device)
+
+From the repo root, after `npm run mobile:sync`:
+
+```bash
+npm run mobile:apk:debug
+```
+
+This runs Gradle `assembleDebug` and copies **`mobile/TasksCare-debug.apk`** (same bytes as `mobile/android/app/build/outputs/apk/debug/app-debug.apk`). Requires **ANDROID_HOME** (Android SDK) and **JAVA_HOME** (JDK 17+). On Windows, the script falls back to `%LOCALAPPDATA%\Android\Sdk` and `C:\Program Files\Android\Android Studio\jbr` when those variables are unset.
+
+Transfer `TasksCare-debug.apk` to your phone and open it to install (enable “Install unknown apps” for your file manager). Debug builds are signed with the default debug keystore, not for Play Store upload.
+
 ## Environment
 
 - Embed production Supabase keys the same way as web: `.env` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_USE_SUPABASE_DATA=true`, etc., **before** `npm run build:mobile` so values are baked into `dist/`.
