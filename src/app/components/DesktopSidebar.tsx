@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { UserRole } from "./BottomNav";
+import { roleLabel } from "@/lib/roles";
 
 interface NavItem {
   id: string;
@@ -139,7 +140,7 @@ export function DesktopSidebar({ role, activeTab, onTabChange, onLogout }: Deskt
           </div>
           <div>
             <h1 className="text-sm font-semibold leading-tight">TasksCare</h1>
-            <p className="text-[10px] text-muted-foreground capitalize">{role}</p>
+            <p className="text-[10px] text-muted-foreground">{roleLabel(role)}</p>
           </div>
         </div>
       </div>

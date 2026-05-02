@@ -887,7 +887,10 @@ function AppContent() {
           onCreateClick={role === "admin" && activeTab === "tasks" ? () => navigateTab("create-task") : undefined}
           userName={user.name}
           userEmail={user.email}
-          userRole={role}
+          // Display the role from the loaded profile (DB) rather than the
+          // local routing state — keeps the header label in sync with the
+          // actual signed-in account, even before role-state hydrates.
+          userRole={user.role ?? role}
           userAvatar={user.avatar}
           showMenu={true}
           onMenuClick={() => setMobileMenuOpen(true)}

@@ -34,7 +34,7 @@ export function TopBar({
   onMenuClick,
   userName = "User",
   userEmail = "",
-  userRole = "user",
+  userRole,
   onLogout,
   onNavigateToProfile,
   onNavigateToSettings,
@@ -79,7 +79,7 @@ export function TopBar({
           <ProfileDropdown
             userName={userName}
             userEmail={userEmail}
-            userRole={userRole}
+            userRole={userRole ?? "user"}
             userAvatarUrl={userAvatar}
             onLogout={onLogout}
             onNavigateToProfile={onNavigateToProfile}
