@@ -29,6 +29,8 @@ async function main() {
   const proc = spawn("npx", ["vite", "preview", "--host", host, "--port", String(port), "--strictPort"], {
     cwd: root,
     stdio: ["ignore", "pipe", "pipe"],
+    // Required on Windows so `npx` resolves to `npx.cmd` via the shell.
+    shell: true,
     env: { ...process.env, CI: "1" },
   });
 
