@@ -46,13 +46,17 @@
   /* Border & Input
    * --input is the *border* of every Input, Textarea, and SelectTrigger.
    * It must always resolve to a visible, neutral color — using `transparent`
-   * makes form fields disappear into the surface until focus, which the design
-   * review flagged as "fields not showing properly until clicked".
-   * Light: slate-300, slightly darker than --border so the field reads as a
-   * crisp pill on both white cards and the light-gray page background. */
+   * makes form fields disappear into the surface until focus.
+   *
+   * Light-mode strategy: a slightly off-white surface (slate-50) sitting inside
+   * pure-white cards reads as a real, depressed input pill, and the slate-400
+   * border is strong enough to outline the field on either a white card or the
+   * light-gray page background. Combined with shadow-sm in input.tsx /
+   * textarea.tsx / select.tsx the field looks like a proper interactive box
+   * without needing focus first. */
   --border: #e2e8f0;
-  --input: #cbd5e1;
-  --input-background: #ffffff;
+  --input: #94a3b8;
+  --input-background: #f8fafc;
   --switch-background: #cbd5e1;
 
   /* Typography */
