@@ -12,6 +12,7 @@ import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
 import {
@@ -180,6 +181,11 @@ export function AdminSubmissions() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Submissions"
+        description="Approve user task proofs, manage flagged work, and reject with reusable reason templates."
+      />
       <div className="relative">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input placeholder="Search by user or task..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />

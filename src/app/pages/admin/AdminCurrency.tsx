@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
+import { PageHeader } from "../../components/ui/page-header";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 import { loadPlatformSettingsMap, savePlatformSettingsMap } from "@/lib/api/mutationApi";
@@ -98,6 +99,11 @@ export function AdminCurrency() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Currency"
+        description="Manage the USD↔BDT exchange rate and platform-wide currency display preferences."
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4">
           <div className="flex items-center justify-between">

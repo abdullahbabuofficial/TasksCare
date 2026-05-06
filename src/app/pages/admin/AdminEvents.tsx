@@ -15,6 +15,7 @@ import {
 } from "../../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { fetchAdminEventClaimsRemote, fetchEventsRemote } from "@/lib/api/remoteData";
 import {
@@ -258,6 +259,11 @@ export function AdminEvents() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Events"
+        description="Schedule prize-event milestones and review claim shipping for top earners."
+      />
       <Tabs defaultValue="events">
         <TabsList className="grid w-full max-w-md grid-cols-2">
           <TabsTrigger value="events">

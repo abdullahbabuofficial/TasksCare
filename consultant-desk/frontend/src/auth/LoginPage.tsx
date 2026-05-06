@@ -56,7 +56,7 @@ export function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 mb-4"
+            className="w-full bg-slate-950 border border-slate-700 hover:border-slate-600 focus:border-indigo-500 rounded-lg px-3 py-2.5 text-slate-100 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40 mb-4"
             placeholder="you@taskscare.com"
           />
 
@@ -67,7 +67,7 @@ export function LoginPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 mb-5"
+            className="w-full bg-slate-950 border border-slate-700 hover:border-slate-600 focus:border-indigo-500 rounded-lg px-3 py-2.5 text-slate-100 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40 mb-5"
             placeholder="••••••••"
           />
 

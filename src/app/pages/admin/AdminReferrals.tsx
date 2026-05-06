@@ -8,6 +8,7 @@ import { Switch } from "../../components/ui/switch";
 import { Progress } from "../../components/ui/progress";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
 import {
@@ -111,6 +112,11 @@ export function AdminReferrals() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Referrals"
+        description="Tune three-level commission rates, inspect referral trees, and monitor payout performance."
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4">
           <div className="flex items-center justify-between">

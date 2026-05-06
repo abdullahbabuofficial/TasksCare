@@ -242,7 +242,7 @@ export function InboxPage({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search subject, user, ticket ID…"
             autoComplete="off"
-            className="w-full rounded-md bg-slate-900 border border-slate-800 pl-8 pr-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/50"
+            className="w-full rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 focus:border-indigo-500 pl-8 pr-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-500/40"
           />
         </label>
       </div>

@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { fetchFlaggedSubmissions, banUserRemote } from "@/lib/api/mutationApi";
 import type { Submission } from "@/lib/models";
@@ -165,6 +166,11 @@ export function AdminFraud() {
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
+      <PageHeader
+        eyebrow="Admin"
+        title="Fraud monitor"
+        description="Review high-risk users, flagged submissions, and platform anti-fraud signals."
+      />
       {/* ✅ FIX #25: Dynamic stat counts */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="border-destructive/50 bg-destructive/5 p-4">

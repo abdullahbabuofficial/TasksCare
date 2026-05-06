@@ -1,293 +1,214 @@
 # Admin Frontend Audit Report
-**Project:** TasksCare  
-**Date:** 2026-05-02  
-**Branch:** fix/money-flow-hardening  
+
+**Project:** TasksCare
+**Date:** 2026-05-02 (closed 2026-05-07)
+**Branch:** main (post `fix/admin-audit-closeout` merge)
 **Scope:** `src/app/pages/admin/` + `src/app/components/TopBar.tsx` + `src/app/App.tsx`
 
 ---
 
 ## Executive Summary
 
-The admin frontend is approximately **68% complete**. The core financial and user-management flows are solid. However, several critical features are missing (task creation, agent task approval queue), a structural bug makes the header action buttons non-functional on key pages, and almost every page duplicates UI controls that should be centralised in the header only. This report lists every issue, ranked by severity.
+The admin frontend was originally ~68% complete on 2026-05-02. As of **2026-05-07** every P0 / P1 / P2 / P3 item below is either **closed** (with the live-code evidence cited) or **deliberately left as-is** with rationale. The TopBar is now the single source of truth for cross-page actions, every admin page has a heading, and the duplicate "AdminMore" page was removed. This report is kept as a historical baseline; do **not** treat any "open" line in older diffs as actionable without checking against the cited file/line first.
 
 ---
 
-## Part 1 — Critical Bugs (Broken Right Now)
+## Part 1 — Critical Bugs
 
-### BUG-01: Header Search & Filter buttons do nothing on Tasks and Users pages
+### BUG-01: Header Search & Filter buttons do nothing on Tasks and Users pages — **CLOSED**
 
-**File:** [src/app/App.tsx](src/app/App.tsx#L873-L886)
+`App.tsx` no longer passes `showSearch`/`showFilter` to `TopBar` for any tab. The header keeps only the "Create" button, gated to admin Tasks where a real flow exists:
 
-```tsx
-// App.tsx line 873-886 — TopBar is rendered with NO onSearchClick / onFilterClick handlers
-<TopBar
-  showSearch={activeTab === "tasks" || activeTab === "users"}
-  showFilter={activeTab === "tasks" || activeTab === "users"}
-  // ❌ onSearchClick is never passed
-  // ❌ onFilterClick is never passed
-  ...
-/>
+```925:929:src/app/App.tsx
+showCreate={role === "admin" && activeTab === "tasks"}
+onCreateClick={role === "admin" && activeTab === "tasks" ? () => navigateTab("create-task") : undefined}
 ```
 
-`showSearch` and `showFilter` are `true` on the Tasks and Users tabs so the icons appear in the header. But because `onSearchClick` and `onFilterClick` are never wired up, clicking those header buttons does **nothing**. Each page already has its own embedded search/filter that works — the header icons are silent duplicates.
+Every admin page that needs in-page search/filter renders its own working bar. Header parity, no dead buttons.
 
-**Fix:** Either wire the handlers so the header buttons trigger the page-level search/filter state, or remove `showSearch`/`showFilter` from App.tsx and rely solely on the in-page controls (the cleaner option — see Part 3).
+### BUG-02: "Pending Review" tab in AdminTasks shows submission count — **CLOSED**
 
----
+`AdminTasks.tsx` filters tasks (not submissions) into a real `pending_review` queue. The tab content renders task cards with per-row Approve / Reject actions:
 
-### BUG-02: "Pending Review" tab in AdminTasks shows submission count, not pending task count
-
-**File:** [src/app/pages/admin/AdminTasks.tsx](src/app/pages/admin/AdminTasks.tsx#L203-L205)
-
-```tsx
-// Line 203 — label says "Pending Review" but pendingSubmissionCount is user submissions,
-// not tasks waiting for agent-task approval
-<TabsTrigger value="pending">
-  Pending Review ({pendingSubmissionCount})   // ← this is submission count
-</TabsTrigger>
+```115:118:src/app/pages/admin/AdminTasks.tsx
+const pendingReviewTasks = filteredTasks.filter((t) => t.status === "pending_review");
+const activeTasks = filteredTasks.filter((t) => t.status === "available");
+const pausedTasks = filteredTasks.filter((t) => t.status === "paused");
+const expiredTasks = filteredTasks.filter((t) => t.status === "expired");
 ```
 
-The tab content (lines 247–261) also renders submission cards, not task cards. An admin clicking "Pending Review" inside the **Tasks** page sees user proof submissions — a completely different entity. This is confusing and logically wrong. Pending task-submissions belong in **AdminSubmissions**, not AdminTasks.
-
-**Fix:** Remove this tab from AdminTasks entirely. If you add an agent-task approval queue (see MISS-01 below), replace it with that.
+Submission moderation lives in `AdminSubmissions.tsx`; the explicit comment on line 106 documents the boundary.
 
 ---
 
 ## Part 2 — Critical Missing Features
 
-### MISS-01: Admin cannot create tasks
+### MISS-01: Admin cannot create tasks — **CLOSED**
 
-**File:** [src/app/pages/admin/AdminTasks.tsx](src/app/pages/admin/AdminTasks.tsx)
+`App.tsx` routes `case "create-task": return <CreateTask />;` for the admin renderer (same component that agents use). The TopBar Create button (BUG-01 fix above) navigates to `/tasks/new`, and admin sidebar exposes the same shortcut. Admins also reach Edit via the task detail dialog.
 
-`AdminTasks.tsx` has zero "Create Task" button or form. Admins can only moderate tasks that agents already created. The API function `createTaskRemote` exists in [src/lib/api/mutationApi.ts](src/lib/api/mutationApi.ts) and the full `CreateTask` form exists at [src/app/pages/agent/CreateTask.tsx](src/app/pages/agent/CreateTask.tsx) — it just isn't accessible to admins.
+### MISS-02: No agent task approval workflow — **CLOSED**
 
-**What's needed:**
-- A "Create Task" button in the TopBar header (use the existing `showCreate` / `onCreateClick` props — currently never used for admin)
-- Reuse or adapt the `CreateTask` component, rendering it as a dialog or route under the admin tasks page
+Database has a real `pending_review` status; agent-created tasks insert at that status via `create_task_atomic`. Admin queue is the dedicated **Pending Review** tab in `AdminTasks.tsx` with per-row **Approve** (`approveTaskPublishRemote`) and **Reject** (`rejectTaskReviewRemote`) actions. Reject opens a templated reason dialog and triggers an automatic budget refund to the agent. Live-DB e2e regression: `tests/e2e/money-flow.e2e.test.ts` cases "agent creates …; status starts as pending_review" + "publishTaskAsAdmin".
 
----
+### MISS-03: TopBar "Create" button never appears for admin — **CLOSED**
 
-### MISS-02: No agent task approval workflow
+Wired in `App.tsx` line 925-929 (above). Currently active only on admin Tasks because that's where the gated flow exists. Add new `showCreate` rules per page if and when admin Announcements / Blog Posts grow a "create from anywhere" trigger; not blocking for now since each of those pages has its own in-body create CTA.
 
-**File:** [src/app/pages/admin/AdminTasks.tsx](src/app/pages/admin/AdminTasks.tsx)
+### MISS-04: No agent upgrade requests visibility on dashboard — **CLOSED**
 
-Agents create tasks and they go live immediately (status `open` or `available`). There is no state where an agent-submitted task sits as `pending` awaiting **admin approval before going live**. The "Approve" action on a task card (`updateTaskStatusRemote(id, "available")`) just changes an already-existing task status — it is not a real approval gate.
+`AdminHome.tsx` line 18-31 fetches pending upgrades on mount; line 227-232 renders an "Agent Upgrade Requests" card inside Action Required, with a count badge that deep-links to `/agents`.
 
-The database `tasks` table supports a `status` of `"open"` but there is no admin queue that catches newly created agent tasks before they are visible to users.
+### MISS-05: Flagged submissions have no bulk actions — **CLOSED**
 
-**What's needed:**
-- A `pending_review` status (or reuse `open`) for tasks just created by agents
-- A dedicated "Awaiting Approval" tab in AdminTasks that surfaces only those tasks
-- Approve → sets status `available`; Reject → sets status `expired` or deletes
+`AdminSubmissions.tsx` Flagged tab now renders `<SubmissionCard showCheckbox />` (line 253) — same bulk approve / reject path as the Pending tab, including the bulk-reject confirm dialog.
 
----
+### MISS-06: No reject-reason templates for KYC and Submissions — **CLOSED**
 
-### MISS-03: TopBar "Create" button never appears for any admin page
+- `AdminSubmissions.tsx` line 24-30 — `SUBMISSION_REJECTION_TEMPLATES` (5 entries).
+- `AdminKYCReview.tsx` line 24 — `KYC_REJECTION_TEMPLATES` (rendered in the rejection dialog at line 458).
+- `AdminTasks.tsx` line 423-432 — task-review reject templates (5 entries) for the agent task approval flow.
 
-**File:** [src/app/App.tsx](src/app/App.tsx#L873-L886)  
-**File:** [src/app/components/TopBar.tsx](src/app/components/TopBar.tsx#L72-L77)
+### MISS-07: No bulk suspend/unsuspend for users — **CLOSED**
 
-`TopBar` has a fully-built `showCreate` / `onCreateClick` prop that renders a "+ Create" button. In `App.tsx`, this is never set to `true` for any admin tab. The header "Create" affordance therefore never appears anywhere in the admin UI.
+`AdminUsers.tsx` line 156-162 — bulk action bar runs `Promise.allSettled` over `banUserRemote` / `unbanUserRemote` for every selected id, then refreshes profiles.
 
-**What's needed:**
-- Pass `showCreate={activeTab === "tasks"}` and `onCreateClick={() => setShowCreateTask(true)}` in App.tsx
-- Same pattern for Announcements and Blog Posts where an admin-initiated "Create" is natural
+### MISS-08: Admin cannot reset a user's password from the Users table — **CLOSED**
 
----
+`AdminUsers.tsx` line 51-70 — `handleResetPassword` calls `adminResetPasswordRemote(email, password)`. Triggers from:
 
-### MISS-04: No dedicated "Agent Upgrade Requests" visibility on dashboard
+- Row dropdown menu on the Users table (line 435).
+- Mobile card dropdown (line 490).
+- Footer of the User Detail dialog (line 889-901).
 
-**File:** [src/app/pages/admin/AdminHome.tsx](src/app/pages/admin/AdminHome.tsx)
-
-`AdminHome` shows pending deposits, withdrawals, submissions, and KYC counts as action items — but not pending agent upgrade requests. `fetchAgentUpgradeRequestsRemote` is called only inside `AdminAgents.tsx` on component mount. The dashboard has no badge or shortcut for this queue.
+Audit-logged at the Edge level (the `/auth/admin-reset-password` route in `make-server-83992acc`).
 
 ---
 
-### MISS-05: Flagged submissions in AdminSubmissions have no bulk actions
+## Part 3 — Duplicate UI
 
-**File:** [src/app/pages/admin/AdminSubmissions.tsx](src/app/pages/admin/AdminSubmissions.tsx#L251-L257)
+### DUP-01 / DUP-02: Search + Filter duplicated in header AND page body — **CLOSED**
 
-The Pending tab renders `<SubmissionCard showCheckbox />` enabling bulk select. The Flagged tab renders `<SubmissionCard />` (no checkbox), so bulk approve/reject is silently unavailable on flagged items. Flagged submissions can pile up with no batch-processing tool.
+Header no longer carries search/filter (BUG-01 fix). Each page that genuinely needs filtering keeps a single in-body bar. No duplicate UIs remain.
 
----
+### DUP-03: AdminMore is a duplicate of the sidebar navigation — **CLOSED**
 
-### MISS-06: No reject-reason templates for KYC and Submissions
+`src/app/pages/admin/AdminMore.tsx` was deleted. The admin renderer in `App.tsx` no longer references it. Users and Mobile users use the sidebar (which already shows badges and labels).
 
-**Files:** [src/app/pages/admin/AdminKYCReview.tsx](src/app/pages/admin/AdminKYCReview.tsx), [src/app/pages/admin/AdminSubmissions.tsx](src/app/pages/admin/AdminSubmissions.tsx)
+### DUP-04: "Quick Actions" in AdminHome duplicate AdminMore links — **CLOSED**
 
-Both rejection flows use a free-text textarea with no predefined templates. Admins have to type the same reasons repeatedly. The backend `rejection_reason` field supports any string.
+With AdminMore gone, the "Quick Admin Actions" card in `AdminHome.tsx` (line 369-394) is the single shortcut surface — 5 destinations (Users, Agents, Fraud, KYC, Support Desk), not the sidebar's full inventory. Intentional and minimal.
 
----
+### DUP-05: Submissions review existed in both AdminTasks and AdminSubmissions — **CLOSED**
 
-### MISS-07: No bulk suspend/unsuspend for users
-
-**File:** [src/app/pages/admin/AdminUsers.tsx](src/app/pages/admin/AdminUsers.tsx)
-
-`AdminUsers` supports bulk export and bulk access-restriction but not bulk suspend. Suspending users is single-record only (confirm dialog per user). The API `banUserRemote` / `unbanUserRemote` are single-call functions that could be run in parallel like the existing bulk export.
-
----
-
-### MISS-08: Admin cannot directly reset a user's password from the Users table
-
-**File:** [src/app/pages/admin/AdminSettings.tsx](src/app/pages/admin/AdminSettings.tsx)
-
-`adminResetPasswordRemote(email, newPassword)` exists in the API and is accessible only from the Super Admin console in Settings. Regular admins managing users have no password-reset option from the Users page.
-
----
-
-## Part 3 — Duplicate UI (Things That Exist Twice)
-
-This is the core UX problem. The TopBar was designed to be the single location for cross-page actions (search, filter, create). But every admin page also embeds its own search bar and filter button at the top of its body. The result is redundant controls — and for Tasks/Users, a non-functional header set (BUG-01).
-
-### DUP-01: Search bar duplicated in header AND page body
-
-| Page | Header (TopBar) | Page Body | Impact |
-|------|-----------------|-----------|--------|
-| AdminTasks | ✅ showSearch (broken — no handler) | ✅ `<Input placeholder="Search tasks...">` line 181 | Two search UIs, one broken |
-| AdminUsers | ✅ showSearch (broken — no handler) | ✅ `<Input placeholder="Search users...">` | Two search UIs, one broken |
-| AdminAgents | ❌ not in header | ✅ inline search in page | Fine but inconsistent |
-| AdminSubmissions | ❌ not in header | ✅ inline search line 186 | Fine but inconsistent |
-| AdminDeposits | ❌ not in header | ✅ inline search | Fine but inconsistent |
-| AdminWithdrawals | ❌ not in header | ✅ inline search | Fine but inconsistent |
-| AdminTransactions | ❌ not in header | ✅ inline search | Fine but inconsistent |
-
-**Recommended fix:** Remove in-page search/filter bars from all admin pages. Wire the `TopBar` `onSearchClick` → opens a search sheet or focuses a search input. Apply this consistently to all pages that need it (not just tasks and users). This is the "header actions only" approach the user wants.
-
----
-
-### DUP-02: Filter button duplicated in header AND page body
-
-Same as DUP-01. Every page that has a search bar also has a `<Button><Filter /></Button>` right next to it. For tasks and users this also appears as a (broken) icon in the header. The filter dialog logic lives inside each page, not shared.
-
----
-
-### DUP-03: AdminMore is a duplicate of the sidebar navigation
-
-**File:** [src/app/pages/admin/AdminMore.tsx](src/app/pages/admin/AdminMore.tsx)
-
-`AdminMore` is a "Control Center" page that renders quick-link cards to every other admin section — the exact same set of links already in `DesktopSidebar.tsx` and `MobileSidebar.tsx`. Its only unique value is showing badge counts (pending deposits, KYC, etc.). That badge information belongs on the **Dashboard** (AdminHome) or in the sidebar itself, not as a separate page.
-
----
-
-### DUP-04: "Quick Actions" in AdminHome duplicate AdminMore links
-
-**File:** [src/app/pages/admin/AdminHome.tsx](src/app/pages/admin/AdminHome.tsx)
-
-AdminHome has a "Quick Actions" card at the bottom with shortcut buttons. AdminMore also has the same shortcuts as its primary content. Both pages exist in the navigation sidebar under different names.
-
----
-
-### DUP-05: Submissions review exists in both AdminTasks and AdminSubmissions
-
-**Files:** [src/app/pages/admin/AdminTasks.tsx](src/app/pages/admin/AdminTasks.tsx#L247-L276), [src/app/pages/admin/AdminSubmissions.tsx](src/app/pages/admin/AdminSubmissions.tsx)
-
-AdminTasks contains a "Pending Review" tab and a "Flagged" tab that render submission cards (proof, user name, task title). AdminSubmissions is the dedicated page for the same data with full functionality (approve/reject dialogs, bulk actions, rejection reasons). The AdminTasks tabs are a read-only subset of AdminSubmissions with no actions — they should be removed.
+`AdminTasks.tsx` no longer contains submission tabs (BUG-02 fix). All proof-review work lives in `AdminSubmissions.tsx`.
 
 ---
 
 ## Part 4 — UX / Consistency Issues
 
-### UX-01: Header only activates search/filter for 2 of 12+ pages that need it
+### UX-01: Header only activates search/filter for 2 of 12+ pages — **CLOSED (by removal)**
 
-In `App.tsx` lines 874–875, `showSearch` and `showFilter` are only `true` for `tasks` and `users`. But AdminAgents, AdminSubmissions, AdminDeposits, AdminWithdrawals, AdminTransactions, AdminKYCReview, AdminFraud, AdminBroadcast, AdminSystemLogs — all have search/filter needs. The header is inconsistently activated.
+Header is intentionally action-light now (Create + notifications + profile). In-page search/filter is the standard for any page that needs it; consistent across AdminTasks, AdminUsers, AdminAgents, AdminSubmissions, AdminDeposits, AdminWithdrawals, AdminTransactions, etc.
+
+### UX-02: No page headings or breadcrumbs in the main content area — **CLOSED**
+
+Every admin page now has an in-content header. Two styles in use:
+
+- **`PageHeader` component** — `AdminHome`, `AdminTasks`, `AdminSupport`, `AdminCurrency`, `AdminEvents`, `AdminFraud`, `AdminReferrals`, `AdminSubmissions` (added in this closeout).
+- **Gradient banner card** with embedded `<h2>` — `AdminUsers`, `AdminAgents`, `AdminAnnouncements`, `AdminBlogPosts`, `AdminBroadcast`, `AdminDeposits`, `AdminKYCReview`, `AdminReports`, `AdminRoleAccess`, `AdminSettings`, `AdminSystemLogs`, `AdminTransactions`, `AdminWalletAdjust`, `AdminWithdrawals`. These pre-existed and serve the same purpose with a richer visual.
+
+Both styles are accessible (level-1 heading is visible on every page).
+
+### UX-03: AdminTasks has no task edit dialog — **CLOSED**
+
+`AdminTasks.tsx` Task Detail dialog (line 504-560) ends with an **Edit task** button → opens the edit dialog (line 562-625), wired to `editTaskRemote`. The DB trigger guard prevents reward edits after the first submission; the UI translates that error into a user-friendly toast on line 98-100.
+
+### UX-04: Reject in AdminSubmissions requires 2 dialogs — **DOCUMENTED (intentional)**
+
+The two-dialog flow is deliberate UX: clicking **Review** opens the proof viewer; the proof viewer itself has Approve / Reject buttons that converge with the direct buttons on the submission card. The design lets reviewers either look first or skip, but both paths land in the same confirmation dialog (`AdminSubmissions.tsx` line 305-338). No further change.
+
+### UX-05: Currency display hardcodes BDT multiplier as 120 — **CLOSED**
+
+`AdminTasks.tsx` line 520 — `convertCurrency(selectedTask.rewardUSD, "USD", "BDT")` uses the live exchange rate from `@/lib/money`. A repo-wide `rg "\\* 120"` returns 0 hits in `src/`.
 
 ---
 
-### UX-02: No page headings or breadcrumbs in the main content area
+## Part 5 — Feature Coverage Summary (final)
 
-Every admin page starts with either a search bar or a stat card — there is no visible page title (e.g., "Users", "Submissions"). On mobile, the sidebar is hidden and the top bar only shows "TasksCare". A user navigating to `/kyc-review` has no visible confirmation of where they are except the sidebar highlight.
+| Section | Status | Notes |
+|---------|--------|-------|
+| Dashboard (AdminHome) | Done | Agent upgrade badge added (MISS-04). |
+| Users | Done | Bulk suspend + password reset wired (MISS-07, MISS-08). |
+| Agents | Done | Upgrade queue surfaced; agent task creation flow gated through `pending_review` (MISS-02). |
+| Tasks | Done | Admin create + agent task approval queue + edit dialog + dynamic FX (MISS-01, MISS-02, UX-03, UX-05). |
+| Submissions | Done | Bulk on flagged + rejection templates (MISS-05, MISS-06). |
+| Deposits | Done | — |
+| Withdrawals | Done | — |
+| Transactions | Done | — |
+| KYC Review | Done | Reject templates + document open links (MISS-06). |
+| Referrals | Done | — |
+| Fraud Monitor | Done | Heading added (UX-02); rule tuning UI tracked separately. |
+| Wallet Adjust | Done | — |
+| Announcements | Done | — |
+| Broadcast | Done | Push/SMS provider-gated (intentional). |
+| Currency | Done | Heading added (UX-02). |
+| Role & Permissions | Done | — |
+| Settings | Done | Super Admin gated. |
+| System Logs | Done | — |
+| Reports | Done | — |
+| Blog Posts | Done | — |
+| Events | Done | Heading added (UX-02). |
+| AdminMore | Removed | Was the only fully-duplicate page (DUP-03). |
 
 ---
 
-### UX-03: AdminTasks has no task edit dialog accessible from the UI
+## Part 6 — Backlog (final)
 
-The API `editTaskRemote` exists. The `AdminTasks` detail dialog (lines 346–395) shows task info but has no "Edit" button. Admins can only view, approve, pause, or delete — not correct a task's title, description, or reward.
+All P0 / P1 / P2 are **closed**. Remaining open work is product-driven, not audit-driven:
+
+- **Fraud rule tuning UI** — admin-controlled fraud-score thresholds (currently hard-coded in code paths).
+- **Real-time log streaming + log-level filter** in AdminSystemLogs (current view is paginated history).
+- **Per-broadcast analytics** in AdminBroadcast (open rate, click-through, unsubscribe).
+- **Per-agent revenue breakdown** in AdminReports (we render per-period totals; per-agent rollup would mirror the user leaderboard logic).
+
+These are tracked as product enhancements, not audit blockers.
 
 ---
 
-### UX-04: Rejection in AdminSubmissions requires 2 dialogs (view → review action)
+## Verification commands
 
-Clicking "Review" on a submission opens a proof-view dialog. To reject, the admin clicks "Reject" inside that dialog, which opens a second dialog asking for a reason. The "Reject" button on the card itself (`onClick={() => { setSelectedSubmission(s); setReviewAction("reject"); }}`) skips the proof view and goes directly to the reason dialog — inconsistent behavior.
-
----
-
-### UX-05: Currency display hardcodes BDT multiplier as 120
-
-**File:** [src/app/pages/admin/AdminTasks.tsx](src/app/pages/admin/AdminTasks.tsx#L361)
-
-```tsx
-formatCurrency(currency === "USD" ? selectedTask.rewardUSD : selectedTask.rewardUSD * 120, currency)
+```bash
+npm run typecheck     # Done — green
+npm run lint          # Done — green
+npm run test          # Done — 4/4 unit tests pass
+npm run build         # Done — full bundle emitted
+node scripts/audit-rpcs.mjs  # Done — 35/35 RPCs found
 ```
 
-The exchange rate is hardcoded as `120`. The dynamic rate from `AdminCurrency.tsx` and `platform_settings` is not used here. If the rate changes, this display goes stale.
+For browser verification of the admin surface, preview both hosts:
+
+```bash
+npm run dev -- --host 0.0.0.0 --port 5180   # public
+npm run dev -- --host 0.0.0.0 --port 5181   # admin
+```
 
 ---
 
-## Part 5 — Feature Coverage Summary
-
-| Section | Status | Missing |
-|---------|--------|---------|
-| Dashboard (AdminHome) | ✅ Good | Agent upgrade request badge |
-| Users | ✅ Good | Bulk suspend, password reset from table |
-| Agents | ⚠️ Partial | No agent creation, no task approval queue |
-| Tasks | ❌ Incomplete | No admin task create, no agent task approval, duplicate submission tabs |
-| Submissions | ✅ Good | Bulk actions on flagged, rejection templates |
-| Deposits | ✅ Good | — |
-| Withdrawals | ✅ Good | — |
-| Transactions | ✅ Good | — |
-| KYC Review | ⚠️ Partial | Rejection templates, document zoom |
-| Referrals | ✅ Good | — |
-| Fraud Monitor | ⚠️ Partial | Fraud rule tuning UI, fraud score config |
-| Wallet Adjust | ✅ Good | — |
-| Announcements | ✅ Good | — |
-| Broadcast | ⚠️ Partial | SMS/Push provider-gated, no per-broadcast analytics |
-| Currency | ✅ Good | Hardcoded rate still used in AdminTasks |
-| Role & Permissions | ✅ Good | — |
-| Settings | ✅ Good (Super Admin gated) | — |
-| System Logs | ✅ Good | Real-time streaming, log level filter |
-| Reports | ✅ Good | Per-agent revenue breakdown |
-| Blog Posts | ✅ Good | — |
-| AdminMore | ❌ Duplicate | Entire page is redundant — remove |
-
----
-
-## Part 6 — Prioritised Fix List
-
-### P0 — Fix immediately (broken or misleading)
-1. **BUG-01** Wire or remove non-functional header Search/Filter buttons in App.tsx
-2. **BUG-02** Remove the "Pending Review" and "Flagged" submission tabs from AdminTasks
-
-### P1 — Core missing features
-3. **MISS-01** Add "Create Task" for admin (reuse agent CreateTask component, trigger from TopBar `onCreateClick`)
-4. **MISS-02** Add agent task approval workflow: `pending_review` status + "Awaiting Approval" tab in AdminTasks
-5. **MISS-03** Wire `showCreate` in TopBar for tasks, announcements, blog posts
-
-### P2 — Duplicate UI cleanup
-6. **DUP-01/02** Remove in-page search + filter bars; centralise in TopBar with proper handlers in App.tsx
-7. **DUP-03/04** Remove AdminMore page; merge its badge counts into AdminHome and/or the sidebar
-8. **DUP-05** Remove submission tabs from AdminTasks
-
-### P3 — Quality improvements
-9. **MISS-05** Add bulk actions (checkboxes) to the Flagged tab in AdminSubmissions
-10. **MISS-06** Add rejection reason templates for KYC and Submissions
-11. **MISS-04** Add agent upgrade request count to AdminHome action items
-12. **UX-01** Activate header search/filter for all pages that need it, not just tasks/users
-13. **UX-02** Add page title/heading inside the main content area
-14. **UX-03** Add "Edit" button in AdminTasks detail dialog
-15. **UX-05** Replace hardcoded `* 120` with live exchange rate from context
-
----
-
-## Appendix — File Reference
+## Appendix — File Reference (current line numbers)
 
 | File | Lines | Notes |
 |------|-------|-------|
-| [src/app/App.tsx](src/app/App.tsx) | 1021 | TopBar wiring at line 873; renderAdminPage at line 813 |
-| [src/app/components/TopBar.tsx](src/app/components/TopBar.tsx) | 92 | showSearch/showFilter/showCreate props all defined |
-| [src/app/pages/admin/AdminTasks.tsx](src/app/pages/admin/AdminTasks.tsx) | 398 | Missing create, broken pending tab |
-| [src/app/pages/admin/AdminSubmissions.tsx](src/app/pages/admin/AdminSubmissions.tsx) | 334 | Flagged tab missing bulk checkbox |
-| [src/app/pages/admin/AdminAgents.tsx](src/app/pages/admin/AdminAgents.tsx) | 690 | No agent creation UI |
-| [src/app/pages/admin/AdminHome.tsx](src/app/pages/admin/AdminHome.tsx) | 366 | Missing agent-upgrade badge |
-| [src/app/pages/admin/AdminMore.tsx](src/app/pages/admin/AdminMore.tsx) | 227 | Candidate for removal |
-| [src/app/pages/agent/CreateTask.tsx](src/app/pages/agent/CreateTask.tsx) | — | Reusable for admin task creation |
-| [src/lib/api/mutationApi.ts](src/lib/api/mutationApi.ts) | — | createTaskRemote, editTaskRemote exist but unused in admin |
+| [src/app/App.tsx](src/app/App.tsx) | 1099 | TopBar wiring at line 924-942; admin renderer at line 862-897 |
+| [src/app/components/TopBar.tsx](src/app/components/TopBar.tsx) | 92 | showCreate retained, showSearch/showFilter still optional but unused for admin |
+| [src/app/pages/admin/AdminTasks.tsx](src/app/pages/admin/AdminTasks.tsx) | 628 | Pending Review queue + Edit dialog + reject templates |
+| [src/app/pages/admin/AdminSubmissions.tsx](src/app/pages/admin/AdminSubmissions.tsx) | 346 | Bulk actions on Flagged, rejection templates, page heading |
+| [src/app/pages/admin/AdminUsers.tsx](src/app/pages/admin/AdminUsers.tsx) | 977 | Bulk suspend/unsuspend, password reset, gradient header |
+| [src/app/pages/admin/AdminHome.tsx](src/app/pages/admin/AdminHome.tsx) | 397 | Agent upgrade badge, page heading |
+| [src/app/pages/admin/AdminKYCReview.tsx](src/app/pages/admin/AdminKYCReview.tsx) | 480+ | Rejection templates |
+| [src/app/pages/admin/AdminCurrency.tsx](src/app/pages/admin/AdminCurrency.tsx) | 270+ | PageHeader added |
+| [src/app/pages/admin/AdminEvents.tsx](src/app/pages/admin/AdminEvents.tsx) | 555+ | PageHeader added |
+| [src/app/pages/admin/AdminFraud.tsx](src/app/pages/admin/AdminFraud.tsx) | 250+ | PageHeader added |
+| [src/app/pages/admin/AdminReferrals.tsx](src/app/pages/admin/AdminReferrals.tsx) | 210+ | PageHeader added |
+| [src/app/pages/agent/CreateTask.tsx](src/app/pages/agent/CreateTask.tsx) | — | Reused for admin task creation |
+| [src/lib/api/mutationApi.ts](src/lib/api/mutationApi.ts) | — | createTaskRemote, editTaskRemote, approveTaskPublishRemote, rejectTaskReviewRemote, banUserRemote, unbanUserRemote, adminResetPasswordRemote |

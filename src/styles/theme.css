@@ -43,10 +43,16 @@
   --muted: #f1f5f9;
   --muted-foreground: #64748b;
 
-  /* Border & Input */
+  /* Border & Input
+   * --input is the *border* of every Input, Textarea, and SelectTrigger.
+   * It must always resolve to a visible, neutral color — using `transparent`
+   * makes form fields disappear into the surface until focus, which the design
+   * review flagged as "fields not showing properly until clicked".
+   * Light: slate-300, slightly darker than --border so the field reads as a
+   * crisp pill on both white cards and the light-gray page background. */
   --border: #e2e8f0;
-  --input: transparent;
-  --input-background: #f8fafc;
+  --input: #cbd5e1;
+  --input-background: #ffffff;
   --switch-background: #cbd5e1;
 
   /* Typography */
