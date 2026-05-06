@@ -13,6 +13,8 @@ The product model is:
 
 Agents and Users are the same account family. Keep `role = 'user' | 'agent' | 'admin'` for routing and compatibility, but design product behavior as User plus optional Agent capabilities.
 
+**Consultant desk:** Support operators use a **separate** Vite SPA under `consultant-desk/frontend/` (not the main `src/app` bundle). Access is gated by `profiles.role` in `{ consultant, admin }` via Supabase Auth. It shares the same database, RLS, and support tables/RPCs as the main app. Local dev: `npm run consultant:dev` (port **5182**). Ticket deep links use the query parameter **`?ticket=<uuid>`** so a specific thread can be bookmarked or shared between operators. Test account: **`test@consultant.com`** after `npm run seed:test-accounts:auto` or `npm run seed:test-accounts` (see consultant README; do not commit passwords).
+
 ## Current Production Surfaces
 
 | Surface | URL or project |
@@ -23,6 +25,7 @@ Agents and Users are the same account family. Keep `role = 'user' | 'agent' | 'a
 | Admin domain | `https://admin.taskscare.com` |
 | Public Cloudflare Pages project | `taskscare-frontend` |
 | Admin Cloudflare Pages project | `taskscare-admin` |
+| Consultant desk Pages project | Deploy with `npm run cf:pages:deploy:consultant` (see `consultant-desk/frontend/README.md`) |
 | Supabase project ref | `zrkulovinrubcegrnxwv` |
 
 Do not publish credentials in documentation or commits. If an admin test account is needed, create or rotate it through the secure admin/Supabase path rather than writing passwords into the repo.
@@ -32,6 +35,7 @@ Do not publish credentials in documentation or commits. If an admin test account
 - `README.md`: public project overview, setup, commands, deployment, and current docs.
 - `INSTRUCTIONS.md`: this contributor/agent operating guide.
 - `AGENTS.md`: compatibility pointer for AI tooling.
+- `consultant-desk/frontend/README.md`: consultant support desk SPA (separate Vite app, same Supabase project).
 - `docs/LAUNCH_STATUS_2026-04-29.md`: launch-readiness status from the final production pass.
 - `docs/AUTH_MODEL.md`: authentication model.
 - `docs/EDGE_ARCHITECTURE.md`: Edge Function architecture.

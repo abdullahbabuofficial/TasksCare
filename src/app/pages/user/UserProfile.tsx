@@ -47,7 +47,7 @@ import {
 import { getLevelData } from "@/lib/levels";
 
 export function UserProfile() {
-  const { user, currency, toggleCurrency, handleLogout, transactions, referrals, userStreak, refreshProfile, setActiveTab } = useApp();
+  const { user, currency, toggleCurrency, handleLogout, transactions, referrals, userStreak, refreshProfile } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
     name: user.name,

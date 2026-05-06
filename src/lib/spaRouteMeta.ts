@@ -45,6 +45,8 @@ function userTabMeta(tab: string): { title: string; path: string } {
     help: { title: brandTitle("Help"), path: "/help" },
     activity: { title: brandTitle("Activity"), path: "/activity" },
     blogs: { title: brandTitle("Blog"), path: "/blogs" },
+    events: { title: brandTitle("Events"), path: "/events" },
+    settings: { title: brandTitle("Settings"), path: "/settings" },
   };
   return map[tab] ?? map.home;
 }
@@ -61,6 +63,7 @@ function agentTabMeta(tab: string): { title: string; path: string } {
     settings: { title: brandTitle("Settings"), path: "/settings" },
     profile: { title: brandTitle("Profile"), path: "/profile" },
     blogs: { title: brandTitle("Blog"), path: "/blogs" },
+    events: { title: brandTitle("Events"), path: "/events" },
   };
   return map[tab] ?? map.home;
 }
@@ -90,6 +93,9 @@ function adminTabMeta(tab: string): { title: string; path: string } {
     "system-logs": { title: brandTitle("System logs"), path: "/system-logs" },
     "supabase-todo": { title: brandTitle("Checklist"), path: "/checklist" },
     post: { title: brandTitle("Blog Posts"), path: "/post" },
+    events: { title: brandTitle("Events"), path: "/events" },
+    support: { title: brandTitle("Support desk"), path: "/support" },
+    "create-task": { title: brandTitle("Create task"), path: "/tasks/new" },
   };
   return map[tab] ?? map.home;
 }

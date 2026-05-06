@@ -13,6 +13,7 @@ the main TasksCare worker/agent/admin SPA in `../../src/`.
 - **Ticket detail** — chat thread, internal-note toggle, status changer,
   claim ticket, customer info sidebar. Live updates via Realtime on
   `support_messages` for the open ticket.
+- **Deep links** — open a specific ticket with **`?ticket=<uuid>`** (synced when you click a row; shareable URL for handoffs).
 - **No service-role key in the browser**: writes go through RLS policies
   and three SECURITY DEFINER RPCs (`create_support_ticket`,
   `consultant_assign_ticket`, `consultant_set_ticket_status`).

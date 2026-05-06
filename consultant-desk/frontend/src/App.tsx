@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Toaster } from "sonner";
 import { Loader2 } from "lucide-react";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
@@ -8,6 +7,7 @@ import { DeskShell } from "@/components/DeskShell";
 import { InboxPage } from "@/pages/InboxPage";
 import { TicketPage } from "@/pages/TicketPage";
 import { EmptyTicketState } from "@/components/EmptyTicketState";
+import { useDeskTicketUrlSync } from "@/hooks/useDeskTicketUrlSync";
 
 function Gate() {
   const { session, profile, loading } = useAuth();
@@ -36,7 +36,7 @@ function Gate() {
 }
 
 function Desk() {
-  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [ticketId, setTicketId] = useDeskTicketUrlSync();
   return (
     <DeskShell>
       <InboxPage selectedId={ticketId} onSelect={setTicketId} />

@@ -47,9 +47,9 @@ suite("money-flow e2e (live Supabase)", () => {
 
   // The service-role client bypasses RLS and the wallet guard
   // (`auth.role() = 'service_role'` short-circuits in `guard_profile_sensitive_updates`).
-  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  // Lazy-initialised in beforeAll so describe.skip never instantiates a client
+  // when secrets are absent (otherwise vitest's collection phase blows up).
+  let admin: SupabaseClient;
 
   const newAnonClient = (): SupabaseClient =>
     createClient(SUPABASE_URL, ANON_KEY!, {
@@ -124,6 +124,10 @@ suite("money-flow e2e (live Supabase)", () => {
   }
 
   beforeAll(async () => {
+    admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
     agent1Id = await createTestUser(agent1Email, "agent", 10);
     agent2Id = await createTestUser(agent2Email, "agent", 5);
     worker1Id = await createTestUser(worker1Email, "user", 0);

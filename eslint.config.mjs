@@ -7,12 +7,14 @@ export default tseslint.config(
   {
     ignores: [
       "dist",
+      "consultant-desk/**/dist/**",
       "mobile/android/**",
       "Build Frontend/**",
       "node_modules",
       "coverage",
       "playwright-report",
       "**/vite.config.ts",
+      "**/vite.config.js",
       "**/vitest.config.ts",
       "eslint.config.mjs",
       "playwright.config.ts",

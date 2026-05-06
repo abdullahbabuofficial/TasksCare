@@ -209,6 +209,7 @@ function appPathFor(role: UserRole, tab: string): string {
     "supabase-todo": "/checklist",
     post: "/post",
     events: "/events",
+    support: "/support",
   };
   const appPaths: Record<string, string> = {
     home: "/home",
@@ -297,6 +298,8 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     blog: "post",
     events: "events",
     event: "events",
+    support: "support",
+    desk: "support",
   };
   const userAliases: Record<string, string> = {
     home: "home",
@@ -626,8 +629,8 @@ function AppContent() {
     role,
     activeTab,
     setActiveTab,
-    currency,
-    toggleCurrency,
+    currency: _currency,
+    toggleCurrency: _toggleCurrency,
     switchRole,
     user,
     authStep,
