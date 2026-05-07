@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
 const distIndex = join(root, "dist", "index.html");
+const viteBin = join(root, "node_modules", "vite", "bin", "vite.js");
 
 const host = "127.0.0.1";
 const port = 4173;
@@ -26,11 +27,10 @@ async function main() {
     process.exit(1);
   }
 
-  const proc = spawn("npx", ["vite", "preview", "--host", host, "--port", String(port), "--strictPort"], {
+  const proc = spawn(process.execPath, [viteBin, "preview", "--host", host, "--port", String(port), "--strictPort"], {
     cwd: root,
     stdio: ["ignore", "pipe", "pipe"],
-    // Required on Windows so `npx` resolves to `npx.cmd` via the shell.
-    shell: true,
+    shell: false,
     env: { ...process.env, CI: "1" },
   });
 

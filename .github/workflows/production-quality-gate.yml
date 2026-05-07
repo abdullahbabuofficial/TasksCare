@@ -27,7 +27,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Typecheck
         run: npm run typecheck
@@ -37,6 +37,32 @@ jobs:
 
       - name: Unit tests
         run: npm run test
+
+      - name: Verify required Supabase build secrets on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          if [ -z "$VITE_SUPABASE_URL" ]; then
+            echo "::error::Missing VITE_SUPABASE_URL secret."
+            missing=1
+          fi
+          if [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Missing VITE_SUPABASE_ANON_KEY secret."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Consultant typecheck
+        run: npm run consultant:typecheck
+
+      - name: Consultant build
+        run: npm run consultant:build
+
+      - name: RPC contract audit
+        run: node scripts/audit-rpcs.mjs
 
       - name: Build public bundle
         run: npm run build:public
@@ -68,6 +94,42 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
           VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
           VITE_USE_SUPABASE_DATA: "true"
+
+      - name: Require secure E2E secrets on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY. Configure this secret to enforce live money/support/withdrawal E2E on main."
+            missing=1
+          fi
+          if [ -z "$VITE_SUPABASE_URL" ]; then
+            echo "::error::Missing VITE_SUPABASE_URL for live E2E."
+            missing=1
+          fi
+          if [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Missing VITE_SUPABASE_ANON_KEY for live E2E."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Live money/support/withdrawal E2E
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
+          VITE_USE_SUPABASE_DATA: "true"
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::warning::Skipping live money/support/withdrawal E2E (SUPABASE_SERVICE_ROLE_KEY not configured)."
+            exit 0
+          fi
+          npm run test:e2e:money-flow
 
       - name: Upload Playwright report
         if: always()

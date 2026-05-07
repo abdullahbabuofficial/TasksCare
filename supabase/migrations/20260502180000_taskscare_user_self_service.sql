@@ -58,17 +58,18 @@ begin
          kyc_submitted_at       = now()
    where id = v_uid;
 
-  -- Best-effort audit trail; ignore if audit_logs is missing for any reason.
-  begin
-    insert into public.audit_logs (actor_id, actor_role, action, target_type, target_id, details)
-    values (v_uid,
-            (select role from public.profiles where id = v_uid),
-            'kyc_resubmitted',
-            'profile',
-            v_uid,
-            jsonb_build_object('previous_status', v_status));
-  exception when undefined_table then null; when undefined_column then null;
-  end;
+  insert into public.audit_log (actor_id, action, target_table, target_id, details)
+  values (
+    v_uid,
+    'kyc_resubmitted',
+    'profiles',
+    v_uid,
+    jsonb_build_object(
+      'previous_status', v_status,
+      'actor_role', (select role from public.profiles where id = v_uid),
+      'target_type', 'profile'
+    )
+  );
 end;
 $$;
 
@@ -168,16 +169,19 @@ begin
            'Account deletion requested by user — frozen pending admin review.')
    where id = v_uid;
 
-  begin
-    insert into public.audit_logs (actor_id, actor_role, action, target_type, target_id, details)
-    values (v_uid,
-            (select role from public.profiles where id = v_uid),
-            'account_deletion_requested',
-            'profile',
-            v_uid,
-            jsonb_build_object('reason', p_reason, 'request_id', v_id));
-  exception when undefined_table then null; when undefined_column then null;
-  end;
+  insert into public.audit_log (actor_id, action, target_table, target_id, details)
+  values (
+    v_uid,
+    'account_deletion_requested',
+    'profiles',
+    v_uid,
+    jsonb_build_object(
+      'reason', p_reason,
+      'request_id', v_id,
+      'actor_role', (select role from public.profiles where id = v_uid),
+      'target_type', 'profile'
+    )
+  );
 
   return v_id;
 end;

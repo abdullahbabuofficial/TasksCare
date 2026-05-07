@@ -33,6 +33,15 @@ jobs:
       - name: Test
         run: npm test --if-present
 
+      - name: Consultant typecheck
+        run: npm run consultant:typecheck --if-present
+
+      - name: Consultant build
+        run: npm run consultant:build --if-present
+
+      - name: RPC contract audit
+        run: node scripts/audit-rpcs.mjs
+
       - name: Build
         run: npm run build --if-present
         env:
