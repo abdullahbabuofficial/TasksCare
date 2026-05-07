@@ -48,6 +48,32 @@ function generateOTP(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
+function generateReferralCode(): string {
+  return `U${crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}`;
+}
+
+async function insertProfileWithUniqueReferralCode(
+  admin: ReturnType<typeof createClient>,
+  profilePayload: Record<string, unknown>,
+): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const referralCode = generateReferralCode();
+    const { error } = await admin
+      .from("profiles")
+      .upsert({ ...profilePayload, referral_code: referralCode }, { onConflict: "id" });
+
+    if (!error) {
+      return referralCode;
+    }
+
+    if (!/referral_code/i.test(error.message)) {
+      throw error;
+    }
+  }
+
+  throw new Error("Could not generate a unique referral code");
+}
+
 // HMAC-SHA256 of the OTP code so we never store plaintext OTPs in the KV store.
 async function hmacOtp(code: string): Promise<string> {
   const secret = Deno.env.get("OTP_HMAC_SECRET");
@@ -628,25 +654,21 @@ app.post("/auth/register-confirmed", async (c) => {
       return c.json({ error: createError?.message || "Failed to create account" }, 400);
     }
 
-    const referralCode = `U${crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}`;
     const profilePayload: Record<string, unknown> = {
       id: authData.user.id,
       email: normalizedEmail,
       full_name: safeName,
       role,
       kyc_status: "pending",
-      referral_code: referralCode,
     };
     if (typeof phone === "string" && phone.trim()) profilePayload.phone = phone.trim();
     if (typeof address === "string" && address.trim()) profilePayload.address = address.trim();
     if (typeof kycNidUrl === "string" && kycNidUrl.trim()) profilePayload.kyc_nid_url = kycNidUrl.trim();
     if (typeof kycSelfieUrl === "string" && kycSelfieUrl.trim()) profilePayload.kyc_selfie_url = kycSelfieUrl.trim();
 
-    const { error: profileError } = await admin
-      .from("profiles")
-      .upsert(profilePayload, { onConflict: "id" });
-
-    if (profileError) {
+    try {
+      await insertProfileWithUniqueReferralCode(admin, profilePayload);
+    } catch (profileError) {
       console.error("Confirmed registration profile setup failed:", profileError);
       return c.json({ error: "Account created, but profile setup failed" }, 500);
     }
@@ -691,12 +713,20 @@ app.post("/auth/register-confirmed", async (c) => {
             .eq("id", authData.user.id);
           if (rbErr) throw rbErr;
 
-          const referralRows: Array<{ user_id: string; referrer_id: string; level: number }> = [
-            { user_id: authData.user.id, referrer_id: l1Profile.id, level: 1 },
-          ];
+          const referralRows: Array<{ user_id: string; referrer_id: string; level: number }> = [];
+          const seenReferrers = new Set<string>();
+          const pushReferralRow = (referrerId: string | null, level: number) => {
+            if (!referrerId || referrerId === authData.user.id || seenReferrers.has(referrerId)) {
+              return;
+            }
+            seenReferrers.add(referrerId);
+            referralRows.push({ user_id: authData.user.id, referrer_id: referrerId, level });
+          };
+
+          pushReferralRow(l1Profile.id, 1);
 
           if (l1Profile.referred_by && l1Profile.referred_by !== authData.user.id) {
-            referralRows.push({ user_id: authData.user.id, referrer_id: l1Profile.referred_by, level: 2 });
+            pushReferralRow(l1Profile.referred_by, 2);
 
             const { data: l2Profile, error: l2Err } = await admin
               .from("profiles")
@@ -704,13 +734,13 @@ app.post("/auth/register-confirmed", async (c) => {
               .eq("id", l1Profile.referred_by)
               .maybeSingle();
             if (l2Err) throw l2Err;
-            if (l2Profile?.referred_by && l2Profile.referred_by !== authData.user.id) {
-              referralRows.push({ user_id: authData.user.id, referrer_id: l2Profile.referred_by, level: 3 });
-            }
+            pushReferralRow(l2Profile?.referred_by ?? null, 3);
           }
 
-          const { error: insErr } = await admin.from("referrals").insert(referralRows);
-          if (insErr) throw insErr;
+          if (referralRows.length > 0) {
+            const { error: insErr } = await admin.from("referrals").insert(referralRows);
+            if (insErr) throw insErr;
+          }
         }
       } catch (refErr) {
         console.error("Referral attribution failed (non-fatal):", refErr);
@@ -929,18 +959,16 @@ app.post("/auth/admin-create-user", async (c) => {
       return c.json({ error: createError?.message || "Failed to create user" }, 400);
     }
 
-    const referralCode = `U${crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}`;
-    const { error: profileError } = await admin.from("profiles").upsert({
+    try {
+      await insertProfileWithUniqueReferralCode(admin, {
       id: authData.user.id,
       email: normalizedEmail,
       full_name: safeName,
       role,
       status: "active",
       kyc_status: "pending",
-      referral_code: referralCode,
-    }, { onConflict: "id" });
-
-    if (profileError) {
+      });
+    } catch (profileError) {
       console.error("Admin create user profile failed:", profileError);
       return c.json({ error: "User created, but profile setup failed" }, 500);
     }

@@ -15,8 +15,11 @@ import { ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
-import { getRuntimePublicOrigin } from "@/lib/siteUrl";
-import { loadReferralCommissionSettings } from "@/lib/api/mutationApi";
+import {
+  loadReferralCommissionSettings,
+  type ReferralCommissionSettings,
+} from "@/lib/api/mutationApi";
+import { publicSiteOrigin } from "@/lib/siteUrl";
 
 const TIER_CONFIG = [
   { level: 1, label: "Direct referrals", accentBg: "bg-primary/10", accentFg: "text-primary", avatarBg: "bg-primary/10 text-primary" },
@@ -27,18 +30,33 @@ const TIER_CONFIG = [
 export function UserReferral() {
   const { user, currency, referrals, transactions } = useApp();
   const [showQR, setShowQR] = useState(false);
-  const [rates, setRates] = useState({ l1: 20, l2: 5, l3: 2 });
+  const [settings, setSettings] = useState<ReferralCommissionSettings>({
+    level1_pct: 20,
+    level2_pct: 5,
+    level3_pct: 2,
+    referral_enabled: true,
+    level2_enabled: true,
+    level3_enabled: true,
+    fraud_detection: true,
+  });
 
   useEffect(() => {
     loadReferralCommissionSettings()
-      .then((s) => setRates({ l1: s.level1_pct, l2: s.level2_pct, l3: s.level3_pct }))
+      .then((s) => setSettings(s))
       .catch(() => { /* keep defaults */ });
   }, []);
 
+  const rates = {
+    l1: settings.referral_enabled ? settings.level1_pct : 0,
+    l2: settings.referral_enabled && settings.level2_enabled !== false ? settings.level2_pct : 0,
+    l3: settings.referral_enabled && settings.level3_enabled !== false ? settings.level3_pct : 0,
+  };
+
   const referralLink = user.referralCode
-    ? `${getRuntimePublicOrigin()}/ref/${user.referralCode}`
+    && settings.referral_enabled !== false
+    ? `${publicSiteOrigin}/ref/${user.referralCode}`
     : "";
-  const hasReferralLink = !!user.referralCode;
+  const hasReferralLink = referralLink.length > 0;
 
   const referralCommissions = transactions.filter(
     (t) => t.userId === user.id && t.type === "commission",
@@ -129,7 +147,7 @@ export function UserReferral() {
               value={hasReferralLink ? referralLink : ""}
               readOnly
               className="h-11 flex-1 rounded-xl border-border/80 bg-background font-mono text-xs shadow-inner sm:text-sm"
-              placeholder="Sign in for link"
+              placeholder={settings.referral_enabled === false ? "Referral program is currently unavailable" : "Sign in for link"}
             />
             <Button
               onClick={handleCopy}

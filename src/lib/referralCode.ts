@@ -27,7 +27,7 @@ export function mergeReferralSources(
 ): string | undefined {
   return (
     normalizeReferralCodeInput(manual) ??
-    normalizeReferralCodeInput(stored ?? undefined) ??
-    normalizeReferralCodeInput(queryRef ?? undefined)
+    normalizeReferralCodeInput(queryRef ?? undefined) ??
+    normalizeReferralCodeInput(stored ?? undefined)
   );
 }
