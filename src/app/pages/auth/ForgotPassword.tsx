@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
-import { edgeAuthUrl, authFetchHeaders } from "@/lib/supabase/config";
+import { authFetchHeaders, passwordResetAuthUrl } from "@/lib/supabase/config";
 import { isValidEmail } from "@/lib/validators";
 
 interface ForgotPasswordProps {
@@ -35,7 +35,7 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
     setIsSending(true);
 
     try {
-      const response = await fetch(edgeAuthUrl("/auth/send-otp"), {
+      const response = await fetch(passwordResetAuthUrl("/auth/send-otp"), {
         method: "POST",
         headers: { ...authFetchHeaders },
         body: JSON.stringify({ email: normalizedEmail, purpose: "password-reset" }),

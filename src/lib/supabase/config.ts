@@ -70,9 +70,11 @@ export const publicAnonKey = requireEnv(
 );
 
 const EDGE_SLUG = "make-server-83992acc";
+const PASSWORD_RESET_EDGE_SLUG = "password-reset-83992acc";
 
 /** Base path for the deployed Edge Function (Hono) app. */
 export const edgeFunctionBase = `${supabaseUrl}/functions/v1/${EDGE_SLUG}`;
+export const passwordResetFunctionBase = `${supabaseUrl}/functions/v1/${PASSWORD_RESET_EDGE_SLUG}`;
 
 export const authFetchHeaders: HeadersInit = {
   "Content-Type": "application/json",
@@ -82,6 +84,11 @@ export const authFetchHeaders: HeadersInit = {
 export function edgeAuthUrl(path: string): string {
   const p = path.startsWith("/") ? path : `/${path}`;
   return `${edgeFunctionBase}${p}`;
+}
+
+export function passwordResetAuthUrl(path: string): string {
+  const p = path.startsWith("/") ? path : `/${path}`;
+  return `${passwordResetFunctionBase}${p}`;
 }
 
 export const useSupabaseRemoteData = import.meta.env.VITE_USE_SUPABASE_DATA === "true";

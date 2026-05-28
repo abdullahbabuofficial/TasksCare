@@ -15,7 +15,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp";
 import { toast } from "sonner";
-import { edgeAuthUrl, authFetchHeaders } from "@/lib/supabase/config";
+import { authFetchHeaders, passwordResetAuthUrl } from "@/lib/supabase/config";
 
 const PASSWORD_MIN_LENGTH = 8;
 const OTP_LENGTH = 6;
@@ -28,6 +28,7 @@ interface PasswordResetVerifyProps {
 }
 
 export function PasswordResetVerify({ email, onBack, onComplete }: PasswordResetVerifyProps) {
+  const normalizedEmail = email.trim().toLowerCase();
   const [step, setStep] = useState<"otp" | "password">("otp");
 
   // OTP step state
@@ -77,10 +78,10 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     setIsVerifying(true);
 
     try {
-      const response = await fetch(edgeAuthUrl("/auth/verify-otp"), {
+      const response = await fetch(passwordResetAuthUrl("/auth/verify-otp"), {
         method: "POST",
         headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email, otp, purpose: "password-reset" }),
+        body: JSON.stringify({ email: normalizedEmail, otp, purpose: "password-reset" }),
       });
 
       const data = await response.json();
@@ -115,10 +116,10 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     setIsResending(true);
 
     try {
-      const response = await fetch(edgeAuthUrl("/auth/resend-otp"), {
+      const response = await fetch(passwordResetAuthUrl("/auth/resend-otp"), {
         method: "POST",
         headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email, purpose: "password-reset" }),
+        body: JSON.stringify({ email: normalizedEmail, purpose: "password-reset" }),
       });
 
       const data = await response.json();
@@ -163,10 +164,10 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     setIsResetting(true);
 
     try {
-      const response = await fetch(edgeAuthUrl("/auth/reset-password"), {
+      const response = await fetch(passwordResetAuthUrl("/auth/reset-password"), {
         method: "POST",
         headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email, otp, newPassword }),
+        body: JSON.stringify({ email: normalizedEmail, otp, newPassword }),
       });
 
       const data = await response.json();
