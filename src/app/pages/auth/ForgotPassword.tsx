@@ -19,23 +19,26 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
   const [isSending, setIsSending] = useState(false);
 
   const handleSubmit = async () => {
-    if (!email) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail) {
       setEmailError("Email is required");
       return;
     }
-    if (!isValidEmail(email)) {
+    if (!isValidEmail(normalizedEmail)) {
       setEmailError("Please enter a valid email address");
       return;
     }
 
     setEmailError("");
+    setEmail(normalizedEmail);
     setIsSending(true);
 
     try {
       const response = await fetch(edgeAuthUrl("/auth/send-otp"), {
         method: "POST",
         headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email, purpose: "password-reset" }),
+        body: JSON.stringify({ email: normalizedEmail, purpose: "password-reset" }),
       });
 
       const data = await response.json();
@@ -50,7 +53,7 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
         duration: 4000,
       });
 
-      onSent?.(email);
+      onSent?.(normalizedEmail);
     } catch (error) {
       console.error("Error sending password reset:", error);
       toast.error("Failed to send reset code. Please try again.");

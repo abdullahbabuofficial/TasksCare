@@ -378,6 +378,10 @@ function buildOtpEmailHtml(otp: string, purpose: string, mode: "initial" | "rese
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TaskCare verification</title></head><body style="margin:0;font-family:system-ui,sans-serif;background:#f8fafc;padding:24px"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.06)"><h1 style="margin:0 0 8px;font-size:22px;color:#1e293b">TaskCare</h1><p style="margin:0 0 20px;color:#64748b;font-size:15px;line-height:1.5">${intro}</p><p style="margin:0 0 8px;font-size:13px;color:#64748b">Your code</p><div style="font-size:36px;font-weight:700;letter-spacing:6px;color:#1e40af;font-family:ui-monospace,monospace;padding:16px 0">${otp}</div><p style="margin:20px 0 0;font-size:13px;color:#64748b">Expires in <strong>10 minutes</strong>. If you did not request this, ignore this email.</p><p style="margin:24px 0 0;font-size:11px;color:#94a3b8">© ${year} TaskCare · Automated message</p></div></body></html>`;
 }
 
+function normalizeEmail(email: unknown): string {
+  return String(email || "").trim().toLowerCase();
+}
+
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
@@ -493,20 +497,63 @@ async function loadVerifiedOtpMarker(email: string, purpose: string) {
 
 // ─── OTP Routes ──────────────────────────────────────────────────────────────
 
+async function findAuthUserIdByEmail(admin: ReturnType<typeof createClient>, normalizedEmail: string) {
+  const { data: profileRows, error: profileError } = await admin
+    .from("profiles")
+    .select("id, email")
+    .eq("email", normalizedEmail)
+    .limit(1);
+
+  if (profileError) {
+    throw profileError;
+  }
+
+  const profileId = profileRows?.[0]?.id;
+  if (typeof profileId === "string" && profileId.length > 0) {
+    return { id: profileId, source: "profiles" } as const;
+  }
+
+  const perPage = 1000;
+  for (let page = 1; page <= 100; page += 1) {
+    const { data: usersData, error: listError } = await admin.auth.admin.listUsers({
+      page,
+      perPage,
+    });
+
+    if (listError) {
+      throw listError;
+    }
+
+    const users = usersData.users ?? [];
+    const matchedUser = users.find((user) => normalizeEmail(user.email) === normalizedEmail);
+
+    if (matchedUser?.id) {
+      return { id: matchedUser.id, source: "auth-list" } as const;
+    }
+
+    if (users.length < perPage) {
+      break;
+    }
+  }
+
+  return null;
+}
+
 // Send OTP to email
 app.post("/auth/send-otp", async (c) => {
   try {
     const { email, purpose = "verification" } = await c.req.json();
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!email) {
+    if (!normalizedEmail) {
       return c.json({ error: "Email is required" }, 400);
     }
 
-    if (!isValidEmail(email)) {
+    if (!isValidEmail(normalizedEmail)) {
       return c.json({ error: "Invalid email format" }, 400);
     }
 
-    const rateLimitKey = `rate-limit:otp:${email}`;
+    const rateLimitKey = `rate-limit:otp:${normalizedEmail}`;
     const lastSentData = await kv.get(rateLimitKey);
 
     // Rate limit: 60 seconds between sends per email
@@ -520,13 +567,13 @@ app.post("/auth/send-otp", async (c) => {
 
     // Generate OTP
     const otp = generateOTP();
-    const otpKey = `otp:${email}:${purpose}`;
+    const otpKey = `otp:${normalizedEmail}:${purpose}`;
 
     // Store HMAC of OTP in KV with timestamp (expires in 10 minutes)
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
     await kv.set(otpKey, {
       otp: await hmacOtp(otp),
-      email,
+      email: normalizedEmail,
       purpose,
       expiresAt,
       attempts: 0,
@@ -539,7 +586,7 @@ app.post("/auth/send-otp", async (c) => {
 
     // Send email via Resend
     const result = await sendEmailWithResend(
-      email,
+      normalizedEmail,
       purpose === "password-reset" ? "Reset Your TaskCare Password" : "Verify Your TaskCare Account",
       html
     );
@@ -564,12 +611,13 @@ app.post("/auth/send-otp", async (c) => {
 app.post("/auth/verify-otp", async (c) => {
   try {
     const { email, otp, purpose = "verification" } = await c.req.json();
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!email || !otp) {
+    if (!normalizedEmail || !otp) {
       return c.json({ error: "Email and OTP are required" }, 400);
     }
 
-    const verification = await verifyStoredOtp(email, otp, purpose);
+    const verification = await verifyStoredOtp(normalizedEmail, otp, purpose);
     if ("error" in verification) {
       return c.json(verification.error, verification.status);
     }
@@ -578,8 +626,8 @@ app.post("/auth/verify-otp", async (c) => {
     // For other purposes, consume OTP immediately after successful verification.
     if (purpose !== "password-reset") {
       await kv.del(verification.otpKey);
-      await kv.set(`otp-verified:${email}:${purpose}`, {
-        email,
+      await kv.set(`otp-verified:${normalizedEmail}:${purpose}`, {
+        email: normalizedEmail,
         purpose,
         verifiedAt: Date.now(),
         expiresAt: Date.now() + 30 * 60 * 1000,
@@ -589,7 +637,7 @@ app.post("/auth/verify-otp", async (c) => {
     return c.json({
       success: true,
       message: "OTP verified successfully",
-      email,
+      email: normalizedEmail,
     });
 
   } catch (error) {
@@ -615,7 +663,7 @@ app.post("/auth/register-confirmed", async (c) => {
       referredBy,
     } = await c.req.json();
 
-    const normalizedEmail = String(email || "").trim().toLowerCase();
+    const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
       return c.json({ error: "Valid email is required" }, 400);
     }
@@ -767,31 +815,33 @@ app.post("/auth/register-confirmed", async (c) => {
 app.post("/auth/reset-password", async (c) => {
   try {
     const { email, otp, newPassword } = await c.req.json();
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!email || !otp || !newPassword) {
+    if (!normalizedEmail || !otp || !newPassword) {
       return c.json({ error: "Email, OTP, and new password are required" }, 400);
+    }
+
+    if (!isValidEmail(normalizedEmail)) {
+      return c.json({ error: "Invalid email format" }, 400);
     }
 
     if (typeof newPassword !== "string" || newPassword.length < 8) {
       return c.json({ error: "Password must be at least 8 characters long" }, 400);
     }
 
-    const verification = await verifyStoredOtp(email, otp, "password-reset");
+    const verification = await verifyStoredOtp(normalizedEmail, otp, "password-reset");
     if ("error" in verification) {
       return c.json(verification.error, verification.status);
     }
 
     const admin = getAdminClient();
-    const { data: usersData, error: listError } = await admin.auth.admin.listUsers();
-
-    if (listError) {
-      console.error("Error listing users for password reset:", listError);
+    let matchedUser: Awaited<ReturnType<typeof findAuthUserIdByEmail>>;
+    try {
+      matchedUser = await findAuthUserIdByEmail(admin, normalizedEmail);
+    } catch (lookupError) {
+      console.error("Error looking up user for password reset:", lookupError);
       return c.json({ error: "Unable to look up the account for password reset" }, 500);
     }
-
-    const matchedUser = usersData.users.find(
-      (user) => user.email?.toLowerCase() === String(email).toLowerCase(),
-    );
 
     if (!matchedUser) {
       return c.json({ error: "No account found for that email address" }, 404);
@@ -848,9 +898,8 @@ app.post("/auth/admin-reset-password", async (c) => {
       return c.json({ error: "targetEmail and newPassword are required" }, 400);
     }
 
-    const normalizedEmail = String(targetEmail).trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) {
+    const normalizedEmail = normalizeEmail(targetEmail);
+    if (!isValidEmail(normalizedEmail)) {
       return c.json({ error: "Invalid email format" }, 400);
     }
 
@@ -858,22 +907,19 @@ app.post("/auth/admin-reset-password", async (c) => {
       return c.json({ error: "Password must be at least 8 characters long" }, 400);
     }
 
-    const { data: targetProfile, error: targetProfileError } = await admin
-      .from("profiles")
-      .select("id, email")
-      .ilike("email", normalizedEmail)
-      .maybeSingle();
-
-    if (targetProfileError) {
-      console.error("Error looking up target profile:", targetProfileError);
+    let targetUser: Awaited<ReturnType<typeof findAuthUserIdByEmail>>;
+    try {
+      targetUser = await findAuthUserIdByEmail(admin, normalizedEmail);
+    } catch (lookupError) {
+      console.error("Error looking up target account:", lookupError);
       return c.json({ error: "Failed to locate target account" }, 500);
     }
 
-    if (!targetProfile?.id) {
+    if (!targetUser?.id) {
       return c.json({ error: "Unable to process password reset request" }, 400);
     }
 
-    const { error: updateError } = await admin.auth.admin.updateUserById(targetProfile.id, {
+    const { error: updateError } = await admin.auth.admin.updateUserById(targetUser.id, {
       password: newPassword,
     });
 
@@ -884,7 +930,7 @@ app.post("/auth/admin-reset-password", async (c) => {
 
     console.log("Admin password reset completed", {
       adminUserId,
-      targetUserId: targetProfile.id,
+      targetUserId: targetUser.id,
       targetEmail: normalizedEmail,
     });
 
@@ -915,7 +961,7 @@ app.post("/auth/admin-create-user", async (c) => {
     const { admin, adminUserId } = adminCheck;
     const { email, password, fullName, role = "user" } = await c.req.json();
 
-    const normalizedEmail = String(email || "").trim().toLowerCase();
+    const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
       return c.json({ error: "Valid email is required" }, 400);
     }
@@ -1325,16 +1371,17 @@ app.post("/admin/secrets/rotate", async (c) => {
 app.post("/auth/resend-otp", async (c) => {
   try {
     const { email, purpose = "verification" } = await c.req.json();
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!email) {
+    if (!normalizedEmail) {
       return c.json({ error: "Email is required" }, 400);
     }
 
-    if (!isValidEmail(email)) {
+    if (!isValidEmail(normalizedEmail)) {
       return c.json({ error: "Invalid email format" }, 400);
     }
 
-    const rateLimitKey = `rate-limit:otp:${email}`;
+    const rateLimitKey = `rate-limit:otp:${normalizedEmail}`;
     const lastSentData = await kv.get(rateLimitKey);
 
     // Check rate limit (60 seconds between resends)
@@ -1348,13 +1395,13 @@ app.post("/auth/resend-otp", async (c) => {
 
     // Generate new OTP
     const otp = generateOTP();
-    const otpKey = `otp:${email}:${purpose}`;
+    const otpKey = `otp:${normalizedEmail}:${purpose}`;
     const expiresAt = Date.now() + 10 * 60 * 1000;
 
     // Store new OTP (HMAC, not plaintext)
     await kv.set(otpKey, {
       otp: await hmacOtp(otp),
-      email,
+      email: normalizedEmail,
       purpose,
       expiresAt,
       attempts: 0,
@@ -1367,7 +1414,7 @@ app.post("/auth/resend-otp", async (c) => {
 
     // Send email via Resend
     const result = await sendEmailWithResend(
-      email,
+      normalizedEmail,
       purpose === "password-reset" ? "Reset Your TaskCare Password" : "Verify Your TaskCare Account",
       html
     );
