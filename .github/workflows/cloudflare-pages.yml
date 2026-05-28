@@ -289,7 +289,7 @@ jobs:
             echo "::warning::SUPABASE_ACCESS_TOKEN is missing; skipping Edge Function deploy."
             exit 0
           fi
-          npx supabase@latest functions deploy make-server-83992acc --project-ref "$SUPABASE_PROJECT_REF"
+          npx supabase@latest functions deploy make-server-83992acc password-reset-83992acc --project-ref "$SUPABASE_PROJECT_REF"
 
   summary:
     name: Deployment Summary
