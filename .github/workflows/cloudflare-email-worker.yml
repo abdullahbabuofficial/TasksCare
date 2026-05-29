@@ -7,6 +7,7 @@ on:
     paths:
       - "cloudflare/email-worker/**"
       - "scripts/cloudflare-email-routing.mjs"
+      - "tests/e2e/mailbox-worker.e2e.test.ts"
       - ".github/workflows/cloudflare-email-worker.yml"
       - "package.json"
       - "package-lock.json"
@@ -104,3 +105,10 @@ jobs:
 
       - name: Enable Email Routing Rules
         run: npm run cf:email-worker:routing
+
+      - name: Mailbox E2E
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: npm run test:e2e:mailbox

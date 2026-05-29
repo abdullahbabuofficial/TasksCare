@@ -21,6 +21,7 @@
     "test:e2e": "node scripts/e2e-smoke.mjs",
     "test:e2e:playwright": "playwright test",
     "test:e2e:money-flow": "vitest run --config vitest.e2e.config.ts",
+    "test:e2e:mailbox": "vitest run --config vitest.e2e.config.ts tests/e2e/mailbox-worker.e2e.test.ts",
     "typecheck:email-worker": "tsc --noEmit -p cloudflare/email-worker/tsconfig.json",
     "edge:args": "node scripts/write-edge-mcp-args.mjs",
     "edge:deploy": "npx supabase@latest functions deploy make-server-83992acc password-reset-83992acc --project-ref zrkulovinrubcegrnxwv",
