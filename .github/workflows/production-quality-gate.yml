@@ -98,13 +98,13 @@ jobs:
       - name: Require secure E2E secrets on main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_USER_ACCESS }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           missing=0
           if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY. Configure this secret to enforce live money/support/withdrawal E2E on main."
+            echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY or SUPABASE_USER_ACCESS. Configure one service-role credential to enforce live money/support/withdrawal E2E on main."
             missing=1
           fi
           if [ -z "$VITE_SUPABASE_URL" ]; then
@@ -119,7 +119,7 @@ jobs:
 
       - name: Live money/support/withdrawal E2E
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_USER_ACCESS }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
           VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
