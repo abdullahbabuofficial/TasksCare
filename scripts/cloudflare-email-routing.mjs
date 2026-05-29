@@ -5,6 +5,9 @@ const API_BASE = "https://api.cloudflare.com/client/v4";
 const domain = process.env.MAILBOX_DOMAIN || "taskscare.com";
 const zoneId = process.env.CLOUDFLARE_ZONE_ID || process.env.MAILBOX_ZONE_ID || "";
 const workerName = process.env.MAILBOX_WORKER_NAME || "taskscare-mailbox-email";
+const replaceExistingMx = isTruthy(
+  process.env.MAILBOX_REPLACE_EXISTING_MX || process.env.CLOUDFLARE_EMAIL_ROUTING_REPLACE_EXISTING_MX,
+);
 const recipients = (process.env.MAILBOX_ALLOWED_RECIPIENTS || "contacts@taskscare.com,info@taskscare.com")
   .split(",")
   .map((item) => item.trim().toLowerCase())
@@ -17,6 +20,14 @@ const globalApiKey =
   process.env.CLOUDFARE_GLOBAL_API ||
   "";
 const authEmail = process.env.CLOUDFLARE_EMAIL || "";
+
+function isTruthy(value) {
+  return ["1", "true", "yes", "on"].includes(
+    String(value || "")
+      .trim()
+      .toLowerCase(),
+  );
+}
 
 function headers() {
   const base = { "Content-Type": "application/json" };
@@ -54,6 +65,66 @@ async function request(path, options = {}) {
     );
   }
   return payload;
+}
+
+function searchParams(params) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  return search.toString();
+}
+
+async function listDnsRecords(zone, params) {
+  const records = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const query = searchParams({ ...params, page, per_page: 100 });
+    const response = await request(`/zones/${zone.id}/dns_records?${query}`);
+    records.push(...(response.result || []));
+    totalPages = response.result_info?.total_pages || 1;
+    page += 1;
+  } while (page <= totalPages);
+
+  return records;
+}
+
+function isCloudflareEmailMx(record) {
+  const content = String(record.content || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, "");
+  return content.endsWith(".mx.cloudflare.net");
+}
+
+async function removeBlockingMxRecords(zone) {
+  const records = await listDnsRecords(zone, { type: "MX", name: domain });
+  const blockers = records.filter((record) => !isCloudflareEmailMx(record));
+
+  if (blockers.length === 0) {
+    console.log("No non-Cloudflare MX records are blocking Email Routing.");
+    return;
+  }
+
+  const summary = blockers
+    .map((record) => `${record.name} ${record.priority ?? ""} ${record.content}`.trim())
+    .join("; ");
+
+  if (!replaceExistingMx) {
+    throw new Error(
+      `Non-Cloudflare MX records exist: ${summary}. Set MAILBOX_REPLACE_EXISTING_MX=true to cut over to Cloudflare Email Routing.`,
+    );
+  }
+
+  console.log(`Replacing existing MX records for ${domain}: ${summary}`);
+  for (const record of blockers) {
+    await request(`/zones/${zone.id}/dns_records/${record.id}`, { method: "DELETE" });
+    console.log(`Deleted MX record ${record.name} -> ${record.content}.`);
+  }
 }
 
 async function getEmailRoutingSettings(zone) {
@@ -101,6 +172,7 @@ async function main() {
   console.log(`Using Cloudflare zone ${domain} (${zone.id}).`);
 
   await getEmailRoutingSettings(zone);
+  await removeBlockingMxRecords(zone);
 
   try {
     await request(`/zones/${zone.id}/email/routing/dns`, { method: "POST" });
