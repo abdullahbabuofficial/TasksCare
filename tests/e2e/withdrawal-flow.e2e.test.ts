@@ -17,7 +17,13 @@
  *   # withdrawal-flow uses the same vitest.e2e config
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  createAuthUserWithRetry,
+  createLiveClient,
+  retrySupabaseResult,
+  signInWithPasswordWithRetry,
+} from "./supabaseRetry";
 
 const SUPABASE_URL =
   process.env.VITE_SUPABASE_URL ??
@@ -48,9 +54,7 @@ suite("withdrawal-flow e2e (live Supabase)", () => {
   let admin: SupabaseClient;
 
   const newAnon = (): SupabaseClient =>
-    createClient(SUPABASE_URL, ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    createLiveClient(SUPABASE_URL, ANON_KEY!);
 
   let userId = "";
   let adminUserId = "";
@@ -59,21 +63,25 @@ suite("withdrawal-flow e2e (live Supabase)", () => {
   const txIds: string[] = [];
 
   async function getProfile(id: string) {
-    const { data, error } = await admin
-      .from("profiles")
-      .select("id, role, wallet_usd, status, withdrawals_disabled")
-      .eq("id", id)
-      .single();
+    const { data, error } = await retrySupabaseResult(`profile lookup(${id})`, () =>
+      admin
+        .from("profiles")
+        .select("id, role, wallet_usd, status, withdrawals_disabled")
+        .eq("id", id)
+        .single(),
+    );
     expect(error, "profile lookup").toBeNull();
     return data!;
   }
 
   async function getTransaction(id: string) {
-    const { data, error } = await admin
-      .from("transactions")
-      .select("id, status, type, amount_usd, user_id")
-      .eq("id", id)
-      .single();
+    const { data, error } = await retrySupabaseResult(`tx lookup(${id})`, () =>
+      admin
+        .from("transactions")
+        .select("id, status, type, amount_usd, user_id")
+        .eq("id", id)
+        .single(),
+    );
     expect(error, "tx lookup").toBeNull();
     return data!;
   }
@@ -82,38 +90,37 @@ suite("withdrawal-flow e2e (live Supabase)", () => {
     id: string,
     flags: { status?: string; withdrawals_disabled?: boolean; wallet_usd?: number },
   ) {
-    const { error } = await admin.from("profiles").update(flags).eq("id", id);
+    const { error } = await retrySupabaseResult(`set profile flags(${id})`, () =>
+      admin.from("profiles").update(flags).eq("id", id),
+    );
     expect(error, `set profile flags(${id})`).toBeNull();
   }
 
   async function createUser(email: string, role: "user" | "admin", wallet = 0) {
-    const { data, error } = await admin.auth.admin.createUser({
+    const id = await createAuthUserWithRetry(admin, {
       email,
       password,
       email_confirm: true,
       user_metadata: { full_name: `E2E ${role} ${ts}` },
     });
-    expect(error, `createUser(${email})`).toBeNull();
-    const id = data.user!.id;
-    const { error: profErr } = await admin
-      .from("profiles")
-      .update({ role, wallet_usd: wallet, status: "active", withdrawals_disabled: false })
-      .eq("id", id);
+    const { error: profErr } = await retrySupabaseResult(`profile update(${email})`, () =>
+      admin
+        .from("profiles")
+        .update({ role, wallet_usd: wallet, status: "active", withdrawals_disabled: false })
+        .eq("id", id),
+    );
     expect(profErr, `profile update(${email})`).toBeNull();
     return id;
   }
 
   async function signIn(email: string): Promise<SupabaseClient> {
     const c = newAnon();
-    const { error } = await c.auth.signInWithPassword({ email, password });
-    expect(error, `sign-in(${email})`).toBeNull();
+    await signInWithPasswordWithRetry(c, email, password);
     return c;
   }
 
   beforeAll(async () => {
-    admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    admin = createLiveClient(SUPABASE_URL, SERVICE_ROLE_KEY!);
 
     userId = await createUser(userEmail, "user", 25);
     adminUserId = await createUser(adminEmail, "admin", 0);
@@ -133,32 +140,37 @@ suite("withdrawal-flow e2e (live Supabase)", () => {
     for (const id of ids) {
       await admin.auth.admin.deleteUser(id);
     }
+    await admin.from("profiles").delete().in("id", ids);
   }, 60_000);
 
   // ── 1. Negative paths ─────────────────────────────────────────────────────
 
   it("rejects withdrawal of more than wallet balance", async () => {
-    const { error } = await userClient.rpc("request_withdrawal_atomic", {
-      p_user: userId,
-      p_amount: 999,
-      p_method: "bkash",
-      p_account_number: "01700000000",
-      p_account_name: "Test User",
-      p_note: null,
-    });
+    const { error } = await retrySupabaseResult("over-balance withdrawal rejection", () =>
+      userClient.rpc("request_withdrawal_atomic", {
+        p_user: userId,
+        p_amount: 999,
+        p_method: "bkash",
+        p_account_number: "01700000000",
+        p_account_name: "Test User",
+        p_note: null,
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/insufficient|balance/i);
   });
 
   it("rejects withdrawal when withdrawals_disabled = true", async () => {
     await setProfileFlags(userId, { withdrawals_disabled: true });
-    const { error } = await userClient.rpc("request_withdrawal_atomic", {
-      p_user: userId,
-      p_amount: 5,
-      p_method: "bkash",
-      p_account_number: "01700000000",
-      p_account_name: "Test User",
-    });
+    const { error } = await retrySupabaseResult("disabled withdrawal rejection", () =>
+      userClient.rpc("request_withdrawal_atomic", {
+        p_user: userId,
+        p_amount: 5,
+        p_method: "bkash",
+        p_account_number: "01700000000",
+        p_account_name: "Test User",
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/disabled/i);
     await setProfileFlags(userId, { withdrawals_disabled: false });
@@ -166,26 +178,30 @@ suite("withdrawal-flow e2e (live Supabase)", () => {
 
   it("rejects withdrawal when status = suspended", async () => {
     await setProfileFlags(userId, { status: "suspended" });
-    const { error } = await userClient.rpc("request_withdrawal_atomic", {
-      p_user: userId,
-      p_amount: 5,
-      p_method: "bkash",
-      p_account_number: "01700000000",
-      p_account_name: "Test User",
-    });
+    const { error } = await retrySupabaseResult("suspended withdrawal rejection", () =>
+      userClient.rpc("request_withdrawal_atomic", {
+        p_user: userId,
+        p_amount: 5,
+        p_method: "bkash",
+        p_account_number: "01700000000",
+        p_account_name: "Test User",
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/active|suspended/i);
     await setProfileFlags(userId, { status: "active" });
   });
 
   it("rejects user A withdrawing from user B's account (auth.uid mismatch)", async () => {
-    const { error } = await userClient.rpc("request_withdrawal_atomic", {
-      p_user: adminUserId,
-      p_amount: 5,
-      p_method: "bkash",
-      p_account_number: "01700000000",
-      p_account_name: "Other",
-    });
+    const { error } = await retrySupabaseResult("foreign account withdrawal rejection", () =>
+      userClient.rpc("request_withdrawal_atomic", {
+        p_user: adminUserId,
+        p_amount: 5,
+        p_method: "bkash",
+        p_account_number: "01700000000",
+        p_account_name: "Other",
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/own account/i);
   });

@@ -16,16 +16,19 @@
  *   npm run test:e2e:money-flow -- tests/e2e/referral-flow.e2e.test.ts
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  createAuthUserWithRetry,
+  createLiveClient,
+  retrySupabaseResult,
+  signInWithPasswordWithRetry,
+} from "./supabaseRetry";
 
 const SUPABASE_URL =
   process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? "https://zrkulovinrubcegrnxwv.supabase.co";
 const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SHOULD_RUN = Boolean(ANON_KEY && SERVICE_ROLE_KEY);
-const RETRYABLE_FETCH_STATUSES = new Set([
-  408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527,
-]);
 
 const suite = SHOULD_RUN ? describe : describe.skip;
 
@@ -34,37 +37,6 @@ if (!SHOULD_RUN) {
     "[referral-flow.e2e] skipped — set SUPABASE_SERVICE_ROLE_KEY (and VITE_SUPABASE_ANON_KEY) to enable.",
   );
 }
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const retryingFetch: typeof fetch = async (input, init) => {
-  const method = (init?.method ?? "GET").toUpperCase();
-  const canRetry = method === "GET" || method === "HEAD";
-  let lastResponse: Response | undefined;
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= 4; attempt += 1) {
-    try {
-      const response = await fetch(input, init);
-      if (!canRetry || !RETRYABLE_FETCH_STATUSES.has(response.status) || attempt === 4) {
-        return response;
-      }
-      lastResponse = response;
-    } catch (error) {
-      lastError = error;
-      if (!canRetry || attempt === 4) {
-        throw error;
-      }
-    }
-
-    await sleep(400 * attempt);
-  }
-
-  if (lastResponse) {
-    return lastResponse;
-  }
-  throw lastError ?? new Error("Supabase fetch failed before receiving a response");
-};
 
 suite("referral-flow e2e (live Supabase)", () => {
   const ts = Date.now();
@@ -80,10 +52,7 @@ suite("referral-flow e2e (live Supabase)", () => {
 
   let admin: SupabaseClient;
   const newAnonClient = (): SupabaseClient =>
-    createClient(SUPABASE_URL, ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { fetch: retryingFetch },
-    });
+    createLiveClient(SUPABASE_URL, ANON_KEY!);
 
   const createdUserIds: string[] = [];
   const createdTaskIds: string[] = [];
@@ -106,14 +75,12 @@ suite("referral-flow e2e (live Supabase)", () => {
   let workerBClient: SupabaseClient;
 
   async function createUser(email: string, role: "user" | "agent" | "admin", walletUsd = 0) {
-    const { data, error } = await admin.auth.admin.createUser({
+    const id = await createAuthUserWithRetry(admin, {
       email,
       password,
       email_confirm: true,
       user_metadata: { full_name: `Referral ${role} ${ts}` },
     });
-    expect(error, `createUser(${email})`).toBeNull();
-    const id = data!.user.id;
     createdUserIds.push(id);
 
     const patch: Record<string, unknown> = {
@@ -125,14 +92,18 @@ suite("referral-flow e2e (live Supabase)", () => {
       kyc_status: "approved",
     };
 
-    const { error: profErr } = await admin.from("profiles").update(patch).eq("id", id);
+    const { error: profErr } = await retrySupabaseResult(`profile update(${email})`, () =>
+      admin.from("profiles").update(patch).eq("id", id),
+    );
     expect(profErr, `profile update(${email})`).toBeNull();
 
-    const { data: profile, error: readErr } = await admin
-      .from("profiles")
-      .select("id, referral_code")
-      .eq("id", id)
-      .single();
+    const { data: profile, error: readErr } = await retrySupabaseResult(`profile read(${email})`, () =>
+      admin
+        .from("profiles")
+        .select("id, referral_code")
+        .eq("id", id)
+        .single(),
+    );
     expect(readErr, `profile read(${email})`).toBeNull();
 
     return { id, email, referralCode: profile!.referral_code as string };
@@ -140,23 +111,26 @@ suite("referral-flow e2e (live Supabase)", () => {
 
   async function signIn(email: string): Promise<SupabaseClient> {
     const client = newAnonClient();
-    const { error } = await client.auth.signInWithPassword({ email, password });
-    expect(error, `sign-in(${email})`).toBeNull();
+    await signInWithPasswordWithRetry(client, email, password);
     return client;
   }
 
   async function totalTransactions(userId: string, type: "earning" | "commission") {
-    const { data, error } = await admin
-      .from("transactions")
-      .select("amount_usd")
-      .eq("user_id", userId)
-      .eq("type", type);
+    const { data, error } = await retrySupabaseResult(`transactions(${userId}, ${type})`, () =>
+      admin
+        .from("transactions")
+        .select("amount_usd")
+        .eq("user_id", userId)
+        .eq("type", type),
+    );
     expect(error, `transactions(${userId}, ${type})`).toBeNull();
     return (data ?? []).reduce((sum, row) => sum + Number(row.amount_usd ?? 0), 0);
   }
 
   async function duplicateReferralGroups() {
-    const { data, error } = await adminUserClient.rpc("admin_referral_overview");
+    const { data, error } = await retrySupabaseResult("admin_referral_overview", () =>
+      adminUserClient.rpc("admin_referral_overview"),
+    );
     expect(error, "admin_referral_overview").toBeNull();
     const row = Array.isArray(data) ? data[0] : data;
     return Number(row?.duplicate_relationship_groups ?? 0);
@@ -176,11 +150,13 @@ suite("referral-flow e2e (live Supabase)", () => {
     const taskId = data as unknown as string;
     createdTaskIds.push(taskId);
 
-    const { error: publishErr } = await admin
-      .from("tasks")
-      .update({ status: "available" })
-      .eq("id", taskId)
-      .eq("status", "pending_review");
+    const { error: publishErr } = await retrySupabaseResult(`publish task(${taskId})`, () =>
+      admin
+        .from("tasks")
+        .update({ status: "available" })
+        .eq("id", taskId)
+        .eq("status", "pending_review"),
+    );
     expect(publishErr, "publish task").toBeNull();
     return taskId;
   }
@@ -206,22 +182,23 @@ suite("referral-flow e2e (live Supabase)", () => {
     userId: string,
     level: number,
   ) {
-    const { data, error } = await client.rpc("referral_network", { root_referrer: rootReferrer });
+    const { data, error } = await retrySupabaseResult(`referral_network(${rootReferrer})`, () =>
+      client.rpc("referral_network", { root_referrer: rootReferrer }),
+    );
     expect(error, `referral_network(${rootReferrer})`).toBeNull();
     const hit = (data ?? []).find((row) => row.user_id === userId && Number(row.level) === level);
     expect(hit, `missing referral user ${userId} at level ${level}`).toBeTruthy();
   }
 
   beforeAll(async () => {
-    admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { fetch: retryingFetch },
-    });
+    admin = createLiveClient(SUPABASE_URL, SERVICE_ROLE_KEY!);
 
-    const { data: settings, error: settingsErr } = await admin
-      .from("platform_settings")
-      .select("key, value")
-      .in("key", settingKeys);
+    const { data: settings, error: settingsErr } = await retrySupabaseResult("platform settings lookup", () =>
+      admin
+        .from("platform_settings")
+        .select("key, value")
+        .in("key", settingKeys),
+    );
     expect(settingsErr, "platform settings lookup").toBeNull();
     originalSettings = (settings ?? []) as Array<{ key: string; value: unknown }>;
 
@@ -248,29 +225,35 @@ suite("referral-flow e2e (live Supabase)", () => {
       { id: workerBId, referred_by: l1Id },
     ];
     for (const row of profileChain) {
-      const { error } = await admin
-        .from("profiles")
-        .update({ referred_by: row.referred_by })
-        .eq("id", row.id);
+      const { error } = await retrySupabaseResult(`set referred_by for ${row.id}`, () =>
+        admin
+          .from("profiles")
+          .update({ referred_by: row.referred_by })
+          .eq("id", row.id),
+      );
       expect(error, `set referred_by for ${row.id}`).toBeNull();
     }
 
     for (const userId of [workerAId, workerBId]) {
-      const { data, error } = await admin.rpc("sync_referral_chain_for_user", { p_user_id: userId });
+      const { data, error } = await retrySupabaseResult(`sync_referral_chain_for_user(${userId})`, () =>
+        admin.rpc("sync_referral_chain_for_user", { p_user_id: userId }),
+      );
       expect(error, `sync_referral_chain_for_user(${userId})`).toBeNull();
       expect(Number(data)).toBe(3);
     }
 
-    const { error: settingsWriteErr } = await admin.from("platform_settings").upsert(
-      [
-        { key: "referral_level1_pct", value: "20" },
-        { key: "referral_level2_pct", value: "5" },
-        { key: "referral_level3_pct", value: "2" },
-        { key: "referral_enabled", value: "true" },
-        { key: "referral_level2_enabled", value: "true" },
-        { key: "referral_level3_enabled", value: "true" },
-      ],
-      { onConflict: "key" },
+    const { error: settingsWriteErr } = await retrySupabaseResult("seed referral settings", () =>
+      admin.from("platform_settings").upsert(
+        [
+          { key: "referral_level1_pct", value: "20" },
+          { key: "referral_level2_pct", value: "5" },
+          { key: "referral_level3_pct", value: "2" },
+          { key: "referral_enabled", value: "true" },
+          { key: "referral_level2_enabled", value: "true" },
+          { key: "referral_level3_enabled", value: "true" },
+        ],
+        { onConflict: "key" },
+      ),
     );
     expect(settingsWriteErr, "seed referral settings").toBeNull();
 
@@ -302,6 +285,7 @@ suite("referral-flow e2e (live Supabase)", () => {
       for (const id of createdUserIds) {
         await admin.auth.admin.deleteUser(id);
       }
+      await admin.from("profiles").delete().in("id", createdUserIds);
     }
   }, 120_000);
 
@@ -372,15 +356,17 @@ suite("referral-flow e2e (live Supabase)", () => {
     expect(auditErr, "settings audit lookup").toBeNull();
     expect(auditRows ?? []).toHaveLength(1);
 
-    const { error: invalidErr } = await adminUserClient.rpc("admin_update_referral_settings", {
-      p_level1_pct: 101,
-      p_level2_pct: 5,
-      p_level3_pct: 2,
-      p_referral_enabled: true,
-      p_level2_enabled: true,
-      p_level3_enabled: true,
-      p_fraud_detection: true,
-    });
+    const { error: invalidErr } = await retrySupabaseResult("invalid referral settings rejection", () =>
+      adminUserClient.rpc("admin_update_referral_settings", {
+        p_level1_pct: 101,
+        p_level2_pct: 5,
+        p_level3_pct: 2,
+        p_referral_enabled: true,
+        p_level2_enabled: true,
+        p_level3_enabled: true,
+        p_fraud_detection: true,
+      }),
+    );
     expect(invalidErr).not.toBeNull();
   });
 

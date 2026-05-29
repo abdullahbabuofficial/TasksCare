@@ -18,8 +18,8 @@ export default defineConfig({
     include: ["tests/e2e/**/*.test.ts"],
     fileParallelism: false,
     maxWorkers: 1,
-    testTimeout: 90_000,
-    hookTimeout: 240_000,
+    testTimeout: 120_000,
+    hookTimeout: 360_000,
   },
   resolve: {
     alias: {

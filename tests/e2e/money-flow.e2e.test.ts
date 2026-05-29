@@ -18,7 +18,13 @@
  * suffix can be cleaned manually by joining on the `e2e-…@example.com` prefix.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  createAuthUserWithRetry,
+  createLiveClient,
+  retrySupabaseResult,
+  signInWithPasswordWithRetry,
+} from "./supabaseRetry";
 
 const SUPABASE_URL =
   process.env.VITE_SUPABASE_URL ??
@@ -52,9 +58,7 @@ suite("money-flow e2e (live Supabase)", () => {
   let admin: SupabaseClient;
 
   const newAnonClient = (): SupabaseClient =>
-    createClient(SUPABASE_URL, ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    createLiveClient(SUPABASE_URL, ANON_KEY!);
 
   let agent1Id = "";
   let agent2Id = "";
@@ -68,21 +72,25 @@ suite("money-flow e2e (live Supabase)", () => {
   let archiveTaskId = "";
 
   async function getProfile(userId: string) {
-    const { data, error } = await admin
-      .from("profiles")
-      .select("id, role, wallet_usd, status")
-      .eq("id", userId)
-      .single();
+    const { data, error } = await retrySupabaseResult(`profile lookup(${userId})`, () =>
+      admin
+        .from("profiles")
+        .select("id, role, wallet_usd, status")
+        .eq("id", userId)
+        .single(),
+    );
     expect(error, "profile lookup").toBeNull();
     return data!;
   }
 
   async function getTask(id: string) {
-    const { data, error } = await admin
-      .from("tasks")
-      .select("id, status, slots_available, total_slots, reward_usd, created_by")
-      .eq("id", id)
-      .single();
+    const { data, error } = await retrySupabaseResult(`task lookup(${id})`, () =>
+      admin
+        .from("tasks")
+        .select("id, status, slots_available, total_slots, reward_usd, created_by")
+        .eq("id", id)
+        .single(),
+    );
     expect(error, "task lookup").toBeNull();
     return data!;
   }
@@ -90,43 +98,42 @@ suite("money-flow e2e (live Supabase)", () => {
   // Agent-created tasks now start in `pending_review` — service-role flips to
   // `available` to simulate an admin approving the task for publish.
   async function publishTaskAsAdmin(id: string) {
-    const { error } = await admin
-      .from("tasks")
-      .update({ status: "available" })
-      .eq("id", id)
-      .eq("status", "pending_review");
+    const { error } = await retrySupabaseResult(`publish task(${id})`, () =>
+      admin
+        .from("tasks")
+        .update({ status: "available" })
+        .eq("id", id)
+        .eq("status", "pending_review"),
+    );
     expect(error, "publish task as admin").toBeNull();
   }
 
   async function createTestUser(email: string, role: "user" | "agent", initialWalletUsd = 0) {
-    const { data, error } = await admin.auth.admin.createUser({
+    const id = await createAuthUserWithRetry(admin, {
       email,
       password,
       email_confirm: true,
       user_metadata: { full_name: `E2E ${role} ${ts}` },
     });
-    expect(error, `createUser(${email})`).toBeNull();
-    const id = data.user!.id;
 
-    const { error: profErr } = await admin
-      .from("profiles")
-      .update({ role, wallet_usd: initialWalletUsd })
-      .eq("id", id);
+    const { error: profErr } = await retrySupabaseResult(`profile update(${email})`, () =>
+      admin
+        .from("profiles")
+        .update({ role, wallet_usd: initialWalletUsd })
+        .eq("id", id),
+    );
     expect(profErr, `profile update(${email})`).toBeNull();
     return id;
   }
 
   async function signIn(email: string): Promise<SupabaseClient> {
     const client = newAnonClient();
-    const { error } = await client.auth.signInWithPassword({ email, password });
-    expect(error, `sign-in(${email})`).toBeNull();
+    await signInWithPasswordWithRetry(client, email, password);
     return client;
   }
 
   beforeAll(async () => {
-    admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    admin = createLiveClient(SUPABASE_URL, SERVICE_ROLE_KEY!);
 
     agent1Id = await createTestUser(agent1Email, "agent", 10);
     agent2Id = await createTestUser(agent2Email, "agent", 5);
@@ -155,34 +162,39 @@ suite("money-flow e2e (live Supabase)", () => {
     for (const id of userIds) {
       await admin.auth.admin.deleteUser(id);
     }
+    await admin.from("profiles").delete().in("id", userIds);
   }, 60_000);
 
   // ── 1. Negative paths ─────────────────────────────────────────────────────
 
   it("worker (role=user) cannot create a task", async () => {
-    const { error } = await worker1Client.rpc("create_task_atomic", {
-      p_title: "should fail",
-      p_type: "app_install",
-      p_description: "x",
-      p_reward_usd: 0.5,
-      p_difficulty: "easy",
-      p_total_slots: 1,
-      p_requirements: [],
-    });
+    const { error } = await retrySupabaseResult("worker forbidden create_task_atomic", () =>
+      worker1Client.rpc("create_task_atomic", {
+        p_title: "should fail",
+        p_type: "app_install",
+        p_description: "x",
+        p_reward_usd: 0.5,
+        p_difficulty: "easy",
+        p_total_slots: 1,
+        p_requirements: [],
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/agents or admins/i);
   });
 
   it("agent cannot create a task that exceeds their wallet", async () => {
-    const { error } = await agentClient.rpc("create_task_atomic", {
-      p_title: "too expensive",
-      p_type: "app_install",
-      p_description: "100 USD budget but wallet only has 10",
-      p_reward_usd: 50,
-      p_difficulty: "easy",
-      p_total_slots: 2,
-      p_requirements: [],
-    });
+    const { error } = await retrySupabaseResult("insufficient wallet create_task_atomic", () =>
+      agentClient.rpc("create_task_atomic", {
+        p_title: "too expensive",
+        p_type: "app_install",
+        p_description: "100 USD budget but wallet only has 10",
+        p_reward_usd: 50,
+        p_difficulty: "easy",
+        p_total_slots: 2,
+        p_requirements: [],
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/insufficient agent balance/i);
   });
@@ -234,11 +246,13 @@ suite("money-flow e2e (live Supabase)", () => {
   });
 
   it("agent (task creator) cannot submit a proof on their own task", async () => {
-    const { error } = await agentClient.rpc("submit_task_proof_atomic", {
-      p_task_id: taskId,
-      p_proof_url: "https://example.com/proof.png",
-      p_note: "self-submit attempt",
-    });
+    const { error } = await retrySupabaseResult("creator forbidden submit_task_proof_atomic", () =>
+      agentClient.rpc("submit_task_proof_atomic", {
+        p_task_id: taskId,
+        p_proof_url: "https://example.com/proof.png",
+        p_note: "self-submit attempt",
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/Task creators cannot submit|Only users can submit/i);
   });
@@ -264,10 +278,12 @@ suite("money-flow e2e (live Supabase)", () => {
   });
 
   it("worker1 cannot submit a second pending proof on the same task (one pending per user)", async () => {
-    const { error } = await worker1Client.rpc("submit_task_proof_atomic", {
-      p_task_id: taskId,
-      p_proof_url: "https://example.com/proof-w1-dup.png",
-    });
+    const { error } = await retrySupabaseResult("duplicate pending submit_task_proof_atomic", () =>
+      worker1Client.rpc("submit_task_proof_atomic", {
+        p_task_id: taskId,
+        p_proof_url: "https://example.com/proof-w1-dup.png",
+      }),
+    );
     expect(error).not.toBeNull();
   });
 
@@ -296,10 +312,12 @@ suite("money-flow e2e (live Supabase)", () => {
   });
 
   it("worker1 cannot re-submit on the same task once approved (anti-fraud)", async () => {
-    const { error } = await worker1Client.rpc("submit_task_proof_atomic", {
-      p_task_id: taskId,
-      p_proof_url: "https://example.com/proof-w1-after-approval.png",
-    });
+    const { error } = await retrySupabaseResult("approved duplicate submit_task_proof_atomic", () =>
+      worker1Client.rpc("submit_task_proof_atomic", {
+        p_task_id: taskId,
+        p_proof_url: "https://example.com/proof-w1-after-approval.png",
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/already submitted/i);
   });
@@ -329,16 +347,20 @@ suite("money-flow e2e (live Supabase)", () => {
   });
 
   it("a fresh worker cannot submit on a closed (expired) task", async () => {
-    const { error } = await worker2Client.rpc("submit_task_proof_atomic", {
-      p_task_id: taskId,
-      p_proof_url: "https://example.com/proof-late.png",
-    });
+    const { error } = await retrySupabaseResult("closed task submit_task_proof_atomic", () =>
+      worker2Client.rpc("submit_task_proof_atomic", {
+        p_task_id: taskId,
+        p_proof_url: "https://example.com/proof-late.png",
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/not available|already submitted|no slots|expired/i);
   });
 
   it("the task cannot be hard-deleted while submissions exist (ON DELETE RESTRICT)", async () => {
-    const { error } = await admin.from("tasks").delete().eq("id", taskId);
+    const { error } = await retrySupabaseResult("restricted task delete", () =>
+      admin.from("tasks").delete().eq("id", taskId),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/foreign key|violates|restrict/i);
   });

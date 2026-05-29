@@ -22,6 +22,117 @@ const MAILBOX_BUCKET = "mailbox-emails";
 const DEFAULT_ALLOWED_RECIPIENTS = ["contacts@taskscare.com", "info@taskscare.com"];
 const MAX_RAW_BYTES = 25 * 1024 * 1024;
 const MAX_BODY_CHARS = 100_000;
+const MAX_RETRY_ATTEMPTS = 4;
+const RETRYABLE_STATUSES = new Set([
+  408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527,
+]);
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function errorMessage(error: unknown): string {
+  if (!error) return "";
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+function errorStatus(error: unknown): number | null {
+  const record = error as Record<string, unknown> | null;
+  if (!record || typeof record !== "object") return null;
+  const status = Number(record.status ?? record.statusCode ?? record.code);
+  return Number.isFinite(status) ? status : null;
+}
+
+function isRetryableError(error: unknown): boolean {
+  const status = errorStatus(error);
+  if (status && RETRYABLE_STATUSES.has(status)) return true;
+
+  const text = errorMessage(error).toLowerCase();
+  return (
+    text.includes("timeout") ||
+    text.includes("timed out") ||
+    text.includes("fetch failed") ||
+    text.includes("network") ||
+    text.includes("cloudflare") ||
+    text.includes("ssl handshake") ||
+    text.includes("web server is down") ||
+    text.includes("database timed out") ||
+    text.includes("temporarily") ||
+    text.includes("unexpected token '<'") ||
+    /\b5(?:0[0-4]|2[0-7])\b/.test(text)
+  );
+}
+
+function isDuplicateError(error: unknown): boolean {
+  const status = errorStatus(error);
+  if (status === 409) return true;
+
+  const text = errorMessage(error).toLowerCase();
+  return (
+    text.includes("duplicate key") ||
+    text.includes("already exists") ||
+    text.includes("resource already exists") ||
+    text.includes("23505")
+  );
+}
+
+async function retryingFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  const canRetry = method === "GET" || method === "HEAD";
+  let lastResponse: Response | undefined;
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    try {
+      const response = await fetch(input, init);
+      if (!canRetry || !RETRYABLE_STATUSES.has(response.status) || attempt === MAX_RETRY_ATTEMPTS) {
+        return response;
+      }
+      lastResponse = response;
+    } catch (error) {
+      lastError = error;
+      if (!canRetry || attempt === MAX_RETRY_ATTEMPTS) {
+        throw error;
+      }
+    }
+
+    await sleep(Math.min(4_000, 400 * 2 ** (attempt - 1)));
+  }
+
+  if (lastResponse) return lastResponse;
+  throw lastError ?? new Error("Supabase fetch failed before receiving a response");
+}
+
+async function retrySupabaseResult<T extends { error: unknown }>(
+  label: string,
+  fn: () => PromiseLike<T>,
+): Promise<T> {
+  let lastResult: T | undefined;
+
+  for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    try {
+      const result = await fn();
+      lastResult = result;
+      if (!isRetryableError(result.error) || attempt === MAX_RETRY_ATTEMPTS) {
+        return result;
+      }
+      console.warn(`Mailbox ${label} retry ${attempt}/${MAX_RETRY_ATTEMPTS}`, result.error);
+    } catch (error) {
+      if (!isRetryableError(error) || attempt === MAX_RETRY_ATTEMPTS) {
+        throw error;
+      }
+      console.warn(`Mailbox ${label} retry ${attempt}/${MAX_RETRY_ATTEMPTS}`, error);
+    }
+
+    await sleep(Math.min(8_000, 600 * 2 ** (attempt - 1)));
+  }
+
+  return lastResult!;
+}
 
 function normalizeEmail(value: string | null | undefined): string {
   if (!value) return "";
@@ -132,12 +243,98 @@ async function uploadBlob(
   body: Blob,
   contentType: string,
 ): Promise<void> {
-  const { error } = await client.storage.from(MAILBOX_BUCKET).upload(path, body, {
-    cacheControl: "3600",
-    contentType,
-    upsert: false,
-  });
-  if (error) throw new Error(error.message);
+  for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    const { error } = await client.storage.from(MAILBOX_BUCKET).upload(path, body, {
+      cacheControl: "3600",
+      contentType,
+      upsert: false,
+    });
+    if (!error || isDuplicateError(error)) return;
+    if (!isRetryableError(error) || attempt === MAX_RETRY_ATTEMPTS) {
+      throw new Error(errorMessage(error));
+    }
+    console.warn(`Mailbox storage upload retry ${attempt}/${MAX_RETRY_ATTEMPTS}`, {
+      path,
+      error: errorMessage(error),
+    });
+    await sleep(Math.min(8_000, 600 * 2 ** (attempt - 1)));
+  }
+}
+
+async function mailboxMessageExists(client: SupabaseClient, mailboxId: string): Promise<boolean> {
+  const { data, error } = await retrySupabaseResult(`message lookup ${mailboxId}`, () =>
+    client.from("mailbox_messages").select("id").eq("id", mailboxId).maybeSingle(),
+  );
+  if (error) throw new Error(errorMessage(error));
+  return Boolean(data?.id);
+}
+
+async function insertMailboxMessage(
+  client: SupabaseClient,
+  mailboxId: string,
+  row: Record<string, unknown>,
+): Promise<void> {
+  for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    const { error } = await client.from("mailbox_messages").insert(row);
+    if (!error || isDuplicateError(error)) return;
+
+    if (isRetryableError(error)) {
+      try {
+        if (await mailboxMessageExists(client, mailboxId)) return;
+      } catch (lookupError) {
+        console.warn("Mailbox message insert lookup failed", lookupError);
+      }
+    }
+
+    if (!isRetryableError(error) || attempt === MAX_RETRY_ATTEMPTS) {
+      throw new Error(errorMessage(error));
+    }
+    console.warn(`Mailbox message insert retry ${attempt}/${MAX_RETRY_ATTEMPTS}`, {
+      mailboxId,
+      error: errorMessage(error),
+    });
+    await sleep(Math.min(8_000, 600 * 2 ** (attempt - 1)));
+  }
+}
+
+async function attachmentRowsExist(client: SupabaseClient, rows: AttachmentInsert[]): Promise<boolean> {
+  if (rows.length === 0) return true;
+  const storagePaths = rows.map((row) => row.storage_path);
+  const { data, error } = await retrySupabaseResult(`attachment lookup ${rows[0].message_id}`, () =>
+    client
+      .from("mailbox_attachments")
+      .select("storage_path")
+      .eq("message_id", rows[0].message_id)
+      .in("storage_path", storagePaths),
+  );
+  if (error) throw new Error(errorMessage(error));
+  return (data ?? []).length === rows.length;
+}
+
+async function insertAttachmentRows(client: SupabaseClient, rows: AttachmentInsert[]): Promise<void> {
+  if (rows.length === 0) return;
+
+  for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    const { error } = await client.from("mailbox_attachments").insert(rows);
+    if (!error) return;
+
+    if (isDuplicateError(error) || isRetryableError(error)) {
+      try {
+        if (await attachmentRowsExist(client, rows)) return;
+      } catch (lookupError) {
+        console.warn("Mailbox attachment insert lookup failed", lookupError);
+      }
+    }
+
+    if (!isRetryableError(error) || attempt === MAX_RETRY_ATTEMPTS) {
+      throw new Error(errorMessage(error));
+    }
+    console.warn(`Mailbox attachment insert retry ${attempt}/${MAX_RETRY_ATTEMPTS}`, {
+      mailboxId: rows[0].message_id,
+      error: errorMessage(error),
+    });
+    await sleep(Math.min(8_000, 600 * 2 ** (attempt - 1)));
+  }
 }
 
 async function forwardCopies(message: ForwardableEmailMessage, forwardTo: string | undefined, mailboxId: string) {
@@ -191,11 +388,12 @@ export default {
       const rawPath = `emails/${mailboxId}.eml`;
       const client = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },
+        global: { fetch: retryingFetch },
       });
 
       await uploadBlob(client, rawPath, new Blob([rawBuffer], { type: "message/rfc822" }), "message/rfc822");
 
-      const { error: insertError } = await client.from("mailbox_messages").insert({
+      await insertMailboxMessage(client, mailboxId, {
         id: mailboxId,
         source,
         recipient_email: recipient,
@@ -211,7 +409,6 @@ export default {
         reference_headers: parsed.references ?? message.headers.get("references"),
         received_at: safeDate(parsed.date ?? message.headers.get("date") ?? undefined),
       });
-      if (insertError) throw new Error(insertError.message);
 
       const attachmentRows: AttachmentInsert[] = [];
       for (const [index, attachment] of (parsed.attachments ?? []).entries()) {
@@ -230,10 +427,7 @@ export default {
         });
       }
 
-      if (attachmentRows.length > 0) {
-        const { error: attachmentError } = await client.from("mailbox_attachments").insert(attachmentRows);
-        if (attachmentError) throw new Error(attachmentError.message);
-      }
+      await insertAttachmentRows(client, attachmentRows);
 
       try {
         await forwardCopies(message, env.MAILBOX_FORWARD_TO, mailboxId);

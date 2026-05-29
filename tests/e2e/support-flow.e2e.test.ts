@@ -19,7 +19,13 @@
  *   npm run test:e2e:money-flow   # same vitest.e2e config picks up this file
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  createAuthUserWithRetry,
+  createLiveClient,
+  retrySupabaseResult,
+  signInWithPasswordWithRetry,
+} from "./supabaseRetry";
 
 const SUPABASE_URL =
   process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? "https://zrkulovinrubcegrnxwv.supabase.co";
@@ -47,9 +53,7 @@ suite("support-flow e2e (live Supabase)", () => {
   let admin: SupabaseClient;
 
   const newAnon = (): SupabaseClient =>
-    createClient(SUPABASE_URL, ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    createLiveClient(SUPABASE_URL, ANON_KEY!);
 
   let userId = "";
   let otherId = "";
@@ -60,30 +64,27 @@ suite("support-flow e2e (live Supabase)", () => {
   let ticketId = "";
 
   async function createUser(email: string, role: "user" | "consultant" | "admin") {
-    const { data, error } = await admin.auth.admin.createUser({
+    const id = await createAuthUserWithRetry(admin, {
       email,
       password,
       email_confirm: true,
       user_metadata: { full_name: `E2E ${role} ${ts}` },
     });
-    expect(error, `createUser(${email})`).toBeNull();
-    const id = data.user!.id;
-    const { error: profErr } = await admin.from("profiles").update({ role, status: "active" }).eq("id", id);
+    const { error: profErr } = await retrySupabaseResult(`profile update(${email})`, () =>
+      admin.from("profiles").update({ role, status: "active" }).eq("id", id),
+    );
     expect(profErr, `profile update(${email})`).toBeNull();
     return id;
   }
 
   async function signIn(email: string): Promise<SupabaseClient> {
     const c = newAnon();
-    const { error } = await c.auth.signInWithPassword({ email, password });
-    expect(error, `sign-in(${email})`).toBeNull();
+    await signInWithPasswordWithRetry(c, email, password);
     return c;
   }
 
   beforeAll(async () => {
-    admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    admin = createLiveClient(SUPABASE_URL, SERVICE_ROLE_KEY!);
 
     userId = await createUser(userEmail, "user");
     otherId = await createUser(otherEmail, "user");
@@ -105,28 +106,33 @@ suite("support-flow e2e (live Supabase)", () => {
     for (const id of ids) {
       await admin.auth.admin.deleteUser(id);
     }
+    await admin.from("profiles").delete().in("id", ids);
   }, 60_000);
 
   // ── 1. RPC validation ────────────────────────────────────────────────────
 
   it("create_support_ticket rejects empty subject", async () => {
-    const { error } = await userClient.rpc("create_support_ticket", {
-      p_subject: "   ",
-      p_body: "real message here",
-      p_category: "billing",
-      p_priority: "normal",
-    });
+    const { error } = await retrySupabaseResult("empty subject support rejection", () =>
+      userClient.rpc("create_support_ticket", {
+        p_subject: "   ",
+        p_body: "real message here",
+        p_category: "billing",
+        p_priority: "normal",
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/subject/i);
   });
 
   it("create_support_ticket rejects empty body", async () => {
-    const { error } = await userClient.rpc("create_support_ticket", {
-      p_subject: "Real subject",
-      p_body: "",
-      p_category: null,
-      p_priority: "normal",
-    });
+    const { error } = await retrySupabaseResult("empty body support rejection", () =>
+      userClient.rpc("create_support_ticket", {
+        p_subject: "Real subject",
+        p_body: "",
+        p_category: null,
+        p_priority: "normal",
+      }),
+    );
     expect(error).not.toBeNull();
     expect(error!.message).toMatch(/body|message/i);
   });
@@ -171,13 +177,17 @@ suite("support-flow e2e (live Supabase)", () => {
   // ── 3. RLS isolation ─────────────────────────────────────────────────────
 
   it("a different user cannot read another user's ticket", async () => {
-    const { data, error } = await otherClient.from("support_tickets").select("id").eq("id", ticketId);
+    const { data, error } = await retrySupabaseResult("other user ticket read", () =>
+      otherClient.from("support_tickets").select("id").eq("id", ticketId),
+    );
     expect(error).toBeNull();
     expect((data ?? []).length).toBe(0);
   });
 
   it("a different user cannot read messages in another user's ticket", async () => {
-    const { data, error } = await otherClient.from("support_messages").select("id").eq("ticket_id", ticketId);
+    const { data, error } = await retrySupabaseResult("other user message read", () =>
+      otherClient.from("support_messages").select("id").eq("ticket_id", ticketId),
+    );
     expect(error).toBeNull();
     expect((data ?? []).length).toBe(0);
   });
