@@ -74,7 +74,7 @@ const SOCIALS = [
   { Icon: Github,    href: "https://github.com",    label: "GitHub" },
 ] as const;
 
-const TRUSTPILOT_REVIEW_URL = "https://www.trustpilot.com/evaluate/taskscare.com";
+const TRUSTPILOT_REVIEW_URL = "https://www.trustpilot.com/review/tasks.care";
 
 export function SiteFooter({ onNavigate }: SiteFooterProps) {
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>, link: FooterLink) => {
