@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import {
   loadReferralCommissionSettings,
   type ReferralCommissionSettings,
-} from "@/lib/api/mutationApi";
+} from "@/lib/api/referralApi";
 import { publicSiteOrigin } from "@/lib/siteUrl";
 
 const TIER_CONFIG = [
@@ -28,8 +28,10 @@ const TIER_CONFIG = [
 ] as const;
 
 export function UserReferral() {
-  const { user, currency, referrals, transactions } = useApp();
+  const { user, currency, referrals, transactions, isDataLoading, dataLoadError, refreshData } = useApp();
   const [showQR, setShowQR] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsLoading, setSettingsLoading] = useState(true);
   const [settings, setSettings] = useState<ReferralCommissionSettings>({
     level1_pct: 20,
     level2_pct: 5,
@@ -41,9 +43,14 @@ export function UserReferral() {
   });
 
   useEffect(() => {
+    setSettingsLoading(true);
+    setSettingsError("");
     loadReferralCommissionSettings()
       .then((s) => setSettings(s))
-      .catch(() => { /* keep defaults */ });
+      .catch((err) => {
+        setSettingsError(err instanceof Error ? err.message : "Could not load referral settings");
+      })
+      .finally(() => setSettingsLoading(false));
   }, []);
 
   const rates = {
@@ -59,7 +66,10 @@ export function UserReferral() {
   const hasReferralLink = referralLink.length > 0;
 
   const referralCommissions = transactions.filter(
-    (t) => t.userId === user.id && t.type === "commission",
+    (t) =>
+      t.userId === user.id &&
+      t.type === "commission" &&
+      (t.status === "completed" || t.status === "approved"),
   );
   const totalCommission = referralCommissions.reduce((sum, t) => sum + t.amountUSD, 0);
 
@@ -117,6 +127,16 @@ export function UserReferral() {
 
   return (
     <PageContainer variant="dashboard">
+      {(dataLoadError || settingsError) && (
+        <Card className="border-warning/40 bg-warning/10 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-warning">{dataLoadError || settingsError}</p>
+            <Button size="sm" variant="outline" onClick={refreshData}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      )}
       {/* Hero share card — the visual top, no text band above */}
       <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
         <div className="relative bg-gradient-to-br from-primary via-primary/95 to-accent/85 px-5 py-5 text-primary-foreground sm:px-7 sm:py-6">
@@ -135,7 +155,9 @@ export function UserReferral() {
                   {tier.label}
                 </p>
                 <p className="mt-1 text-2xl font-bold tabular-nums">{tier.pct}%</p>
-                <p className="text-[10px] opacity-80 tabular-nums">{tier.count}</p>
+                <p className="text-[10px] opacity-80 tabular-nums">
+                  {settingsLoading ? "..." : tier.count}
+                </p>
               </div>
             ))}
           </div>
@@ -147,7 +169,13 @@ export function UserReferral() {
               value={hasReferralLink ? referralLink : ""}
               readOnly
               className="h-11 flex-1 rounded-xl border-border/80 bg-background font-mono text-xs shadow-inner sm:text-sm"
-              placeholder={settings.referral_enabled === false ? "Referral program is currently unavailable" : "Sign in for link"}
+              placeholder={
+                settingsLoading
+                  ? "Loading referral settings"
+                  : settings.referral_enabled === false
+                    ? "Referral program is currently unavailable"
+                    : "Sign in for link"
+              }
             />
             <Button
               onClick={handleCopy}
@@ -247,7 +275,9 @@ export function UserReferral() {
           {totalReferrals === 0 && (
             <Card className="p-8 text-center">
               <Users className="mx-auto size-12 text-muted-foreground/60" />
-              <p className="mt-4 text-sm font-medium text-muted-foreground">No referrals yet</p>
+              <p className="mt-4 text-sm font-medium text-muted-foreground">
+                {isDataLoading ? "Loading referral network..." : "No referrals yet"}
+              </p>
               <Button className="mt-4 gap-2" onClick={handleCopy} disabled={!hasReferralLink}>
                 <Copy className="size-4" />
                 Copy link

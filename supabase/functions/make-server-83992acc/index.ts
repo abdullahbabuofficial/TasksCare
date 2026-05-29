@@ -761,34 +761,10 @@ app.post("/auth/register-confirmed", async (c) => {
             .eq("id", authData.user.id);
           if (rbErr) throw rbErr;
 
-          const referralRows: Array<{ user_id: string; referrer_id: string; level: number }> = [];
-          const seenReferrers = new Set<string>();
-          const pushReferralRow = (referrerId: string | null, level: number) => {
-            if (!referrerId || referrerId === authData.user.id || seenReferrers.has(referrerId)) {
-              return;
-            }
-            seenReferrers.add(referrerId);
-            referralRows.push({ user_id: authData.user.id, referrer_id: referrerId, level });
-          };
-
-          pushReferralRow(l1Profile.id, 1);
-
-          if (l1Profile.referred_by && l1Profile.referred_by !== authData.user.id) {
-            pushReferralRow(l1Profile.referred_by, 2);
-
-            const { data: l2Profile, error: l2Err } = await admin
-              .from("profiles")
-              .select("referred_by")
-              .eq("id", l1Profile.referred_by)
-              .maybeSingle();
-            if (l2Err) throw l2Err;
-            pushReferralRow(l2Profile?.referred_by ?? null, 3);
-          }
-
-          if (referralRows.length > 0) {
-            const { error: insErr } = await admin.from("referrals").insert(referralRows);
-            if (insErr) throw insErr;
-          }
+          const { error: syncErr } = await admin.rpc("sync_referral_chain_for_user", {
+            p_user_id: authData.user.id,
+          });
+          if (syncErr) throw syncErr;
         }
       } catch (refErr) {
         console.error("Referral attribution failed (non-fatal):", refErr);

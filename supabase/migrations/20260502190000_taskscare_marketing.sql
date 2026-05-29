@@ -373,7 +373,7 @@ The math compounds quickly. A worker with **10 active L1 referrals** earning $50
 
 The Referrals page in your dashboard gives you:
 
-- A short invite link (e.g. `taskscare.app/ref/ABC123`)
+- A short invite link (e.g. `taskscare.com/ref/ABC123`)
 - A QR code for in-person sharing
 - Pre-filled WhatsApp / Telegram / Facebook share buttons
 

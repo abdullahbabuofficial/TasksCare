@@ -711,70 +711,15 @@ export async function clearAllNotificationsRemote(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Platform settings (referral commissions, etc.)
+// Referral settings are kept here as compatibility re-exports. New code should
+// import from referralApi so referral mutations go through audited RPCs.
 // ---------------------------------------------------------------------------
 
-export interface ReferralCommissionSettings {
-  level1_pct: number;
-  level2_pct: number;
-  level3_pct: number;
-  referral_enabled?: boolean;
-  level2_enabled?: boolean;
-  level3_enabled?: boolean;
-  fraud_detection?: boolean;
-}
-
-export async function saveReferralCommissionSettings(
-  settings: ReferralCommissionSettings,
-): Promise<void> {
-  const sb = getSupabaseBrowserClient();
-  const rows: Array<{ key: string; value: string }> = [
-    { key: "referral_level1_pct", value: String(settings.level1_pct) },
-    { key: "referral_level2_pct", value: String(settings.level2_pct) },
-    { key: "referral_level3_pct", value: String(settings.level3_pct) },
-  ];
-  if (settings.referral_enabled !== undefined)
-    rows.push({ key: "referral_enabled",    value: String(settings.referral_enabled) });
-  if (settings.level2_enabled !== undefined)
-    rows.push({ key: "referral_level2_enabled", value: String(settings.level2_enabled) });
-  if (settings.level3_enabled !== undefined)
-    rows.push({ key: "referral_level3_enabled", value: String(settings.level3_enabled) });
-  if (settings.fraud_detection !== undefined)
-    rows.push({ key: "referral_fraud_detection", value: String(settings.fraud_detection) });
-
-  const { error } = await sb
-    .from("platform_settings")
-    .upsert(rows, { onConflict: "key" });
-  if (error) throw new Error(error.message);
-}
-
-export async function loadReferralCommissionSettings(): Promise<ReferralCommissionSettings> {
-  const sb = getSupabaseBrowserClient();
-  const { data, error } = await sb
-    .from("platform_settings")
-    .select("key, value")
-    .in("key", [
-      "referral_level1_pct", "referral_level2_pct", "referral_level3_pct",
-      "referral_enabled", "referral_level2_enabled", "referral_level3_enabled",
-      "referral_fraud_detection",
-    ]);
-
-  if (error || !data) {
-    return { level1_pct: 20, level2_pct: 5, level3_pct: 2,
-             referral_enabled: true, level2_enabled: true, level3_enabled: true, fraud_detection: true };
-  }
-
-  const map = Object.fromEntries(data.map((r: { key: string; value: string }) => [r.key, r.value]));
-  return {
-    level1_pct: Number(map["referral_level1_pct"] ?? 20),
-    level2_pct: Number(map["referral_level2_pct"] ?? 5),
-    level3_pct: Number(map["referral_level3_pct"] ?? 2),
-    referral_enabled:    map["referral_enabled"]         !== "false",
-    level2_enabled:      map["referral_level2_enabled"]  !== "false",
-    level3_enabled:      map["referral_level3_enabled"]  !== "false",
-    fraud_detection:     map["referral_fraud_detection"] !== "false",
-  };
-}
+export type { ReferralCommissionSettings } from "./referralApi";
+export {
+  loadReferralCommissionSettings,
+  saveReferralCommissionSettings,
+} from "./referralApi";
 
 // ---------------------------------------------------------------------------
 // Fetch helpers re-exported for convenience (avoids double-import in components)

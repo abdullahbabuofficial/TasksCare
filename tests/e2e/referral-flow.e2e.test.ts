@@ -95,7 +95,9 @@ suite("referral-flow e2e (live Supabase)", () => {
   let l3Id = "";
   let workerAId = "";
   let workerBId = "";
+  let adminUserId = "";
 
+  let adminUserClient: SupabaseClient;
   let agentClient: SupabaseClient;
   let l1Client: SupabaseClient;
   let l2Client: SupabaseClient;
@@ -103,7 +105,7 @@ suite("referral-flow e2e (live Supabase)", () => {
   let workerAClient: SupabaseClient;
   let workerBClient: SupabaseClient;
 
-  async function createUser(email: string, role: "user" | "agent", walletUsd = 0) {
+  async function createUser(email: string, role: "user" | "agent" | "admin", walletUsd = 0) {
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password,
@@ -151,6 +153,13 @@ suite("referral-flow e2e (live Supabase)", () => {
       .eq("type", type);
     expect(error, `transactions(${userId}, ${type})`).toBeNull();
     return (data ?? []).reduce((sum, row) => sum + Number(row.amount_usd ?? 0), 0);
+  }
+
+  async function duplicateReferralGroups() {
+    const { data, error } = await adminUserClient.rpc("admin_referral_overview");
+    expect(error, "admin_referral_overview").toBeNull();
+    const row = Array.isArray(data) ? data[0] : data;
+    return Number(row?.duplicate_relationship_groups ?? 0);
   }
 
   async function createTask(agent: SupabaseClient, title: string) {
@@ -222,6 +231,7 @@ suite("referral-flow e2e (live Supabase)", () => {
     const l1 = await createUser(`e2e-ref-l1-${ts}@example.com`, "user", 0);
     const workerA = await createUser(`e2e-ref-worker-a-${ts}@example.com`, "user", 0);
     const workerB = await createUser(`e2e-ref-worker-b-${ts}@example.com`, "user", 0);
+    const adminUser = await createUser(`e2e-ref-admin-${ts}@example.com`, "admin", 0);
 
     agentId = agent.id;
     l1Id = l1.id;
@@ -229,6 +239,7 @@ suite("referral-flow e2e (live Supabase)", () => {
     l3Id = l3.id;
     workerAId = workerA.id;
     workerBId = workerB.id;
+    adminUserId = adminUser.id;
 
     const profileChain = [
       { id: l1Id, referred_by: l2Id },
@@ -244,15 +255,11 @@ suite("referral-flow e2e (live Supabase)", () => {
       expect(error, `set referred_by for ${row.id}`).toBeNull();
     }
 
-    const { error: refErr } = await admin.from("referrals").insert([
-      { user_id: workerAId, referrer_id: l1Id, level: 1 },
-      { user_id: workerAId, referrer_id: l2Id, level: 2 },
-      { user_id: workerAId, referrer_id: l3Id, level: 3 },
-      { user_id: workerBId, referrer_id: l1Id, level: 1 },
-      { user_id: workerBId, referrer_id: l2Id, level: 2 },
-      { user_id: workerBId, referrer_id: l3Id, level: 3 },
-    ]);
-    expect(refErr, "insert referral rows").toBeNull();
+    for (const userId of [workerAId, workerBId]) {
+      const { data, error } = await admin.rpc("sync_referral_chain_for_user", { p_user_id: userId });
+      expect(error, `sync_referral_chain_for_user(${userId})`).toBeNull();
+      expect(Number(data)).toBe(3);
+    }
 
     const { error: settingsWriteErr } = await admin.from("platform_settings").upsert(
       [
@@ -267,6 +274,7 @@ suite("referral-flow e2e (live Supabase)", () => {
     );
     expect(settingsWriteErr, "seed referral settings").toBeNull();
 
+    adminUserClient = await signIn(adminUser.email);
     agentClient = await signIn(agent.email);
     l1Client = await signIn(l1.email);
     l2Client = await signIn(l2.email);
@@ -301,6 +309,7 @@ suite("referral-flow e2e (live Supabase)", () => {
     await expectReferralLevel(l1Client, l1Id, workerAId, 1);
     await expectReferralLevel(l2Client, l2Id, workerAId, 2);
     await expectReferralLevel(l3Client, l3Id, workerAId, 3);
+    expect(await duplicateReferralGroups()).toBe(0);
   });
 
   it("credits L1, L2, and L3 commissions when all referral levels are enabled", async () => {
@@ -319,13 +328,15 @@ suite("referral-flow e2e (live Supabase)", () => {
   });
 
   it("stops L2 and L3 commissions when the admin toggles are disabled", async () => {
-    const { error: toggleErr } = await admin.from("platform_settings").upsert(
-      [
-        { key: "referral_level2_enabled", value: "false" },
-        { key: "referral_level3_enabled", value: "false" },
-      ],
-      { onConflict: "key" },
-    );
+    const { error: toggleErr } = await adminUserClient.rpc("admin_update_referral_settings", {
+      p_level1_pct: 20,
+      p_level2_pct: 5,
+      p_level3_pct: 2,
+      p_referral_enabled: true,
+      p_level2_enabled: false,
+      p_level3_enabled: false,
+      p_fraud_detection: true,
+    });
     expect(toggleErr, "disable L2/L3 toggles").toBeNull();
 
     const taskId = await createTask(agentClient, `e2e referral toggles ${ts}`);
@@ -338,6 +349,39 @@ suite("referral-flow e2e (live Supabase)", () => {
     expect(l1Commission).toBe(0.4);
     expect(l2Commission).toBe(0.05);
     expect(l3Commission).toBe(0.02);
+  });
+
+  it("audits referral settings changes and rejects invalid percentages", async () => {
+    const { error } = await adminUserClient.rpc("admin_update_referral_settings", {
+      p_level1_pct: 20,
+      p_level2_pct: 5,
+      p_level3_pct: 2,
+      p_referral_enabled: true,
+      p_level2_enabled: true,
+      p_level3_enabled: true,
+      p_fraud_detection: true,
+    });
+    expect(error, "admin_update_referral_settings").toBeNull();
+
+    const { data: auditRows, error: auditErr } = await admin
+      .from("audit_log")
+      .select("id")
+      .eq("actor_id", adminUserId)
+      .eq("action", "admin_update_referral_settings")
+      .limit(1);
+    expect(auditErr, "settings audit lookup").toBeNull();
+    expect(auditRows ?? []).toHaveLength(1);
+
+    const { error: invalidErr } = await adminUserClient.rpc("admin_update_referral_settings", {
+      p_level1_pct: 101,
+      p_level2_pct: 5,
+      p_level3_pct: 2,
+      p_referral_enabled: true,
+      p_level2_enabled: true,
+      p_level3_enabled: true,
+      p_fraud_detection: true,
+    });
+    expect(invalidErr).not.toBeNull();
   });
 
   it("keeps the agent wallet at the escrowed amount after approvals", async () => {

@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import {
   Activity,
   AlertTriangle,
-  Bell,
   CheckCircle2,
   Database,
   DollarSign,
@@ -53,9 +52,6 @@ const DEFAULTS = {
   maxDailyTasks: "20",
   reviewPeriod: "72",
   allowUserTasks: false,
-  level1Commission: "20",
-  level2Commission: "5",
-  level3Commission: "2",
   maintenanceMode: false,
   newUserRegistration: true,
   agentUpgradeRequests: true,
@@ -147,7 +143,7 @@ export function AdminSettings() {
       }
       await savePlatformSettingsMap(map);
       toast.success(
-        `Settings saved — Rate: 1 USD = ${settings.exchangeRate} BDT | Min Withdraw: $${settings.minWithdraw} | L1: ${settings.level1Commission}%`
+        `Settings saved — Rate: 1 USD = ${settings.exchangeRate} BDT | Min Withdraw: $${settings.minWithdraw}`
       );
       setHasChanges(false);
     } catch (err) {
@@ -600,51 +596,6 @@ export function AdminSettings() {
                   checked={settings.allowUserTasks}
                   onCheckedChange={(v) => update("allowUserTasks", v)}
                 />
-              </div>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* ── Referral Commission ── */}
-          <div>
-            <h3 className="mb-4 flex items-center gap-2 font-medium">
-              <Bell className="size-5 text-primary" />
-              Referral Commission
-            </h3>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="level1">Level 1 (%)</Label>
-                <Input
-                  id="level1"
-                  type="number"
-                  value={settings.level1Commission}
-                  onChange={(e) => update("level1Commission", e.target.value)}
-                  className="mt-2"
-                />
-                <p className="mt-1 text-xs text-muted-foreground">Direct referral</p>
-              </div>
-              <div>
-                <Label htmlFor="level2">Level 2 (%)</Label>
-                <Input
-                  id="level2"
-                  type="number"
-                  value={settings.level2Commission}
-                  onChange={(e) => update("level2Commission", e.target.value)}
-                  className="mt-2"
-                />
-                <p className="mt-1 text-xs text-muted-foreground">Referral's referral</p>
-              </div>
-              <div>
-                <Label htmlFor="level3">Level 3 (%)</Label>
-                <Input
-                  id="level3"
-                  type="number"
-                  value={settings.level3Commission}
-                  onChange={(e) => update("level3Commission", e.target.value)}
-                  className="mt-2"
-                />
-                <p className="mt-1 text-xs text-muted-foreground">Extended network</p>
               </div>
             </div>
           </div>
