@@ -7,6 +7,8 @@ import {
   Instagram,
   Linkedin,
   Github,
+  Star,
+  ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -71,6 +73,8 @@ const SOCIALS = [
   { Icon: Linkedin,  href: "https://linkedin.com",  label: "LinkedIn" },
   { Icon: Github,    href: "https://github.com",    label: "GitHub" },
 ] as const;
+
+const TRUSTPILOT_REVIEW_URL = "https://www.trustpilot.com/evaluate/taskscare.com";
 
 export function SiteFooter({ onNavigate }: SiteFooterProps) {
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>, link: FooterLink) => {
@@ -141,6 +145,30 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 </a>
               ))}
             </div>
+
+            <a
+              href={TRUSTPILOT_REVIEW_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                "mt-6 flex max-w-xs items-center gap-3 rounded-lg border border-[#00b67a]/35 bg-[#00b67a]/10 p-3 text-left transition-colors",
+                "hover:border-[#00b67a]/70 hover:bg-[#00b67a]/15",
+              )}
+              aria-label="Review TasksCare on Trustpilot"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-[#00b67a] text-white">
+                <Star className="size-5 fill-current" />
+              </span>
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  Review us on Trustpilot
+                  <ExternalLink className="size-3.5 shrink-0" />
+                </span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                  Share your TasksCare experience with future workers and agents.
+                </span>
+              </span>
+            </a>
           </div>
 
           {/* Link columns */}
