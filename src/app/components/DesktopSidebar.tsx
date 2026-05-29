@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { UserRole } from "./BottomNav";
 import { roleLabel } from "@/lib/roles";
+import { BrandLogo } from "./BrandLogo";
 
 interface NavItem {
   id: string;
@@ -138,14 +139,9 @@ export function DesktopSidebar({ role, activeTab, onTabChange, onLogout }: Deskt
   return (
     <aside className="hidden md:flex md:w-56 lg:w-64 flex-col border-r bg-card">
       <div className="flex h-14 shrink-0 items-center border-b px-4">
-        <div className="flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground">
-            <Shield className="size-4" />
-          </div>
-          <div>
-            <h1 className="text-sm font-semibold leading-tight">TasksCare</h1>
-            <p className="text-[10px] text-muted-foreground">{roleLabel(role)}</p>
-          </div>
+        <div className="min-w-0">
+          <BrandLogo size="sm" loading="eager" />
+          <p className="mt-0.5 truncate text-[10px] leading-none text-muted-foreground">{roleLabel(role)}</p>
         </div>
       </div>
 

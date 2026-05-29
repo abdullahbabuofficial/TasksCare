@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { motion } from "motion/react";
-import { Shield } from "lucide-react";
+import { BrandLogo } from "../../components/BrandLogo";
 
 interface SplashProps {
   onComplete?: () => void;
@@ -23,21 +23,13 @@ export function Splash({ onComplete }: SplashProps) {
         className="text-center"
       >
         <motion.div
-          initial={{ rotate: 0 }}
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1, ease: "easeInOut", delay: 0.3 }}
-          className="mx-auto mb-6 flex size-24 items-center justify-center rounded-3xl bg-white/20 backdrop-blur-lg"
-        >
-          <Shield className="size-14 text-white" />
-        </motion.div>
-        <motion.h1
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.5, delay: 0.5 }}
-          className="text-4xl font-bold text-white"
+          className="flex justify-center"
         >
-          TasksCare
-        </motion.h1>
+          <BrandLogo size="xl" className="shadow-xl ring-white/20" loading="eager" />
+        </motion.div>
         <motion.p
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}

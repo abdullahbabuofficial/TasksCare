@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Menu, Shield, X, ArrowRight, Moon, Sun } from "lucide-react";
+import { Menu, ArrowRight, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "../ui/button";
+import { BrandLogo } from "../BrandLogo";
 import {
   Sheet,
   SheetContent,
@@ -64,14 +65,11 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
     <header className="sticky top-0 z-40 border-b border-border/60 bg-card/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <button
-          className="flex items-center gap-2 text-base font-semibold tracking-tight"
+          className="flex min-w-0 items-center"
           onClick={() => go("/")}
           aria-label="TasksCare home"
         >
-          <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground shadow-sm">
-            <Shield className="size-4" />
-          </span>
-          <span>TasksCare</span>
+          <BrandLogo size="lg" loading="eager" />
         </button>
 
         <nav className="hidden items-center gap-1 md:flex">
@@ -134,20 +132,8 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="right" className="w-[80vw] max-w-sm p-0">
           <SheetHeader className="border-b px-5 py-4">
-            <SheetTitle className="flex items-center justify-between text-base">
-              <span className="flex items-center gap-2 font-semibold">
-                <span className="flex size-7 items-center justify-center rounded-md bg-gradient-to-br from-primary to-primary-dark text-primary-foreground">
-                  <Shield className="size-3.5" />
-                </span>
-                TasksCare
-              </span>
-              <button
-                className="rounded-md p-1 text-muted-foreground hover:bg-muted/40"
-                aria-label="Close menu"
-                onClick={() => setMobileOpen(false)}
-              >
-                <X className="size-4" />
-              </button>
+            <SheetTitle className="flex items-center text-base">
+              <BrandLogo size="md" loading="eager" />
             </SheetTitle>
           </SheetHeader>
 

@@ -1,6 +1,7 @@
-import { Headphones, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { Avatar } from "./Avatar";
+import { BrandLogo } from "./BrandLogo";
 
 export function DeskShell({ children }: { children: React.ReactNode }) {
   const { profile, signOut } = useAuth();
@@ -8,12 +9,9 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="h-14 px-4 sm:px-6 border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-40 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-indigo-500/20 ring-1 ring-indigo-400/40 rounded-lg p-1.5">
-            <Headphones className="w-4 h-4 text-indigo-300" />
-          </div>
+        <div className="flex min-w-0 items-center gap-3">
+          <BrandLogo size="sm" loading="eager" />
           <div className="leading-tight">
-            <div className="text-[10px] uppercase tracking-widest text-indigo-300">TasksCare</div>
             <div className="text-sm font-semibold text-slate-100">Consultant Desk</div>
           </div>
         </div>

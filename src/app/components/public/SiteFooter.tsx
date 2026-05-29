@@ -1,5 +1,4 @@
 import {
-  Shield,
   Mail,
   MapPin,
   Twitter,
@@ -11,6 +10,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "../BrandLogo";
 
 interface SiteFooterProps {
   /** SPA navigation handler used by the parent `PublicSite`. */
@@ -101,12 +101,10 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 e.preventDefault();
                 onNavigate("/");
               }}
-              className="inline-flex items-center gap-2 text-base font-semibold tracking-tight"
+              className="inline-flex items-center"
+              aria-label="TasksCare home"
             >
-              <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground shadow-sm">
-                <Shield className="size-4" />
-              </span>
-              TasksCare
+              <BrandLogo size="xl" loading="lazy" />
             </a>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
               Work smart. Earn more. Grow without limits. Real microtasks from trusted brands,

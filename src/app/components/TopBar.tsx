@@ -2,6 +2,7 @@ import { Search, Filter, Plus, Menu } from "lucide-react";
 import { Button } from "./ui/button";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { ProfileDropdown } from "./ProfileDropdown";
+import { BrandLogo } from "./BrandLogo";
 import { cn } from "@/lib/utils";
 
 interface TopBarProps {
@@ -52,9 +53,7 @@ export function TopBar({
             </Button>
           )}
           {/* Brand visible only on mobile (desktop sidebar has it) */}
-          <span className="select-none text-sm font-bold tracking-tight text-foreground md:hidden">
-            TasksCare
-          </span>
+          <BrandLogo size="sm" className="md:hidden" loading="eager" />
         </div>
 
         {/* Right: actions */}

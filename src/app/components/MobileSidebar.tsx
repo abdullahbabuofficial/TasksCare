@@ -33,6 +33,7 @@ import { Button } from "./ui/button";
 import { UserRole } from "./BottomNav";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 import { roleLabel } from "@/lib/roles";
+import { BrandLogo } from "./BrandLogo";
 
 interface NavItem {
   id: string;
@@ -154,14 +155,11 @@ export function MobileSidebar({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="flex w-64 flex-col p-0">
         <SheetHeader className="flex h-16 shrink-0 flex-row items-center border-b p-0 px-4">
-          <div className="flex items-center gap-2">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-dark text-primary-foreground">
-              <Shield className="size-5" />
-            </div>
-            <div>
-              <SheetTitle className="text-base leading-tight">TasksCare</SheetTitle>
-              <p className="text-xs text-muted-foreground">{roleLabel(role)}</p>
-            </div>
+          <div className="min-w-0">
+            <SheetTitle className="leading-none">
+              <BrandLogo size="md" loading="eager" />
+            </SheetTitle>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{roleLabel(role)}</p>
           </div>
         </SheetHeader>
 

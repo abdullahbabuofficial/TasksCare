@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Sparkles, ShieldCheck, Coins, Smartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "./BrandLogo";
 
 interface AuthLayoutProps {
   /** Form/content rendered on the right (or below on mobile). */
@@ -79,12 +80,9 @@ export function AuthLayout({
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="flex items-center gap-2 text-sm font-semibold tracking-wide"
+          className="flex items-center"
         >
-          <span className="flex size-9 items-center justify-center rounded-xl bg-white/20 backdrop-blur-md ring-1 ring-white/30">
-            <ShieldCheck className="size-5" />
-          </span>
-          <span className="text-base">TasksCare</span>
+          <BrandLogo size="xl" loading="eager" />
         </motion.div>
 
         {/* Hero copy */}

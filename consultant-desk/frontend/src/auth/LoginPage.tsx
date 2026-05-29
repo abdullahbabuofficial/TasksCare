@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { Headphones, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "./AuthProvider";
+import { BrandLogo } from "../components/BrandLogo";
 
 export function LoginPage() {
   const { signInWithPassword } = useAuth();
@@ -30,14 +31,9 @@ export function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 px-4">
       <div className="w-full max-w-md">
-        <div className="flex items-center gap-3 mb-6 justify-center">
-          <div className="bg-indigo-500/20 ring-1 ring-indigo-400/40 rounded-xl p-2">
-            <Headphones className="w-7 h-7 text-indigo-300" />
-          </div>
-          <div>
-            <div className="text-xs uppercase tracking-widest text-indigo-300">TasksCare</div>
-            <div className="text-lg font-semibold text-slate-100">Consultant Desk</div>
-          </div>
+        <div className="mb-6 flex flex-col items-center gap-2 text-center">
+          <BrandLogo size="lg" loading="eager" />
+          <div className="text-lg font-semibold text-slate-100">Consultant Desk</div>
         </div>
 
         <form
