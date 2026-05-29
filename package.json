@@ -38,6 +38,7 @@
     "cf:pages:deploy:admin": "bash scripts/with-pages-env.sh npm run build:admin && npx wrangler@latest pages deploy \"Build Frontend/Admin\" --project-name \"${CLOUDFLARE_PAGES_PROJECT_ADMIN:-taskscare-admin}\" --commit-dirty=true",
     "cf:email-worker:dev": "npx wrangler@latest dev --config cloudflare/email-worker/wrangler.jsonc",
     "cf:email-worker:deploy": "npx wrangler@latest deploy --config cloudflare/email-worker/wrangler.jsonc",
+    "cf:email-worker:routing": "node scripts/cloudflare-email-routing.mjs",
     "consultant:install": "npm --prefix consultant-desk/frontend install",
     "consultant:dev": "npm --prefix consultant-desk/frontend run dev",
     "consultant:build": "npm --prefix consultant-desk/frontend run build",
