@@ -103,10 +103,7 @@ async function main() {
   await getEmailRoutingSettings(zone);
 
   try {
-    await request(`/zones/${zone.id}/email/routing/dns`, {
-      method: "POST",
-      body: JSON.stringify({ name: domain }),
-    });
+    await request(`/zones/${zone.id}/email/routing/dns`, { method: "POST" });
     console.log("Email Routing DNS records were enabled/configured.");
   } catch (error) {
     console.warn(`Email Routing DNS setup returned a warning: ${error.message}`);
