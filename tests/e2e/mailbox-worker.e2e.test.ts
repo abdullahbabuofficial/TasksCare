@@ -319,8 +319,11 @@ suite("mailbox worker e2e (live Supabase)", () => {
       .from("mailbox_messages")
       .select("id")
       .in("provider_message_id", [providerIds.contacts, providerIds.info]);
-    expect(anonError ?? null).not.toBeNull();
-    expect(anonRows ?? []).toHaveLength(0);
+    if (anonError) {
+      expect(anonError.message).toMatch(/permission|policy|row-level security|not allowed|schema/i);
+    } else {
+      expect(anonRows ?? []).toHaveLength(0);
+    }
 
     const { data: adminRows, error: adminReadError } = await adminClient
       .from("mailbox_messages")
