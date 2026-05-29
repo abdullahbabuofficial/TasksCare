@@ -49,6 +49,46 @@ async function getSessionUserId() {
   return session.session?.user?.id ?? null;
 }
 
+type TaskAvailabilityInput = Pick<
+  Task,
+  "status" | "slotsAvailable" | "expiresAt" | "createdAt"
+>;
+
+export function getTaskSubmitAvailability(task: TaskAvailabilityInput): {
+  isOpen: boolean;
+  reason: string | null;
+} {
+  if (task.status !== "available") {
+    return {
+      isOpen: false,
+      reason: "This task is not accepting submissions right now.",
+    };
+  }
+
+  if (task.slotsAvailable <= 0) {
+    return {
+      isOpen: false,
+      reason: "This task is full.",
+    };
+  }
+
+  const expiresAt = task.expiresAt?.trim();
+  const hasExplicitExpiry = expiresAt && expiresAt !== task.createdAt;
+  const expiresAtMs = hasExplicitExpiry ? Date.parse(expiresAt) : Number.NaN;
+  if (Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now()) {
+    return {
+      isOpen: false,
+      reason: "This task has expired.",
+    };
+  }
+
+  return { isOpen: true, reason: null };
+}
+
+export function isTaskOpenForSubmission(task: TaskAvailabilityInput): boolean {
+  return getTaskSubmitAvailability(task).isOpen;
+}
+
 /**
  * Fetches the logged-in user profile. Returns null if no session, error, or flag off.
  */
@@ -99,6 +139,7 @@ export async function listTasksRemote(): Promise<Task[] | null> {
     .eq("id", userId)
     .maybeSingle();
   const role = (profile?.role as "user" | "agent" | "admin" | null) ?? "user";
+  const nowIso = new Date().toISOString();
 
   if (role === "admin") {
     const { data, error } = await sb
@@ -114,25 +155,46 @@ export async function listTasksRemote(): Promise<Task[] | null> {
   }
 
   if (role === "agent") {
-    const { data, error } = await sb
+    const { data: ownTasks, error: ownError } = await sb
       .from("tasks")
       .select("*")
-      .or(`created_by.eq.${userId},status.eq.available`)
+      .eq("created_by", userId)
       .order("created_at", { ascending: false })
       .limit(300);
-    if (error) {
-      console.warn("[remoteData] tasks fetch (agent):", error.message);
+    if (ownError) {
+      console.warn("[remoteData] tasks fetch (agent owned):", ownError.message);
       return null;
     }
-    return (data as TaskRow[] | null)?.map(mapTaskRow) ?? [];
+
+    const { data: openTasks, error: openError } = await sb
+      .from("tasks")
+      .select("*")
+      .eq("status", "available")
+      .gt("slots_available", 0)
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+      .neq("created_by", userId)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (openError) {
+      console.warn("[remoteData] tasks fetch (agent open):", openError.message);
+      return null;
+    }
+
+    const byId = new Map<string, TaskRow>();
+    for (const row of ([...(ownTasks ?? []), ...(openTasks ?? [])] as TaskRow[])) {
+      byId.set(row.id, row);
+    }
+
+    return [...byId.values()]
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .map(mapTaskRow);
   }
 
   // Worker: open tasks not yet submitted by this user.
   const { data: taken, error: takenError } = await sb
     .from("task_submissions")
     .select("task_id")
-    .eq("user_id", userId)
-    .in("status", ["pending", "approved"]);
+    .eq("user_id", userId);
   if (takenError) {
     console.warn("[remoteData] taken tasks lookup:", takenError.message);
   }
@@ -142,6 +204,8 @@ export async function listTasksRemote(): Promise<Task[] | null> {
     .from("tasks")
     .select("*")
     .eq("status", "available")
+    .gt("slots_available", 0)
+    .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
     .order("created_at", { ascending: false })
     .limit(200);
   if (takenIds.length > 0) {
@@ -152,7 +216,7 @@ export async function listTasksRemote(): Promise<Task[] | null> {
     console.warn("[remoteData] tasks fetch (user):", error.message);
     return null;
   }
-  return (data as TaskRow[] | null)?.map(mapTaskRow) ?? [];
+  return ((data as TaskRow[] | null)?.map(mapTaskRow) ?? []).filter(isTaskOpenForSubmission);
 }
 
 /**
@@ -323,7 +387,18 @@ export async function fetchSubmissionsRemote(
     if (!userId) return null;
     const { data, error } = await sb
       .from("task_submissions")
-      .select("id, task_id, user_id, proof_url, note, status, reward_usd, submitted_at, rejection_reason")
+      .select(`
+        id,
+        task_id,
+        user_id,
+        proof_url,
+        note,
+        status,
+        reward_usd,
+        submitted_at,
+        rejection_reason,
+        task:tasks(title, created_by)
+      `)
       .eq("user_id", userId)
       .order("submitted_at", { ascending: false })
       .limit(250);

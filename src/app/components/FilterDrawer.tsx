@@ -63,12 +63,13 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
   };
 
   const difficulties = ["easy", "medium", "hard"];
-  const statuses = ["available", "in_progress", "approved"];
+  const statuses = ["available", "submitted", "approved", "rejected"];
 
   const statusLabels: Record<string, string> = {
     available: "Available",
-    in_progress: "In Progress",
-    approved: "Completed",
+    submitted: "Submitted",
+    approved: "Approved",
+    rejected: "Rejected",
   };
 
   const handleTaskTypeChange = (type: string, checked: boolean) => {

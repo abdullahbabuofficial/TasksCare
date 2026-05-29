@@ -8,22 +8,52 @@ import { convertCurrency } from "@/lib/money";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 
+function isTaskHoldingUnspentBudget(task: {
+  status: string;
+  slotsAvailable: number;
+  expiresAt: string;
+  createdAt: string;
+}) {
+  const expiresAt = task.expiresAt?.trim();
+  const expiresAtMs = expiresAt && expiresAt !== task.createdAt ? Date.parse(expiresAt) : Number.NaN;
+  const isExpired = Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now();
+  return (
+    ["available", "pending_review", "paused"].includes(task.status) &&
+    task.slotsAvailable > 0 &&
+    !isExpired
+  );
+}
+
+function toDateKey(value: string | undefined) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+function csvEscape(value: unknown) {
+  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+}
+
 export function AgentReports() {
-  const { currency, user, tasks, transactions, submissions } = useApp();
+  const { currency, user, tasks, submissions } = useApp();
   const [dateRange, setDateRange] = useState("7d");
 
-  // ✅ FIX #23: Dynamic stats calculated from real data
   const agentTasks = tasks.filter((task) => task.createdBy === user.id);
-  const agentTransactions = transactions.filter((t) => t.userId === user.id);
-  const activeTasks = agentTasks.filter(t => t.status === "available").length;
-  const totalSpendingUSD = agentTasks.reduce((sum, t) => sum + t.rewardUSD * (t.totalSlots - t.slotsAvailable), 0);
-  const totalCompleted = agentTasks.reduce((sum, t) => sum + (t.totalSlots - t.slotsAvailable), 0);
-  const fmt = (usd: number) => currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
   const agentTaskIds = new Set(agentTasks.map((task) => task.id));
   const agentSubmissions = submissions.filter((submission) => agentTaskIds.has(submission.taskId));
-  const approvedCount = agentSubmissions.filter((submission) => submission.status === "approved").length;
+  const approvedSubmissions = agentSubmissions.filter((submission) => submission.status === "approved");
   const pendingCount = agentSubmissions.filter((submission) => submission.status === "pending").length;
   const rejectedCount = agentSubmissions.filter((submission) => submission.status === "rejected").length;
+  const flaggedCount = agentSubmissions.filter((submission) => submission.status === "flagged").length;
+
+  const lockedUnspentUSD = agentTasks
+    .filter(isTaskHoldingUnspentBudget)
+    .reduce((sum, task) => sum + task.rewardUSD * task.slotsAvailable, 0);
+  const approvedPayoutsUSD = approvedSubmissions.reduce((sum, submission) => sum + submission.rewardUSD, 0);
+  const approvedCount = approvedSubmissions.length;
+  const fmt = (usd: number) =>
+    currency === "USD" ? `$${usd.toFixed(2)}` : `à§³${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
   const daysToShow = dateRange === "30d" ? 30 : 7;
 
@@ -32,11 +62,9 @@ export function AgentReports() {
     d.setDate(d.getDate() - (daysToShow - 1 - i));
     const dateStr = d.toISOString().slice(0, 10);
     const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const spent = agentTransactions
-      .filter(t => t.date?.startsWith(dateStr))
-      .reduce((s, t) => s + t.amountUSD, 0);
-    const completed = agentTasks.filter(t => t.createdAt?.startsWith(dateStr)).length;
-    return { date: label, spent, completed };
+    const approvedForDay = approvedSubmissions.filter((submission) => toDateKey(submission.submittedAt) === dateStr);
+    const spent = approvedForDay.reduce((sum, submission) => sum + submission.rewardUSD, 0);
+    return { date: label, spent, completed: approvedForDay.length };
   });
 
   const typeCounts = agentTasks.reduce((acc, t) => {
@@ -56,10 +84,16 @@ export function AgentReports() {
     toast.info(`Date range changed to ${range === "7d" ? "Last 7 days" : "Last 30 days"}`);
   };
 
-  // ✅ FIX #16: Functional export
   const handleExport = () => {
-    const csvContent = "data:text/csv;charset=utf-8,Date,Task,Slots Completed,Budget\n" +
-      agentTasks.map(t => `${t.createdAt},${t.title},${t.totalSlots - t.slotsAvailable},${t.rewardUSD * (t.totalSlots - t.slotsAvailable)}`).join("\n");
+    const rows = approvedSubmissions.map((submission) => [
+      submission.submittedAt,
+      submission.taskTitle,
+      submission.rewardUSD,
+      submission.status,
+    ]);
+    const csvContent = "data:text/csv;charset=utf-8," +
+      "Submitted At,Task,Approved Payout USD,Status\n" +
+      rows.map((row) => row.map(csvEscape).join(",")).join("\n");
     const link = document.createElement("a");
     link.setAttribute("href", encodeURI(csvContent));
     link.setAttribute("download", `agent_report_${new Date().toISOString().split("T")[0]}.csv`);
@@ -73,6 +107,7 @@ export function AgentReports() {
     { status: "Approved", count: approvedCount, color: "hsl(var(--success))" },
     { status: "Pending", count: pendingCount, color: "hsl(var(--warning))" },
     { status: "Rejected", count: rejectedCount, color: "hsl(var(--destructive))" },
+    { status: "Flagged", count: flaggedCount, color: "hsl(24 95% 53%)" },
   ];
 
   return (
@@ -80,10 +115,9 @@ export function AgentReports() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-semibold">Agent Reports</h2>
-          <p className="text-sm text-muted-foreground">Performance analytics and insights</p>
+          <p className="text-sm text-muted-foreground">Campaign estimates from tasks and submissions</p>
         </div>
         <div className="flex gap-2">
-          {/* ✅ FIX #16: Functional date filter */}
           <Button variant={dateRange === "7d" ? "default" : "outline"} size="sm" className="gap-2" onClick={() => handleDateRange("7d")}>
             <Calendar className="size-3.5" />7 Days
           </Button>
@@ -95,14 +129,14 @@ export function AgentReports() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={TrendingUp} label="Total Spending" value={fmt(totalSpendingUSD)} trend={{ value: "12%", positive: true }} iconColor="text-primary" iconBgColor="bg-primary/10" />
-        <StatCard icon={Briefcase} label="Active Tasks" value={activeTasks.toString()} iconColor="text-info" iconBgColor="bg-info/10" />
-        <StatCard icon={CheckCircle} label="Completed" value={totalCompleted.toString()} trend={{ value: "today", positive: true }} iconColor="text-success" iconBgColor="bg-success/10" />
+        <StatCard icon={TrendingUp} label="Approved Payouts" value={fmt(approvedPayoutsUSD)} iconColor="text-primary" iconBgColor="bg-primary/10" />
+        <StatCard icon={Briefcase} label="Locked Unspent" value={fmt(lockedUnspentUSD)} iconColor="text-info" iconBgColor="bg-info/10" />
+        <StatCard icon={CheckCircle} label="Approved" value={approvedCount.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
         <StatCard icon={XCircle} label="Rejected" value={rejectedCount.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
       </div>
 
       <Card className="p-4">
-        <h3 className="mb-4 font-medium">Performance Overview</h3>
+        <h3 className="mb-4 font-medium">Approved Payout Trend</h3>
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={performanceData}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -110,8 +144,8 @@ export function AgentReports() {
             <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
             <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }} />
             <Legend />
-            <Line key="line-spent" type="monotone" dataKey="spent" stroke="hsl(var(--primary))" strokeWidth={2} name="Spent ($)" />
-            <Line key="line-completed" type="monotone" dataKey="completed" stroke="hsl(var(--success))" strokeWidth={2} name="Completed" />
+            <Line key="line-spent" type="monotone" dataKey="spent" stroke="hsl(var(--primary))" strokeWidth={2} name="Approved payouts ($)" />
+            <Line key="line-completed" type="monotone" dataKey="completed" stroke="hsl(var(--success))" strokeWidth={2} name="Approved submissions" />
           </LineChart>
         </ResponsiveContainer>
       </Card>

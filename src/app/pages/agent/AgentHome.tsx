@@ -13,6 +13,30 @@ import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 
+function transactionKind(transaction: { meta?: Record<string, unknown> }) {
+  return typeof transaction.meta?.kind === "string" ? transaction.meta.kind : null;
+}
+
+function isFinalMoneyStatus(status: string) {
+  return status === "approved" || status === "completed";
+}
+
+function isTaskHoldingUnspentBudget(task: {
+  status: string;
+  slotsAvailable: number;
+  expiresAt: string;
+  createdAt: string;
+}) {
+  const expiresAt = task.expiresAt?.trim();
+  const expiresAtMs = expiresAt && expiresAt !== task.createdAt ? Date.parse(expiresAt) : Number.NaN;
+  const isExpired = Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now();
+  return (
+    ["available", "pending_review", "paused"].includes(task.status) &&
+    task.slotsAvailable > 0 &&
+    !isExpired
+  );
+}
+
 export function AgentHome() {
   const { user, currency, setActiveTab, tasks, transactions, submissions } = useApp();
 
@@ -24,24 +48,6 @@ export function AgentHome() {
   const agentTasks = allAgentTasks.slice(0, 3);
   const activeTasks = allAgentTasks.filter((t) => t.status === "available").length;
 
-  // Budget calculations from real data
-  const taskBudgetUsed = allAgentTasks.reduce(
-    (sum, task) => sum + task.rewardUSD * (task.totalSlots - task.slotsAvailable),
-    0
-  );
-  const totalBudgetAllocated = allAgentTasks.reduce(
-    (sum, task) => sum + task.rewardUSD * task.totalSlots,
-    0
-  );
-  const budgetUtilPct = totalBudgetAllocated > 0
-    ? Math.round((taskBudgetUsed / totalBudgetAllocated) * 100)
-    : 0;
-
-  const totalUsersWorked = allAgentTasks.reduce(
-    (sum, task) => sum + (task.totalSlots - task.slotsAvailable),
-    0
-  );
-
   // Submissions for this agent's tasks
   const agentTaskIds = allAgentTasks.map((t) => t.id);
   const agentSubmissions = submissions.filter((s) => agentTaskIds.includes(s.taskId));
@@ -49,6 +55,30 @@ export function AgentHome() {
   const approvedSubmissions = agentSubmissions.filter((s) => s.status === "approved");
   const rejectedSubmissions = agentSubmissions.filter((s) => s.status === "rejected");
   const flaggedSubmissions = agentSubmissions.filter((s) => s.status === "flagged");
+
+  const approvedPayoutsUSD = approvedSubmissions.reduce((sum, sub) => sum + sub.rewardUSD, 0);
+  const lockedUnspentUSD = allAgentTasks
+    .filter(isTaskHoldingUnspentBudget)
+    .reduce((sum, task) => sum + task.rewardUSD * task.slotsAvailable, 0);
+  const reservedFromLedgerUSD = transactions
+    .filter(
+      (t) =>
+        t.userId === user.id &&
+        transactionKind(t) === "task_budget_reserved" &&
+        isFinalMoneyStatus(t.status),
+    )
+    .reduce((sum, t) => sum + t.amountUSD, 0);
+  const reservedFromTasksUSD = allAgentTasks.reduce(
+    (sum, task) => sum + task.rewardUSD * task.totalSlots,
+    0,
+  );
+  const totalBudgetAllocated = reservedFromLedgerUSD > 0 ? reservedFromLedgerUSD : reservedFromTasksUSD;
+  const budgetUtilPct = totalBudgetAllocated > 0
+    ? Math.round((approvedPayoutsUSD / totalBudgetAllocated) * 100)
+    : 0;
+
+  const uniqueWorkerCount = new Set(agentSubmissions.map((submission) => submission.userId).filter(Boolean)).size;
+  const totalUsersWorked = uniqueWorkerCount || agentSubmissions.length;
 
   // Approval rate
   const reviewed = approvedSubmissions.length + rejectedSubmissions.length;
@@ -58,14 +88,6 @@ export function AgentHome() {
   const agentDeposits = transactions.filter(
     (t) => t.userId === user.id && t.type === "deposit"
   );
-  const totalDeposited = agentDeposits
-    .filter((t) => t.status === "approved")
-    .reduce((sum, t) => sum + t.amountUSD, 0);
-
-  // ROI
-  const roi = totalDeposited > 0
-    ? Math.round(((totalDeposited - taskBudgetUsed) / totalDeposited) * 100)
-    : 0;
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
@@ -75,11 +97,11 @@ export function AgentHome() {
         totalBalance={currency === "USD" ? user.walletUSD : user.walletBDT}
         availableBalance={
           currency === "USD"
-            ? user.walletUSD - taskBudgetUsed
-            : convertCurrency(user.walletUSD - taskBudgetUsed, "USD", "BDT")
+            ? user.walletUSD
+            : user.walletBDT
         }
         lockedBalance={
-          currency === "USD" ? taskBudgetUsed : convertCurrency(taskBudgetUsed, "USD", "BDT")
+          currency === "USD" ? lockedUnspentUSD : convertCurrency(lockedUnspentUSD, "USD", "BDT")
         }
         currency={currency}
         onDeposit={() => setActiveTab("deposit")}
@@ -112,8 +134,8 @@ export function AgentHome() {
         />
         <StatCard
           icon={DollarSign}
-          label="Budget Spent"
-          value={fmt(taskBudgetUsed)}
+          label="Approved Payouts"
+          value={fmt(approvedPayoutsUSD)}
           iconColor="text-info"
           iconBgColor="bg-info/10"
         />
@@ -132,9 +154,9 @@ export function AgentHome() {
             </div>
             <Badge
               variant="outline"
-              className={`ml-auto text-xs ${roi >= 0 ? "text-success border-success/30" : "text-destructive border-destructive/30"}`}
+              className="ml-auto border-info/30 text-xs text-info"
             >
-              {roi >= 0 ? "+" : ""}{roi}% ROI
+              {budgetUtilPct}% used
             </Badge>
           </div>
 
@@ -142,13 +164,13 @@ export function AgentHome() {
             {/* Budget Utilization */}
             <div className="rounded-xl border bg-card/70 p-4 backdrop-blur">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Budget Utilization</span>
+                <span className="text-muted-foreground">Approved Payout Utilization</span>
                 <span className="font-medium">{budgetUtilPct}%</span>
               </div>
               <Progress value={budgetUtilPct} className="mt-2 h-2" />
               <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-                <span>Spent: {fmt(taskBudgetUsed)}</span>
-                <span>Total: {fmt(totalBudgetAllocated)}</span>
+                <span>Approved: {fmt(approvedPayoutsUSD)}</span>
+                <span>Reserved: {fmt(totalBudgetAllocated)}</span>
               </div>
             </div>
 

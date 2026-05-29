@@ -5,7 +5,6 @@ import {
   Zap,
   Users,
   Calendar,
-  CheckCircle,
   Upload,
   Sparkles,
   Briefcase,
@@ -21,7 +20,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
-import { useSupabaseRemoteData } from "@/lib/api/remoteData";
+import { getTaskSubmitAvailability, useSupabaseRemoteData } from "@/lib/api/remoteData";
 import { submitTaskProofRemote } from "@/lib/api/mutationApi";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +42,7 @@ const DEMO_FALLBACK_TASK = {
   type: "app_install" as const,
   createdBy: "a1",
   createdAt: "2026-04-24",
-  expiresAt: "2026-04-28",
+  expiresAt: "2026-12-31",
   requirements: [
     "Download CashFlow app from Play Store or App Store",
     "Install the app on your device",
@@ -60,8 +59,7 @@ const DIFFICULTY_TINT: Record<string, string> = {
 };
 
 export function TaskDetails({ onBack }: TaskDetailsProps) {
-  const { currency, selectedTaskId, tasks, user, refreshSubmissions, isDataLoading } = useApp();
-  const [taskStatus, setTaskStatus] = useState<"view" | "started">("view");
+  const { currency, selectedTaskId, tasks, user, refreshSubmissions, refreshTasks, isDataLoading } = useApp();
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofPreview, setProofPreview] = useState<string | undefined>();
   const [note, setNote] = useState("");
@@ -127,24 +125,20 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
   const instructions = getInstructions(task.type);
   const denom = Math.max(1, task.totalSlots);
   const completionPercentage = ((task.totalSlots - task.slotsAvailable) / denom) * 100;
+  const availability = getTaskSubmitAvailability(task);
+  const unavailableReason = user.tasksDisabled
+    ? (user.accessRestrictionNote || "Task submissions are disabled for this account.")
+    : availability.reason;
+  const canSubmitProof = availability.isOpen && !user.tasksDisabled;
 
   const clearProof = () => {
     setProofFile(null);
     setProofPreview(undefined);
   };
 
-  const handleStartTask = () => {
-    if (user.tasksDisabled) {
-      toast.error("Task picking is disabled for this account.");
-      return;
-    }
-    setTaskStatus("started");
-    toast.success("Task started! Complete the requirements and submit proof.");
-  };
-
   const handleSubmitProof = async () => {
-    if (user.tasksDisabled) {
-      toast.error("Task picking is disabled for this account.");
+    if (!canSubmitProof) {
+      toast.error(unavailableReason || "This task is not accepting submissions right now.");
       return;
     }
     if (!proofFile) {
@@ -158,11 +152,10 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
         toast.success("Proof submitted. Waiting for review.");
         clearProof();
         setNote("");
-        setTaskStatus("view");
         void refreshSubmissions();
+        void refreshTasks();
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Could not submit proof");
-        setTaskStatus("started");
       } finally {
         setIsSubmitting(false);
       }
@@ -171,7 +164,6 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
     toast.success("Proof submitted successfully! Waiting for review.");
     clearProof();
     setNote("");
-    setTaskStatus("view");
   };
 
   return (
@@ -253,7 +245,16 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           <p className="text-sm leading-relaxed text-muted-foreground">{instructions}</p>
         </Card>
 
-        {taskStatus === "started" && (
+        {!canSubmitProof && (
+          <Card className="rounded-2xl border-warning/30 bg-warning/10 p-4">
+            <p className="text-sm font-medium text-warning">Task unavailable</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {unavailableReason || "This task is not accepting submissions right now."}
+            </p>
+          </Card>
+        )}
+
+        {canSubmitProof && (
           <Card className="rounded-2xl border-border/60 p-5 sm:p-6">
             <div className="space-y-4">
               <div>
@@ -296,28 +297,15 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
         style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto w-full max-w-3xl">
-          {taskStatus === "view" && (
-            <Button
-              className="h-11 w-full gap-2 shadow-sm"
-              size="lg"
-              onClick={handleStartTask}
-              disabled={user.tasksDisabled}
-            >
-              <CheckCircle className="size-5" />
-              Start Task
-            </Button>
-          )}
-          {taskStatus === "started" && (
-            <Button
-              className="h-11 w-full gap-2 shadow-sm"
-              size="lg"
-              onClick={() => void handleSubmitProof()}
-              disabled={!proofFile || isSubmitting || user.tasksDisabled}
-            >
-              <Upload className="size-5" />
-              {isSubmitting ? "Submitting..." : "Submit Proof"}
-            </Button>
-          )}
+          <Button
+            className="h-11 w-full gap-2 shadow-sm"
+            size="lg"
+            onClick={() => void handleSubmitProof()}
+            disabled={!proofFile || isSubmitting || !canSubmitProof}
+          >
+            <Upload className="size-5" />
+            {isSubmitting ? "Submitting..." : canSubmitProof ? "Submit Proof" : "Task Unavailable"}
+          </Button>
         </div>
       </div>
     </>

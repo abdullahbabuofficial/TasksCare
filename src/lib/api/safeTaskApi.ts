@@ -17,9 +17,7 @@ export interface CreateTaskPayload {
 /**
  * Race-safe task creation. Calls the `create_task_atomic` RPC which locks the
  * caller profile, validates role/budget/expiry consistently, inserts the task,
- * and writes an audit log row in one transaction. Falls back to a direct insert
- * with a non-atomic balance check if the RPC is not yet deployed (e.g. while a
- * migration is still pending in production).
+ * and writes an audit log row in one transaction.
  */
 export async function createTaskRemote(payload: CreateTaskPayload): Promise<Task> {
   const sb = getSupabaseBrowserClient();
@@ -45,40 +43,6 @@ export async function createTaskRemote(payload: CreateTaskPayload): Promise<Task
     return mapTaskRow(data as TaskRow);
   }
 
-  // RPC missing (older DB): fall through to legacy non-atomic path.
-  if (rpcError && !/function .* does not exist/i.test(rpcError.message)) {
-    throw new Error(rpcError.message);
-  }
-
-  const { data: session } = await sb.auth.getSession();
-  const userId = session.session?.user?.id;
-  if (!userId) throw new Error("Not authenticated");
-
-  const { data: profile, error: profileError } = await sb
-    .from("profiles")
-    .select("role, status, tasks_disabled, wallet_usd")
-    .eq("id", userId)
-    .single();
-
-  if (profileError) throw new Error(profileError.message);
-  if (!profile) throw new Error("Profile not found");
-  if (profile.status === "suspended") throw new Error("Your account is suspended.");
-  if (profile.tasks_disabled) throw new Error("Task creation is disabled for this account.");
-  if (!["agent", "admin"].includes(String(profile.role))) {
-    throw new Error("Only agents or admins can create tasks.");
-  }
-
-  const totalBudget = Number(payload.reward_usd) * Number(payload.total_slots);
-  if (String(profile.role) === "agent" && Number(profile.wallet_usd ?? 0) < totalBudget) {
-    throw new Error("Insufficient agent balance to fund this task.");
-  }
-
-  const { data, error } = await sb
-    .from("tasks")
-    .insert([{ ...payload, created_by: userId, status: "available" }])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return mapTaskRow(data as TaskRow);
+  if (rpcError) throw new Error(rpcError.message);
+  throw new Error("Task creation did not return an id.");
 }

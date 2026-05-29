@@ -513,8 +513,13 @@ export async function updateProfileRemote(payload: UpdateProfilePayload): Promis
 }
 
 const AVATAR_STORAGE_BUCKET = "avatars";
+const PROOF_STORAGE_BUCKET = "task-proofs";
 const AVATAR_OBJECT_PATH = "avatar";
 const PROOF_STORAGE_SUBDIR = "proofs";
+const PROOF_SIGNED_URL_TTL_SECONDS = 60 * 60;
+const PRIVATE_PROOF_PATH_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/proofs\/[^?#]+$/i;
+type SupabaseBrowserClient = ReturnType<typeof getSupabaseBrowserClient>;
 
 function assertProofImageFile(file: File): void {
   if (!file.type.startsWith("image/")) {
@@ -525,12 +530,50 @@ function assertProofImageFile(file: File): void {
   }
 }
 
+function normalizePrivateProofPath(proofUrl: string | null | undefined): string | null {
+  const value = proofUrl?.trim();
+  if (!value) return null;
+  const withoutBucket = value.startsWith(`${PROOF_STORAGE_BUCKET}/`)
+    ? value.slice(PROOF_STORAGE_BUCKET.length + 1)
+    : value;
+  return PRIVATE_PROOF_PATH_RE.test(withoutBucket) ? withoutBucket : null;
+}
+
+async function getReviewProofUrl(
+  sb: SupabaseBrowserClient,
+  proofUrl: string | null,
+): Promise<string | null> {
+  const objectPath = normalizePrivateProofPath(proofUrl);
+  if (!objectPath) return proofUrl;
+
+  const { data, error } = await sb.storage
+    .from(PROOF_STORAGE_BUCKET)
+    .createSignedUrl(objectPath, PROOF_SIGNED_URL_TTL_SECONDS);
+  if (error || !data?.signedUrl) {
+    console.warn("[mutationApi] proof signed URL failed:", error?.message ?? "No signed URL returned");
+    return proofUrl;
+  }
+  return data.signedUrl;
+}
+
+async function mapReviewSubmissionRows(
+  sb: SupabaseBrowserClient,
+  rows: SubmissionRow[],
+): Promise<Submission[]> {
+  const signedRows = await Promise.all(
+    rows.map(async (row) => ({
+      ...row,
+      proof_url: await getReviewProofUrl(sb, row.proof_url),
+    })),
+  );
+  return signedRows.map(mapSubmissionRow);
+}
+
 /**
- * Upload proof image to the `avatars/{userId}/proofs/...` path and insert a pending submission
+ * Upload proof image to the private `task-proofs/{userId}/proofs/...` path and insert a pending submission
  * via the server-side `submit_task_proof_atomic` RPC. The reward is sourced from the parent task
  * server-side; the second `_rewardUsd` parameter is accepted for backwards compatibility but
- * ignored. If the RPC is missing on the deployed database the legacy direct-insert path is
- * used as a fallback.
+ * ignored.
  */
 export async function submitTaskProofRemote(
   taskId: string,
@@ -549,15 +592,14 @@ export async function submitTaskProofRemote(
   const objectName = `${taskId}_${Date.now()}.${ext}`;
   const path = `${userId}/${PROOF_STORAGE_SUBDIR}/${objectName}`;
 
-  const { error: uploadError } = await sb.storage.from(AVATAR_STORAGE_BUCKET).upload(path, file, {
+  const { error: uploadError } = await sb.storage.from(PROOF_STORAGE_BUCKET).upload(path, file, {
     upsert: false,
     cacheControl: "3600",
     contentType: file.type || "image/jpeg",
   });
   if (uploadError) throw new Error(uploadError.message);
 
-  const { data: pub } = sb.storage.from(AVATAR_STORAGE_BUCKET).getPublicUrl(path);
-  const proofUrl = pub.publicUrl;
+  const proofUrl = path;
   const trimmedNote = note.trim() || null;
 
   const { error: rpcError } = await sb.rpc("submit_task_proof_atomic", {
@@ -570,56 +612,8 @@ export async function submitTaskProofRemote(
     return;
   }
 
-  // Only fall back when the RPC literally does not exist on the deployed database.
-  if (!/function .* does not exist/i.test(rpcError.message)) {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
-    throw new Error(rpcError.message);
-  }
-
-  // Legacy fallback: direct insert. Server-side RLS still enforces active+tasks-enabled,
-  // and the partial unique index prevents duplicate pending submissions.
-  const { data: task, error: taskError } = await sb
-    .from("tasks")
-    .select("reward_usd, status, slots_available, expires_at, created_by")
-    .eq("id", taskId)
-    .single();
-  if (taskError) {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
-    throw new Error(taskError.message);
-  }
-  if (!task) {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
-    throw new Error("Task not found");
-  }
-  if (task.created_by === userId) {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
-    throw new Error("Task creators cannot submit on their own task");
-  }
-  if (task.status !== "available") {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
-    throw new Error("Task is not accepting submissions");
-  }
-  if ((task.slots_available ?? 0) <= 0) {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
-    throw new Error("Task has no remaining slots");
-  }
-  if (task.expires_at && new Date(task.expires_at).getTime() < Date.now()) {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
-    throw new Error("Task has expired");
-  }
-
-  const { error: insError } = await sb.from("task_submissions").insert({
-    task_id: taskId,
-    user_id: userId,
-    proof_url: proofUrl,
-    note: trimmedNote,
-    reward_usd: Number(task.reward_usd),
-    status: "pending",
-  });
-  if (insError) {
-    await sb.storage.from(AVATAR_STORAGE_BUCKET).remove([path]).catch(() => undefined);
-    throw new Error(insError.message);
-  }
+  await sb.storage.from(PROOF_STORAGE_BUCKET).remove([path]).catch(() => undefined);
+  throw new Error(rpcError.message);
 }
 
 function assertImageFile(file: File): void {
@@ -725,27 +719,51 @@ export {
 // Fetch helpers re-exported for convenience (avoids double-import in components)
 // ---------------------------------------------------------------------------
 
+const SUBMISSION_REVIEW_SELECT = `
+  id,
+  task_id,
+  user_id,
+  proof_url,
+  note,
+  status,
+  reward_usd,
+  submitted_at,
+  rejection_reason,
+  tasks!inner(
+    title,
+    created_by,
+    agent:profiles!tasks_created_by_fkey(
+      full_name,
+      avatar_url
+    )
+  ),
+  user:profiles!task_submissions_user_id_fkey(
+    full_name,
+    avatar_url
+  )
+`;
+
 export async function fetchSubmissionsForAgent(agentId: string): Promise<Submission[]> {
   const sb = getSupabaseBrowserClient();
   const { data, error } = await sb
     .from("task_submissions")
-    .select("*, tasks!inner(created_by, title)")
+    .select(SUBMISSION_REVIEW_SELECT)
     .eq("tasks.created_by", agentId)
     .order("submitted_at", { ascending: false });
 
   if (error) return [];
-  return (data as SubmissionRow[]).map(mapSubmissionRow);
+  return mapReviewSubmissionRows(sb, data as SubmissionRow[]);
 }
 
 export async function fetchSubmissionsForAdmin(): Promise<Submission[]> {
   const sb = getSupabaseBrowserClient();
   const { data, error } = await sb
     .from("task_submissions")
-    .select("*")
+    .select(SUBMISSION_REVIEW_SELECT)
     .order("submitted_at", { ascending: false });
 
   if (error) return [];
-  return (data as SubmissionRow[]).map(mapSubmissionRow);
+  return mapReviewSubmissionRows(sb, data as SubmissionRow[]);
 }
 
 export async function fetchKYCApplications() {

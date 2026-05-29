@@ -347,6 +347,22 @@ export function mapLeaderboardRows(rows: LeaderboardRow[]): LeaderboardData {
   };
 }
 
+type SubmissionProfileJoin = {
+  full_name?: string | null;
+  avatar_url?: string | null;
+} | null;
+
+type SubmissionTaskJoin = {
+  title?: string | null;
+  created_by?: string | null;
+  agent?: SubmissionProfileJoin | SubmissionProfileJoin[];
+  profiles?: SubmissionProfileJoin | SubmissionProfileJoin[];
+} | null;
+
+function firstJoin<T>(value: T | T[] | null | undefined): T | null {
+  return Array.isArray(value) ? value[0] ?? null : value ?? null;
+}
+
 export type SubmissionRow = {
   id: string;
   task_id: string;
@@ -357,14 +373,10 @@ export type SubmissionRow = {
   reward_usd: number;
   submitted_at: string;
   rejection_reason: string | null;
-  task?: {
-    title?: string | null;
-    created_by?: string | null;
-  } | null;
-  user?: {
-    full_name?: string | null;
-    avatar_url?: string | null;
-  } | null;
+  task?: SubmissionTaskJoin;
+  tasks?: SubmissionTaskJoin | SubmissionTaskJoin[];
+  user?: SubmissionProfileJoin;
+  profiles?: SubmissionProfileJoin | SubmissionProfileJoin[];
 };
 
 export function mapSubmissionRow(row: SubmissionRow): Submission {
@@ -378,14 +390,19 @@ export function mapSubmissionRow(row: SubmissionRow): Submission {
   const fraudRisk: Submission["fraudRisk"] =
     status === "flagged" ? "high" : status === "pending" ? "medium" : "low";
 
+  const task = firstJoin(row.task ?? row.tasks);
+  const user = firstJoin(row.user ?? row.profiles);
+  const agent = firstJoin(task?.agent ?? task?.profiles);
+  const userName = user?.full_name || "User";
+
   return {
     id: row.id,
     taskId: row.task_id,
-    taskTitle: row.task?.title || "Task",
+    taskTitle: task?.title || "Task",
     userId: row.user_id || "",
-    userName: row.user?.full_name || "User",
-    userAvatar: row.user?.full_name?.charAt(0).toUpperCase() || "U",
-    agentName: row.task?.created_by || "",
+    userName,
+    userAvatar: userName.charAt(0).toUpperCase() || "U",
+    agentName: agent?.full_name || task?.created_by || "",
     rewardUSD: Number(row.reward_usd ?? 0),
     submittedAt: new Date(row.submitted_at).toLocaleString(),
     proof: row.proof_url || "",
