@@ -15,4 +15,4 @@ Disallow: /settings
 Disallow: /admin
 Disallow: /auth/
 
-Sitemap: https://taskscare.app/sitemap.xml
+Sitemap: https://taskscare.com/sitemap.xml
