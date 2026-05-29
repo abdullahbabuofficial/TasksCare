@@ -27,16 +27,14 @@
 
 ## Production Verification
 
-After the repair migration:
+After the repair migration and failed-live-E2E cleanup:
 
-- Profiles with referral codes missing: `0`
-- Profiles with `referred_by`: `39`
-- Materialized referral rows: `64`
+- Profiles with `referred_by`: `11`
+- Materialized referral rows: `22`
 - Missing L1 materialized rows: `0`
 - Duplicate relationship groups: `0`
 - Orphan referral rows: `0`
-- Self-referral rows: `0`
-- Bad-level rows: `0`
+- Recent temporary `e2e-*@example.com` users: `0`
 
 ## Regression Coverage
 
