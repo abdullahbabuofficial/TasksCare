@@ -19,13 +19,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL =
-  process.env.VITE_SUPABASE_URL ??
-  process.env.SUPABASE_URL ??
-  "https://zrkulovinrubcegrnxwv.supabase.co";
-const ANON_KEY =
-  process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
+  process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? "https://zrkulovinrubcegrnxwv.supabase.co";
+const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SHOULD_RUN = Boolean(ANON_KEY && SERVICE_ROLE_KEY);
+const RETRYABLE_FETCH_STATUSES = new Set([
+  408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527,
+]);
 
 const suite = SHOULD_RUN ? describe : describe.skip;
 
@@ -34,6 +34,37 @@ if (!SHOULD_RUN) {
     "[referral-flow.e2e] skipped — set SUPABASE_SERVICE_ROLE_KEY (and VITE_SUPABASE_ANON_KEY) to enable.",
   );
 }
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const retryingFetch: typeof fetch = async (input, init) => {
+  const method = (init?.method ?? "GET").toUpperCase();
+  const canRetry = method === "GET" || method === "HEAD";
+  let lastResponse: Response | undefined;
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      const response = await fetch(input, init);
+      if (!canRetry || !RETRYABLE_FETCH_STATUSES.has(response.status) || attempt === 4) {
+        return response;
+      }
+      lastResponse = response;
+    } catch (error) {
+      lastError = error;
+      if (!canRetry || attempt === 4) {
+        throw error;
+      }
+    }
+
+    await sleep(400 * attempt);
+  }
+
+  if (lastResponse) {
+    return lastResponse;
+  }
+  throw lastError ?? new Error("Supabase fetch failed before receiving a response");
+};
 
 suite("referral-flow e2e (live Supabase)", () => {
   const ts = Date.now();
@@ -51,6 +82,7 @@ suite("referral-flow e2e (live Supabase)", () => {
   const newAnonClient = (): SupabaseClient =>
     createClient(SUPABASE_URL, ANON_KEY!, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: retryingFetch },
     });
 
   const createdUserIds: string[] = [];
@@ -167,15 +199,14 @@ suite("referral-flow e2e (live Supabase)", () => {
   ) {
     const { data, error } = await client.rpc("referral_network", { root_referrer: rootReferrer });
     expect(error, `referral_network(${rootReferrer})`).toBeNull();
-    const hit = (data ?? []).find(
-      (row) => row.user_id === userId && Number(row.level) === level,
-    );
+    const hit = (data ?? []).find((row) => row.user_id === userId && Number(row.level) === level);
     expect(hit, `missing referral user ${userId} at level ${level}`).toBeTruthy();
   }
 
   beforeAll(async () => {
     admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY!, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: retryingFetch },
     });
 
     const { data: settings, error: settingsErr } = await admin
@@ -206,7 +237,10 @@ suite("referral-flow e2e (live Supabase)", () => {
       { id: workerBId, referred_by: l1Id },
     ];
     for (const row of profileChain) {
-      const { error } = await admin.from("profiles").update({ referred_by: row.referred_by }).eq("id", row.id);
+      const { error } = await admin
+        .from("profiles")
+        .update({ referred_by: row.referred_by })
+        .eq("id", row.id);
       expect(error, `set referred_by for ${row.id}`).toBeNull();
     }
 
@@ -220,14 +254,17 @@ suite("referral-flow e2e (live Supabase)", () => {
     ]);
     expect(refErr, "insert referral rows").toBeNull();
 
-    const { error: settingsWriteErr } = await admin.from("platform_settings").upsert([
-      { key: "referral_level1_pct", value: "20" },
-      { key: "referral_level2_pct", value: "5" },
-      { key: "referral_level3_pct", value: "2" },
-      { key: "referral_enabled", value: "true" },
-      { key: "referral_level2_enabled", value: "true" },
-      { key: "referral_level3_enabled", value: "true" },
-    ], { onConflict: "key" });
+    const { error: settingsWriteErr } = await admin.from("platform_settings").upsert(
+      [
+        { key: "referral_level1_pct", value: "20" },
+        { key: "referral_level2_pct", value: "5" },
+        { key: "referral_level3_pct", value: "2" },
+        { key: "referral_enabled", value: "true" },
+        { key: "referral_level2_enabled", value: "true" },
+        { key: "referral_level3_enabled", value: "true" },
+      ],
+      { onConflict: "key" },
+    );
     expect(settingsWriteErr, "seed referral settings").toBeNull();
 
     agentClient = await signIn(agent.email);
@@ -282,10 +319,13 @@ suite("referral-flow e2e (live Supabase)", () => {
   });
 
   it("stops L2 and L3 commissions when the admin toggles are disabled", async () => {
-    const { error: toggleErr } = await admin.from("platform_settings").upsert([
-      { key: "referral_level2_enabled", value: "false" },
-      { key: "referral_level3_enabled", value: "false" },
-    ], { onConflict: "key" });
+    const { error: toggleErr } = await admin.from("platform_settings").upsert(
+      [
+        { key: "referral_level2_enabled", value: "false" },
+        { key: "referral_level3_enabled", value: "false" },
+      ],
+      { onConflict: "key" },
+    );
     expect(toggleErr, "disable L2/L3 toggles").toBeNull();
 
     const taskId = await createTask(agentClient, `e2e referral toggles ${ts}`);
@@ -301,11 +341,7 @@ suite("referral-flow e2e (live Supabase)", () => {
   });
 
   it("keeps the agent wallet at the escrowed amount after approvals", async () => {
-    const { data, error } = await admin
-      .from("profiles")
-      .select("wallet_usd")
-      .eq("id", agentId)
-      .single();
+    const { data, error } = await admin.from("profiles").select("wallet_usd").eq("id", agentId).single();
     expect(error, "agent wallet lookup").toBeNull();
     expect(Number(data!.wallet_usd)).toBe(8);
   });

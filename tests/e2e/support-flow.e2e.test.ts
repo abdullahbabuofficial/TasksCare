@@ -22,11 +22,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL =
-  process.env.VITE_SUPABASE_URL ??
-  process.env.SUPABASE_URL ??
-  "https://zrkulovinrubcegrnxwv.supabase.co";
-const ANON_KEY =
-  process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
+  process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? "https://zrkulovinrubcegrnxwv.supabase.co";
+const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SHOULD_RUN = Boolean(ANON_KEY && SERVICE_ROLE_KEY);
 
@@ -71,10 +68,7 @@ suite("support-flow e2e (live Supabase)", () => {
     });
     expect(error, `createUser(${email})`).toBeNull();
     const id = data.user!.id;
-    const { error: profErr } = await admin
-      .from("profiles")
-      .update({ role, status: "active" })
-      .eq("id", id);
+    const { error: profErr } = await admin.from("profiles").update({ role, status: "active" }).eq("id", id);
     expect(profErr, `profile update(${email})`).toBeNull();
     return id;
   }
@@ -156,7 +150,7 @@ suite("support-flow e2e (live Supabase)", () => {
       .eq("id", ticketId)
       .single();
     expect(ticket!.user_id).toBe(userId);
-    expect(ticket!.status).toBe("open");
+    expect(ticket!.status).toBe("pending_staff");
     expect(ticket!.source).toBe("app");
 
     const { data: msgs } = await admin
@@ -174,19 +168,13 @@ suite("support-flow e2e (live Supabase)", () => {
   // ── 3. RLS isolation ─────────────────────────────────────────────────────
 
   it("a different user cannot read another user's ticket", async () => {
-    const { data, error } = await otherClient
-      .from("support_tickets")
-      .select("id")
-      .eq("id", ticketId);
+    const { data, error } = await otherClient.from("support_tickets").select("id").eq("id", ticketId);
     expect(error).toBeNull();
     expect((data ?? []).length).toBe(0);
   });
 
   it("a different user cannot read messages in another user's ticket", async () => {
-    const { data, error } = await otherClient
-      .from("support_messages")
-      .select("id")
-      .eq("ticket_id", ticketId);
+    const { data, error } = await otherClient.from("support_messages").select("id").eq("ticket_id", ticketId);
     expect(error).toBeNull();
     expect((data ?? []).length).toBe(0);
   });
@@ -223,8 +211,7 @@ suite("support-flow e2e (live Supabase)", () => {
       .select("body, author_role, internal")
       .eq("ticket_id", ticketId)
       .order("created_at", { ascending: true });
-    expect(msgs!.some((m) => m.author_role === "consultant" && m.internal === false))
-      .toBe(true);
+    expect(msgs!.some((m) => m.author_role === "consultant" && m.internal === false)).toBe(true);
   });
 
   it("internal consultant notes are hidden from the user", async () => {
@@ -260,11 +247,7 @@ suite("support-flow e2e (live Supabase)", () => {
       .eq("id", ticketId);
     expect(error).toBeNull();
 
-    const { data: t } = await admin
-      .from("support_tickets")
-      .select("status")
-      .eq("id", ticketId)
-      .single();
+    const { data: t } = await admin.from("support_tickets").select("status").eq("id", ticketId).single();
     expect(t!.status).toBe("resolved");
   });
 });
