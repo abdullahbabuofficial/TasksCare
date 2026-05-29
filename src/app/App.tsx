@@ -90,6 +90,7 @@ const AdminSystemLogs = lazy(() => import("./pages/admin/AdminSystemLogs").then(
 const AdminBlogPosts = lazy(() => import("./pages/admin/AdminBlogPosts").then((m) => ({ default: m.AdminBlogPosts })));
 const AdminEvents = lazy(() => import("./pages/admin/AdminEvents").then((m) => ({ default: m.AdminEvents })));
 const AdminSupport = lazy(() => import("./pages/admin/AdminSupport").then((m) => ({ default: m.AdminSupport })));
+const AdminMailbox = lazy(() => import("./pages/admin/AdminMailbox").then((m) => ({ default: m.AdminMailbox })));
 const UserBlog = lazy(() => import("./pages/user/UserBlog").then((m) => ({ default: m.UserBlog })));
 const UserEvents = lazy(() => import("./pages/user/UserEvents").then((m) => ({ default: m.UserEvents })));
 const PublicSite = lazy(() => import("./pages/public/PublicSite").then((m) => ({ default: m.PublicSite })));
@@ -210,6 +211,7 @@ function appPathFor(role: UserRole, tab: string): string {
     post: "/post",
     events: "/events",
     support: "/support",
+    mailbox: "/mailbox",
   };
   const appPaths: Record<string, string> = {
     home: "/home",
@@ -300,6 +302,8 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     event: "events",
     support: "support",
     desk: "support",
+    mailbox: "mailbox",
+    inbox: "mailbox",
   };
   const userAliases: Record<string, string> = {
     home: "home",
@@ -885,6 +889,7 @@ function AppContent() {
       case "post": return <AdminBlogPosts />;
       case "events": return <AdminEvents />;
       case "support": return <AdminSupport />;
+      case "mailbox": return <AdminMailbox />;
       case "supabase-todo":
         if (!demoToolsEnabled || !SupabaseTODODashboardPage) return <AdminHome />;
         return (

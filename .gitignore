@@ -11,6 +11,10 @@ test-results
 artifacts/
 artifacts*.png
 .vite
+.wrangler/
+cloudflare/**/.wrangler/
+.wrangler-mailbox-dry-run*/
+cloudflare/**/.wrangler-mailbox-dry-run/
 supabase/.temp
 node_modules/.tmp
 edge-mcp-args.json

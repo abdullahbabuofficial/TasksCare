@@ -124,6 +124,15 @@ Private local/CI variables:
 | `CLOUDFLARE_PAGES_PROJECT_PUBLIC` | Public Pages project, defaults to `taskscare-frontend` |
 | `CLOUDFLARE_PAGES_PROJECT_ADMIN` | Admin Pages project, defaults to `taskscare-admin` |
 
+Cloudflare Email Worker secrets:
+
+| Secret | Required | Purpose |
+|---|---:|---|
+| `SUPABASE_URL` | yes | Supabase project URL used by the Email Worker |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes | Server-side mailbox insert and private storage upload |
+| `MAILBOX_ALLOWED_RECIPIENTS` | recommended | Comma-separated inbound addresses, defaults to `contacts@taskscare.com,info@taskscare.com` |
+| `MAILBOX_FORWARD_TO` | optional | Verified destination address for a forwarded operator copy |
+
 Supabase Edge Function secrets:
 
 | Secret | Required | Purpose |
@@ -164,6 +173,13 @@ npm run cf:pages:deploy:public
 npm run cf:pages:deploy:admin
 ```
 
+Cloudflare Email Worker:
+
+```bash
+npm run typecheck:email-worker
+npm run cf:email-worker:deploy
+```
+
 ## Deployment Notes
 
 - Public site deploys to the existing Cloudflare Pages project `taskscare-frontend`.
@@ -171,10 +187,11 @@ npm run cf:pages:deploy:admin
 - GitHub Actions workflow `Build and Deploy to Cloudflare Pages` deploys both projects automatically on every push to `main`.
 - Pull requests from this repository create Cloudflare Pages preview deployments using branch `pr-<number>`.
 - Manual deploys can be started from GitHub Actions with `workflow_dispatch`.
-- Admin clean URLs are canonical, for example `/users`, `/tasks`, `/agents`, `/broadcast`, and `/system-logs`.
+- Admin clean URLs are canonical, for example `/users`, `/tasks`, `/agents`, `/broadcast`, `/mailbox`, and `/system-logs`.
 - Legacy admin URLs under `/app/admin/...` are normalized to the clean route where supported.
 - Supabase Auth redirect URLs and Edge CORS origins must include production domains, Pages preview domains, and any local QA ports being used.
 - The Edge function is deployed from `supabase/functions/make-server-83992acc`.
+- The Email Worker is deployed from `cloudflare/email-worker`; route `contacts@taskscare.com` and `info@taskscare.com` to Worker `taskscare-mailbox-email` after the `taskscare.com` zone is verified in Cloudflare Email Routing.
 
 GitHub deployment secrets:
 

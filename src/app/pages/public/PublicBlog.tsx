@@ -20,13 +20,18 @@ import {
   Share2,
   LogIn,
   UserPlus,
+  Mail,
+  Loader2,
+  CheckCircle2,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
 import { fetchPublishedBlogPostsRemote, type BlogPostRow } from "@/lib/api/mutationApi";
+import { submitBlogSubscriptionRemote } from "@/lib/api/newsletterApi";
 import { renderMarkdown, estimateReadingTime } from "@/lib/renderMarkdown";
+import { isValidEmail } from "@/lib/validators";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -83,6 +88,75 @@ function PostCard({ post, onClick }: { post: BlogPostRow; onClick: () => void })
   );
 }
 
+function NewsletterSignup() {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isValidEmail(normalizedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    try {
+      await submitBlogSubscriptionRemote(normalizedEmail);
+      setSubmitted(true);
+      setEmail("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not subscribe right now.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Card className="border-primary/20 bg-primary/[0.04] p-4 sm:p-5">
+      {submitted ? (
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
+            <CheckCircle2 className="size-5" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold">Subscribed to TasksCare blog news.</p>
+            <p className="text-xs text-muted-foreground">We saved your email for future blog updates.</p>
+          </div>
+        </div>
+      ) : (
+        <form className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleSubmit} noValidate>
+          <div>
+            <label htmlFor="blog-news-email" className="mb-1.5 flex items-center gap-2 text-sm font-medium">
+              <Mail className="size-4 text-primary" />
+              Blog news
+            </label>
+            <Input
+              id="blog-news-email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (error) setError("");
+              }}
+              className={error ? "border-destructive" : undefined}
+            />
+            {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+          </div>
+          <Button type="submit" className="self-end" disabled={submitting}>
+            {submitting ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Mail className="mr-2 size-4" />}
+            Subscribe
+          </Button>
+        </form>
+      )}
+    </Card>
+  );
+}
+
 // ── post list ─────────────────────────────────────────────────────────────────
 
 function PostList({
@@ -131,6 +205,8 @@ function PostList({
           </button>
         )}
       </div>
+
+      <NewsletterSignup />
 
       {/* Grid */}
       {isLoading ? (

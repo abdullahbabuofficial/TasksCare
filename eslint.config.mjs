@@ -13,6 +13,8 @@ export default tseslint.config(
       "node_modules",
       "coverage",
       "playwright-report",
+      "**/.wrangler/**",
+      "**/.wrangler-mailbox-dry-run*/**",
       "**/vite.config.ts",
       "**/vite.config.js",
       "**/vitest.config.ts",

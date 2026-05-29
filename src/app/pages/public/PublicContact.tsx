@@ -217,10 +217,10 @@ export function PublicContact() {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs uppercase tracking-wider text-muted-foreground">Email</p>
                     <a
-                      href="mailto:hello@taskscare.app"
+                      href="mailto:info@taskscare.com"
                       className="text-sm font-medium hover:text-primary"
                     >
-                      hello@taskscare.app
+                      info@taskscare.com
                     </a>
                   </div>
                 </li>

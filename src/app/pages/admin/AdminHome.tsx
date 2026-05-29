@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Users, Shield, DollarSign, Briefcase, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Activity, ScanLine, ArrowRight, FileText, Zap, UserPlus, LifeBuoy } from "lucide-react";
+import { Users, Shield, DollarSign, Briefcase, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Activity, ScanLine, ArrowRight, FileText, Zap, UserPlus, LifeBuoy, Mail } from "lucide-react";
 import { StatCard } from "../../components/StatCard";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
@@ -375,6 +375,7 @@ export function AdminHome() {
             { icon: AlertTriangle, label: "Fraud Monitor", tab: "fraud", bg: "bg-destructive/10 text-destructive" },
             { icon: ScanLine, label: "KYC Review", tab: "kyc-review", bg: "bg-info/10 text-info" },
             { icon: LifeBuoy, label: "Support Desk", tab: "support", bg: "bg-accent/15 text-accent-foreground" },
+            { icon: Mail, label: "Mailbox", tab: "mailbox", bg: "bg-primary/10 text-primary" },
           ].map((action) => {
             const Icon = action.icon;
             return (

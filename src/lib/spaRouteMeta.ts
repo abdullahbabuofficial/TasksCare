@@ -95,6 +95,7 @@ function adminTabMeta(tab: string): { title: string; path: string } {
     post: { title: brandTitle("Blog Posts"), path: "/post" },
     events: { title: brandTitle("Events"), path: "/events" },
     support: { title: brandTitle("Support desk"), path: "/support" },
+    mailbox: { title: brandTitle("Mailbox"), path: "/mailbox" },
     "create-task": { title: brandTitle("Create task"), path: "/tasks/new" },
   };
   return map[tab] ?? map.home;

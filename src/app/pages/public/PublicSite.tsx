@@ -47,7 +47,7 @@ const ROUTE_META: Record<Exclude<PublicRouteKey, "blog">, RouteMeta> = {
     key: "contact",
     title: "Contact TasksCare — We respond within 24 hours",
     description:
-      "Get in touch with the TasksCare team. Email hello@taskscare.app, message us on WhatsApp, or use the contact form for a guaranteed reply within 24 business hours.",
+      "Get in touch with the TasksCare team. Email info@taskscare.com, message us on WhatsApp, or use the contact form for a guaranteed reply within 24 business hours.",
     canonical: "/contact",
   },
   terms: {

@@ -43,7 +43,7 @@ const COLUMNS: FooterColumn[] = [
       { label: "About us", href: "/about" },
       { label: "Blog", href: "/blogs" },
       { label: "Contact", href: "/contact" },
-      { label: "Careers", href: "mailto:careers@taskscare.app", external: true },
+      { label: "Careers", href: "mailto:contacts@taskscare.com", external: true },
     ],
   },
   {
@@ -113,9 +113,9 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 <Mail className="size-3.5 shrink-0" />
                 <a
                   className="hover:text-foreground"
-                  href="mailto:hello@taskscare.app"
+                  href="mailto:info@taskscare.com"
                 >
-                  hello@taskscare.app
+                  info@taskscare.com
                 </a>
               </p>
               <p className="flex items-center gap-2">

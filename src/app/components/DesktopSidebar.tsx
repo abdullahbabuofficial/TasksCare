@@ -23,6 +23,7 @@ import {
   Activity,
   BookOpen,
   LifeBuoy,
+  Mail,
   User,
   Sparkles,
   type LucideIcon,
@@ -69,6 +70,7 @@ const adminSections: NavSection[] = [
       { id: "kyc-review", label: "KYC Review", icon: ScanLine },
       { id: "events", label: "Events", icon: Sparkles },
       { id: "support", label: "Support Desk", icon: LifeBuoy },
+      { id: "mailbox", label: "Mailbox", icon: Mail },
     ],
   },
   {

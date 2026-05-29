@@ -15,12 +15,34 @@ const DEV_FALLBACK_ANON_KEY =
 
 const isDev = import.meta.env.DEV === true;
 
+function isPlaceholderValue(value: string): boolean {
+  return /<[^>]+>|\b(your|placeholder|project-id|anon-key|supabase-url)\b/i.test(value.trim());
+}
+
+function isValidSupabaseUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && parsed.hostname.endsWith(".supabase.co");
+  } catch {
+    return false;
+  }
+}
+
+function isLikelyJwt(value: string): boolean {
+  return value.startsWith("eyJ") && value.split(".").length === 3;
+}
+
 function normalizeBaseUrl(url: string): string {
   return url.replace(/\/$/, "");
 }
 
-function requireEnv(name: string, value: string | undefined, devFallback?: string): string {
-  if (value && value.length > 0) {
+function requireEnv(
+  name: string,
+  value: string | undefined,
+  devFallback?: string,
+  isValid: (value: string) => boolean = (v) => v.length > 0,
+): string {
+  if (value && value.length > 0 && !isPlaceholderValue(value) && isValid(value)) {
     return value;
   }
   if (isDev && devFallback) {
@@ -37,7 +59,7 @@ function requireEnv(name: string, value: string | undefined, devFallback?: strin
 
 function resolveSupabaseUrl(): string {
   const fromEnv = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  if (fromEnv && fromEnv.length > 0) {
+  if (fromEnv && fromEnv.length > 0 && !isPlaceholderValue(fromEnv) && isValidSupabaseUrl(fromEnv)) {
     return normalizeBaseUrl(fromEnv);
   }
   const projectIdEnv = import.meta.env.VITE_SUPABASE_PROJECT_ID as string | undefined;
@@ -67,6 +89,7 @@ export const publicAnonKey = requireEnv(
   "VITE_SUPABASE_ANON_KEY",
   import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
   isDev ? DEV_FALLBACK_ANON_KEY : undefined,
+  isLikelyJwt,
 );
 
 const EDGE_SLUG = "make-server-83992acc";

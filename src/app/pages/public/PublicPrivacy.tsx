@@ -79,7 +79,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "11. Contact",
     body: [
-      "Questions about this policy or your data? Email privacy@taskscare.app or use the Contact page.",
+      "Questions about this policy or your data? Email info@taskscare.com or use the Contact page.",
     ],
   },
 ];
