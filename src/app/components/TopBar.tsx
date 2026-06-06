@@ -4,6 +4,7 @@ import { NotificationDropdown } from "./NotificationDropdown";
 import { ProfileDropdown } from "./ProfileDropdown";
 import { BrandLogo } from "./BrandLogo";
 import { cn } from "@/lib/utils";
+import { openConsultantDesk } from "@/lib/consultantDesk";
 
 interface TopBarProps {
   showSearch?: boolean;
@@ -83,6 +84,7 @@ export function TopBar({
             onLogout={onLogout}
             onNavigateToProfile={onNavigateToProfile}
             onNavigateToSettings={onNavigateToSettings}
+            onOpenConsultantDesk={() => { void openConsultantDesk(); }}
           />
         </div>
       </div>

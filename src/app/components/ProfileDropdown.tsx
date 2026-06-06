@@ -1,4 +1,4 @@
-import { User, Settings, LogOut } from "lucide-react";
+import { User, Settings, LogOut, Headset } from "lucide-react";
 import { UserAvatar } from "./UserAvatar";
 import { Button } from "./ui/button";
 import {
@@ -19,6 +19,7 @@ interface ProfileDropdownProps {
   onLogout?: () => void;
   onNavigateToProfile?: () => void;
   onNavigateToSettings?: () => void;
+  onOpenConsultantDesk?: () => void;
 }
 
 export function ProfileDropdown({
@@ -29,6 +30,7 @@ export function ProfileDropdown({
   onLogout,
   onNavigateToProfile,
   onNavigateToSettings,
+  onOpenConsultantDesk,
 }: ProfileDropdownProps) {
   return (
     <DropdownMenu>
@@ -73,6 +75,13 @@ export function ProfileDropdown({
             <Settings className="mr-2 size-4 opacity-80" />
             Settings
           </DropdownMenuItem>
+
+          {onOpenConsultantDesk && (userRole === "admin" || userRole === "consultant") && (
+            <DropdownMenuItem className="rounded-lg" onClick={onOpenConsultantDesk}>
+              <Headset className="mr-2 size-4 opacity-80" />
+              Open Consultant Desk
+            </DropdownMenuItem>
+          )}
         </div>
 
         <DropdownMenuSeparator className="my-0" />

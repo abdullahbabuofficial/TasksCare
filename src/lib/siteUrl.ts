@@ -7,6 +7,10 @@ export const publicSiteOrigin = (
   import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined
 )?.replace(/\/$/, "") || "https://www.taskscare.com";
 
+export const consultantDeskUrl =
+  (import.meta.env.VITE_CONSULTANT_DESK_URL as string | undefined)?.replace(/\/$/, "") ||
+  "https://consultants.tasks.care";
+
 export function getRuntimePublicOrigin(): string {
   if (typeof window === "undefined") {
     return publicSiteOrigin;

@@ -6,6 +6,7 @@ import {
   Database,
   DollarSign,
   Globe,
+  Headset,
   KeyRound,
   Lock,
   RefreshCw,
@@ -37,6 +38,7 @@ import {
   type SecretRegistryItem,
   type SuperAdminSystemHealth,
 } from "@/lib/api/mutationApi";
+import { openConsultantDesk } from "@/lib/consultantDesk";
 
 // ✅ FIX #44: All setting inputs are now fully controlled with useState
 // Save/Reset actually modify state values
@@ -434,6 +436,26 @@ export function AdminSettings() {
             </div>
           </div>
         )}
+      </Card>
+
+      <Card className="p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-lg bg-primary/10 p-2 text-primary">
+              <Headset className="size-6" />
+            </div>
+            <div>
+              <h2 className="font-semibold">Consultant Desk</h2>
+              <p className="text-sm text-muted-foreground">
+                Open the consultant frontend carrying your current session
+              </p>
+            </div>
+          </div>
+          <Button variant="outline" className="gap-2" onClick={() => { void openConsultantDesk(); }}>
+            <Headset className="size-4" />
+            Open Consultant Desk
+          </Button>
+        </div>
       </Card>
 
       <Card className="p-6">

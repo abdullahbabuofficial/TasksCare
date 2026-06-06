@@ -13,7 +13,7 @@ export function NotConsultant() {
         <p className="text-sm text-slate-400 mt-2">
           You signed in as <span className="text-slate-200">{profile?.email ?? "unknown"}</span>{" "}
           (role <code className="text-amber-300">{profile?.role ?? "—"}</code>). The Consultant
-          Desk is only available to accounts with the <code>consultant</code> role.
+          Desk is available to consultant and admin accounts.
         </p>
         <button
           onClick={() => void signOut()}

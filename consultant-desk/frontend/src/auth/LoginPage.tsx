@@ -83,7 +83,7 @@ export function LoginPage() {
         </form>
 
         <p className="text-center text-xs text-slate-500 mt-6">
-          Access is limited to accounts with the <code>consultant</code> role.
+          Access is limited to consultant and admin accounts.
         </p>
       </div>
     </div>
