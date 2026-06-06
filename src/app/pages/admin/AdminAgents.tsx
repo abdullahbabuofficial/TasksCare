@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import {
   Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
   DollarSign, Briefcase, CheckCircle, TrendingUp, Download,
-  Send, Award, BarChart2, Clock, Phone,
+  Award, BarChart2, Clock, Phone,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
@@ -46,11 +46,16 @@ export function AdminAgents() {
   const [declineTarget, setDeclineTarget] = useState<{ id: string; name: string } | null>(null);
   const [filters, setFilters] = useState({ status: "all", kycStatus: "all" });
   const [upgradeRequests, setUpgradeRequests] = useState<Array<{ id: string; user_id: string; business_name: string; contact_number: string; email: string; created_at: string; profiles?: { full_name?: string; email?: string } | null }>>([]);
+  const [upgradeLoading, setUpgradeLoading] = useState(false);
+  const [upgradeError, setUpgradeError] = useState(false);
 
   useEffect(() => {
+    setUpgradeLoading(true);
+    setUpgradeError(false);
     fetchAgentUpgradeRequestsRemote()
-      .then((data) => setUpgradeRequests(data))
-      .catch(() => setUpgradeRequests([]));
+      .then((data) => setUpgradeRequests(Array.isArray(data) ? data : []))
+      .catch(() => setUpgradeError(true))
+      .finally(() => setUpgradeLoading(false));
   }, []);
 
   const getAgentMetrics = (agentId: string) => {
@@ -299,9 +304,6 @@ export function AdminAgents() {
                                 <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}>
                                   <Eye className="mr-2 size-4" />View Details
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => toast.info(`Email sent to ${agent.name}`)}>
-                                  <Send className="mr-2 size-4" />Send Email
-                                </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(agent)}>
                                   <Ban className="mr-2 size-4" />Suspend Agent
@@ -372,7 +374,23 @@ export function AdminAgents() {
 
         {/* Upgrade Requests Tab */}
         <TabsContent value="upgrades" className="mt-4 space-y-3">
-          {upgradeRequests.map((request) => {
+          {upgradeLoading && (
+            <p className="py-6 text-center text-sm text-muted-foreground">Loading upgrade requests…</p>
+          )}
+          {!upgradeLoading && upgradeError && (
+            <div className="flex flex-col items-center gap-3 py-4 text-center">
+              <p className="text-sm text-destructive">Failed to load upgrade requests.</p>
+              <Button size="sm" variant="outline" onClick={() => {
+                setUpgradeLoading(true);
+                setUpgradeError(false);
+                fetchAgentUpgradeRequestsRemote()
+                  .then((data) => setUpgradeRequests(Array.isArray(data) ? data : []))
+                  .catch(() => setUpgradeError(true))
+                  .finally(() => setUpgradeLoading(false));
+              }}>Retry</Button>
+            </div>
+          )}
+          {!upgradeLoading && !upgradeError && upgradeRequests.map((request) => {
             const displayName = request.profiles?.full_name ?? request.email;
             return (
               <Card key={request.id} className="border-l-4 border-l-warning p-4">
@@ -411,7 +429,7 @@ export function AdminAgents() {
               </Card>
             );
           })}
-          {upgradeRequests.length === 0 && (
+          {!upgradeLoading && !upgradeError && upgradeRequests.length === 0 && (
             <Card className="py-16 text-center">
               <CheckCircle className="mx-auto size-12 text-success" />
               <p className="mt-4 font-medium">No pending upgrade requests</p>

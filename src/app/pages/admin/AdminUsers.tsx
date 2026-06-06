@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
   DollarSign, Users, CheckCircle, Clock, Download,
-  RefreshCw, UserX, UserCheck, Send, ChevronRight, ScanLine, Lock,
+  RefreshCw, UserX, UserCheck, ChevronRight, ScanLine, Lock,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
@@ -159,8 +159,6 @@ export function AdminUsers() {
     } else if (bulkAction === "activate") {
       await Promise.allSettled(selectedIds.map((id) => unbanUserRemote(id)));
       toast.success(`${selectedIds.length} users activated`);
-    } else if (bulkAction === "email") {
-      toast.success(`Email sent to ${selectedIds.length} users`);
     } else if (bulkAction === "export") {
       exportUsers("selected");
     }
@@ -324,9 +322,6 @@ export function AdminUsers() {
         <Card className="flex flex-col gap-3 border-primary/30 bg-primary/5 p-3 lg:flex-row lg:items-center">
           <p className="text-sm font-medium">{selectedIds.length} selected</p>
           <div className="flex flex-wrap gap-2 lg:ml-2">
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setBulkAction("email")}>
-              <Send className="size-3.5" />Email All
-            </Button>
             <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setBulkAction("activate")}>
               <UserCheck className="size-3.5" />Activate
             </Button>
@@ -424,9 +419,6 @@ export function AdminUsers() {
                           <DropdownMenuItem onClick={() => handleViewUser(user.id)}>
                             <Eye className="mr-2 size-4" />View Profile
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => toast.info(`Email sent to ${user.name}`)}>
-                            <Send className="mr-2 size-4" />Send Email
-                          </DropdownMenuItem>
                           {user.kycStatus === "pending" && (
                             <DropdownMenuItem onClick={() => setActiveTab("kyc-review")}>
                               <ScanLine className="mr-2 size-4" />Review KYC
@@ -486,7 +478,6 @@ export function AdminUsers() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => handleViewUser(user.id)}><Eye className="mr-2 size-4" />View Profile</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => toast.info(`Email sent to ${user.name}`)}><Send className="mr-2 size-4" />Send Email</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { setResetTarget(user); setResetPwd(""); }}>
                     <Lock className="mr-2 size-4" />Reset password
                   </DropdownMenuItem>

@@ -54,9 +54,16 @@ export function AdminWalletAdjust() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [adjustments, setAdjustments] = useState<AdjustmentHistoryRow[]>(mockAdjustments);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
 
   useEffect(() => {
-    fetchWalletAdjustmentsRemote().then(setAdjustments).catch(() => {});
+    setHistoryLoading(true);
+    setHistoryError(false);
+    fetchWalletAdjustmentsRemote()
+      .then(setAdjustments)
+      .catch(() => setHistoryError(true))
+      .finally(() => setHistoryLoading(false));
   }, []);
 
   const allUsers = profiles.filter((profile) => profile.role !== "admin");
@@ -391,7 +398,20 @@ export function AdminWalletAdjust() {
 
         {/* History Tab */}
         <TabsContent value="history" className="mt-4 space-y-3">
-          {adjustments.map((adj) => (
+          {historyLoading && (
+            <p className="py-6 text-center text-sm text-muted-foreground">Loading history…</p>
+          )}
+          {!historyLoading && historyError && (
+            <div className="flex flex-col items-center gap-3 py-4 text-center">
+              <p className="text-sm text-destructive">Failed to load adjustment history.</p>
+              <Button size="sm" variant="outline" onClick={() => {
+                setHistoryLoading(true);
+                setHistoryError(false);
+                fetchWalletAdjustmentsRemote().then(setAdjustments).catch(() => setHistoryError(true)).finally(() => setHistoryLoading(false));
+              }}>Retry</Button>
+            </div>
+          )}
+          {!historyLoading && !historyError && adjustments.map((adj) => (
             <Card key={adj.id} className={`border-l-4 p-4 ${adj.type === "credit" ? "border-l-success" : "border-l-destructive"}`}>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">

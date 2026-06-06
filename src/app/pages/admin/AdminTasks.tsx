@@ -42,6 +42,7 @@ export function AdminTasks() {
   const [reviewRejectReason, setReviewRejectReason] = useState("");
   const [filters, setFilters] = useState({ status: "all", type: "all", difficulty: "all" });
   const [actionLoading, setActionLoading] = useState(false);
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
 
   // ── Edit-task dialog state ──
   const [editTarget, setEditTarget] = useState<Task | null>(null);
@@ -147,6 +148,10 @@ export function AdminTasks() {
 
   const handleBulkAction = (action: "Approved" | "Paused" | "Rejected") => {
     if (selectedTasks.length === 0) return;
+    if (action === "Rejected") {
+      setBulkDeleteConfirm(true);
+      return;
+    }
     void runWithRefresh(async () => {
       if (action === "Approved") {
         await Promise.all(selectedTasks.map((id) => updateTaskStatusRemote(id, "available")));
@@ -154,10 +159,16 @@ export function AdminTasks() {
       } else if (action === "Paused") {
         await Promise.all(selectedTasks.map((id) => updateTaskStatusRemote(id, "paused")));
         toast.success(`Paused ${selectedTasks.length} task(s)`);
-      } else {
-        await Promise.all(selectedTasks.map((id) => deleteTaskRemote(id)));
-        toast.success(`Removed ${selectedTasks.length} task(s)`);
       }
+      setSelectedTasks([]);
+    });
+  };
+
+  const handleBulkDeleteConfirm = () => {
+    setBulkDeleteConfirm(false);
+    void runWithRefresh(async () => {
+      await Promise.all(selectedTasks.map((id) => deleteTaskRemote(id)));
+      toast.success(`Removed ${selectedTasks.length} task(s)`);
       setSelectedTasks([]);
     });
   };
@@ -400,6 +411,15 @@ export function AdminTasks() {
           )}
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={bulkDeleteConfirm}
+        onOpenChange={setBulkDeleteConfirm}
+        title={`Delete ${selectedTasks.length} task(s)?`}
+        description="This will permanently remove the selected tasks. Workers currently on these tasks will be notified. This cannot be undone."
+        confirmLabel="Delete All"
+        onConfirm={handleBulkDeleteConfirm}
+      />
 
       {/* Reject Confirm (active task — hard delete) */}
       <ConfirmDialog

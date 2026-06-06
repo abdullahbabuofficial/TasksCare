@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
-import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
@@ -34,25 +33,38 @@ export function AdminSubmissions() {
   const { submissions: contextSubmissions, refreshTasks, refreshSubmissions, refreshData } = useApp();
   const [localSubmissions, setLocalSubmissions] = useState<Submission[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubmissions, setSelectedSubmissions] = useState<string[]>([]);
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
   const [note, setNote] = useState("");
   const [showBulkRejectConfirm, setShowBulkRejectConfirm] = useState(false);
+  const [bulkRejectReason, setBulkRejectReason] = useState("");
 
   useEffect(() => {
     setIsLoading(true);
+    setLoadError(false);
     fetchSubmissionsForAdmin()
       .then((data) => setLocalSubmissions(data))
       .catch(() => {
-        // Fall back to context submissions if fetch fails
+        setLoadError(true);
         setLocalSubmissions(contextSubmissions);
       })
       .finally(() => setIsLoading(false));
   }, [contextSubmissions]);
 
-  const _unused = isLoading;
+  const retryLoad = () => {
+    setIsLoading(true);
+    setLoadError(false);
+    fetchSubmissionsForAdmin()
+      .then((data) => setLocalSubmissions(data))
+      .catch(() => {
+        setLoadError(true);
+        setLocalSubmissions(contextSubmissions);
+      })
+      .finally(() => setIsLoading(false));
+  };
 
   const filtered = (status: string) =>
     localSubmissions.filter((s) => {
@@ -93,12 +105,14 @@ export function AdminSubmissions() {
 
   const handleBulkReject = async () => {
     const ids = [...selectedSubmissions];
+    const reason = bulkRejectReason.trim() || "Bulk rejected by admin";
     setSelectedSubmissions([]);
     setShowBulkRejectConfirm(false);
+    setBulkRejectReason("");
     let failed = 0;
     await Promise.all(
       ids.map((id) =>
-        rejectSubmissionRemote(id, "Bulk rejected by admin").catch(() => { failed++; })
+        rejectSubmissionRemote(id, reason).catch(() => { failed++; })
       )
     );
     await refreshAfterAction();
@@ -191,6 +205,18 @@ export function AdminSubmissions() {
         <Input placeholder="Search by user or task..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
       </div>
 
+      {isLoading && (
+        <p className="py-6 text-center text-sm text-muted-foreground">Loading submissions…</p>
+      )}
+      {!isLoading && loadError && (
+        <Card className="p-4">
+          <div className="flex flex-col items-center gap-3 py-4 text-center">
+            <p className="text-sm text-destructive">Failed to load submissions.</p>
+            <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
+          </div>
+        </Card>
+      )}
+
       {selectedSubmissions.length > 0 && (
         <Card className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -262,14 +288,27 @@ export function AdminSubmissions() {
       </Tabs>
 
       {/* Bulk Reject Confirm */}
-      <ConfirmDialog
-        open={showBulkRejectConfirm}
-        onOpenChange={setShowBulkRejectConfirm}
-        title={`Reject ${selectedSubmissions.length} submissions?`}
-        description="This will reject all selected submissions. Users will be notified and no rewards will be credited. This cannot be undone."
-        confirmLabel="Reject All"
-        onConfirm={handleBulkReject}
-      />
+      <Dialog open={showBulkRejectConfirm} onOpenChange={(open) => { setShowBulkRejectConfirm(open); if (!open) setBulkRejectReason(""); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject {selectedSubmissions.length} submission(s)?</DialogTitle>
+            <DialogDescription>This will reject all selected submissions. Users will be notified and no rewards will be credited. This cannot be undone.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>Reason for rejection</Label>
+            <Textarea
+              placeholder="Enter reason for bulk rejection…"
+              value={bulkRejectReason}
+              onChange={(e) => setBulkRejectReason(e.target.value)}
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowBulkRejectConfirm(false); setBulkRejectReason(""); }}>Cancel</Button>
+            <Button variant="destructive" onClick={handleBulkReject}>Reject All</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* View Proof Dialog */}
       <Dialog open={selectedSubmission !== null && reviewAction === null} onOpenChange={() => setSelectedSubmission(null)}>
