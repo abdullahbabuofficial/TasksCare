@@ -260,7 +260,10 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
             <Button
               variant="outline"
               className="flex-1"
-              onClick={() => void onComplete?.()}
+              onClick={() => {
+                toast.success("KYC skipped for now. You can submit documents later from your profile.");
+                void onComplete?.();
+              }}
               disabled={isSubmitting}
             >
               Skip for Now

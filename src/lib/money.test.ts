@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertCurrency, DEFAULT_USD_TO_BDT, sumUsd } from "./money";
+import { convertCurrency, DEFAULT_USD_TO_BDT, formatMoney, sumUsd } from "./money";
 
 describe("convertCurrency", () => {
   it("leaves same currency unchanged", () => {
@@ -51,5 +51,17 @@ describe("convertCurrency", () => {
 describe("sumUsd", () => {
   it("sums", () => {
     expect(sumUsd([1, 2, 3])).toBe(6);
+  });
+});
+
+describe("formatMoney", () => {
+  it("formats USD with two decimals", () => {
+    expect(formatMoney(5, "USD")).toBe("$5.00");
+    expect(formatMoney(1.239, "USD")).toBe("$1.24");
+  });
+
+  it("formats BDT as rounded whole amount", () => {
+    expect(formatMoney(5, "BDT")).toBe("৳600");
+    expect(formatMoney(1.234, "BDT")).toBe("৳148");
   });
 });

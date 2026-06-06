@@ -7,7 +7,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const RANK_ICON: Record<number, typeof Crown> = { 1: Crown, 2: Medal, 3: Star };
@@ -92,8 +92,7 @@ export function UserLeaderboard() {
   const myReferrerRank = leaderboard.topReferrers.findIndex((u) => u.id === user.id) + 1;
   const myCompleterRank = leaderboard.topCompleters.findIndex((u) => u.id === user.id) + 1;
 
-  const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
   return (
     <PageContainer variant="dashboard">

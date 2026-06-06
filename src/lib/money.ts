@@ -32,3 +32,10 @@ export function convertCurrency(
 export function sumUsd(values: number[]): number {
   return values.reduce((a, b) => a + b, 0);
 }
+
+export function formatMoney(usd: number, currency: "USD" | "BDT"): string {
+  if (currency === "USD") {
+    return `$${usd.toFixed(2)}`;
+  }
+  return `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+}

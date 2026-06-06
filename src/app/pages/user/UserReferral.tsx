@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Copy, QrCode, Users, TrendingUp, Network, Share2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -13,7 +13,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
+import { convertCurrency, formatMoney } from "@/lib/money";
 import { toast } from "sonner";
 import {
   loadReferralCommissionSettings,
@@ -42,16 +42,20 @@ export function UserReferral() {
     fraud_detection: true,
   });
 
-  useEffect(() => {
+  const loadSettings = useCallback(() => {
     setSettingsLoading(true);
     setSettingsError("");
-    loadReferralCommissionSettings()
+    return loadReferralCommissionSettings()
       .then((s) => setSettings(s))
       .catch((err) => {
         setSettingsError(err instanceof Error ? err.message : "Could not load referral settings");
       })
       .finally(() => setSettingsLoading(false));
   }, []);
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
 
   const rates = {
     l1: settings.referral_enabled ? settings.level1_pct : 0,
@@ -83,8 +87,7 @@ export function UserReferral() {
     0,
   );
 
-  const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
   const handleCopy = async () => {
     if (!referralLink) return;
@@ -130,10 +133,21 @@ export function UserReferral() {
       {(dataLoadError || settingsError) && (
         <Card className="border-warning/40 bg-warning/10 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-warning">{dataLoadError || settingsError}</p>
-            <Button size="sm" variant="outline" onClick={refreshData}>
-              Retry
-            </Button>
+            <p className="text-sm text-warning">
+              {settingsError || dataLoadError}
+            </p>
+            <div className="flex gap-2">
+              {settingsError && (
+                <Button size="sm" variant="outline" onClick={() => void loadSettings()}>
+                  Retry settings
+                </Button>
+              )}
+              {dataLoadError && (
+                <Button size="sm" variant="outline" onClick={refreshData}>
+                  Retry data
+                </Button>
+              )}
+            </div>
           </div>
         </Card>
       )}
