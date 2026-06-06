@@ -232,14 +232,6 @@ export function CreateTask() {
     }
   };
 
-  const handleSaveDraft = () => {
-    if (!formData.title) {
-      toast.error("Please add a task title before saving draft");
-      return;
-    }
-    toast.success("Draft saved successfully");
-  };
-
   const totalBudget =
     formData.rewardUSD && formData.totalSlots
       ? parseFloat(formData.rewardUSD) * parseInt(formData.totalSlots)
@@ -492,18 +484,9 @@ export function CreateTask() {
         </Button>
       </Card>
 
-      <div className="flex gap-3">
+      <div className="flex">
         <Button
-          type="button"
-          variant="outline"
-          className="flex-1"
-          onClick={handleSaveDraft}
-          disabled={isLoading}
-        >
-          Save Draft
-        </Button>
-        <Button
-          className="flex-1 gap-2"
+          className="w-full gap-2"
           onClick={handleSubmit}
           disabled={isLoading}
         >

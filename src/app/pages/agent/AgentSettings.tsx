@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building, Phone, Mail, MapPin, Save, Upload, X, Loader2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -12,6 +12,35 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 import { updateProfileRemote, uploadAvatarAndUpdateProfile } from "@/lib/api/mutationApi";
+import type { User } from "@/lib/models";
+
+const DEFAULT_AGENT_NOTIFICATION_PREFS = {
+  submissions: true,
+  lowBudget: true,
+  completion: true,
+  email: false,
+};
+
+export function readAgentNotificationPrefs(settings: Record<string, unknown> | undefined) {
+  const bool = <T extends boolean>(key: string, fallback: T) =>
+    typeof settings?.[key] === "boolean" ? (settings[key] as T) : fallback;
+
+  return {
+    submissions: bool("notif_agent_submissions", DEFAULT_AGENT_NOTIFICATION_PREFS.submissions),
+    lowBudget: bool("notif_agent_low_budget", DEFAULT_AGENT_NOTIFICATION_PREFS.lowBudget),
+    completion: bool("notif_agent_completion", DEFAULT_AGENT_NOTIFICATION_PREFS.completion),
+    email: bool("notif_email", DEFAULT_AGENT_NOTIFICATION_PREFS.email),
+  };
+}
+
+export function getAgentPaymentSummary(user: Pick<User, "paymentMethods">) {
+  const bank = user.paymentMethods?.bank;
+
+  return {
+    bkash: user.paymentMethods?.bkash ?? "Not added",
+    bank: bank ? `${bank.bankName} • ${bank.accountNumber}` : "Not added",
+  };
+}
 
 export function AgentSettings() {
   const { user, refreshProfile } = useApp();
@@ -35,14 +64,35 @@ export function AgentSettings() {
   const [address, setAddress] = useState(user.address ?? "");
   const [description, setDescription] = useState(user.description ?? "");
 
-  const [notifySubmissions, setNotifySubmissions] = useState(true);
-  const [notifyLowBudget, setNotifyLowBudget] = useState(true);
-  const [notifyCompletion, setNotifyCompletion] = useState(true);
-  const [notifyEmail, setNotifyEmail] = useState(false);
+  const [notifySubmissions, setNotifySubmissions] = useState(DEFAULT_AGENT_NOTIFICATION_PREFS.submissions);
+  const [notifyLowBudget, setNotifyLowBudget] = useState(DEFAULT_AGENT_NOTIFICATION_PREFS.lowBudget);
+  const [notifyCompletion, setNotifyCompletion] = useState(DEFAULT_AGENT_NOTIFICATION_PREFS.completion);
+  const [notifyEmail, setNotifyEmail] = useState(DEFAULT_AGENT_NOTIFICATION_PREFS.email);
+
+  useEffect(() => {
+    const prefs = readAgentNotificationPrefs(user.platformSettings as Record<string, unknown> | undefined);
+    setNotifySubmissions(prefs.submissions);
+    setNotifyLowBudget(prefs.lowBudget);
+    setNotifyCompletion(prefs.completion);
+    setNotifyEmail(prefs.email);
+  }, [user.platformSettings]);
 
   const handleSave = async () => {
     try {
-      await updateProfileRemote({ full_name: businessName, phone, website, address, description });
+      await updateProfileRemote({
+        full_name: businessName,
+        phone,
+        website,
+        address,
+        description,
+        platform_settings: {
+          notif_agent_submissions: notifySubmissions,
+          notif_agent_low_budget: notifyLowBudget,
+          notif_agent_completion: notifyCompletion,
+          notif_email: notifyEmail,
+        },
+      });
+      await refreshProfile();
       toast.success("Settings saved successfully");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save settings");
@@ -106,7 +156,8 @@ export function AgentSettings() {
       return;
     }
     try {
-      await updateProfileRemote({ platform_settings: { bkash: bkashNumber } });
+      await updateProfileRemote({ platform_settings: { payment_bkash: bkashNumber } });
+      await refreshProfile();
       toast.success("bKash account updated successfully");
       setActiveDialog(null);
     } catch (err) {
@@ -132,18 +183,22 @@ export function AgentSettings() {
     try {
       await updateProfileRemote({
         platform_settings: {
-          bank_name: bankForm.bankName,
-          bank_account_number: bankForm.accountNumber,
-          bank_account_name: bankForm.accountName,
-          bank_branch: bankForm.branchName,
+          payment_bank_name: bankForm.bankName,
+          payment_bank_account_number: bankForm.accountNumber,
+          payment_bank_account_name: bankForm.accountName,
+          payment_bank_branch: bankForm.branchName,
         },
       });
+      await refreshProfile();
       toast.success("Bank account saved successfully");
       setActiveDialog(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save bank account");
     }
   };
+
+  const paymentSummary = getAgentPaymentSummary(user);
+  const hasBankAccount = Boolean(user.paymentMethods?.bank);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
@@ -262,19 +317,19 @@ export function AgentSettings() {
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
               <p className="font-medium">bKash</p>
-              <p className="text-sm text-muted-foreground">01712345678</p>
+              <p className="text-sm text-muted-foreground">{paymentSummary.bkash}</p>
             </div>
             <Button variant="outline" size="sm" onClick={handleEditBkash}>
-              Edit
+              {user.paymentMethods?.bkash ? "Edit" : "Add"}
             </Button>
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
               <p className="font-medium">Bank Account</p>
-              <p className="text-sm text-muted-foreground">Not configured</p>
+              <p className="text-sm text-muted-foreground">{paymentSummary.bank}</p>
             </div>
             <Button variant="outline" size="sm" onClick={handleAddBank}>
-              Add
+              {hasBankAccount ? "Edit" : "Add"}
             </Button>
           </div>
         </div>
