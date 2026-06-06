@@ -22,8 +22,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface, ListRow } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
-import { formatCurrency } from "../../components/CurrencyToggle";
+import { convertCurrency, formatMoney } from "@/lib/money";
 import { getLevelTiers, getLevelData } from "@/lib/levels";
 
 const DAILY_GOAL = 5;
@@ -96,8 +95,7 @@ export function UserHome() {
   const featuredTask = [...availableTasks].sort((a, b) => b.rewardUSD - a.rewardUSD)[0];
   const recentAvailableTasks = availableTasks.slice(0, 4);
 
-  const fmt = (usd: number) =>
-    formatCurrency(currency === "USD" ? usd : convertCurrency(usd, "USD", "BDT"), currency);
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
   return (
     <PageContainer variant="dashboard">

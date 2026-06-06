@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { DollarSign, Wallet, Info, Clock, ShieldCheck, CheckCircle } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -7,7 +7,7 @@ import { Label } from "../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { PageContainer } from "../../components/ui/page-container";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
+import { convertCurrency, formatMoney } from "@/lib/money";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { submitWithdrawalRemote } from "@/lib/api/safeFinancialApi";
@@ -19,6 +19,7 @@ import {
   type PaymentMethodId,
 } from "@/lib/paymentMethods";
 import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
+import { fetchWalletFromProfile } from "@/lib/api/remoteData";
 
 export function UserWithdraw() {
   const { user, currency } = useApp();
@@ -30,14 +31,29 @@ export function UserWithdraw() {
   const [amountError, setAmountError] = useState("");
   const [accountError, setAccountError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [availableBalance, setAvailableBalance] = useState(user.walletUSD);
 
   const minWithdraw = 5;
-  const availableBalance = user.walletUSD;
   const withdrawalsBlocked = Boolean(user.withdrawalsDisabled);
   const activeMeta = resolvePaymentMethod(method)!;
   const isCrypto = activeMeta.kind === "crypto";
 
-  const validateAmount = (value: string) => {
+  const refreshWallet = useCallback(async () => {
+    const wallet = await fetchWalletFromProfile();
+    if (!wallet) {
+      throw new Error("Could not refresh wallet balance. Please retry.");
+    }
+    setAvailableBalance(wallet.usd);
+    return wallet.usd;
+  }, []);
+
+  useEffect(() => {
+    void refreshWallet().catch((err) => {
+      toast.error(err instanceof Error ? err.message : "Could not refresh wallet balance. Please retry.");
+    });
+  }, [refreshWallet]);
+
+  const validateAmount = (value: string, balanceUsd = availableBalance) => {
     if (!value) {
       setAmountError("Amount is required");
       return false;
@@ -52,7 +68,7 @@ export function UserWithdraw() {
       setAmountError(`Minimum withdrawal is $${minWithdraw}`);
       return false;
     }
-    if (usdAmount > availableBalance) {
+    if (usdAmount > balanceUsd) {
       setAmountError("Insufficient balance");
       return false;
     }
@@ -71,16 +87,15 @@ export function UserWithdraw() {
       toast.error("Withdrawals are disabled for this account.");
       return;
     }
-    const isAmountValid = validateAmount(amount);
-    const isAccountValid = validateAccount(accountNumber, method);
-
-    if (!isAmountValid || !isAccountValid) {
-      toast.error("Please fix the errors before submitting");
-      return;
-    }
-
     setIsLoading(true);
     try {
+      const latestBalance = await refreshWallet();
+      const isAmountValid = validateAmount(amount, latestBalance);
+      const isAccountValid = validateAccount(accountNumber, method);
+      if (!isAmountValid || !isAccountValid) {
+        toast.error("Please fix the errors before submitting");
+        return;
+      }
       const amountUsd =
         currency === "USD"
           ? parseFloat(amount)
@@ -114,9 +129,7 @@ export function UserWithdraw() {
         : 0;
 
   const balanceFmt =
-    currency === "USD"
-      ? `$${availableBalance.toFixed(2)}`
-      : `৳${convertCurrency(availableBalance, "USD", "BDT").toFixed(0)}`;
+    formatMoney(availableBalance, currency);
 
   return (
     <PageContainer variant="form">
@@ -177,7 +190,7 @@ export function UserWithdraw() {
             {amountError && <p className="mt-1 text-xs text-destructive">{amountError}</p>}
             {amount && !amountError && (
               <p className="mt-2 text-xs text-muted-foreground">
-                ≈ {currency === "USD" ? `৳${convertedAmount.toFixed(0)}` : `$${convertedAmount.toFixed(2)}`}
+                ≈ {formatMoney(convertedAmount, currency === "USD" ? "BDT" : "USD")}
               </p>
             )}
           </div>

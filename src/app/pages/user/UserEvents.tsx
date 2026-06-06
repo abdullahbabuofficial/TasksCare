@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Trophy, CheckCircle2, Lock, Sparkles, Truck, XCircle, Clock,
-  Gift, ChevronRight, Loader2,
+  Gift, ChevronRight, Loader2, RefreshCw,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -38,6 +38,7 @@ export function UserEvents() {
   const [myClaims, setMyClaims] = useState<EventClaim[]>([]);
   const [completed, setCompleted] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"available" | "claims">("available");
 
   // Claim dialog state
@@ -52,8 +53,9 @@ export function UserEvents() {
     notes: "",
   });
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [evts, claims, count] = await Promise.all([
         fetchEventsRemote(),
@@ -63,14 +65,26 @@ export function UserEvents() {
       setEvents(evts ?? []);
       setMyClaims(claims ?? []);
       setCompleted(count ?? 0);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not load events");
+      setEvents([]);
+      setMyClaims([]);
+      setCompleted(0);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void refresh();
-  }, []);
+  }, [refresh]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      void refresh();
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, [refresh]);
 
   // Map of event_id → most relevant claim (non-rejected wins)
   const claimByEvent = useMemo(() => {
@@ -172,6 +186,18 @@ export function UserEvents() {
               <Trophy className="size-7 sm:size-8" />
             </div>
           </div>
+          <div className="mt-3 flex justify-end">
+            <Button
+              size="sm"
+              variant="secondary"
+              className="gap-2"
+              onClick={() => void refresh()}
+              disabled={loading}
+            >
+              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+              Refresh
+            </Button>
+          </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-white/10 p-3 backdrop-blur-sm">
@@ -227,6 +253,13 @@ export function UserEvents() {
             <div className="flex justify-center py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
+          ) : loadError ? (
+            <Card className="border-warning/40 bg-warning/10 p-10 text-center">
+              <p className="text-sm text-warning">{loadError}</p>
+              <Button className="mt-4" variant="outline" onClick={() => void refresh()}>
+                Retry
+              </Button>
+            </Card>
           ) : events.length === 0 ? (
             <Card className="p-10 text-center">
               <Gift className="mx-auto size-10 text-muted-foreground/60" />
@@ -330,6 +363,13 @@ export function UserEvents() {
             <div className="flex justify-center py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
+          ) : loadError ? (
+            <Card className="border-warning/40 bg-warning/10 p-10 text-center">
+              <p className="text-sm text-warning">{loadError}</p>
+              <Button className="mt-4" variant="outline" onClick={() => void refresh()}>
+                Retry
+              </Button>
+            </Card>
           ) : myClaims.length === 0 ? (
             <Card className="p-10 text-center">
               <Trophy className="mx-auto size-10 text-muted-foreground/60" />

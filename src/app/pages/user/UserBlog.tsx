@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { BookOpen, Calendar, ArrowRight, X, Clock, Share2, Search } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -13,21 +13,28 @@ import { getRuntimePublicOrigin } from "@/lib/siteUrl";
 export function UserBlog() {
   const [posts, setPosts] = useState<BlogPostRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [openPost, setOpenPost] = useState<BlogPostRow | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      setIsLoading(true);
-      try {
-        const rows = await fetchPublishedBlogPostsRemote();
-        setPosts(rows);
-      } finally {
-        setIsLoading(false);
-      }
-    })();
+  const loadPosts = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const rows = await fetchPublishedBlogPostsRemote();
+      setPosts(rows);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not load blog posts");
+      setPosts([]);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadPosts();
+  }, [loadPosts]);
 
   const handleShare = async (post: BlogPostRow) => {
     const url = `${getRuntimePublicOrigin()}/blogs/${encodeURIComponent(post.slug)}`;
@@ -67,6 +74,13 @@ export function UserBlog() {
 
       {isLoading ? (
         <Card className="p-12 text-center text-sm text-muted-foreground">Loading…</Card>
+      ) : loadError ? (
+        <Card className="border-warning/40 bg-warning/10 p-8 text-center">
+          <p className="text-sm text-warning">{loadError}</p>
+          <Button className="mt-4" variant="outline" onClick={() => void loadPosts()}>
+            Retry
+          </Button>
+        </Card>
       ) : filtered.length === 0 ? (
         <Card className="border-dashed p-12 text-center">
           <BookOpen className="mx-auto mb-3 size-10 text-muted-foreground/40" />

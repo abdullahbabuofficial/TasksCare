@@ -31,7 +31,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListRow, ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { CurrencyToggle } from "../../components/CurrencyToggle";
 import { UploadProof } from "../../components/UploadProof";
 import { toast } from "sonner";
@@ -250,10 +250,9 @@ export function UserProfile() {
     }
   };
 
-  const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
-  const balanceFmt = currency === "USD" ? `$${user.walletUSD.toFixed(2)}` : `৳${user.walletBDT.toFixed(0)}`;
+  const balanceFmt = formatMoney(user.walletUSD, currency);
 
   return (
     <PageContainer variant="dashboard">
@@ -683,6 +682,11 @@ export function UserProfile() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {user.kycRejectionReason && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                Previous rejection reason: {user.kycRejectionReason}
+              </div>
+            )}
             <div>
               <Label className="text-xs font-medium text-muted-foreground">NID / Document photo</Label>
               <div className="mt-2">

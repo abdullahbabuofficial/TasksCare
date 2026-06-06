@@ -21,7 +21,7 @@ import { Badge } from "../../components/ui/badge";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { PageContainer } from "../../components/ui/page-container";
 import { useApp, AppNotification } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -95,8 +95,7 @@ export function UserNotifications() {
   const unreadFiltered = filtered.filter((n) => !n.read);
   const readFiltered = filtered.filter((n) => n.read);
 
-  const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
   const handleMarkRead = (id: string) => markNotificationRead(id);
 

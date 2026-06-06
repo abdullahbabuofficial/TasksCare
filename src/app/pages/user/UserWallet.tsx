@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Wallet as WalletIcon, Download, TrendingUp, TrendingDown, Gift, Activity } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Wallet as WalletIcon, Download, TrendingUp, TrendingDown, Gift, Activity, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { WalletCard } from "../../components/WalletCard";
 import { TransactionItem } from "../../components/TransactionItem";
@@ -9,8 +9,9 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
+import { convertCurrency, formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { fetchWalletFromProfile } from "@/lib/api/remoteData";
 
 const FILTERS = [
   { id: "all", label: "All", icon: Activity },
@@ -24,6 +25,30 @@ type FilterId = (typeof FILTERS)[number]["id"];
 export function UserWallet() {
   const { user, currency, setActiveTab, transactions } = useApp();
   const [activeFilter, setActiveFilter] = useState<FilterId>("all");
+  const [walletUsd, setWalletUsd] = useState(user.walletUSD);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
+
+  const refreshWallet = useCallback(async () => {
+    setWalletLoading(true);
+    setWalletError(null);
+    try {
+      const wallet = await fetchWalletFromProfile();
+      if (!wallet) {
+        setWalletError("Could not refresh wallet balance.");
+        return;
+      }
+      setWalletUsd(wallet.usd);
+    } catch {
+      setWalletError("Could not refresh wallet balance.");
+    } finally {
+      setWalletLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshWallet();
+  }, [refreshWallet]);
 
   const userTransactions = useMemo(
     () => transactions.filter((t) => t.userId === user.id),
@@ -51,8 +76,7 @@ export function UserWallet() {
     return userTransactions.filter((t) => t.type === activeFilter);
   }, [activeFilter, userTransactions]);
 
-  const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
   const handleExport = () => {
     const csvContent =
@@ -71,11 +95,11 @@ export function UserWallet() {
   return (
     <PageContainer variant="dashboard">
       <WalletCard
-        totalBalance={currency === "USD" ? user.walletUSD : user.walletBDT}
+        totalBalance={currency === "USD" ? walletUsd : convertCurrency(walletUsd, "USD", "BDT")}
         availableBalance={
           currency === "USD"
-            ? user.walletUSD - pendingBalance
-            : convertCurrency(user.walletUSD - pendingBalance, "USD", "BDT")
+            ? walletUsd - pendingBalance
+            : convertCurrency(walletUsd - pendingBalance, "USD", "BDT")
         }
         pendingBalance={
           currency === "USD" ? pendingBalance : convertCurrency(pendingBalance, "USD", "BDT")
@@ -116,6 +140,17 @@ export function UserWallet() {
               );
             })}
           </div>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-9 shrink-0"
+            onClick={() => void refreshWallet()}
+            aria-label="Refresh balance"
+            title={walletError ? walletError : "Refresh balance"}
+            disabled={walletLoading}
+          >
+            <RefreshCw className={cn("size-3.5", walletLoading && "animate-spin")} />
+          </Button>
           <Button
             variant="outline"
             size="icon"

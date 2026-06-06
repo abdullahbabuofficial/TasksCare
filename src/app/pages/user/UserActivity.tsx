@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -157,8 +157,7 @@ export function UserActivity() {
     });
   }, [allActivity, filterType, periodCutoff]);
 
-  const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
   const tasksDoneCount = userTransactions.filter(
     (t) => t.type === "earning" && t.status === "approved",

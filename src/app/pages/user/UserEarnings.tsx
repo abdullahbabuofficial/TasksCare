@@ -6,7 +6,7 @@ import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { Card } from "../../components/ui/card";
 import { useApp } from "../../contexts/AppContext";
-import { convertCurrency } from "@/lib/money";
+import { convertCurrency, formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import {
   AreaChart,
@@ -64,8 +64,7 @@ export function UserEarnings() {
     });
   }, [transactions, user.id]);
 
-  const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
   const filteredEarnings =
     activeFilter === "all" ? earnings : earnings.filter((e) => e.type === activeFilter);
