@@ -7,6 +7,7 @@ import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
+import type { Submission } from "@/lib/models";
 
 function isTaskHoldingUnspentBudget(task: {
   status: string;
