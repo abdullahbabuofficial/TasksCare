@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   TrendingUp, TrendingDown, DollarSign, Users, Briefcase, Download,
   RefreshCw, BarChart2, Activity, ArrowUpRight,
@@ -19,6 +19,12 @@ import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import { datedCsvName, downloadCsv, type CsvRow } from "@/lib/exportCsv";
 import { logAdminExportRemote } from "@/lib/api/mutationApi";
+import {
+  fetchAdminDailyVolumeRemote,
+  fetchAdminOverviewStatsRemote,
+  type AdminOverviewStats,
+  type DailyVolumeRow,
+} from "@/lib/api/remoteData";
 
 const CHART_COLORS = [
   "hsl(var(--primary))",
@@ -43,19 +49,43 @@ export function AdminReports() {
   const { currency, profiles, tasks, transactions, dailyStats, submissions } = useApp();
   const [dateRange, setDateRange] = useState("7d");
   const [reportTab, setReportTab] = useState("overview");
+  const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
+  const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [overview, volume] = await Promise.all([
+        fetchAdminOverviewStatsRemote(),
+        fetchAdminDailyVolumeRemote(3650),
+      ]);
+      if (cancelled) return;
+      if (overview) setOverviewStats(overview);
+      if (volume) setDailyVolume(volume);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Live stats from real context data
-  const totalUsers = profiles.filter((profile) => profile.role === "user").length;
-  const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
-  const totalDepositsUSD = transactions
-    .filter((t) => t.type === "deposit" && t.status === "approved")
-    .reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawalsUSD = transactions
-    .filter((t) => t.type === "withdrawal" && t.status !== "rejected")
-    .reduce((s, t) => s + t.amountUSD, 0);
-  const taskPayoutsUSD = transactions
-    .filter((t) => t.type === "earning" && t.status === "approved")
-    .reduce((s, t) => s + t.amountUSD, 0);
+  const totalUsers = overviewStats?.totalUsers ?? profiles.filter((profile) => profile.role === "user").length;
+  const totalAgents = overviewStats?.totalAgents ?? profiles.filter((profile) => profile.role === "agent").length;
+  const totalDepositsUSD = dailyVolume.length > 0
+    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd, 0)
+    : transactions
+      .filter((t) => t.type === "deposit" && t.status === "approved")
+      .reduce((s, t) => s + t.amountUSD, 0);
+  const totalWithdrawalsUSD = dailyVolume.length > 0
+    ? dailyVolume.reduce((s, row) => s + row.withdrawalVolumeUsd, 0)
+    : transactions
+      .filter((t) => t.type === "withdrawal" && t.status !== "rejected")
+      .reduce((s, t) => s + t.amountUSD, 0);
+  const taskPayoutsUSD = dailyVolume.length > 0
+    ? dailyVolume.reduce((s, row) => s + row.earningVolumeUsd, 0)
+    : transactions
+      .filter((t) => t.type === "earning" && t.status === "approved")
+      .reduce((s, t) => s + t.amountUSD, 0);
   const netRevenue = totalDepositsUSD - totalWithdrawalsUSD - taskPayoutsUSD;
   const approvedSubmissions = submissions.filter((s) => s.status === "approved").length;
   const avgReward = tasks.length > 0
@@ -67,39 +97,60 @@ export function AdminReports() {
   const kycVerified = profiles.filter((p) => p.kycStatus === "approved").length;
 
   // Days filter for dailyStats charts
-  const daysFilter = dateRange === "7d" ? 7 : dateRange === "30d" ? 30 : dateRange === "90d" ? 90 : dailyStats.length;
+  const sourceLength = dailyVolume.length > 0 ? dailyVolume.length : dailyStats.length;
+  const daysFilter = dateRange === "7d" ? 7 : dateRange === "30d" ? 30 : dateRange === "90d" ? 90 : sourceLength;
 
   // Daily data from Supabase dailyStats RPC
   const dailyData = useMemo(
-    () =>
-      dailyStats.slice(-daysFilter).map((s) => ({
+    () => dailyVolume.length > 0
+      ? dailyVolume.slice(-daysFilter).map((s) => ({
+        date: new Date(s.statDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        users: s.newUsers,
+        tasks: s.taskSubmissions,
+        revenue: Number(s.depositVolumeUsd.toFixed(2)),
+        submissions: s.taskSubmissions,
+      }))
+      : dailyStats.slice(-daysFilter).map((s) => ({
         date: new Date(s.stat_date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
         users: s.new_users,
         tasks: s.new_tasks,
         revenue: Number(s.revenue_usd.toFixed(2)),
         submissions: s.submissions,
       })),
-    [dailyStats, daysFilter],
+    [dailyVolume, dailyStats, daysFilter],
   );
 
   // Monthly revenue aggregation from dailyStats
   const revenueData = useMemo(() => {
     const byMonth: Record<string, { month: string; deposits: number; withdrawals: number; taskPayouts: number; netRevenue: number }> = {};
-    dailyStats.forEach((s) => {
-      const month = new Date(s.stat_date).toLocaleDateString("en-US", { month: "short" });
-      if (!byMonth[month]) {
-        byMonth[month] = { month, deposits: 0, withdrawals: 0, taskPayouts: 0, netRevenue: 0 };
-      }
-      byMonth[month].taskPayouts += Number(s.revenue_usd);
-      byMonth[month].withdrawals += Number(s.withdrawals_usd);
-    });
+    if (dailyVolume.length > 0) {
+      dailyVolume.forEach((s) => {
+        const month = new Date(s.statDate).toLocaleDateString("en-US", { month: "short" });
+        if (!byMonth[month]) {
+          byMonth[month] = { month, deposits: 0, withdrawals: 0, taskPayouts: 0, netRevenue: 0 };
+        }
+        byMonth[month].deposits += Number(s.depositVolumeUsd);
+        byMonth[month].withdrawals += Number(s.withdrawalVolumeUsd);
+        byMonth[month].taskPayouts += Number(s.earningVolumeUsd);
+      });
+    } else {
+      dailyStats.forEach((s) => {
+        const month = new Date(s.stat_date).toLocaleDateString("en-US", { month: "short" });
+        if (!byMonth[month]) {
+          byMonth[month] = { month, deposits: 0, withdrawals: 0, taskPayouts: 0, netRevenue: 0 };
+        }
+        byMonth[month].taskPayouts += Number(s.revenue_usd);
+        byMonth[month].withdrawals += Number(s.withdrawals_usd);
+      });
+    }
     Object.values(byMonth).forEach((m) => {
-      m.netRevenue = Number((m.taskPayouts - m.withdrawals).toFixed(2));
+      m.netRevenue = Number((m.deposits - m.withdrawals - m.taskPayouts).toFixed(2));
+      m.deposits = Number(m.deposits.toFixed(2));
       m.taskPayouts = Number(m.taskPayouts.toFixed(2));
       m.withdrawals = Number(m.withdrawals.toFixed(2));
     });
     return Object.values(byMonth);
-  }, [dailyStats]);
+  }, [dailyVolume, dailyStats]);
 
   // Task type distribution from real tasks
   const taskTypeData = useMemo(() => {

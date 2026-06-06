@@ -69,8 +69,8 @@ function mapRow(row: AnnouncementRow): Announcement {
     targetRole: (data.targetRole as "all" | "user" | "agent") ?? "all",
     actionLabel: (data.actionLabel as string | undefined) ?? undefined,
     actionTab: (data.actionTab as string | undefined) ?? undefined,
-    views: 0,
-    dismissals: 0,
+    views: Number(row.views ?? 0),
+    dismissals: Number(row.dismissals ?? 0),
   };
 }
 
@@ -118,6 +118,9 @@ export function AdminAnnouncements() {
   });
 
   const activeCount = announcements.filter((a) => a.isActive).length;
+  const totalViews = announcements.reduce((sum, ann) => sum + ann.views, 0);
+  const totalDismissals = announcements.reduce((sum, ann) => sum + ann.dismissals, 0);
+  const dismissRate = totalViews > 0 ? Math.round((totalDismissals / totalViews) * 100) : 0;
   const openCreate = () => {
     setForm(emptyForm);
     setEditingId(null);
@@ -256,6 +259,8 @@ export function AdminAnnouncements() {
             <div className="mt-3 flex items-center justify-between">
               <div className="flex items-center gap-4 text-xs text-muted-foreground">
                 <span>{ann.date}</span>
+                <span>{ann.views.toLocaleString()} views</span>
+                <span>{ann.dismissals.toLocaleString()} dismissals</span>
               </div>
               <Switch
                 checked={ann.isActive}
@@ -293,10 +298,18 @@ export function AdminAnnouncements() {
               New Announcement
             </Button>
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
-            <div className="text-center">
+          <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
               <p className="text-lg font-semibold">{activeCount}</p>
               <p className="text-xs opacity-80">Active</p>
+            </div>
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
+              <p className="text-lg font-semibold">{totalViews.toLocaleString()}</p>
+              <p className="text-xs opacity-80">Views</p>
+            </div>
+            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
+              <p className="text-lg font-semibold">{dismissRate}%</p>
+              <p className="text-xs opacity-80">Dismiss Rate</p>
             </div>
           </div>
         </div>

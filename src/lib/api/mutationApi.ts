@@ -869,6 +869,8 @@ export interface AnnouncementRow {
   created_at: string;
   expires_at: string | null;
   data: Record<string, unknown> | null;
+  views?: number | null;
+  dismissals?: number | null;
 }
 
 export async function fetchAllAnnouncementsRemote(): Promise<AnnouncementRow[]> {
