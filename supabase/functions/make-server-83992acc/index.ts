@@ -910,6 +910,18 @@ app.post("/auth/admin-reset-password", async (c) => {
       targetEmail: normalizedEmail,
     });
 
+    try {
+      await admin.from("audit_log").insert({
+        actor_id: adminUserId,
+        action: "admin_reset_password",
+        target_table: "auth.users",
+        target_id: targetUser.id,
+        details: { targetEmail: normalizedEmail },
+      });
+    } catch (auditError) {
+      console.error("Failed to write admin password reset audit log:", auditError);
+    }
+
     await kv.set(rateLimitKey, {
       windowStart: withinWindow ? rateLimitState.windowStart : now,
       count: resetCount + 1,
@@ -1253,6 +1265,22 @@ app.get("/admin/secret-registry", async (c) => {
       return c.json(adminCheck.error, adminCheck.status);
     }
 
+    const { admin, adminUserId } = adminCheck;
+
+    // Viewing the secret inventory is a sensitive super-admin read (it reveals
+    // which third-party credentials are configured). Record it, mirroring the
+    // rotate-audit, so reads and writes of the secret registry are both traceable.
+    try {
+      await admin.from("audit_log").insert({
+        actor_id: adminUserId,
+        action: "super_admin_secret_registry_view",
+        target_table: "edge_secrets",
+        details: { viewedAt: new Date().toISOString() },
+      });
+    } catch (auditError) {
+      console.error("Failed to write secret-registry view audit log:", auditError);
+    }
+
     const runtimeNames = configuredSecretNamesFromRuntime();
     const listed = await listProjectSecrets();
     const names = listed.ok ? listed.names : runtimeNames;
@@ -1293,6 +1321,22 @@ app.post("/admin/secrets/rotate", async (c) => {
     }
 
     const { admin, adminUserId } = adminCheck;
+
+    const rateLimitKey = `rate-limit:secret-rotate:${adminUserId}`;
+    const rotateWindow = 60 * 60 * 1000; // 1 hour
+    const rotateLimit = 10;
+    const now = Date.now();
+    const rateLimitState = await kv.get(rateLimitKey);
+    const withinWindow =
+      rateLimitState &&
+      typeof rateLimitState.windowStart === "number" &&
+      now - rateLimitState.windowStart < rotateWindow;
+    const rotateCount = withinWindow ? Number(rateLimitState.count ?? 0) : 0;
+
+    if (rotateCount >= rotateLimit) {
+      return c.json({ error: "Rate limit exceeded. Please try again later." }, 429);
+    }
+
     const body = await c.req.json();
     const name = normalizeSecretName(body?.name);
     const value = typeof body?.value === "string" ? body.value : "";
@@ -1325,6 +1369,11 @@ app.post("/admin/secrets/rotate", async (c) => {
         category: definition?.category ?? "Custom",
         rotatedAt: new Date().toISOString(),
       },
+    });
+
+    await kv.set(rateLimitKey, {
+      windowStart: withinWindow ? rateLimitState.windowStart : now,
+      count: rotateCount + 1,
     });
 
     return c.json({

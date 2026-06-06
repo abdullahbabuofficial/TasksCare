@@ -477,11 +477,13 @@ export interface UpdateProfilePayload {
 }
 
 /**
- * Update the current user's profile. When `platform_settings` is supplied the
- * JSONB column is read-merge-written so that a partial save (e.g. just
- * updating bKash) does not wipe out other previously saved keys (bank,
- * notifications, privacy). Without this merge the entire JSONB value would be
- * replaced on every PATCH — confirmed data-loss bug observed in production.
+ * Update the current user's profile. When `platform_settings` is supplied it is
+ * persisted through the `update_my_profile_settings` Postgres RPC, which
+ * atomically merges the partial patch into the existing JSONB column on the
+ * server (keys whose value is JSON `null` are deleted, all others are merged
+ * in). This avoids the previous client-side read-merge-write, which had a
+ * lost-update race when two saves overlapped. All other profile columns are
+ * still written via a direct `profiles` update.
  */
 export async function updateProfileRemote(payload: UpdateProfilePayload): Promise<void> {
   const sb = getSupabaseBrowserClient();
@@ -489,27 +491,21 @@ export async function updateProfileRemote(payload: UpdateProfilePayload): Promis
   const userId = session.session?.user?.id;
   if (!userId) throw new Error("Not authenticated");
 
-  let merged: Record<string, unknown> | undefined;
-  if (payload.platform_settings) {
-    const { data: current, error: readError } = await sb
-      .from("profiles")
-      .select("platform_settings")
-      .eq("id", userId)
-      .single();
-    if (readError) throw new Error(readError.message);
-    const existing = (current?.platform_settings ?? {}) as Record<string, unknown>;
-    merged = { ...existing };
-    for (const [key, value] of Object.entries(payload.platform_settings)) {
-      if (value === null) delete merged[key];
-      else merged[key] = value;
-    }
+  // Update plain profile columns (everything except platform_settings) directly.
+  const dbPayload: Record<string, unknown> = { ...payload };
+  delete dbPayload.platform_settings;
+  if (Object.keys(dbPayload).length > 0) {
+    const { error } = await sb.from("profiles").update(dbPayload).eq("id", userId);
+    if (error) throw new Error(error.message);
   }
 
-  const dbPayload: Record<string, unknown> = { ...payload };
-  if (merged) dbPayload.platform_settings = merged;
-
-  const { error } = await sb.from("profiles").update(dbPayload).eq("id", userId);
-  if (error) throw new Error(error.message);
+  // Merge platform_settings atomically on the server (handles null-delete + merge).
+  if (payload.platform_settings) {
+    const { error } = await sb.rpc("update_my_profile_settings", {
+      p_settings: payload.platform_settings,
+    });
+    if (error) throw new Error(error.message);
+  }
 }
 
 const AVATAR_STORAGE_BUCKET = "avatars";
@@ -1130,7 +1126,9 @@ export async function fetchWalletAdjustmentsRemote(): Promise<AdjustmentHistoryR
 
 /**
  * Uploads a base64 data-URL image to Supabase Storage and returns the public URL.
- * Falls back gracefully by returning the data URL if storage upload fails (e.g. bucket not created).
+ * Throws on upload failure — callers must handle the error (they surface it to
+ * the user via toast). Previously this fell back to returning the raw data URL,
+ * which silently persisted an unusable `data:` URL in the database.
  */
 export async function uploadImageToStorage(
   bucket: string,
@@ -1148,19 +1146,26 @@ export async function uploadImageToStorage(
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const blob = new Blob([bytes], { type: mime });
 
-  const { error } = await sb.storage.from(bucket).upload(path, blob, {
-    contentType: mime,
-    upsert: true,
-  });
-
-  if (error) {
-    // Return the data URL as fallback so UX is not blocked
-    console.warn("[storage] upload failed:", error.message);
-    return dataUrl;
+  // Retry once on a transient failure (network blips) before surfacing the error.
+  // Throwing — rather than the old silent data-URL fallback — lets callers show a
+  // real error instead of persisting an unusable data: URL.
+  let lastError: { message: string } | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { error } = await sb.storage.from(bucket).upload(path, blob, {
+      contentType: mime,
+      upsert: true,
+    });
+    if (!error) {
+      const { data } = sb.storage.from(bucket).getPublicUrl(path);
+      return data.publicUrl;
+    }
+    lastError = error;
+    if (attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
   }
 
-  const { data } = sb.storage.from(bucket).getPublicUrl(path);
-  return data.publicUrl;
+  throw new Error(`Image upload failed: ${lastError?.message ?? "unknown error"}`);
 }
 
 // ---------------------------------------------------------------------------

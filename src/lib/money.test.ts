@@ -13,6 +13,39 @@ describe("convertCurrency", () => {
   it("converts BDT to USD at default rate", () => {
     expect(convertCurrency(120, "BDT", "USD", DEFAULT_USD_TO_BDT)).toBe(1);
   });
+
+  it("rounds fractional BDT->USD to 2 decimals", () => {
+    // 1 / 120 = 0.008333... -> 0.01
+    expect(convertCurrency(1, "BDT", "USD", DEFAULT_USD_TO_BDT)).toBe(0.01);
+    // 100 / 120 = 0.8333... -> 0.83
+    expect(convertCurrency(100, "BDT", "USD", DEFAULT_USD_TO_BDT)).toBe(0.83);
+    // 250 / 120 = 2.08333... -> 2.08
+    expect(convertCurrency(250, "BDT", "USD", DEFAULT_USD_TO_BDT)).toBe(2.08);
+  });
+
+  it("rounds fractional USD->BDT to 2 decimals", () => {
+    // 0.005 * 120 = 0.6
+    expect(convertCurrency(0.005, "USD", "BDT", DEFAULT_USD_TO_BDT)).toBe(0.6);
+    // 1.234 * 120 = 148.08
+    expect(convertCurrency(1.234, "USD", "BDT", DEFAULT_USD_TO_BDT)).toBe(148.08);
+  });
+
+  it("keeps identity conversions exact (no rounding)", () => {
+    expect(convertCurrency(0.008333333, "USD", "USD")).toBe(0.008333333);
+    expect(convertCurrency(123.456789, "BDT", "BDT")).toBe(123.456789);
+  });
+
+  it("never returns more than 2 decimal places for cross-currency conversion", () => {
+    const decimals = (n: number) => {
+      const s = String(n);
+      const i = s.indexOf(".");
+      return i === -1 ? 0 : s.length - i - 1;
+    };
+    for (const amount of [1, 7, 13, 100, 250, 999, 0.5]) {
+      expect(decimals(convertCurrency(amount, "BDT", "USD", DEFAULT_USD_TO_BDT))).toBeLessThanOrEqual(2);
+      expect(decimals(convertCurrency(amount, "USD", "BDT", DEFAULT_USD_TO_BDT))).toBeLessThanOrEqual(2);
+    }
+  });
 });
 
 describe("sumUsd", () => {

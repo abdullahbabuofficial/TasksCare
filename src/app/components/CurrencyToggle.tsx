@@ -29,13 +29,6 @@ export function formatCurrency(amount: number, currency: Currency): string {
   return `৳${amount.toFixed(0)}`;
 }
 
-export function convertCurrency(
-  amount: number,
-  from: Currency,
-  to: Currency
-): number {
-  const USD_TO_BDT = 120;
-  if (from === to) return amount;
-  if (from === "USD") return amount * USD_TO_BDT;
-  return amount / USD_TO_BDT;
-}
+// Currency conversion lives in `@/lib/money` (`convertCurrency`), which rounds to
+// cents. A duplicate, un-rounded copy used to live here but was dead code — every
+// caller imports from `@/lib/money`. Removed to keep a single source of truth.

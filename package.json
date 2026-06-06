@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
-    "build:admin": "tsc -b && mkdir -p \"Build Frontend/Admin\" && vite build --outDir \"Build Frontend/Admin\"",
-    "build:public": "tsc -b && mkdir -p \"Build Frontend/Public\" && vite build --outDir \"Build Frontend/Public\"",
+    "build:admin": "tsc -b && vite build --outDir \"Build Frontend/Admin\"",
+    "build:public": "tsc -b && vite build --outDir \"Build Frontend/Public\"",
     "build:mobile": "cross-env CAPACITOR_BUILD=1 npm run build",
     "mobile:sync": "npm run build:mobile && npx cap sync android",
     "mobile:open": "npx cap open android",
