@@ -35,6 +35,19 @@ function csvEscape(value: unknown) {
   return `"${String(value ?? "").replace(/"/g, '""')}"`;
 }
 
+export function buildAgentReportCsv(approvedSubmissions: Pick<Submission, "submittedAt" | "taskTitle" | "rewardUSD" | "status">[]) {
+  const rows = approvedSubmissions.map((submission) => [
+    submission.submittedAt,
+    submission.taskTitle,
+    submission.rewardUSD,
+    submission.status,
+  ]);
+
+  return "data:text/csv;charset=utf-8," +
+    "Submitted At,Task,Approved Payout USD,Status\n" +
+    rows.map((row) => row.map(csvEscape).join(",")).join("\n");
+}
+
 export function AgentReports() {
   const { currency, user, tasks, submissions } = useApp();
   const [dateRange, setDateRange] = useState("7d");
@@ -85,22 +98,23 @@ export function AgentReports() {
   };
 
   const handleExport = () => {
-    const rows = approvedSubmissions.map((submission) => [
-      submission.submittedAt,
-      submission.taskTitle,
-      submission.rewardUSD,
-      submission.status,
-    ]);
-    const csvContent = "data:text/csv;charset=utf-8," +
-      "Submitted At,Task,Approved Payout USD,Status\n" +
-      rows.map((row) => row.map(csvEscape).join(",")).join("\n");
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csvContent));
-    link.setAttribute("download", `agent_report_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Report exported successfully");
+    let link: HTMLAnchorElement | null = null;
+
+    try {
+      const csvContent = buildAgentReportCsv(approvedSubmissions);
+      link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", `agent_report_${new Date().toISOString().split("T")[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      toast.success("Report exported successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to export report");
+    } finally {
+      if (link?.isConnected) {
+        document.body.removeChild(link);
+      }
+    }
   };
 
   const submissionData = [
