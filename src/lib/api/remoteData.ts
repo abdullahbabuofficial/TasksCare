@@ -671,3 +671,148 @@ export async function fetchUserStreakRemote(): Promise<number | null> {
   }
   return typeof data === "number" ? data : null;
 }
+
+// ─── Stream D: Admin overview stats, risk scoring, announcement analytics ─────
+
+export type AdminOverviewStats = {
+  totalUsers: number;
+  totalAgents: number;
+  activeUsers30d: number;
+  kycPending: number;
+  pendingDeposits: number;
+  pendingDepositsUsd: number;
+  pendingWithdrawals: number;
+  pendingWithdrawalsUsd: number;
+  systemBalanceUsd: number;
+};
+
+/** Fetches real admin KPI snapshot (admin only). */
+export async function fetchAdminOverviewStatsRemote(): Promise<AdminOverviewStats | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("admin_overview_stats");
+  if (error) {
+    console.warn("[remoteData] admin_overview_stats:", error.message);
+    return null;
+  }
+  const rows = data as Array<Record<string, unknown>> | null;
+  const r = rows?.[0];
+  if (!r) return null;
+  return {
+    totalUsers: Number(r.total_users ?? 0),
+    totalAgents: Number(r.total_agents ?? 0),
+    activeUsers30d: Number(r.active_users_30d ?? 0),
+    kycPending: Number(r.kyc_pending ?? 0),
+    pendingDeposits: Number(r.pending_deposits ?? 0),
+    pendingDepositsUsd: Number(r.pending_deposits_usd ?? 0),
+    pendingWithdrawals: Number(r.pending_withdrawals ?? 0),
+    pendingWithdrawalsUsd: Number(r.pending_withdrawals_usd ?? 0),
+    systemBalanceUsd: Number(r.system_balance_usd ?? 0),
+  };
+}
+
+export type DailyVolumeRow = {
+  statDate: string;
+  newUsers: number;
+  newAgents: number;
+  depositVolumeUsd: number;
+  withdrawalVolumeUsd: number;
+  earningVolumeUsd: number;
+  taskSubmissions: number;
+};
+
+/** Fetches per-day volume/growth series for the last N days (admin only). */
+export async function fetchAdminDailyVolumeRemote(daysBack = 30): Promise<DailyVolumeRow[] | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("admin_daily_volume", { days_back: daysBack });
+  if (error) {
+    console.warn("[remoteData] admin_daily_volume:", error.message);
+    return null;
+  }
+  return (data as Array<Record<string, unknown>> | null)?.map((r) => ({
+    statDate: r.stat_date as string,
+    newUsers: Number(r.new_users ?? 0),
+    newAgents: Number(r.new_agents ?? 0),
+    depositVolumeUsd: Number(r.deposit_volume_usd ?? 0),
+    withdrawalVolumeUsd: Number(r.withdrawal_volume_usd ?? 0),
+    earningVolumeUsd: Number(r.earning_volume_usd ?? 0),
+    taskSubmissions: Number(r.task_submissions ?? 0),
+  })) ?? [];
+}
+
+export type RiskScoreResult = {
+  scoreLabel: "low" | "medium" | "high";
+  scoreNumeric: number;
+  signals: Record<string, unknown>;
+};
+
+/** Fetches the risk score for a withdrawal transaction (admin only). */
+export async function fetchWithdrawalRiskScoreRemote(txId: string): Promise<RiskScoreResult | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("withdrawal_risk_score", { p_tx: txId });
+  if (error) {
+    console.warn("[remoteData] withdrawal_risk_score:", error.message);
+    return null;
+  }
+  const rows = data as Array<Record<string, unknown>> | null;
+  const r = rows?.[0];
+  if (!r) return null;
+  return {
+    scoreLabel: r.score_label as "low" | "medium" | "high",
+    scoreNumeric: Number(r.score_numeric ?? 0),
+    signals: (r.signals as Record<string, unknown>) ?? {},
+  };
+}
+
+/** Fetches the KYC risk score for a user (admin only). */
+export async function fetchKycRiskScoreRemote(userId: string): Promise<RiskScoreResult | null> {
+  if (!useSupabaseRemoteData) return null;
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb.rpc("kyc_risk_score", { p_user: userId });
+  if (error) {
+    console.warn("[remoteData] kyc_risk_score:", error.message);
+    return null;
+  }
+  const rows = data as Array<Record<string, unknown>> | null;
+  const r = rows?.[0];
+  if (!r) return null;
+  return {
+    scoreLabel: r.score_label as "low" | "medium" | "high",
+    scoreNumeric: Number(r.score_numeric ?? 0),
+    signals: (r.signals as Record<string, unknown>) ?? {},
+  };
+}
+
+/** Increments the view counter for an active announcement (authenticated users). */
+export async function incrementAnnouncementViewRemote(announcementId: string): Promise<void> {
+  if (!useSupabaseRemoteData) return;
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("increment_announcement_view", { p_id: announcementId });
+  if (error) {
+    console.warn("[remoteData] increment_announcement_view:", error.message);
+  }
+}
+
+/** Increments the dismissal counter for an announcement (authenticated users). */
+export async function incrementAnnouncementDismissalRemote(announcementId: string): Promise<void> {
+  if (!useSupabaseRemoteData) return;
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("increment_announcement_dismissal", { p_id: announcementId });
+  if (error) {
+    console.warn("[remoteData] increment_announcement_dismissal:", error.message);
+  }
+}
+
+/** Updates the superAdminEmail platform setting (super-admin only). */
+export async function adminSetSuperAdminEmailRemote(email: string): Promise<{ error: string | null }> {
+  if (!useSupabaseRemoteData) return { error: "Remote data disabled" };
+  const sb = getSupabaseBrowserClient();
+  const { error } = await sb.rpc("admin_set_super_admin_email", { p_email: email });
+  if (error) {
+    console.warn("[remoteData] admin_set_super_admin_email:", error.message);
+    return { error: error.message };
+  }
+  return { error: null };
+}

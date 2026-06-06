@@ -49,6 +49,14 @@ const rpcs = [
   "revoke_my_session",
   "create_task_atomic",
   "submit_contact_message",
+  // Stream D additions
+  "admin_overview_stats",
+  "admin_daily_volume",
+  "withdrawal_risk_score",
+  "kyc_risk_score",
+  "increment_announcement_view",
+  "increment_announcement_dismissal",
+  "admin_set_super_admin_email",
 ];
 
 const found = Object.create(null);
