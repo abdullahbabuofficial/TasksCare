@@ -118,14 +118,6 @@ export function AdminAnnouncements() {
   });
 
   const activeCount = announcements.filter((a) => a.isActive).length;
-  const totalViews = announcements.reduce((s, a) => s + a.views, 0);
-  const avgDismissRate = announcements.length > 0
-    ? Math.round(
-        announcements.reduce((s, a) => s + (a.views > 0 ? (a.dismissals / a.views) * 100 : 0), 0) /
-          announcements.length,
-      )
-    : 0;
-
   const openCreate = () => {
     setForm(emptyForm);
     setEditingId(null);
@@ -217,8 +209,6 @@ export function AdminAnnouncements() {
   const AnnCard = ({ ann }: { ann: Announcement }) => {
     const cfg = typeConfig[ann.type];
     const Icon = cfg.icon;
-    const dismissRate = ann.views > 0 ? Math.round((ann.dismissals / ann.views) * 100) : 0;
-
     return (
       <Card className={`border-l-4 p-4 ${ann.type === "warning" ? "border-l-warning" : ann.type === "success" ? "border-l-success" : ann.type === "promotion" ? "border-l-primary" : "border-l-info"}`}>
         <div className="flex items-start gap-3">
@@ -266,8 +256,6 @@ export function AdminAnnouncements() {
             <div className="mt-3 flex items-center justify-between">
               <div className="flex items-center gap-4 text-xs text-muted-foreground">
                 <span>{ann.date}</span>
-                <span>{ann.views.toLocaleString()} views</span>
-                <span>{dismissRate}% dismissed</span>
               </div>
               <Switch
                 checked={ann.isActive}
@@ -305,18 +293,10 @@ export function AdminAnnouncements() {
               New Announcement
             </Button>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
+          <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
             <div className="text-center">
               <p className="text-lg font-semibold">{activeCount}</p>
               <p className="text-xs opacity-80">Active</p>
-            </div>
-            <div className="text-center border-x border-white/20">
-              <p className="text-lg font-semibold">{totalViews.toLocaleString()}</p>
-              <p className="text-xs opacity-80">Total Views</p>
-            </div>
-            <div className="text-center">
-              <p className="text-lg font-semibold">{avgDismissRate}%</p>
-              <p className="text-xs opacity-80">Avg Dismiss Rate</p>
             </div>
           </div>
         </div>
@@ -533,14 +513,6 @@ export function AdminAnnouncements() {
                   <Badge variant="outline" className={previewAnn.isActive ? "text-success" : "text-muted-foreground"}>
                     {previewAnn.isActive ? "Active" : "Inactive"}
                   </Badge>
-                </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">Total Views</p>
-                  <p className="font-medium">{previewAnn.views.toLocaleString()}</p>
-                </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">Dismiss Rate</p>
-                  <p className="font-medium">{previewAnn.views > 0 ? Math.round((previewAnn.dismissals / previewAnn.views) * 100) : 0}%</p>
                 </div>
               </div>
             </div>

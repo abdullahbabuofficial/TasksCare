@@ -233,24 +233,8 @@ export function AdminFraud() {
       </Card>
 
       <Card className="p-6">
-        <h3 className="mb-4 font-medium">Fraud Detection Rules</h3>
-        <div className="space-y-3">
-          {[
-            { rule: "Duplicate Device Detection", status: "active", sensitivity: "high" },
-            { rule: "Same IP Address Monitoring", status: "active", sensitivity: "medium" },
-            { rule: "Suspicious Earning Speed", status: "active", sensitivity: "high" },
-            { rule: "Fake Screenshot Detection", status: "disabled", sensitivity: "medium" },
-            { rule: "Multiple Accounts per User", status: "active", sensitivity: "high" },
-          ].map((rule, idx) => (
-            <div key={idx} className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <p className="font-medium">{rule.rule}</p>
-                <p className="text-xs text-muted-foreground capitalize">Sensitivity: {rule.sensitivity}</p>
-              </div>
-              <Badge variant="outline" className={rule.status === "active" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}>{rule.status}</Badge>
-            </div>
-          ))}
-        </div>
+        <h3 className="mb-2 font-medium">Fraud Detection Rules</h3>
+        <p className="text-sm text-muted-foreground">Automated checks run server-side. Rule configuration is managed at the backend level and is not editable here.</p>
       </Card>
 
       {/* ✅ FIX #17: Functional Ban Users confirm */}

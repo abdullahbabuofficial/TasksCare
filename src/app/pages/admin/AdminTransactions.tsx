@@ -83,27 +83,31 @@ export function AdminTransactions() {
   });
 
   const handleExport = () => {
-    downloadCsv(
-      datedCsvName("admin_transactions"),
-      filteredTx.map((t) => {
-        const user = profiles.find((profile) => profile.id === t.userId);
-        return {
-          id: t.id,
-          user_id: t.userId,
-          user_name: user?.name ?? "Unknown",
-          type: t.type,
-          amount_usd: t.amountUSD,
-          status: t.status,
-          date: t.date,
-          description: t.description,
-        };
-      }),
-    );
-    void logAdminExportRemote("admin_transactions", filteredTx.length, {
-      typeFilter,
-      statusFilter,
-    });
-    toast.success(`Exported ${filteredTx.length} transactions`);
+    try {
+      downloadCsv(
+        datedCsvName("admin_transactions"),
+        filteredTx.map((t) => {
+          const user = profiles.find((profile) => profile.id === t.userId);
+          return {
+            id: t.id,
+            user_id: t.userId,
+            user_name: user?.name ?? "Unknown",
+            type: t.type,
+            amount_usd: t.amountUSD,
+            status: t.status,
+            date: t.date,
+            description: t.description,
+          };
+        }),
+      );
+      void logAdminExportRemote("admin_transactions", filteredTx.length, {
+        typeFilter,
+        statusFilter,
+      });
+      toast.success(`Exported ${filteredTx.length} transactions`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Export failed");
+    }
   };
 
   const TxRow = ({ tx }: { tx: unknown }) => {

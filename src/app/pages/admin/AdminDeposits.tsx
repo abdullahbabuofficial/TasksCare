@@ -83,6 +83,8 @@ function mapTransactionToDeposit(t: Transaction): Deposit {
 export function AdminDeposits() {
   const { currency } = useApp();
   const [deposits, setDeposits] = useState<Deposit[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [methodFilter, setMethodFilter] = useState("all");
   const [selectedDeposit, setSelectedDeposit] = useState<Deposit | null>(null);
@@ -92,10 +94,22 @@ export function AdminDeposits() {
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
 
   useEffect(() => {
+    setIsLoading(true);
+    setLoadError(false);
     fetchDepositsForAdmin()
       .then((data) => setDeposits(data.map(mapTransactionToDeposit)))
-      .catch(console.error);
+      .catch(() => setLoadError(true))
+      .finally(() => setIsLoading(false));
   }, []);
+
+  const retryLoad = () => {
+    setIsLoading(true);
+    setLoadError(false);
+    fetchDepositsForAdmin()
+      .then((data) => setDeposits(data.map(mapTransactionToDeposit)))
+      .catch(() => setLoadError(true))
+      .finally(() => setIsLoading(false));
+  };
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
@@ -319,6 +333,18 @@ export function AdminDeposits() {
           </div>
         </div>
       </Card>
+
+      {isLoading && (
+        <p className="py-6 text-center text-sm text-muted-foreground">Loading deposits…</p>
+      )}
+      {!isLoading && loadError && (
+        <Card className="p-4">
+          <div className="flex flex-col items-center gap-3 py-4 text-center">
+            <p className="text-sm text-destructive">Failed to load deposits.</p>
+            <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
+          </div>
+        </Card>
+      )}
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-3">

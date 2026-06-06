@@ -99,7 +99,7 @@ export function AdminHome() {
       <PageHeader
         eyebrow="Admin"
         title="Dashboard"
-        description="Platform health, action items, and recent activity at a glance."
+        description="Action items and recent activity at a glance."
       />
 
       {/* ── KPI Stats Row ── */}
@@ -138,15 +138,15 @@ export function AdminHome() {
 
       {/* ── Platform Health + Action Items ── */}
       <div className="grid gap-5 lg:grid-cols-3">
-        {/* Platform Health Score */}
+        {/* Activity Snapshot (heuristic score) */}
         <Card className="p-5">
           <div className="mb-4 flex items-center gap-2">
             <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
               <Activity className="size-5 text-primary" />
             </div>
             <div>
-              <p className="font-medium">Platform Health</p>
-              <p className="text-xs text-muted-foreground">Live system status</p>
+              <p className="font-medium">Activity Snapshot</p>
+              <p className="text-xs text-muted-foreground">Heuristic activity score</p>
             </div>
             <Badge
               variant="outline"

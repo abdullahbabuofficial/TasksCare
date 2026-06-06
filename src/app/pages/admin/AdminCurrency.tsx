@@ -70,11 +70,6 @@ export function AdminCurrency() {
     }
   };
 
-  const handleFetchRate = () => {
-    setExchangeRate("120.50"); // Simulate fetching live rate
-    toast.success("Exchange rate updated from API");
-  };
-
   const handleReset = () => {
     setDisplayCurrency(DEFAULT_CURRENCY_SETTINGS.displayCurrency);
     setExchangeRate(DEFAULT_CURRENCY_SETTINGS.exchangeRate);
@@ -182,7 +177,7 @@ export function AdminCurrency() {
 
           <div>
             <Label htmlFor="exchangeRate">Manual Exchange Rate (USD to BDT)</Label>
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2">
               <Input
                 id="exchangeRate"
                 type="number"
@@ -190,13 +185,9 @@ export function AdminCurrency() {
                 value={exchangeRate}
                 onChange={(e) => setExchangeRate(e.target.value)}
               />
-              <Button onClick={handleFetchRate} variant="outline" className="gap-2">
-                <RefreshCw className="size-4" />
-                Fetch Live Rate
-              </Button>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Current rate: 1 USD = 120 BDT
+              Set the rate manually. Real-time FX integration is tracked separately (Stream D/E).
             </p>
           </div>
 
@@ -265,16 +256,19 @@ export function AdminCurrency() {
                   <p className="text-xs text-muted-foreground">{currency.code}</p>
                 </div>
               </div>
-              <Switch
-                checked={currency.enabled}
-                disabled={currency.locked}
-                onCheckedChange={(checked) => {
-                  setSupportedCurrencies(prev =>
-                    prev.map((c, i) => i === idx ? { ...c, enabled: checked } : c)
-                  );
-                  toast.success(`${currency.name} ${checked ? "enabled" : "disabled"}`);
-                }}
-              />
+              <div className="flex items-center gap-2">
+                {currency.locked && <span className="text-xs text-muted-foreground">required</span>}
+                <Switch
+                  checked={currency.enabled}
+                  disabled={currency.locked}
+                  onCheckedChange={(checked) => {
+                    setSupportedCurrencies(prev =>
+                      prev.map((c, i) => i === idx ? { ...c, enabled: checked } : c)
+                    );
+                    toast.success(`${currency.name} ${checked ? "enabled" : "disabled"}`);
+                  }}
+                />
+              </div>
             </div>
           ))}
         </div>

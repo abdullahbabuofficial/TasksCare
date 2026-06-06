@@ -11,7 +11,6 @@ import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
-import { Progress } from "../../components/ui/progress";
 import {
   Dialog, DialogContent, DialogDescription,
   DialogHeader, DialogTitle, DialogFooter,
@@ -86,21 +85,10 @@ function mapKYCRow(row: {
   };
 }
 
-const riskColor = (score: number) => {
-  if (score >= 80) return "text-success";
-  if (score >= 60) return "text-warning";
-  return "text-destructive";
-};
-
-const riskLabel = (score: number) => {
-  if (score >= 80) return "Low Risk";
-  if (score >= 60) return "Moderate";
-  return "High Risk";
-};
-
 export function AdminKYCReview() {
   const [applications, setApplications] = useState<KYCApplication[]>([]);
-  const [_isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [selectedApp, setSelectedApp] = useState<KYCApplication | null>(null);
@@ -111,11 +99,21 @@ export function AdminKYCReview() {
 
   useEffect(() => {
     setIsLoading(true);
+    setLoadError(false);
     fetchKYCApplications()
       .then((data) => setApplications(data.map(mapKYCRow)))
-      .catch(console.error)
+      .catch(() => setLoadError(true))
       .finally(() => setIsLoading(false));
   }, []);
+
+  const retryLoad = () => {
+    setIsLoading(true);
+    setLoadError(false);
+    fetchKYCApplications()
+      .then((data) => setApplications(data.map(mapKYCRow)))
+      .catch(() => setLoadError(true))
+      .finally(() => setIsLoading(false));
+  };
 
   const pending = applications.filter(
     (a) =>
@@ -175,11 +173,6 @@ export function AdminKYCReview() {
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-medium">{app.name}</p>
                 <Badge variant="outline" className={`capitalize text-xs ${app.role === "agent" ? "border-secondary/30 text-secondary" : ""}`}>{app.role}</Badge>
-                {app.status === "pending" && (
-                  <span className={`text-xs font-medium ${riskColor(app.riskScore)}`}>
-                    {riskLabel(app.riskScore)} ({app.riskScore}%)
-                  </span>
-                )}
               </div>
               <p className="text-xs text-muted-foreground">{app.email}</p>
               {(app.nidNumber || app.dob) && (
@@ -201,11 +194,6 @@ export function AdminKYCReview() {
               )}
             </div>
             <div className="flex flex-col gap-2 sm:items-end">
-              {app.status === "pending" && (
-                <div className="w-20">
-                  <Progress value={app.riskScore} className="h-1.5" />
-                </div>
-              )}
             </div>
           </div>
 
@@ -286,6 +274,18 @@ export function AdminKYCReview() {
         </Select>
       </div>
 
+      {isLoading && (
+        <p className="py-6 text-center text-sm text-muted-foreground">Loading KYC applications…</p>
+      )}
+      {!isLoading && loadError && (
+        <Card className="p-4">
+          <div className="flex flex-col items-center gap-3 py-4 text-center">
+            <p className="text-sm text-destructive">Failed to load KYC applications.</p>
+            <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
+          </div>
+        </Card>
+      )}
+
       {/* Tabs */}
       <Tabs defaultValue="pending">
         <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 md:grid md:grid-cols-3">
@@ -350,20 +350,6 @@ export function AdminKYCReview() {
                     <p className="text-xs text-muted-foreground mt-1">Type: {selectedApp.businessType}</p>
                   </div>
                 )}
-              </Card>
-
-              {/* Risk Score */}
-              <Card className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-medium flex items-center gap-2"><Shield className="size-4" />Risk Assessment</h3>
-                  <span className={`font-semibold ${riskColor(selectedApp.riskScore)}`}>{riskLabel(selectedApp.riskScore)} ({selectedApp.riskScore}/100)</span>
-                </div>
-                <Progress value={selectedApp.riskScore} className="h-3" />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {selectedApp.riskScore >= 80 ? "Documents appear genuine. Low fraud risk." :
-                   selectedApp.riskScore >= 60 ? "Some inconsistencies detected. Review carefully." :
-                   "High risk indicators. Verify manually before approving."}
-                </p>
               </Card>
 
               {/* Documents */}
