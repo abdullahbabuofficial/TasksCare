@@ -10,10 +10,18 @@ import { convertCurrency } from "@/lib/money";
 import { Progress } from "../../components/ui/progress";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { fetchAgentUpgradeRequestsRemote } from "@/lib/api/mutationApi";
+import {
+  fetchAdminDailyVolumeRemote,
+  fetchAdminOverviewStatsRemote,
+  type AdminOverviewStats,
+  type DailyVolumeRow,
+} from "@/lib/api/remoteData";
 
 export function AdminHome() {
   const { currency, setActiveTab, profiles, tasks, transactions, submissions, dailyStats } = useApp();
   const [pendingAgentUpgrades, setPendingAgentUpgrades] = useState(0);
+  const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
+  const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,32 +38,54 @@ export function AdminHome() {
     };
   }, []);
 
-  const totalUsers = profiles.filter((profile) => profile.role === "user").length;
-  const totalAgents = profiles.filter((profile) => profile.role === "agent").length;
-  const totalDeposits = transactions
-    .filter((t) => t.type === "deposit" && t.status === "approved")
-    .reduce((sum, t) => sum + t.amountUSD, 0);
-  const totalWithdrawals = transactions
-    .filter((t) => t.type === "withdrawal" && t.status === "approved")
-    .reduce((sum, t) => sum + t.amountUSD, 0);
-  const totalTaskVolume = tasks.length;
-  const taskPayouts = transactions
-    .filter((t) => t.type === "earning" && t.status === "approved")
-    .reduce((sum, t) => sum + t.amountUSD, 0);
-  const systemBalance = totalDeposits - totalWithdrawals - taskPayouts;
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [overview, volume] = await Promise.all([
+        fetchAdminOverviewStatsRemote(),
+        fetchAdminDailyVolumeRemote(3650),
+      ]);
+      if (cancelled) return;
+      if (overview) setOverviewStats(overview);
+      if (volume) setDailyVolume(volume);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const pendingDeposits = transactions.filter(
+  const totalUsers = overviewStats?.totalUsers ?? profiles.filter((profile) => profile.role === "user").length;
+  const totalAgents = overviewStats?.totalAgents ?? profiles.filter((profile) => profile.role === "agent").length;
+  const totalDeposits = dailyVolume.length > 0
+    ? dailyVolume.reduce((sum, row) => sum + row.depositVolumeUsd, 0)
+    : transactions
+      .filter((t) => t.type === "deposit" && t.status === "approved")
+      .reduce((sum, t) => sum + t.amountUSD, 0);
+  const totalWithdrawals = dailyVolume.length > 0
+    ? dailyVolume.reduce((sum, row) => sum + row.withdrawalVolumeUsd, 0)
+    : transactions
+      .filter((t) => t.type === "withdrawal" && t.status === "approved")
+      .reduce((sum, t) => sum + t.amountUSD, 0);
+  const totalTaskVolume = tasks.length;
+  const taskPayouts = dailyVolume.length > 0
+    ? dailyVolume.reduce((sum, row) => sum + row.earningVolumeUsd, 0)
+    : transactions
+      .filter((t) => t.type === "earning" && t.status === "approved")
+      .reduce((sum, t) => sum + t.amountUSD, 0);
+  const systemBalance = overviewStats?.systemBalanceUsd ?? (totalDeposits - totalWithdrawals - taskPayouts);
+
+  const pendingDeposits = overviewStats?.pendingDeposits ?? transactions.filter(
     (t) => t.type === "deposit" && t.status === "pending"
   ).length;
 
-  const pendingWithdrawals = transactions.filter(
+  const pendingWithdrawals = overviewStats?.pendingWithdrawals ?? transactions.filter(
     (t) => t.type === "withdrawal" && (t.status === "pending" || t.status === "processing")
   ).length;
 
   const pendingSubmissions = submissions.filter((s) => s.status === "pending").length;
   const flaggedSubmissions = submissions.filter((s) => s.status === "flagged").length;
   const pendingKYC = profiles.filter((profile) => profile.kycStatus === "pending").length;
-  const activeUsers = profiles.filter((profile) => profile.role === "user" && profile.status === "active").length;
+  const activeUsers = overviewStats?.activeUsers30d ?? profiles.filter((profile) => profile.role === "user" && profile.status === "active").length;
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
@@ -68,8 +98,8 @@ export function AdminHome() {
     return { value: `${Math.abs(pct)}%`, positive: pct >= 0 };
   }
 
-  const userTrend = computeTrend(dailyStats.map((s) => s.new_users));
-  const agentTrend = computeTrend(dailyStats.map((s) => s.new_agents));
+  const userTrend = computeTrend((dailyVolume.length > 0 ? dailyVolume.map((s) => s.newUsers) : dailyStats.map((s) => s.new_users)));
+  const agentTrend = computeTrend((dailyVolume.length > 0 ? dailyVolume.map((s) => s.newAgents) : dailyStats.map((s) => s.new_agents)));
 
   // Financial overview progress bars (relative to the highest value)
   const maxTx = Math.max(totalDeposits, totalWithdrawals, taskPayouts, 1);
@@ -86,13 +116,19 @@ export function AdminHome() {
   );
 
   // Build last-7-days platform growth chart from dailyStats (last 7 entries)
-  const platformGrowth = dailyStats.slice(-7).map((s) => ({
+  const platformGrowth = (dailyVolume.length > 0 ? dailyVolume.slice(-7).map((s) => ({
+    date: new Date(s.statDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    users: s.newUsers,
+    agents: s.newAgents,
+    tasks: s.taskSubmissions,
+    revenue: Number(s.depositVolumeUsd.toFixed(2)),
+  })) : dailyStats.slice(-7).map((s) => ({
     date: new Date(s.stat_date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
     users: s.new_users,
     agents: s.new_agents,
     tasks: s.new_tasks,
     revenue: Number(s.revenue_usd.toFixed(2)),
-  }));
+  })));
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">

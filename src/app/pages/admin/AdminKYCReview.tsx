@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { StatCard } from "../../components/StatCard";
 import { toast } from "sonner";
 import { approveKYCRemote, rejectKYCRemote, fetchKYCApplications } from "@/lib/api/mutationApi";
+import { fetchKycRiskScoreRemote } from "@/lib/api/remoteData";
 
 const KYC_REJECTION_TEMPLATES: { value: string; label: string }[] = [
   { value: "NID document photo is too blurry to verify. Please resubmit with a clearer scan or photo.", label: "Document photo unclear" },
@@ -51,6 +52,7 @@ interface KYCApplication {
   businessType?: string;
   reviewedAt?: string;
   reviewNote?: string;
+  riskLabel: "low" | "medium" | "high";
   riskScore: number;
 }
 
@@ -81,8 +83,24 @@ function mapKYCRow(row: {
     nidFront: row.kyc_nid_url || "",
     nidBack: "",
     selfie: row.kyc_selfie_url || "",
-    riskScore: 50,
+    riskLabel: "low",
+    riskScore: 0,
   };
+}
+
+async function applyKycRiskScores(rows: KYCApplication[]): Promise<KYCApplication[]> {
+  return Promise.all(rows.map(async (row) => {
+    try {
+      const risk = await fetchKycRiskScoreRemote(row.userId);
+      return {
+        ...row,
+        riskLabel: risk?.scoreLabel ?? row.riskLabel,
+        riskScore: risk?.scoreNumeric ?? row.riskScore,
+      };
+    } catch {
+      return row;
+    }
+  }));
 }
 
 export function AdminKYCReview() {
@@ -101,7 +119,8 @@ export function AdminKYCReview() {
     setIsLoading(true);
     setLoadError(false);
     fetchKYCApplications()
-      .then((data) => setApplications(data.map(mapKYCRow)))
+      .then((data) => applyKycRiskScores(data.map(mapKYCRow)))
+      .then((rows) => setApplications(rows))
       .catch(() => setLoadError(true))
       .finally(() => setIsLoading(false));
   }, []);
@@ -110,7 +129,8 @@ export function AdminKYCReview() {
     setIsLoading(true);
     setLoadError(false);
     fetchKYCApplications()
-      .then((data) => setApplications(data.map(mapKYCRow)))
+      .then((data) => applyKycRiskScores(data.map(mapKYCRow)))
+      .then((rows) => setApplications(rows))
       .catch(() => setLoadError(true))
       .finally(() => setIsLoading(false));
   };
@@ -187,6 +207,9 @@ export function AdminKYCReview() {
                 <p className="mt-1 text-xs text-muted-foreground">Business: {app.businessName} ({app.businessType})</p>
               )}
               <p className="mt-1 text-xs text-muted-foreground">Submitted: {app.submittedAt}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                KYC risk: <span className="font-medium capitalize">{app.riskLabel}</span>{app.riskScore > 0 ? ` (${app.riskScore})` : ""}
+              </p>
               {app.reviewNote && (
                 <div className={`mt-2 rounded px-3 py-1.5 text-xs ${app.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive" : "bg-success/5 border border-success/20 text-success"}`}>
                   {app.reviewNote}
@@ -341,6 +364,7 @@ export function AdminKYCReview() {
                   {selectedApp.dob && <div><p className="text-xs text-muted-foreground">Date of Birth</p><p className="font-medium">{selectedApp.dob}</p></div>}
                   {selectedApp.phone && <div><p className="text-xs text-muted-foreground">Phone</p><p className="font-medium">{selectedApp.phone}</p></div>}
                   <div><p className="text-xs text-muted-foreground">Role</p><p className="capitalize font-medium">{selectedApp.role}</p></div>
+                  <div><p className="text-xs text-muted-foreground">KYC Risk</p><p className="capitalize font-medium">{selectedApp.riskLabel} {selectedApp.riskScore > 0 ? `(${selectedApp.riskScore})` : ""}</p></div>
                   {selectedApp.address && <div className="col-span-2"><p className="text-xs text-muted-foreground">Address</p><p className="font-medium">{selectedApp.address}</p></div>}
                 </div>
                 {selectedApp.businessName && (

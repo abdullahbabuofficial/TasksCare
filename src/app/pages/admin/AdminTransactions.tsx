@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search, BarChart2, DollarSign, ArrowUpRight, ArrowDownRight,
   Gift, Eye, RefreshCw, Download,
@@ -25,6 +25,7 @@ import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import { logAdminExportRemote } from "@/lib/api/mutationApi";
+import { fetchAdminDailyVolumeRemote, type DailyVolumeRow } from "@/lib/api/remoteData";
 
 const typeConfig: Record<string, { icon: LucideIcon; label: string; color: string; bg: string; sign: string }> = {
   deposit: { icon: ArrowDownRight, label: "Deposit", color: "text-success", bg: "bg-success/10", sign: "+" },
@@ -49,28 +50,56 @@ export function AdminTransactions() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedTx, setSelectedTx] = useState<(typeof transactions[number] & { userName: string; userAvatar: string }) | null>(null);
+  const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const rows = await fetchAdminDailyVolumeRemote(3650);
+      if (!cancelled && rows) setDailyVolume(rows);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
   // Build volume chart from real transaction data (last 7 distinct dates)
   const last7Dates = [...new Set(transactions.map((t) => t.date))].sort().slice(-7);
-  const volumeChartData = last7Dates.map((date) => {
-    const dayTxs = transactions.filter((t) => t.date === date);
-    return {
-      date,
-      deposits: dayTxs.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0),
-      withdrawals: dayTxs.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0),
-      earnings: dayTxs.filter((t) => t.type === "earning").reduce((s, t) => s + t.amountUSD, 0),
-      commissions: dayTxs.filter((t) => t.type === "commission").reduce((s, t) => s + t.amountUSD, 0),
-    };
-  });
+  const volumeChartData = dailyVolume.length > 0
+    ? dailyVolume.slice(-7).map((row) => ({
+      date: new Date(row.statDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      deposits: row.depositVolumeUsd,
+      withdrawals: row.withdrawalVolumeUsd,
+      earnings: row.earningVolumeUsd,
+      commissions: 0,
+    }))
+    : last7Dates.map((date) => {
+      const dayTxs = transactions.filter((t) => t.date === date);
+      return {
+        date,
+        deposits: dayTxs.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0),
+        withdrawals: dayTxs.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0),
+        earnings: dayTxs.filter((t) => t.type === "earning").reduce((s, t) => s + t.amountUSD, 0),
+        commissions: dayTxs.filter((t) => t.type === "commission").reduce((s, t) => s + t.amountUSD, 0),
+      };
+    });
 
   // Stats
-  const totalVolumeUSD = transactions.reduce((s, t) => s + t.amountUSD, 0);
-  const totalDepositsUSD = transactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawalsUSD = transactions.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0);
-  const totalPayoutsUSD = transactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+  const totalVolumeUSD = dailyVolume.length > 0
+    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd + row.withdrawalVolumeUsd + row.earningVolumeUsd, 0)
+    : transactions.reduce((s, t) => s + t.amountUSD, 0);
+  const totalDepositsUSD = dailyVolume.length > 0
+    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd, 0)
+    : transactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
+  const totalWithdrawalsUSD = dailyVolume.length > 0
+    ? dailyVolume.reduce((s, row) => s + row.withdrawalVolumeUsd, 0)
+    : transactions.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0);
+  const totalPayoutsUSD = dailyVolume.length > 0
+    ? dailyVolume.reduce((s, row) => s + row.earningVolumeUsd, 0)
+    : transactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
   const totalCommissionsUSD = transactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
   const pendingCount = transactions.filter((t) => t.status === "pending" || t.status === "processing").length;
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
   DollarSign, Users, CheckCircle, Clock, Download,
@@ -30,6 +30,7 @@ import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 import { adminResetPasswordRemote, banUserRemote, logAdminExportRemote, unbanUserRemote, updateUserAccessControlsRemote } from "@/lib/api/mutationApi";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
+import { fetchAdminOverviewStatsRemote, type AdminOverviewStats } from "@/lib/api/remoteData";
 
 export function AdminUsers() {
   const { currency, setActiveTab, profiles, transactions, submissions, tasks, refreshData } = useApp();
@@ -47,6 +48,18 @@ export function AdminUsers() {
   const [resetTarget, setResetTarget] = useState<User | null>(null);
   const [resetPwd, setResetPwd] = useState("");
   const [resetBusy, setResetBusy] = useState(false);
+  const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const stats = await fetchAdminOverviewStatsRemote();
+      if (!cancelled && stats) setOverviewStats(stats);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleResetPassword = async () => {
     if (!resetTarget) return;
@@ -80,9 +93,9 @@ export function AdminUsers() {
   });
 
   // Stats
-  const totalUsers = users.length;
-  const activeCount = users.filter((u) => u.status === "active").length;
-  const kycPending = users.filter((u) => u.kycStatus === "pending").length;
+  const totalUsers = overviewStats?.totalUsers ?? users.length;
+  const activeCount = overviewStats?.activeUsers30d ?? users.filter((u) => u.status === "active").length;
+  const kycPending = overviewStats?.kycPending ?? users.filter((u) => u.kycStatus === "pending").length;
   const suspendedCount = users.filter((u) => u.status === "suspended").length;
   const getUserApprovedEarnings = (userId: string) =>
     transactions

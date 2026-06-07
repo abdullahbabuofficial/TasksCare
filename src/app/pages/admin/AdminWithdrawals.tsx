@@ -2,18 +2,21 @@ import { useState, useEffect } from "react";
 import {
   CheckCircle, XCircle, Eye, Search, Download,
   Clock, Send, RefreshCw, Banknote,
+  AlertTriangle,
 } from "lucide-react";
 import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 import { paymentMethodLabel } from "@/lib/paymentMethods";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { Badge } from "../../components/ui/badge";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Progress } from "../../components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import {
   Dialog, DialogContent, DialogDescription,
   DialogHeader, DialogTitle, DialogFooter,
@@ -31,6 +34,7 @@ import {
   approveWithdrawalRemote,
   rejectWithdrawalRemote,
 } from "@/lib/api/safeFinancialApi";
+import { fetchWithdrawalRiskScoreRemote } from "@/lib/api/remoteData";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import type { Transaction } from "@/lib/models";
 
@@ -49,6 +53,7 @@ interface Withdrawal {
   submittedAt: string;
   status: WStatus;
   fraudRisk: "low" | "medium" | "high";
+  riskScore: number;
   adminNote?: string;
   processedAt?: string;
   completedTasksCount?: number;
@@ -80,9 +85,25 @@ function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
     submittedAt: t.date,
     status,
     fraudRisk: "low",
+    riskScore: 0,
     adminNote: t.rejectionReason,
     processedAt: t.reviewedAt,
   };
+}
+
+async function applyWithdrawalRiskScores(rows: Withdrawal[]): Promise<Withdrawal[]> {
+  return Promise.all(rows.map(async (row) => {
+    try {
+      const risk = await fetchWithdrawalRiskScoreRemote(row.id);
+      return {
+        ...row,
+        fraudRisk: risk?.scoreLabel ?? row.fraudRisk,
+        riskScore: risk?.scoreNumeric ?? row.riskScore,
+      };
+    } catch {
+      return row;
+    }
+  }));
 }
 
 export function AdminWithdrawals() {
@@ -96,12 +117,14 @@ export function AdminWithdrawals() {
   const [adminNote, setAdminNote] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
+  const [riskFilter, setRiskFilter] = useState<"all" | "high" | "medium" | "low">("all");
 
   useEffect(() => {
     setIsLoading(true);
     setLoadError(false);
     fetchWithdrawalsForAdmin()
-      .then((data) => setWithdrawals(data.map(mapTransactionToWithdrawal)))
+      .then((data) => applyWithdrawalRiskScores(data.map(mapTransactionToWithdrawal)))
+      .then((rows) => setWithdrawals(rows))
       .catch(() => setLoadError(true))
       .finally(() => setIsLoading(false));
   }, []);
@@ -110,7 +133,8 @@ export function AdminWithdrawals() {
     setIsLoading(true);
     setLoadError(false);
     fetchWithdrawalsForAdmin()
-      .then((data) => setWithdrawals(data.map(mapTransactionToWithdrawal)))
+      .then((data) => applyWithdrawalRiskScores(data.map(mapTransactionToWithdrawal)))
+      .then((rows) => setWithdrawals(rows))
       .catch(() => setLoadError(true))
       .finally(() => setIsLoading(false));
   };
@@ -122,6 +146,7 @@ export function AdminWithdrawals() {
     withdrawals.filter(
       (w) =>
         w.status === status &&
+        (riskFilter === "all" || w.fraudRisk === riskFilter) &&
         (searchQuery ? w.userName.toLowerCase().includes(searchQuery.toLowerCase()) || w.accountNumber.includes(searchQuery) : true)
     );
 
@@ -133,6 +158,7 @@ export function AdminWithdrawals() {
   const totalPendingUSD = pending.reduce((s, w) => s + w.amountUSD, 0);
   const totalProcessingUSD = processing.reduce((s, w) => s + w.amountUSD, 0);
   const totalCompletedUSD = completed.reduce((s, w) => s + w.amountUSD, 0);
+  const highRiskPendingCount = pending.filter((w) => w.fraudRisk === "high").length;
 
   const handleReview = async () => {
     if (!selectedW || !reviewAction) return;
@@ -270,6 +296,17 @@ export function AdminWithdrawals() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-medium">{w.userName}</p>
+                  <Badge
+                    variant="outline"
+                    className={w.fraudRisk === "high"
+                      ? "border-destructive/30 bg-destructive/10 text-destructive"
+                      : w.fraudRisk === "medium"
+                        ? "border-warning/30 bg-warning/10 text-warning"
+                        : "border-success/30 bg-success/10 text-success"}
+                  >
+                    <AlertTriangle className="mr-1 size-3" />
+                    {w.fraudRisk} risk {w.riskScore > 0 ? `(${w.riskScore})` : ""}
+                  </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">{w.userEmail}</p>
                 <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
@@ -381,10 +418,11 @@ export function AdminWithdrawals() {
       )}
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Clock} label="Pending" value={`${pending.length} (${fmt(totalPendingUSD)})`} iconColor="text-warning" iconBgColor="bg-warning/10" />
         <StatCard icon={RefreshCw} label="Processing" value={`${processing.length} (${fmt(totalProcessingUSD)})`} iconColor="text-info" iconBgColor="bg-info/10" />
         <StatCard icon={CheckCircle} label="Completed" value={fmt(totalCompletedUSD)} iconColor="text-success" iconBgColor="bg-success/10" />
+        <StatCard icon={AlertTriangle} label="High Risk (Pending)" value={highRiskPendingCount.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
       </div>
 
       {/* Search */}
@@ -393,6 +431,17 @@ export function AdminWithdrawals() {
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search by user or account..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
+        <Select value={riskFilter} onValueChange={(value) => setRiskFilter(value as "all" | "high" | "medium" | "low")}>
+          <SelectTrigger className="w-full sm:w-44">
+            <SelectValue placeholder="Risk" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Risks</SelectItem>
+            <SelectItem value="high">High Risk</SelectItem>
+            <SelectItem value="medium">Medium Risk</SelectItem>
+            <SelectItem value="low">Low Risk</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Bulk actions */}
@@ -476,6 +525,10 @@ export function AdminWithdrawals() {
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wallet Balance</p><p className="font-semibold">{fmt(selectedW.walletBalance)}</p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Method</p><p className="font-medium flex items-center gap-2"><PaymentMethodIcon method={selectedW.method} className="size-5 rounded-md" hideBadge />{selectedW.method}</p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Account</p><p className="font-mono text-sm">{selectedW.accountNumber}</p></div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-xs text-muted-foreground">Fraud Risk</p>
+                  <p className="font-medium capitalize">{selectedW.fraudRisk} {selectedW.riskScore > 0 ? `(${selectedW.riskScore})` : ""}</p>
+                </div>
               </div>
               {selectedW.completedTasksCount !== undefined && (
                 <div className="rounded-lg border p-3 text-sm"><p className="text-xs text-muted-foreground">Tasks Completed</p><p className="font-medium">{selectedW.completedTasksCount} tasks</p></div>

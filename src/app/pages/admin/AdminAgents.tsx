@@ -35,6 +35,12 @@ import {
   rejectAgentUpgradeRemote,
 } from "@/lib/api/mutationApi";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
+import {
+  fetchAdminDailyVolumeRemote,
+  fetchAdminOverviewStatsRemote,
+  type AdminOverviewStats,
+  type DailyVolumeRow,
+} from "@/lib/api/remoteData";
 
 export function AdminAgents() {
   const { currency, profiles, tasks, transactions } = useApp();
@@ -48,6 +54,8 @@ export function AdminAgents() {
   const [upgradeRequests, setUpgradeRequests] = useState<Array<{ id: string; user_id: string; business_name: string; contact_number: string; email: string; created_at: string; profiles?: { full_name?: string; email?: string } | null }>>([]);
   const [upgradeLoading, setUpgradeLoading] = useState(false);
   const [upgradeError, setUpgradeError] = useState(false);
+  const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
+  const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
 
   useEffect(() => {
     setUpgradeLoading(true);
@@ -56,6 +64,22 @@ export function AdminAgents() {
       .then((data) => setUpgradeRequests(Array.isArray(data) ? data : []))
       .catch(() => setUpgradeError(true))
       .finally(() => setUpgradeLoading(false));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [overview, volume] = await Promise.all([
+        fetchAdminOverviewStatsRemote(),
+        fetchAdminDailyVolumeRemote(3650),
+      ]);
+      if (cancelled) return;
+      if (overview) setOverviewStats(overview);
+      if (volume) setDailyVolume(volume);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const getAgentMetrics = (agentId: string) => {
@@ -80,10 +104,12 @@ export function AdminAgents() {
     return matchesSearch && matchesStatus && matchesKYC;
   });
 
-  const totalDeposited = transactions
-    .filter((t) => t.type === "deposit" && t.status === "approved")
-    .reduce((s, t) => s + t.amountUSD, 0);
-  const totalAgents = agents.length;
+  const totalDeposited = dailyVolume.length > 0
+    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd, 0)
+    : transactions
+      .filter((t) => t.type === "deposit" && t.status === "approved")
+      .reduce((s, t) => s + t.amountUSD, 0);
+  const totalAgents = overviewStats?.totalAgents ?? agents.length;
   const activeAgents = agents.filter((a) => a.status === "active").length;
   const totalActiveTasks = tasks.filter((task) => task.status === "available").length;
 

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, AlertTriangle, Gift, Info, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./ui/button";
 import { useApp } from "../contexts/AppContext";
 import { cn } from "@/lib/utils";
+import { incrementAnnouncementDismissalRemote, incrementAnnouncementViewRemote } from "@/lib/api/remoteData";
 
 interface AnnouncementBannerProps {
   className?: string;
@@ -12,13 +13,20 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
   const { announcements, setActiveTab } = useApp();
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
+  const viewedIdsRef = useRef<Set<string>>(new Set());
 
   const unread = announcements.filter((a) => !a.isRead && !dismissed.includes(a.id));
-
-  if (unread.length === 0) return null;
-
-  const safeIdx = Math.min(currentIdx, unread.length - 1);
+  const safeIdx = Math.min(currentIdx, Math.max(0, unread.length - 1));
   const ann = unread[safeIdx];
+
+  useEffect(() => {
+    if (!ann?.id) return;
+    if (viewedIdsRef.current.has(ann.id)) return;
+    viewedIdsRef.current.add(ann.id);
+    void incrementAnnouncementViewRemote(ann.id);
+  }, [ann?.id]);
+
+  if (unread.length === 0 || !ann) return null;
 
   const icons = {
     info: Info,
@@ -37,6 +45,7 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
   const Icon = icons[ann.type];
 
   const handleDismiss = () => {
+    void incrementAnnouncementDismissalRemote(ann.id);
     setDismissed((d) => [...d, ann.id]);
     // If we dismissed the current one, move index back if needed
     if (safeIdx > 0 && safeIdx >= unread.length - 1) {
@@ -64,6 +73,7 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
                     return;
                   }
                   setActiveTab(ann.actionTab);
+                  void incrementAnnouncementDismissalRemote(ann.id);
                   setDismissed((d) => [...d, ann.id]);
                 }}
               >
