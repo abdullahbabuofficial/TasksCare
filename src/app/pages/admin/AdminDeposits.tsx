@@ -317,7 +317,7 @@ export function AdminDeposits() {
               <Download className="size-4" /> Export
             </Button>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
+          <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:gap-3">
             <div className="text-center">
               <p className="text-lg font-semibold">{pending.length}</p>
               <p className="text-xs opacity-80">Pending</p>

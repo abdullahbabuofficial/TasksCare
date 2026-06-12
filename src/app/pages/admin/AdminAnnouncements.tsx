@@ -336,12 +336,12 @@ export function AdminAnnouncements() {
 
       {/* Announcements List */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-5">
-          <TabsTrigger value="all">All ({announcements.length})</TabsTrigger>
-          <TabsTrigger value="active">Active ({activeCount})</TabsTrigger>
-          <TabsTrigger value="inactive">Inactive ({announcements.length - activeCount})</TabsTrigger>
-          <TabsTrigger value="users">Users</TabsTrigger>
-          <TabsTrigger value="agents">Agents</TabsTrigger>
+        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-5">
+          <TabsTrigger value="all" className="whitespace-nowrap">All ({announcements.length})</TabsTrigger>
+          <TabsTrigger value="active" className="whitespace-nowrap">Active ({activeCount})</TabsTrigger>
+          <TabsTrigger value="inactive" className="whitespace-nowrap">Inactive ({announcements.length - activeCount})</TabsTrigger>
+          <TabsTrigger value="users" className="whitespace-nowrap">Users</TabsTrigger>
+          <TabsTrigger value="agents" className="whitespace-nowrap">Agents</TabsTrigger>
         </TabsList>
 
         <TabsContent value={activeTab} className="mt-4 space-y-3">

@@ -194,7 +194,7 @@ export function AgentHome() {
           </div>
 
           {/* Submission Status Row */}
-          <div className="mt-3 grid grid-cols-4 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               { label: "Pending", count: pendingSubmissions.length, color: "text-warning", bg: "bg-warning/10" },
               { label: "Approved", count: approvedSubmissions.length, color: "text-success", bg: "bg-success/10" },
