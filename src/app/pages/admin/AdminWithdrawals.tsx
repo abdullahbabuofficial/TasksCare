@@ -114,6 +114,7 @@ export function AdminWithdrawals() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedW, setSelectedW] = useState<Withdrawal | null>(null);
   const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [adminNote, setAdminNote] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
@@ -161,11 +162,12 @@ export function AdminWithdrawals() {
   const highRiskPendingCount = pending.filter((w) => w.fraudRisk === "high").length;
 
   const handleReview = async () => {
-    if (!selectedW || !reviewAction) return;
+    if (!selectedW || !reviewAction || isProcessing) return;
     if (reviewAction === "reject" && !adminNote.trim()) {
       toast.error("Please provide a rejection reason");
       return;
     }
+    setIsProcessing(true);
     try {
       if (reviewAction === "approve") {
         await approveWithdrawalRemote(selectedW.id);
@@ -190,6 +192,8 @@ export function AdminWithdrawals() {
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
+    } finally {
+      setIsProcessing(false);
     }
     setSelectedW(null);
     setReviewAction(null);
@@ -580,8 +584,9 @@ export function AdminWithdrawals() {
               variant={reviewAction === "approve" ? "default" : "destructive"}
               className={reviewAction === "approve" ? "bg-success hover:bg-success/90" : ""}
               onClick={handleReview}
+              disabled={isProcessing}
             >
-              Confirm {reviewAction === "approve" ? "Approval" : "Rejection"}
+              {isProcessing ? "Processing…" : `Confirm ${reviewAction === "approve" ? "Approval" : "Rejection"}`}
             </Button>
           </DialogFooter>
         </DialogContent>
