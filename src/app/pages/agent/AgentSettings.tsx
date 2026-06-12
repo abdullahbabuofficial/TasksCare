@@ -58,11 +58,13 @@ export function AgentSettings() {
 
   // ✅ FIX: Controlled inputs for profile form
   const [businessName, setBusinessName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone ?? "");
   const [website, setWebsite] = useState(user.website ?? "");
   const [address, setAddress] = useState(user.address ?? "");
   const [description, setDescription] = useState(user.description ?? "");
+  const [saving, setSaving] = useState(false);
+  // Email is read-only here — changing it requires the verified auth flow.
+  const email = user.email;
 
   const [notifySubmissions, setNotifySubmissions] = useState(DEFAULT_AGENT_NOTIFICATION_PREFS.submissions);
   const [notifyLowBudget, setNotifyLowBudget] = useState(DEFAULT_AGENT_NOTIFICATION_PREFS.lowBudget);
@@ -78,6 +80,7 @@ export function AgentSettings() {
   }, [user.platformSettings]);
 
   const handleSave = async () => {
+    setSaving(true);
     try {
       await updateProfileRemote({
         full_name: businessName,
@@ -96,7 +99,18 @@ export function AgentSettings() {
       toast.success("Settings saved successfully");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save settings");
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const handleCancel = () => {
+    setBusinessName(user.name);
+    setPhone(user.phone ?? "");
+    setWebsite(user.website ?? "");
+    setAddress(user.address ?? "");
+    setDescription(user.description ?? "");
+    toast.info("Changes discarded");
   };
 
   const handleChangeAvatar = () => {
@@ -245,10 +259,12 @@ export function AgentSettings() {
                   id="email"
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  readOnly
+                  disabled
                   className="pl-10"
                 />
               </div>
+              <p className="mt-1 text-xs text-muted-foreground">Contact support to change your account email.</p>
             </div>
           </div>
 
@@ -378,12 +394,12 @@ export function AgentSettings() {
       </Card>
 
       <div className="flex gap-3">
-        <Button variant="outline" className="flex-1">
+        <Button variant="outline" className="flex-1" onClick={handleCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button className="flex-1 gap-2" onClick={handleSave}>
+        <Button className="flex-1 gap-2" onClick={handleSave} disabled={saving}>
           <Save className="size-4" />
-          Save Changes
+          {saving ? "Saving…" : "Save Changes"}
         </Button>
       </div>
 

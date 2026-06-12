@@ -164,7 +164,7 @@ function LogRow({ log }: { log: SystemLog }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function AdminSystemLogs() {
-  const { auditLogs } = useApp();
+  const { auditLogs, refreshData } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [levelFilter, setLevelFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -224,7 +224,10 @@ export function AdminSystemLogs() {
     });
     toast.success(`Exported ${filteredLogs.length} system log${filteredLogs.length === 1 ? "" : "s"}`);
   };
-  const handleRefresh = () => toast.success("Logs refreshed");
+  const handleRefresh = () => {
+    refreshData();
+    toast.success("Refreshing logs…");
+  };
   const handleClearFilters = () => {
     setSearchQuery("");
     setLevelFilter("all");

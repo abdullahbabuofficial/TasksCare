@@ -9,6 +9,7 @@ import { PageHeader } from "../../components/ui/page-header";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 import { loadPlatformSettingsMap, savePlatformSettingsMap } from "@/lib/api/mutationApi";
+import { setUsdToBdtRate } from "@/lib/money";
 
 const DEFAULT_CURRENCY_SETTINGS = {
   displayCurrency: "BDT",
@@ -53,6 +54,11 @@ export function AdminCurrency() {
   }, []);
 
   const handleSave = async () => {
+    const rate = parseFloat(exchangeRate);
+    if (!Number.isFinite(rate) || rate <= 0) {
+      toast.error("Enter a valid exchange rate greater than 0.");
+      return;
+    }
     setIsSaving(true);
     try {
       await savePlatformSettingsMap({
@@ -62,6 +68,9 @@ export function AdminCurrency() {
         autoUpdateRate: String(autoUpdateRate),
         supportedCurrencies: supportedCurrencies.filter((currency) => currency.enabled).map((currency) => currency.code).join(","),
       });
+      // Apply the new rate to the live in-memory rate so BDT figures across the
+      // app update immediately instead of only after a full reload.
+      setUsdToBdtRate(rate);
       toast.success("Currency settings saved successfully");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save currency settings");
