@@ -8,6 +8,7 @@ import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
+import { getLevelTiers } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 
 const RANK_ICON: Record<number, typeof Crown> = { 1: Crown, 2: Medal, 3: Star };
@@ -193,16 +194,9 @@ export function UserLeaderboard() {
         </TabsContent>
       </Tabs>
 
-      {/* Level rewards — visual grid, no header text */}
+      {/* Level rewards — sourced from the shared level model (src/lib/levels.ts) */}
       <ListSurface>
-        {[
-          { level: 1, tasks: "0–10", bonus: "+0%", color: "bg-muted text-muted-foreground" },
-          { level: 2, tasks: "11–20", bonus: "+2%", color: "bg-info/10 text-info" },
-          { level: 3, tasks: "21–35", bonus: "+5%", color: "bg-secondary/10 text-secondary" },
-          { level: 5, tasks: "36–60", bonus: "+8%", color: "bg-primary/10 text-primary" },
-          { level: 8, tasks: "61–100", bonus: "+12%", color: "bg-warning/10 text-warning" },
-          { level: 10, tasks: "100+", bonus: "+15%", color: "bg-accent/15 text-accent-foreground" },
-        ].map((tier) => (
+        {getLevelTiers().map((tier) => (
           <div key={tier.level} className="flex items-center gap-3 px-4 py-3">
             <div
               className={cn(
@@ -213,7 +207,7 @@ export function UserLeaderboard() {
               <span className="text-xs font-bold">L{tier.level}</span>
             </div>
             <p className="min-w-0 flex-1 text-sm font-medium tabular-nums text-muted-foreground">
-              {tier.tasks}
+              {tier.maxTasks >= 999 ? `${tier.minTasks}+` : `${tier.minTasks}–${tier.maxTasks}`}
             </p>
             <Badge variant="outline" className="font-semibold text-success">
               {tier.bonus}

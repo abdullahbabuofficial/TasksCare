@@ -55,10 +55,10 @@ export function UserEarnings() {
       const dateStr = d.toISOString().slice(0, 10);
       const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
       const taskAmt = userEarnings
-        .filter((t) => t.date?.startsWith(dateStr))
+        .filter((t) => t.createdAt?.startsWith(dateStr))
         .reduce((s, t) => s + t.amountUSD, 0);
       const refAmt = transactions
-        .filter((t) => t.userId === user.id && t.type === "commission" && t.date?.startsWith(dateStr))
+        .filter((t) => t.userId === user.id && t.type === "commission" && t.createdAt?.startsWith(dateStr))
         .reduce((s, t) => s + t.amountUSD, 0);
       return { date: label, task: taskAmt, referral: refAmt, total: taskAmt + refAmt };
     });

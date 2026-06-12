@@ -426,7 +426,7 @@ export function UserSettings() {
 
   const onSaveNotifs = async () => {
     if (!liveBackend) {
-      toast.success("Preferences updated (offline)");
+      toast.info("Demo mode — preferences aren't saved.");
       return;
     }
     setBusy(true);
@@ -453,7 +453,7 @@ export function UserSettings() {
 
   const onSavePrivacy = async () => {
     if (!liveBackend) {
-      toast.success("Preferences updated (offline)");
+      toast.info("Demo mode — preferences aren't saved.");
       return;
     }
     setBusy(true);
@@ -899,14 +899,14 @@ export function UserSettings() {
               accent="info"
               title="Terms of service"
               showChevron
-              onClick={() => setActiveDialog("about")}
+              onClick={() => window.open("/terms", "_blank", "noopener,noreferrer")}
             />
             <ListRow
               icon={FileText}
               accent="muted"
               title="Privacy policy"
               showChevron
-              onClick={() => setActiveDialog("about")}
+              onClick={() => window.open("/privacy", "_blank", "noopener,noreferrer")}
             />
             <ListRow
               icon={Globe2}

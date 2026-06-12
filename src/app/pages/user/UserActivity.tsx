@@ -92,8 +92,9 @@ export function UserActivity() {
               : "Deposit",
       description: t.description,
       amount: t.amountUSD,
-      date: t.date.split(" ")[0],
-      time: t.date.split(" ").slice(1).join(" ") || "",
+      // ISO YYYY-MM-DD for reliable grouping/sorting/period filtering; time for display.
+      date: t.createdAt.slice(0, 10),
+      time: new Date(t.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       status: t.status as ActivityEntry["status"],
       icon:
         t.type === "earning"

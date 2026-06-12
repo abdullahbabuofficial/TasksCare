@@ -1334,7 +1334,7 @@ export async function fetchPublishedBlogPostsRemote(): Promise<BlogPostRow[]> {
     .select("*")
     .eq("published", true)
     .order("created_at", { ascending: false });
-  if (error) return [];
+  if (error) throw new Error(error.message);
   return (data ?? []) as BlogPostRow[];
 }
 
