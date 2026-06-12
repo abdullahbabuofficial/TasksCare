@@ -52,6 +52,36 @@ export async function logAdminExportRemote(
   }
 }
 
+/**
+ * Best-effort audit trail for admin actions performed via direct table writes.
+ * RPC-backed paths already log server-side; this covers the plain-UPDATE admin
+ * paths. Never throws — a failed audit insert must not surface on, or roll back,
+ * the user-facing action it accompanies.
+ */
+async function writeAdminAuditLog(
+  action: string,
+  targetTable: string,
+  targetId: string,
+  details: Record<string, unknown> = {},
+): Promise<void> {
+  const sb = getSupabaseBrowserClient();
+  const { data: session } = await sb.auth.getSession();
+  const actorId = session.session?.user?.id;
+  if (!actorId) return;
+
+  const { error } = await sb.from("audit_log").insert({
+    actor_id: actorId,
+    action,
+    target_table: targetTable,
+    target_id: targetId,
+    details,
+  });
+
+  if (error) {
+    console.warn(`[mutationApi] ${action} audit failed:`, error.message);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tasks
 // ---------------------------------------------------------------------------
@@ -252,6 +282,8 @@ export async function rejectSubmissionRemote(
     })
     .eq("id", submissionId);
   if (error) throw new Error(error.message);
+
+  await writeAdminAuditLog("reject_submission", "task_submissions", submissionId, { reason });
 }
 
 /**
@@ -356,6 +388,8 @@ export async function rejectDepositRemote(transactionId: string, reason: string)
     })
     .eq("id", transactionId);
   if (error) throw new Error(error.message);
+
+  await writeAdminAuditLog("reject_deposit", "transactions", transactionId, { reason });
 }
 
 // ---------------------------------------------------------------------------
