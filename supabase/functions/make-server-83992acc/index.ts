@@ -386,6 +386,38 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+// Per-IP throttle for OTP sends. The per-email limit (60s) doesn't stop an
+// attacker rotating the `email` field to email-bomb arbitrary addresses (Resend
+// cost + reputation abuse); a per-IP window does. Generous enough for shared
+// NAT/office IPs, tight enough to stop bulk abuse.
+const IP_OTP_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const IP_OTP_MAX_SENDS = 12;
+
+function getClientIp(c: { req: { header: (name: string) => string | undefined } }): string {
+  const xff = c.req.header("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return c.req.header("cf-connecting-ip") || c.req.header("x-real-ip") || "unknown";
+}
+
+/**
+ * Checks (and, when allowed, increments) the per-IP OTP-send counter.
+ * Returns `{ limited: true, waitTime }` when the IP is over its window cap.
+ */
+async function ipOtpRateLimited(ip: string): Promise<{ limited: boolean; waitTime: number }> {
+  const key = `rate-limit:otp-ip:${ip}`;
+  const now = Date.now();
+  const rec = await kv.get(key);
+  if (!rec || typeof rec.windowStart !== "number" || now - rec.windowStart >= IP_OTP_WINDOW_MS) {
+    await kv.set(key, { windowStart: now, count: 1 });
+    return { limited: false, waitTime: 0 };
+  }
+  if (rec.count >= IP_OTP_MAX_SENDS) {
+    return { limited: true, waitTime: Math.ceil((IP_OTP_WINDOW_MS - (now - rec.windowStart)) / 1000) };
+  }
+  await kv.set(key, { windowStart: rec.windowStart, count: rec.count + 1 });
+  return { limited: false, waitTime: 0 };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -562,6 +594,15 @@ app.post("/auth/send-otp", async (c) => {
       return c.json({
         error: `Please wait ${waitTime} seconds before requesting a new OTP`,
         waitTime,
+      }, 429);
+    }
+
+    // Per-IP throttle (stops email-bombing by rotating the address)
+    const ipLimit = await ipOtpRateLimited(getClientIp(c));
+    if (ipLimit.limited) {
+      return c.json({
+        error: "Too many verification requests from this network. Please try again later.",
+        waitTime: ipLimit.waitTime,
       }, 429);
     }
 
@@ -1415,6 +1456,15 @@ app.post("/auth/resend-otp", async (c) => {
       return c.json({
         error: `Please wait ${waitTime} seconds before resending`,
         waitTime,
+      }, 429);
+    }
+
+    // Per-IP throttle (stops email-bombing by rotating the address)
+    const ipLimit = await ipOtpRateLimited(getClientIp(c));
+    if (ipLimit.limited) {
+      return c.json({
+        error: "Too many verification requests from this network. Please try again later.",
+        waitTime: ipLimit.waitTime,
       }, 429);
     }
 

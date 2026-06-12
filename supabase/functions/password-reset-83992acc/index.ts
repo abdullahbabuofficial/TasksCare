@@ -25,6 +25,33 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+// Per-IP throttle so an attacker can't email-bomb by rotating the `email` field
+// (the per-email limit alone doesn't stop that). Generous for shared NAT IPs.
+const IP_OTP_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const IP_OTP_MAX_SENDS = 12;
+
+function getClientIp(req: Request): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown";
+}
+
+async function ipOtpRateLimited(ip: string): Promise<{ limited: boolean; waitTime: number }> {
+  const key = `rate-limit:otp-ip:${ip}`;
+  const now = Date.now();
+  const rec = await kvGet<{ windowStart?: number; count?: number }>(key);
+  if (!rec || typeof rec.windowStart !== "number" || now - rec.windowStart >= IP_OTP_WINDOW_MS) {
+    await kvSet(key, { windowStart: now, count: 1 });
+    return { limited: false, waitTime: 0 };
+  }
+  const count = Number(rec.count ?? 0);
+  if (count >= IP_OTP_MAX_SENDS) {
+    return { limited: true, waitTime: Math.ceil((IP_OTP_WINDOW_MS - (now - rec.windowStart)) / 1000) };
+  }
+  await kvSet(key, { windowStart: rec.windowStart, count: count + 1 });
+  return { limited: false, waitTime: 0 };
+}
+
 function jsonResponse(req: Request, body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -228,6 +255,19 @@ async function sendOtp(req: Request, mode: "initial" | "resend"): Promise<Respon
             ? `Please wait ${waitTime} seconds before resending`
             : `Please wait ${waitTime} seconds before requesting a new OTP`,
         waitTime,
+      },
+      429,
+    );
+  }
+
+  // Per-IP throttle (stops email-bombing by rotating the address)
+  const ipLimit = await ipOtpRateLimited(getClientIp(req));
+  if (ipLimit.limited) {
+    return jsonResponse(
+      req,
+      {
+        error: "Too many verification requests from this network. Please try again later.",
+        waitTime: ipLimit.waitTime,
       },
       429,
     );
