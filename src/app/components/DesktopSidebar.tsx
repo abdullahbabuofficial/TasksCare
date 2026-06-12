@@ -164,6 +164,7 @@ export function DesktopSidebar({ role, activeTab, onTabChange, onLogout }: Deskt
                   <button
                     key={item.id}
                     onClick={() => onTabChange(item.id)}
+                    aria-current={isActive ? "page" : undefined}
                     className={cn(
                       "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
                       isActive

@@ -23,7 +23,7 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
     if (!ann?.id) return;
     if (viewedIdsRef.current.has(ann.id)) return;
     viewedIdsRef.current.add(ann.id);
-    void incrementAnnouncementViewRemote(ann.id);
+    void incrementAnnouncementViewRemote(ann.id).catch(() => {});
   }, [ann?.id]);
 
   if (unread.length === 0 || !ann) return null;
@@ -45,7 +45,7 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
   const Icon = icons[ann.type];
 
   const handleDismiss = () => {
-    void incrementAnnouncementDismissalRemote(ann.id);
+    void incrementAnnouncementDismissalRemote(ann.id).catch(() => {});
     setDismissed((d) => [...d, ann.id]);
     // If we dismissed the current one, move index back if needed
     if (safeIdx > 0 && safeIdx >= unread.length - 1) {
@@ -73,7 +73,7 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
                     return;
                   }
                   setActiveTab(ann.actionTab);
-                  void incrementAnnouncementDismissalRemote(ann.id);
+                  void incrementAnnouncementDismissalRemote(ann.id).catch(() => {});
                   setDismissed((d) => [...d, ann.id]);
                 }}
               >

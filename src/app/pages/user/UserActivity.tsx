@@ -24,6 +24,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { useApp } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
+import { buildCsv, downloadCsv } from "@/lib/csv";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -215,17 +216,15 @@ export function UserActivity() {
   };
 
   const handleExport = () => {
-    const csv =
-      "data:text/csv;charset=utf-8,Date,Type,Description,Amount,Status\n" +
-      allActivity
-        .map((e) => `${e.date},${e.type},${e.description},${e.amount ?? ""},${e.status}`)
-        .join("\n");
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csv));
-    link.setAttribute("download", `activity_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    if (allActivity.length === 0) {
+      toast.info("No activity to export.");
+      return;
+    }
+    const csv = buildCsv(
+      ["Date", "Type", "Description", "Amount", "Status"],
+      allActivity.map((e) => [e.date, e.type, e.description, e.amount ?? "", e.status]),
+    );
+    downloadCsv(`activity_${new Date().toISOString().split("T")[0]}.csv`, csv);
     toast.success("Activity exported successfully");
   };
 

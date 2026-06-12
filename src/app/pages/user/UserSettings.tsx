@@ -1418,7 +1418,7 @@ function ToggleRow({
         <Icon className="size-4" strokeWidth={2.25} />
       </span>
       <p className="min-w-0 flex-1 text-sm font-medium">{title}</p>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={title} />
     </div>
   );
 }

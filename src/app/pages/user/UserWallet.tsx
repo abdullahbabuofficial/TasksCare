@@ -10,6 +10,7 @@ import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency, formatMoney } from "@/lib/money";
+import { buildCsv, downloadCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { fetchWalletFromProfile } from "@/lib/api/remoteData";
 
@@ -81,16 +82,15 @@ export function UserWallet() {
   const fmt = (usd: number) => formatMoney(usd, currency);
 
   const handleExport = () => {
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      "Date,Type,Amount,Status\n" +
-      userTransactions.map((t) => `${t.date},${t.type},${t.amountUSD},${t.status}`).join("\n");
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csvContent));
-    link.setAttribute("download", `wallet_transactions_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    if (userTransactions.length === 0) {
+      toast.info("No transactions to export.");
+      return;
+    }
+    const csv = buildCsv(
+      ["Date", "Type", "Amount", "Status"],
+      userTransactions.map((t) => [t.date, t.type, t.amountUSD, t.status]),
+    );
+    downloadCsv(`wallet_transactions_${new Date().toISOString().split("T")[0]}.csv`, csv);
     toast.success("Transactions exported successfully");
   };
 
