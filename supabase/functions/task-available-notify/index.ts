@@ -24,6 +24,17 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
+/** Constant-time comparison of the webhook secret to avoid timing side-channels. */
+function secretMatches(provided: string | null, expected: string): boolean {
+  if (!provided) return false;
+  const a = new TextEncoder().encode(provided);
+  const b = new TextEncoder().encode(expected);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
 function wantsTaskPush(platformSettings: unknown): boolean {
   const s = platformSettings as Record<string, unknown> | null | undefined;
   if (!s || typeof s !== "object") return true;
@@ -39,7 +50,7 @@ Deno.serve(async (req) => {
 
   const secret = Deno.env.get("TASK_PUSH_WEBHOOK_SECRET");
   const hdr = req.headers.get("x-task-push-secret");
-  if (!secret || hdr !== secret) {
+  if (!secret || !secretMatches(hdr, secret)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
