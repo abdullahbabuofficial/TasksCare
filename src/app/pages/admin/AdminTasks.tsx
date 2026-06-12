@@ -237,7 +237,7 @@ export function AdminTasks() {
   };
 
   const TaskCardItem = ({ task }: { task: Task }) => {
-    const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
+    const completionRate = task.totalSlots > 0 ? ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100 : 0;
     return (
       <Card key={task.id} className="p-4">
         <div className="flex items-start gap-3">
@@ -375,7 +375,7 @@ export function AdminTasks() {
             <p className="py-8 text-center text-sm text-muted-foreground">No active tasks</p>
           ) : (
             activeTasks.map((task) => {
-              const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
+              const completionRate = task.totalSlots > 0 ? ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100 : 0;
               return (
                 <Card key={task.id} className="p-4">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -482,7 +482,8 @@ export function AdminTasks() {
                   <SelectItem value="all">All Statuses</SelectItem>
                   <SelectItem value="available">Available</SelectItem>
                   <SelectItem value="paused">Paused</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="pending_review">Pending Review</SelectItem>
+                  <SelectItem value="expired">Expired</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -556,8 +557,8 @@ export function AdminTasks() {
               <div>
                 <Label>Progress</Label>
                 <div className="mt-2 space-y-2">
-                  <Progress value={((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100} />
-                  <p className="text-xs text-muted-foreground">{(((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100).toFixed(0)}% complete</p>
+                  <Progress value={selectedTask.totalSlots > 0 ? ((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100 : 0} />
+                  <p className="text-xs text-muted-foreground">{(selectedTask.totalSlots > 0 ? ((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100 : 0).toFixed(0)}% complete</p>
                 </div>
               </div>
               <div className="rounded-lg bg-muted p-3 space-y-2">

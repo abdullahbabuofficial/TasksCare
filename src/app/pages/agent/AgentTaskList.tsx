@@ -111,7 +111,7 @@ export function AgentTaskList() {
   };
 
   const TaskRow = ({ task }: { task: Task }) => {
-    const completionRate = ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100;
+    const completionRate = task.totalSlots > 0 ? ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100 : 0;
     return (
       <Card className="p-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -279,9 +279,9 @@ export function AgentTaskList() {
               <div>
                 <Label>Progress</Label>
                 <div className="mt-2 space-y-2">
-                  <Progress value={((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100} />
+                  <Progress value={selectedTask.totalSlots > 0 ? ((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100 : 0} />
                   <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>{(((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100).toFixed(0)}% complete</span>
+                    <span>{(selectedTask.totalSlots > 0 ? ((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100 : 0).toFixed(0)}% complete</span>
                     <span>Total: {currency === "USD" ? `$${(selectedTask.rewardUSD * selectedTask.totalSlots).toFixed(2)}` : `৳${convertCurrency(selectedTask.rewardUSD * selectedTask.totalSlots, "USD", "BDT").toFixed(0)}`}</span>
                   </div>
                 </div>

@@ -24,12 +24,13 @@ import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 const MIN_DEPOSIT_USD = 10;
 
 export function AgentDeposit() {
-  const { currency, user, transactions } = useApp();
+  const { currency, user, transactions, refreshData } = useApp();
   const [amount, setAmount] = useState("");
   const [amountError, setAmountError] = useState("");
   const [method, setMethod] = useState<PaymentMethodId>("bkash");
   const [proof, setProof] = useState<string | undefined>();
   const [transactionId, setTransactionId] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const activeMeta = resolvePaymentMethod(method)!;
   const isCrypto = activeMeta.kind === "crypto";
@@ -67,6 +68,7 @@ export function AgentDeposit() {
     }
     const amountUSD =
       currency === "BDT" ? convertCurrency(parseFloat(amount), "BDT", "USD") : parseFloat(amount);
+    setIsSubmitting(true);
     try {
       await submitDepositRemote({
         amount_usd: amountUSD,
@@ -79,8 +81,12 @@ export function AgentDeposit() {
       setAmountError("");
       setProof(undefined);
       setTransactionId("");
+      // Surface the new pending deposit in the "Recent Deposits" list right away.
+      refreshData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to submit deposit");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -211,10 +217,10 @@ export function AgentDeposit() {
           <Button
             className="w-full gap-2"
             onClick={handleSubmit}
-            disabled={!amount || !transactionId || !proof}
+            disabled={!amount || !transactionId || !proof || isSubmitting}
           >
             <DollarSign className="size-4" />
-            Submit Deposit Request
+            {isSubmitting ? "Submitting…" : "Submit Deposit Request"}
           </Button>
         </div>
       </Card>

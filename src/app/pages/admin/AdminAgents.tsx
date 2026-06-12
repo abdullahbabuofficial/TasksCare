@@ -674,7 +674,7 @@ export function AdminAgents() {
                   <Label className="text-sm font-medium">Recent Tasks Created</Label>
                   <div className="mt-2 space-y-2">
                     {tasks.filter((task) => task.createdBy === selectedAgent.id).slice(0, 4).map((task) => {
-                      const fillPct = Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100);
+                      const fillPct = task.totalSlots > 0 ? Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100) : 0;
                       return (
                         <div key={task.id} className="rounded-lg border p-3">
                           <div className="flex items-center justify-between">

@@ -76,6 +76,8 @@ export function AdminEvents() {
       ]);
       setEvents(evs ?? []);
       setClaims(cls ?? []);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load events");
     } finally {
       setLoading(false);
     }
