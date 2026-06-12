@@ -250,6 +250,7 @@ export function mapTransactionRow(row: TransactionRow): Transaction {
     status: normalizeTransactionStatus(row.status),
     description: row.description ?? "Transaction update",
     date: new Date(row.created_at).toLocaleString(),
+    createdAt: row.created_at,
     meta: row.meta ?? undefined,
     reviewedAt: row.reviewed_at ? new Date(row.reviewed_at).toLocaleString() : undefined,
     rejectionReason: row.rejection_reason ?? undefined,

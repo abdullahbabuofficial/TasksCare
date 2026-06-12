@@ -95,6 +95,8 @@ export interface Transaction {
   status: TransactionStatus;
   description: string;
   date: string;
+  /** Raw ISO timestamp (`created_at`) for reliable date math/sorting. `date` is display-only. */
+  createdAt: string;
   meta?: Record<string, unknown>;
   reviewedAt?: string;
   rejectionReason?: string;

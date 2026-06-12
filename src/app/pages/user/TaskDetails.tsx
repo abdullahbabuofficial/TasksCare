@@ -163,7 +163,8 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
       }
       return;
     }
-    toast.success("Proof submitted successfully! Waiting for review.");
+    // Demo mode (no backend): be explicit that nothing is persisted.
+    toast.info("Demo mode — your proof was not saved.");
     clearProof();
     setNote("");
   };

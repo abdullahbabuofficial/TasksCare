@@ -46,6 +46,35 @@ import {
 } from "@/lib/api/mutationApi";
 import { getLevelData } from "@/lib/levels";
 
+/** Real, client-derived label for the current browser/OS (no fabricated values). */
+function describeCurrentDevice(): string {
+  if (typeof navigator === "undefined") return "This device";
+  const ua = navigator.userAgent;
+  const browser = /Edg/.test(ua)
+    ? "Edge"
+    : /OPR|Opera/.test(ua)
+      ? "Opera"
+      : /Chrome/.test(ua)
+        ? "Chrome"
+        : /Firefox/.test(ua)
+          ? "Firefox"
+          : /Safari/.test(ua)
+            ? "Safari"
+            : "Browser";
+  const os = /Windows/.test(ua)
+    ? "Windows"
+    : /Android/.test(ua)
+      ? "Android"
+      : /iPhone|iPad|iPod/.test(ua)
+        ? "iOS"
+        : /Mac OS X/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "Unknown OS";
+  return `${browser} on ${os}`;
+}
+
 export function UserProfile() {
   const { user, currency, toggleCurrency, handleLogout, transactions, referrals, userStreak, refreshProfile } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
@@ -834,13 +863,13 @@ export function UserProfile() {
                   <Smartphone className="size-4 text-primary" />
                   <p className="font-medium">Current Device</p>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">Chrome on Windows</p>
-                <p className="text-xs text-muted-foreground">Last active: Just now</p>
+                <p className="mt-1 text-sm text-muted-foreground">{describeCurrentDevice()}</p>
+                <p className="text-xs text-muted-foreground">You're signed in on this device now</p>
               </div>
               <Badge variant="outline" className="bg-success/10 text-success">Active</Badge>
             </div>
             <p className="text-sm text-muted-foreground">
-              Only one device is currently logged in. Sign out from other devices if you notice suspicious activity.
+              To review every active session and sign out other devices, open Settings → Security → Active sessions.
             </p>
           </div>
           <DialogFooter>

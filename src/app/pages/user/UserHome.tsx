@@ -67,11 +67,11 @@ export function UserHome() {
   const today = new Date().toISOString().split("T")[0];
 
   const todayEarningsUSD = allUserTransactions
-    .filter((t) => t.type === "earning" && t.status === "approved" && t.date.startsWith(today))
+    .filter((t) => t.type === "earning" && t.status === "approved" && t.createdAt.startsWith(today))
     .reduce((sum, t) => sum + t.amountUSD, 0);
 
   const todayTasksDone = allUserTransactions.filter(
-    (t) => t.type === "earning" && t.status === "approved" && t.date.startsWith(today),
+    (t) => t.type === "earning" && t.status === "approved" && t.createdAt.startsWith(today),
   ).length;
 
   const pendingEarningsUSD = allUserTransactions
