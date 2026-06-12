@@ -180,6 +180,15 @@ export function UserProfile() {
       toast.error("Name and email are required");
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email.trim())) {
+      toast.error("Please enter a valid email address.");
+      return;
+    }
+    const phoneTrim = editForm.phone.trim();
+    if (phoneTrim && !/^[+\d][\d\s()-]{5,}$/.test(phoneTrim)) {
+      toast.error("Please enter a valid phone number.");
+      return;
+    }
     setSaveBusy(true);
     try {
       if (useSupabaseRemoteData) {

@@ -342,6 +342,11 @@ export function UserSettings() {
       toast.info("Connect to Supabase to save");
       return;
     }
+    const phoneTrim = phone.trim();
+    if (phoneTrim && !/^[+\d][\d\s()-]{5,}$/.test(phoneTrim)) {
+      toast.error("Please enter a valid phone number.");
+      return;
+    }
     setBusy(true);
     try {
       await updateProfileRemote({ phone: phone.trim() || undefined });
