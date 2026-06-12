@@ -1131,7 +1131,7 @@ export function UserSettings() {
                 </div>
               )}
 
-              <DialogFooter className="flex-row sm:justify-between">
+              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
                 <div>
                   {methodValue(activeMethodId) && (
                     <Button

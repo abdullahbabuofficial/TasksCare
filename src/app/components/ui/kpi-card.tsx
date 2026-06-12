@@ -64,7 +64,7 @@ export function KpiCard({
           </span>
         )}
       </div>
-      <p className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
+      <p className="truncate text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
       {(typeof delta === "number" || hint) && (
         <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           {typeof delta === "number" && (

@@ -144,7 +144,7 @@ export function UserWithdraw() {
             <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Available
             </p>
-            <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-success">
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-success sm:text-3xl">
               {balanceFmt}
             </p>
           </div>

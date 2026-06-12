@@ -306,7 +306,7 @@ export function UserActivity() {
       </div>
 
       {/* Period-derived insights */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <KpiCard
           label="Period tasks"
           value={periodTasks.toString()}

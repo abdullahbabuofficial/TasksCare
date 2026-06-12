@@ -428,28 +428,28 @@ export function UserProfile() {
           </ListSurface>
 
           <Card className="rounded-xl border-border/60 p-4 sm:p-5">
-              <div className="grid grid-cols-3 gap-4">
-                <div>
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
+                <div className="min-w-0">
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     Earned
                   </p>
-                  <p className="mt-1 text-base font-semibold tabular-nums text-success sm:text-lg">
+                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-success sm:text-lg">
                     {fmt(totalEarnedUSD)}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     Withdrawn
                   </p>
-                  <p className="mt-1 text-base font-semibold tabular-nums text-warning sm:text-lg">
+                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-warning sm:text-lg">
                     {fmt(totalWithdrawnUSD)}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     Balance
                   </p>
-                  <p className="mt-1 text-base font-semibold tabular-nums text-primary sm:text-lg">
+                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-primary sm:text-lg">
                     {balanceFmt}
                   </p>
                 </div>

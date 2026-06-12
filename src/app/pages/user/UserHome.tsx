@@ -154,7 +154,7 @@ export function UserHome() {
             </span>
           </div>
           <div className="mt-4">
-            <p className="text-3xl font-semibold tabular-nums">
+            <p className="text-2xl font-semibold tabular-nums sm:text-3xl">
               {todayTasksDone}
               <span className="text-base font-medium text-muted-foreground"> / {DAILY_GOAL}</span>
             </p>
