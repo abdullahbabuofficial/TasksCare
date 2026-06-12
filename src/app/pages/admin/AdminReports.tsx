@@ -624,7 +624,7 @@ export function AdminReports() {
           {/* Agent leaderboard cards */}
           <div className="space-y-3">
             {agentPerformance.map((agent, i) => {
-              const roi = Math.round(((agent.earned / agent.budget) * 100));
+              const roi = agent.budget > 0 ? Math.round((agent.earned / agent.budget) * 100) : 0;
               return (
                 <Card key={`agent-lb-${i}`} className="p-4">
                   <div className="flex items-start gap-4 sm:items-center">

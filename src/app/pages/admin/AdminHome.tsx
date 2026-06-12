@@ -41,13 +41,18 @@ export function AdminHome() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [overview, volume] = await Promise.all([
-        fetchAdminOverviewStatsRemote(),
-        fetchAdminDailyVolumeRemote(3650),
-      ]);
-      if (cancelled) return;
-      if (overview) setOverviewStats(overview);
-      if (volume) setDailyVolume(volume);
+      try {
+        const [overview, volume] = await Promise.all([
+          fetchAdminOverviewStatsRemote(),
+          fetchAdminDailyVolumeRemote(3650),
+        ]);
+        if (cancelled) return;
+        if (overview) setOverviewStats(overview);
+        if (volume) setDailyVolume(volume);
+      } catch (err) {
+        // Non-fatal: the dashboard falls back to context-derived numbers.
+        console.error("[AdminHome] overview/volume load failed:", err);
+      }
     })();
     return () => {
       cancelled = true;
