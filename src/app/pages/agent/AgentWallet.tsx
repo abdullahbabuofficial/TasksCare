@@ -72,16 +72,6 @@ export function AgentWallet() {
     toast.success("Wallet transactions exported");
   };
 
-  const payoutItems = approvedSubmissions.map((submission) => ({
-    id: `payout-${submission.id}`,
-    type: "withdrawal" as const,
-    amountUSD: submission.rewardUSD,
-    status: "completed" as const,
-    description: `Approved payout estimate: ${submission.taskTitle}`,
-    date: submission.submittedAt,
-    userId: user.id,
-  }));
-
   const depositTransactions = agentTransactions.filter((t) => t.type === "deposit");
 
   return (
@@ -139,7 +129,7 @@ export function AgentWallet() {
           <div>
             <h3 className="font-medium">Wallet Activity</h3>
             <p className="text-xs text-muted-foreground">
-              Approved payouts are estimated from approved submissions until a finance aggregate is available.
+              Real deposits and budget movements. The "Approved Payouts" figure is an estimate from your approved submissions.
             </p>
           </div>
           <Button variant="outline" size="sm" className="gap-2" aria-label="Export transactions" onClick={handleExport}>
@@ -148,10 +138,9 @@ export function AgentWallet() {
         </div>
 
         <Tabs defaultValue="all">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="all">All ({agentTransactions.length})</TabsTrigger>
             <TabsTrigger value="deposits">Deposits ({depositTransactions.length})</TabsTrigger>
-            <TabsTrigger value="payouts">Payouts ({payoutItems.length})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="all" className="mt-4 space-y-2">
@@ -173,14 +162,6 @@ export function AgentWallet() {
                 Approved total: {fmt(totalDepositsUSD)}
               </p>
             )}
-          </TabsContent>
-
-          <TabsContent value="payouts" className="mt-4 space-y-2">
-            {payoutItems.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">No approved payouts yet</p>
-            ) : payoutItems.map((item) => (
-              <TransactionItem key={item.id} {...item} amount={currency === "USD" ? item.amountUSD : convertCurrency(item.amountUSD, "USD", "BDT")} currency={currency} />
-            ))}
           </TabsContent>
         </Tabs>
       </Card>
