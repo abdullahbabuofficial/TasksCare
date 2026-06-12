@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { StatCard } from "../../components/StatCard";
 import { toast } from "sonner";
 import { approveKYCRemote, rejectKYCRemote, fetchKYCApplications } from "@/lib/api/mutationApi";
-import { fetchKycRiskScoreRemote } from "@/lib/api/remoteData";
+import { fetchKycRiskScoreRemote, useSupabaseRemoteData } from "@/lib/api/remoteData";
 
 const KYC_REJECTION_TEMPLATES: { value: string; label: string }[] = [
   { value: "NID document photo is too blurry to verify. Please resubmit with a clearer scan or photo.", label: "Document photo unclear" },
@@ -147,6 +147,10 @@ export function AdminKYCReview() {
     if (!selectedApp || !reviewAction || isProcessing) return;
     if (reviewAction === "reject" && !reviewNote.trim()) {
       toast.error("Please provide a rejection reason");
+      return;
+    }
+    if (!useSupabaseRemoteData) {
+      toast.message("Connect Supabase to review KYC in production.");
       return;
     }
     setIsProcessing(true);
