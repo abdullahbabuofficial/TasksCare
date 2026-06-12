@@ -270,7 +270,7 @@ export function AdminBroadcast() {
               <p className="text-sm opacity-90">Send multi-channel messages to your platform audience</p>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm">
+          <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:gap-3">
             <div className="text-center">
               <p className="text-lg font-semibold">{broadcasts.filter((b) => b.status === "sent").length}</p>
               <p className="text-xs opacity-80">Sent</p>
