@@ -59,18 +59,20 @@ const DIFFICULTY_TINT: Record<string, string> = {
 };
 
 export function TaskDetails({ onBack }: TaskDetailsProps) {
-  const { currency, selectedTaskId, tasks, user, refreshSubmissions, refreshTasks, isDataLoading } = useApp();
+  const { currency, selectedTaskId, tasks, user, refreshSubmissions, refreshTasks, isDataLoading, isDemoMode } = useApp();
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofPreview, setProofPreview] = useState<string | undefined>();
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isDemoUser = user.id.startsWith("demo-");
-  const useRemoteSubmit = useSupabaseRemoteData && !isDemoUser;
+  // Submit against Supabase for every real (remote-backed) session. Only the
+  // explicit demo flow (skip-auth) falls back to local handling.
+  const useRemoteSubmit = useSupabaseRemoteData && !isDemoMode;
 
   const foundTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : null;
-  const task =
-    foundTask ?? (!useRemoteSubmit || isDemoUser ? DEMO_FALLBACK_TASK : null);
+  // The sample task is sample data — show it ONLY in demo mode. Real users get
+  // the proper empty/not-found state instead of fabricated, submittable task data.
+  const task = foundTask ?? (isDemoMode ? DEMO_FALLBACK_TASK : null);
 
   const getInstructions = (type: string) => {
     switch (type) {
