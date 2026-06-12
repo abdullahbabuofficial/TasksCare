@@ -67,7 +67,7 @@ export function AgentReports() {
   const approvedPayoutsUSD = approvedSubmissions.reduce((sum, submission) => sum + submission.rewardUSD, 0);
   const approvedCount = approvedSubmissions.length;
   const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `à§³${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
   const daysToShow = dateRange === "30d" ? 30 : 7;
 

@@ -55,7 +55,7 @@ export function AgentWallet() {
     .reduce((sum, t) => sum + t.amountUSD, 0);
 
   const fmt = (usd: number) =>
-    currency === "USD" ? `$${usd.toFixed(2)}` : `à§³${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
+    currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
   const handleExport = () => {
     const csvContent = "data:text/csv;charset=utf-8," +

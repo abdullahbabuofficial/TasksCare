@@ -166,12 +166,15 @@ export function AdminUsers() {
   };
 
   const handleBulkConfirm = async () => {
-    if (bulkAction === "suspend") {
-      await Promise.allSettled(selectedIds.map((id) => banUserRemote(id)));
-      toast.success(`${selectedIds.length} users suspended`);
-    } else if (bulkAction === "activate") {
-      await Promise.allSettled(selectedIds.map((id) => unbanUserRemote(id)));
-      toast.success(`${selectedIds.length} users activated`);
+    if (bulkAction === "suspend" || bulkAction === "activate") {
+      const fn = bulkAction === "suspend" ? banUserRemote : unbanUserRemote;
+      const verb = bulkAction === "suspend" ? "suspended" : "activated";
+      const results = await Promise.allSettled(selectedIds.map((id) => fn(id)));
+      const ok = results.filter((r) => r.status === "fulfilled").length;
+      const failed = results.length - ok;
+      if (ok > 0) toast.success(`${ok} user${ok === 1 ? "" : "s"} ${verb}`);
+      if (failed > 0) toast.error(`${failed} user${failed === 1 ? "" : "s"} could not be ${verb}`);
+      refreshData();
     } else if (bulkAction === "export") {
       exportUsers("selected");
     }
