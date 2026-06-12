@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import {
   CheckCircle, XCircle, Eye, Search, Download,
-  Clock, Send, RefreshCw, Banknote,
+  Clock, RefreshCw, Banknote,
   AlertTriangle,
 } from "lucide-react";
 import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
@@ -200,17 +200,6 @@ export function AdminWithdrawals() {
     setAdminNote("");
   };
 
-  const handleMarkCompleted = async (id: string) => {
-    try {
-      await approveWithdrawalRemote(id);
-      setWithdrawals((prev) =>
-        prev.map((w) => w.id === id ? { ...w, status: "completed" as WStatus, processedAt: new Date().toLocaleString() } : w)
-      );
-      toast.success("Withdrawal marked as completed");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Operation failed");
-    }
-  };
 
   const handleBulkApprove = async () => {
     const ids = [...selected];
@@ -278,7 +267,7 @@ export function AdminWithdrawals() {
     toast.success("Withdrawal report exported");
   };
 
-  const WithdrawalCard = ({ w, showCheckbox = false, showComplete = false }: { w: Withdrawal; showCheckbox?: boolean; showComplete?: boolean }) => {
+  const WithdrawalCard = ({ w, showCheckbox = false }: { w: Withdrawal; showCheckbox?: boolean }) => {
     const pct = Math.min(100, (w.amountUSD / w.walletBalance) * 100);
     return (
       <Card className="p-4 border-l-4 border-l-border">
@@ -353,13 +342,6 @@ export function AdminWithdrawals() {
                 </Button>
                 <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => { setSelectedW(w); setReviewAction("reject"); }}>
                   <XCircle className="size-3.5" /> Reject
-                </Button>
-              </div>
-            )}
-            {showComplete && w.status === "processing" && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" className="gap-1.5" onClick={() => handleMarkCompleted(w.id)}>
-                  <Send className="size-3.5" /> Mark Completed
                 </Button>
               </div>
             )}
@@ -491,7 +473,7 @@ export function AdminWithdrawals() {
           {processing.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No withdrawals in processing</p>
           ) : (
-            processing.map((w) => <WithdrawalCard key={w.id} w={w} showComplete />)
+            processing.map((w) => <WithdrawalCard key={w.id} w={w} />)
           )}
         </TabsContent>
 
