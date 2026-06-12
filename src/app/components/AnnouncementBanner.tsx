@@ -9,9 +9,30 @@ interface AnnouncementBannerProps {
   className?: string;
 }
 
+// Persist dismissals in the browser so a banner the user closed doesn't
+// reappear on the next page load / refresh.
+const DISMISSED_KEY = "taskscare:dismissed-announcements";
+
+function loadDismissed(): string[] {
+  try {
+    const raw = localStorage.getItem(DISMISSED_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
   const { announcements, setActiveTab } = useApp();
-  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [dismissed, setDismissed] = useState<string[]>(loadDismissed);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissed));
+    } catch {
+      /* ignore storage failures (private mode, quota) */
+    }
+  }, [dismissed]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const viewedIdsRef = useRef<Set<string>>(new Set());
 

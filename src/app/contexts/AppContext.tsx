@@ -33,10 +33,12 @@ import {
   clearAllNotificationsRemote,
   deleteMyPushTokensRemote,
   deleteNotificationRemote,
+  loadPlatformSettingsMap,
   markAllNotificationsReadRemote,
   markNotificationReadRemote,
   submitAgentUpgradeRemote,
 } from "@/lib/api/mutationApi";
+import { setUsdToBdtRate } from "@/lib/money";
 import { toast } from "sonner";
 
 export type AuthStep =
@@ -212,6 +214,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAuthSessionResolved(true);
     }, AUTH_BOOTSTRAP_MAX_MS);
     return () => window.clearTimeout(t);
+  }, []);
+
+  // Apply the admin-configured USD→BDT rate so every BDT figure across the app
+  // reflects the rate set in Admin → Currency (falls back to the default rate).
+  useEffect(() => {
+    if (!useSupabaseRemoteData) return;
+    let cancelled = false;
+    loadPlatformSettingsMap(["exchangeRate"])
+      .then((settings) => {
+        if (cancelled) return;
+        const rate = parseFloat(settings.exchangeRate ?? "");
+        if (Number.isFinite(rate) && rate > 0) setUsdToBdtRate(rate);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

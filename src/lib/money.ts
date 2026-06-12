@@ -1,5 +1,23 @@
-/** USD ⟷ BDT conversion (default rate; admin can change in product). */
+/** USD ⟷ BDT conversion (fallback rate; admin can override in product). */
 export const DEFAULT_USD_TO_BDT = 120;
+
+/**
+ * Live USD→BDT rate. Defaults to {@link DEFAULT_USD_TO_BDT} and is overridden at
+ * runtime from the admin-configured `exchangeRate` platform setting (see
+ * `setUsdToBdtRate`, called once on app load). `convertCurrency`/`formatMoney`
+ * read this so every BDT figure reflects the rate the admin actually set.
+ */
+let activeUsdToBdt = DEFAULT_USD_TO_BDT;
+
+/** Set the live USD→BDT rate. Ignores non-positive/invalid values. */
+export function setUsdToBdtRate(rate: number): void {
+  if (Number.isFinite(rate) && rate > 0) activeUsdToBdt = rate;
+}
+
+/** Current live USD→BDT rate. */
+export function getUsdToBdtRate(): number {
+  return activeUsdToBdt;
+}
 
 /**
  * Round a monetary value to 2 decimal places (cents).
@@ -14,7 +32,7 @@ export function convertCurrency(
   amount: number,
   from: "USD" | "BDT",
   to: "USD" | "BDT",
-  rate: number = DEFAULT_USD_TO_BDT,
+  rate: number = activeUsdToBdt,
 ): number {
   if (from === to) {
     // Identity conversion must be exact; no rounding.

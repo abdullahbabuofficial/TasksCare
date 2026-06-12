@@ -140,7 +140,12 @@ export function UserSettings() {
 
   const [activeDialog, setActiveDialog] = useState<DialogKey>(null);
   const [confirmKey, setConfirmKey] = useState<"sign-out-others" | "delete-account" | null>(null);
+  // Shared flag for the one-at-a-time dialog actions (password/phone/method/sessions).
   const [busy, setBusy] = useState(false);
+  // The notifications and privacy "Save" buttons sit on the page together, so they
+  // each get their own flag — saving one must not disable/spin the other.
+  const [notifsBusy, setNotifsBusy] = useState(false);
+  const [privacyBusy, setPrivacyBusy] = useState(false);
 
   // Account editable fields
   const [phone, setPhone] = useState(user.phone ?? "");
@@ -434,7 +439,7 @@ export function UserSettings() {
       toast.info("Demo mode — preferences aren't saved.");
       return;
     }
-    setBusy(true);
+    setNotifsBusy(true);
     try {
       await updateProfileRemote({
         platform_settings: {
@@ -452,7 +457,7 @@ export function UserSettings() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save preferences");
     } finally {
-      setBusy(false);
+      setNotifsBusy(false);
     }
   };
 
@@ -461,7 +466,7 @@ export function UserSettings() {
       toast.info("Demo mode — preferences aren't saved.");
       return;
     }
-    setBusy(true);
+    setPrivacyBusy(true);
     try {
       await updateProfileRemote({
         platform_settings: {
@@ -474,7 +479,7 @@ export function UserSettings() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save preferences");
     } finally {
-      setBusy(false);
+      setPrivacyBusy(false);
     }
   };
 
@@ -716,10 +721,10 @@ export function UserSettings() {
           <Button
             size="sm"
             className="w-full gap-1.5"
-            disabled={busy}
+            disabled={notifsBusy}
             onClick={() => void onSaveNotifs()}
           >
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+            {notifsBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
             Save preferences
           </Button>
         </section>
@@ -878,10 +883,10 @@ export function UserSettings() {
             size="sm"
             variant="outline"
             className="w-full gap-1.5"
-            disabled={busy}
+            disabled={privacyBusy}
             onClick={() => void onSavePrivacy()}
           >
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+            {privacyBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
             Save preferences
           </Button>
         </section>
