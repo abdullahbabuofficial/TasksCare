@@ -25,6 +25,7 @@ import { KpiCard } from "../../components/ui/kpi-card";
 import { useApp } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
 import { buildCsv, downloadCsv } from "@/lib/csv";
+import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +56,7 @@ interface ActivityEntry {
 const PERIOD_DAYS: Record<PeriodFilter, number | null> = { "7d": 7, "30d": 30, all: null };
 
 export function UserActivity() {
-  const { user, currency, transactions, referrals } = useApp();
+  const { user, currency, transactions, referrals, isDataLoading, remoteDataEnabled } = useApp();
   const [period, setPeriod] = useState<PeriodFilter>("30d");
   const [filterType, setFilterType] = useState<ActivityFilter>("all");
 
@@ -236,6 +237,24 @@ export function UserActivity() {
     { label: "10 Tasks Completed", achieved: tasksDoneCount >= 10, icon: Award },
     { label: "$10 Total Earned", achieved: totalEarned >= 10, icon: DollarSign },
   ];
+
+  // Initial-load skeleton only (don't flash during background refreshes).
+  if (remoteDataEnabled && isDataLoading && transactions.length === 0 && referrals.length === 0) {
+    return (
+      <PageContainer variant="dashboard">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+        <div className="space-y-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-14 w-full animate-pulse rounded-lg bg-muted" />
+          ))}
+        </div>
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer variant="dashboard">

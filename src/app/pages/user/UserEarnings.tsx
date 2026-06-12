@@ -7,6 +7,7 @@ import { ListSurface } from "../../components/ui/list-row";
 import { Card } from "../../components/ui/card";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency, formatMoney } from "@/lib/money";
+import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { cn } from "@/lib/utils";
 import {
   AreaChart,
@@ -29,7 +30,7 @@ const FILTERS = [
 type FilterId = (typeof FILTERS)[number]["id"];
 
 export function UserEarnings() {
-  const { user, currency, transactions } = useApp();
+  const { user, currency, transactions, isDataLoading, remoteDataEnabled } = useApp();
   const [activeFilter, setActiveFilter] = useState<FilterId>("all");
 
   const earnings = transactions.filter(
@@ -70,6 +71,20 @@ export function UserEarnings() {
     activeFilter === "all" ? earnings : earnings.filter((e) => e.type === activeFilter);
 
   const formatChartTick = (value: number) => fmt(value);
+
+  // Initial-load skeleton only (don't flash during background refreshes).
+  if (remoteDataEnabled && isDataLoading && transactions.length === 0) {
+    return (
+      <PageContainer variant="dashboard">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+        <div className="h-64 w-full animate-pulse rounded-xl bg-muted" />
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer variant="dashboard">

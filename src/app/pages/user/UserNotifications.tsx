@@ -86,6 +86,8 @@ export function UserNotifications() {
     markAllNotificationsRead,
     deleteNotification,
     clearAllNotifications,
+    isDataLoading,
+    remoteDataEnabled,
   } = useApp();
   const [category, setCategory] = useState<NotifCategory>("all");
   const [clearAllOpen, setClearAllOpen] = useState(false);
@@ -115,94 +117,77 @@ export function UserNotifications() {
     const tc = typeLabelColor[notif.type];
     const label = typeLabel[notif.type];
     return (
-      <button
-        type="button"
+      <div
         className={cn(
-          "group flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40",
+          "group relative flex w-full items-stretch transition-colors hover:bg-muted/40",
           !notif.read && "bg-primary/[0.04]",
         )}
-        onClick={() => {
-          if (!notif.read) handleMarkRead(notif.id);
-          if (notif.actionTab) setActiveTab(notif.actionTab);
-        }}
       >
-        <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", iconBg)}>
-          <Icon className={cn("size-4", iconColor)} strokeWidth={2.25} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className={cn("text-sm", !notif.read ? "font-semibold" : "font-medium")}>
-              {notif.title}
-            </p>
-            <Badge variant="outline" className={cn("py-0 text-[10px]", tc)}>
-              {label}
-            </Badge>
-            {!notif.read && <span className="size-1.5 rounded-full bg-primary" aria-label="Unread" />}
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 gap-3 px-4 py-3 text-left"
+          onClick={() => {
+            if (!notif.read) handleMarkRead(notif.id);
+            if (notif.actionTab) setActiveTab(notif.actionTab);
+          }}
+        >
+          <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", iconBg)}>
+            <Icon className={cn("size-4", iconColor)} strokeWidth={2.25} />
           </div>
-          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{notif.message}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-            <span className="text-muted-foreground">{notif.timeAgo}</span>
-            {notif.amount !== undefined && (
-              <span
-                className={cn(
-                  "font-semibold tabular-nums",
-                  notif.type === "withdrawal" ? "text-warning" : "text-success",
-                )}
-              >
-                {notif.type === "withdrawal" ? "-" : "+"}
-                {fmt(notif.amount)}
-              </span>
-            )}
-            {notif.actionLabel && notif.actionTab && (
-              <span className="font-medium text-primary">
-                {notif.actionLabel} →
-              </span>
-            )}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className={cn("text-sm", !notif.read ? "font-semibold" : "font-medium")}>
+                {notif.title}
+              </p>
+              <Badge variant="outline" className={cn("py-0 text-[10px]", tc)}>
+                {label}
+              </Badge>
+              {!notif.read && <span className="size-1.5 rounded-full bg-primary" aria-label="Unread" />}
+            </div>
+            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{notif.message}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+              <span className="text-muted-foreground">{notif.timeAgo}</span>
+              {notif.amount !== undefined && (
+                <span
+                  className={cn(
+                    "font-semibold tabular-nums",
+                    notif.type === "withdrawal" ? "text-warning" : "text-success",
+                  )}
+                >
+                  {notif.type === "withdrawal" ? "-" : "+"}
+                  {fmt(notif.amount)}
+                </span>
+              )}
+              {notif.actionLabel && notif.actionTab && (
+                <span className="font-medium text-primary">
+                  {notif.actionLabel} →
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="flex shrink-0 items-start gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        </button>
+        {/* Real, focusable actions. Always visible on touch; hover/focus-revealed on desktop. */}
+        <div className="flex shrink-0 items-start gap-1 px-2 py-3 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
           {!notif.read && (
-            <span
-              role="button"
-              tabIndex={0}
+            <button
+              type="button"
               className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleMarkRead(notif.id);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleMarkRead(notif.id);
-                }
-              }}
+              onClick={() => handleMarkRead(notif.id)}
               aria-label="Mark read"
             >
               <Check className="size-3.5" />
-            </span>
+            </button>
           )}
-          <span
-            role="button"
-            tabIndex={0}
+          <button
+            type="button"
             className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            onClick={(e) => {
-              e.stopPropagation();
-              setDeleteTarget(notif.id);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                e.stopPropagation();
-                setDeleteTarget(notif.id);
-              }
-            }}
+            onClick={() => setDeleteTarget(notif.id)}
             aria-label="Remove"
           >
             <X className="size-3.5" />
-          </span>
+          </button>
         </div>
-      </button>
+      </div>
     );
   };
 
@@ -214,6 +199,25 @@ export function UserNotifications() {
     system: { icon: Info, title: "No system alerts", desc: "Announcements and platform updates will appear here." },
   };
   const empty = emptyCopy[category];
+
+  // Initial-load skeleton only (don't flash during background refreshes).
+  if (remoteDataEnabled && isDataLoading && notifications.length === 0) {
+    return (
+      <PageContainer variant="dashboard">
+        <div className="divide-y divide-border/60 rounded-xl border border-border/60">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex gap-3 px-4 py-3">
+              <div className="size-9 shrink-0 animate-pulse rounded-lg bg-muted" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 w-1/3 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer variant="dashboard">
