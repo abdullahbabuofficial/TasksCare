@@ -26,6 +26,7 @@ import {
   Mail,
   User,
   Sparkles,
+  Rocket,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -128,6 +129,7 @@ const userSections: NavSection[] = [
       { id: "leaderboard", label: "Leaderboard", icon: Trophy },
       { id: "activity",    label: "Activity",    icon: Clock },
       { id: "blogs",       label: "Blog",        icon: BookOpen },
+      { id: "agent-upgrade", label: "Become an Agent", icon: Rocket },
       { id: "help",        label: "Help & FAQ",  icon: HelpCircle },
       { id: "profile",     label: "Profile",     icon: User },
       { id: "settings",    label: "Settings",    icon: Settings },

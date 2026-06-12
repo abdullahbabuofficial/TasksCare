@@ -34,7 +34,7 @@ const BENEFITS: { icon: LucideIcon; title: string; desc: string; color: string }
 ];
 
 export function AgentUpgrade() {
-  const { user } = useApp();
+  const { user, setActiveTab, refreshData } = useApp();
   const [formData, setFormData] = useState({
     businessName: "",
     contactNumber: user.phone ?? "",
@@ -71,6 +71,7 @@ export function AgentUpgrade() {
       });
       toast.success("Agent upgrade request submitted! Awaiting admin approval.");
       setSubmitted(true);
+      refreshData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to submit request");
     } finally {
@@ -89,6 +90,9 @@ export function AgentUpgrade() {
           <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
             Admin will review within 2–3 business days.
           </p>
+          <Button className="mt-6" onClick={() => setActiveTab("home")}>
+            Back to home
+          </Button>
         </Card>
       </PageContainer>
     );

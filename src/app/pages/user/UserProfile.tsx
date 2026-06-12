@@ -212,6 +212,14 @@ export function UserProfile() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please choose an image file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image is too large — please use one under 5 MB.");
+      return;
+    }
     if (!useSupabaseRemoteData) {
       toast.info("Sign in with Supabase data enabled to upload a photo.");
       return;
