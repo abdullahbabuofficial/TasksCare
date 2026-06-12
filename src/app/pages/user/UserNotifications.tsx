@@ -171,7 +171,7 @@ export function UserNotifications() {
           {!notif.read && (
             <button
               type="button"
-              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="rounded-md p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={() => handleMarkRead(notif.id)}
               aria-label="Mark read"
             >
@@ -180,7 +180,7 @@ export function UserNotifications() {
           )}
           <button
             type="button"
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            className="rounded-md p-2.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             onClick={() => setDeleteTarget(notif.id)}
             aria-label="Remove"
           >

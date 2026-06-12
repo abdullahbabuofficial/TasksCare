@@ -412,7 +412,7 @@ export function UserEvents() {
                       </p>
                     )}
                     {claim.trackingId && (
-                      <p className="mt-1 text-xs font-mono text-success">Tracking: {claim.trackingId}</p>
+                      <p className="mt-1 break-all text-xs font-mono text-success">Tracking: {claim.trackingId}</p>
                     )}
                     {claim.rejectionReason && (
                       <p className="mt-1 text-xs text-destructive">Reason: {claim.rejectionReason}</p>

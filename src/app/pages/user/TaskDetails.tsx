@@ -191,7 +191,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-accent/15 via-card to-card p-5">
             <div className="flex items-baseline gap-2">
               <Zap className="size-5 fill-accent text-accent" />
-              <span className="text-3xl font-semibold tabular-nums tracking-tight">
+              <span className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
                 {formatCurrency(task.rewardUSD, currency)}
               </span>
             </div>
