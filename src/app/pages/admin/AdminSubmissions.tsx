@@ -19,6 +19,7 @@ import {
   rejectSubmissionRemote,
   fetchSubmissionsForAdmin,
 } from "@/lib/api/mutationApi";
+import { useSupabaseRemoteData } from "@/lib/api/remoteData";
 import type { Submission } from "@/lib/models";
 
 const SUBMISSION_REJECTION_TEMPLATES: { value: string; label: string }[] = [
@@ -91,6 +92,10 @@ export function AdminSubmissions() {
   };
 
   const handleBulkApprove = async () => {
+    if (!useSupabaseRemoteData) {
+      toast.message("Connect Supabase to moderate submissions in production.");
+      return;
+    }
     const ids = [...selectedSubmissions];
     setSelectedSubmissions([]);
     let failed = 0;
@@ -105,6 +110,10 @@ export function AdminSubmissions() {
   };
 
   const handleBulkReject = async () => {
+    if (!useSupabaseRemoteData) {
+      toast.message("Connect Supabase to moderate submissions in production.");
+      return;
+    }
     const ids = [...selectedSubmissions];
     const reason = bulkRejectReason.trim() || "Bulk rejected by admin";
     setSelectedSubmissions([]);
@@ -123,6 +132,10 @@ export function AdminSubmissions() {
 
   const handleReview = async () => {
     if (!selectedSubmission || !reviewAction || isProcessing) return;
+    if (!useSupabaseRemoteData) {
+      toast.message("Connect Supabase to moderate submissions in production.");
+      return;
+    }
     setIsProcessing(true);
     try {
       if (reviewAction === "approve") {

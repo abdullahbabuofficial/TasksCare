@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { fetchFlaggedSubmissions, banUserRemote } from "@/lib/api/mutationApi";
+import { useSupabaseRemoteData } from "@/lib/api/remoteData";
 import type { Submission } from "@/lib/models";
 
 interface FraudAlert {
@@ -53,6 +54,11 @@ export function AdminFraud() {
 
   const handleConfirmBan = async () => {
     if (!banTarget) return;
+    if (!useSupabaseRemoteData) {
+      toast.message("Connect Supabase to ban users in production.");
+      setBanTarget(null);
+      return;
+    }
     const { names, ids } = banTarget;
     setBanTarget(null);
     let failed = 0;
