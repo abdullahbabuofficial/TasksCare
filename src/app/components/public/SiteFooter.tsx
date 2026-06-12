@@ -184,7 +184,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                         target={link.external ? "_blank" : undefined}
                         rel={link.external ? "noopener noreferrer" : undefined}
                         onClick={(e) => handleClick(e, link)}
-                        className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                        className="break-words text-sm text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {link.label}
                       </a>

@@ -18,7 +18,7 @@ function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      className="size-9 shrink-0"
+      className="size-10 shrink-0"
       aria-label="Toggle theme"
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >
@@ -120,7 +120,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="size-9"
+            className="size-10"
             aria-label="Open menu"
             onClick={() => setMobileOpen(true)}
           >
