@@ -49,7 +49,6 @@ interface BroadcastRecord {
   sentAt: string;
   totalSent: number;
   delivered: number;
-  opened: number;
   status: "sent" | "failed";
 }
 
@@ -60,44 +59,7 @@ const channelConfig: Record<BroadcastChannel, { icon: LucideIcon; label: string;
   "in-app": { icon: MessageSquare, label: "In-App Banner", color: "text-accent-foreground bg-accent/10" },
 };
 
-const initialBroadcasts: BroadcastRecord[] = [
-  {
-    id: "b1",
-    title: "Weekend Bonus Tasks",
-    message: "Earn up to $5 per task this weekend only!",
-    channel: ["in-app", "email"],
-    target: "users",
-    sentAt: "2026-04-26 10:00 AM",
-    totalSent: 10,
-    delivered: 9,
-    opened: 7,
-    status: "sent",
-  },
-  {
-    id: "b2",
-    title: "Double Commission Weekend",
-    message: "Earn 2x referral commissions Apr 27-28!",
-    channel: ["in-app", "email"],
-    target: "all",
-    sentAt: "2026-04-24 09:00 AM",
-    totalSent: 13,
-    delivered: 13,
-    opened: 11,
-    status: "sent",
-  },
-  {
-    id: "b3",
-    title: "Agent Guidelines Update",
-    message: "New task creation rules are now in effect.",
-    channel: ["in-app", "email"],
-    target: "agents",
-    sentAt: "2026-04-22 02:00 PM",
-    totalSent: 3,
-    delivered: 3,
-    opened: 3,
-    status: "sent",
-  },
-];
+const initialBroadcasts: BroadcastRecord[] = [];
 
 const templateMessages = [
   {
@@ -144,11 +106,6 @@ export function AdminBroadcast() {
 
   const totalSent = broadcasts.filter((b) => b.status === "sent").reduce((s, b) => s + b.totalSent, 0);
   const totalDelivered = broadcasts.filter((b) => b.status === "sent").reduce((s, b) => s + b.delivered, 0);
-  const avgOpenRate =
-    broadcasts
-      .filter((b) => b.status === "sent" && b.totalSent > 0)
-      .reduce((s, b) => s + (b.opened / b.totalSent) * 100, 0) /
-    Math.max(1, broadcasts.filter((b) => b.status === "sent").length);
 
   const audienceConfig: Record<TargetAudience, { label: string; icon: LucideIcon; count: number }> = {
     all: { label: "Everyone", icon: Globe, count: profiles.filter((profile) => profile.status === "active").length },
@@ -226,7 +183,6 @@ export function AdminBroadcast() {
         sentAt: new Date().toLocaleString(),
         totalSent: result.recipientCount,
         delivered: result.inAppSent + result.emailDelivered,
-        opened: 0,
         status: "sent",
       };
       setBroadcasts((prev) => [newBroadcast, ...prev]);
@@ -280,8 +236,8 @@ export function AdminBroadcast() {
               <p className="text-xs opacity-80">Recipients</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-semibold">{avgOpenRate.toFixed(0)}%</p>
-              <p className="text-xs opacity-80">Avg Open Rate</p>
+              <p className="text-lg font-semibold">{totalDelivered}</p>
+              <p className="text-xs opacity-80">Delivered</p>
             </div>
           </div>
         </div>
@@ -455,8 +411,13 @@ export function AdminBroadcast() {
         </TabsContent>
 
         <TabsContent value="history" className="mt-4 space-y-3">
+          <p className="text-xs text-muted-foreground">
+            History reflects broadcasts sent during this session; it isn't stored on the server yet.
+          </p>
+          {broadcasts.length === 0 && (
+            <p className="py-8 text-center text-sm text-muted-foreground">No broadcasts sent yet.</p>
+          )}
           {broadcasts.map((b) => {
-            const openRate = b.totalSent > 0 ? Math.round((b.opened / b.totalSent) * 100) : 0;
             const deliveryRate = b.totalSent > 0 ? Math.round((b.delivered / b.totalSent) * 100) : 0;
             return (
               <Card key={b.id} className="p-4">
@@ -486,7 +447,7 @@ export function AdminBroadcast() {
                         {audienceConfig[b.target].label}
                       </Badge>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-center">
                       <div className="rounded-lg border p-2">
                         <p className="text-sm font-semibold">{b.totalSent}</p>
                         <p className="text-xs text-muted-foreground">Sent</p>
@@ -494,10 +455,6 @@ export function AdminBroadcast() {
                       <div className="rounded-lg border p-2">
                         <p className="text-sm font-semibold text-success">{deliveryRate}%</p>
                         <p className="text-xs text-muted-foreground">Delivered</p>
-                      </div>
-                      <div className="rounded-lg border p-2">
-                        <p className="text-sm font-semibold text-primary">{openRate}%</p>
-                        <p className="text-xs text-muted-foreground">Opened</p>
                       </div>
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">Sent: {b.sentAt}</p>
