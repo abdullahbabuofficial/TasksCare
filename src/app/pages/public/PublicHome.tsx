@@ -375,7 +375,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               </div>
             </div>
             <div className="lg:col-span-4">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {[
                   { count: "50", label: "Voucher" },
                   { count: "200", label: "Gear pack" },

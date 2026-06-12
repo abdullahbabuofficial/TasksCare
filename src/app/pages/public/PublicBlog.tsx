@@ -334,7 +334,7 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
       {/* Footer CTA */}
       <div className="rounded-xl border bg-muted/30 p-5 text-center">
         <p className="mb-3 text-sm font-medium">Want to earn with TasksCare?</p>
-        <div className="flex justify-center gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <Button size="sm" onClick={() => { window.location.href = "/sign-up"; }}>
             <UserPlus className="mr-1.5 size-3.5" />
             Create Account
