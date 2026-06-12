@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { convertCurrency, DEFAULT_USD_TO_BDT, formatMoney, sumUsd } from "./money";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  convertCurrency,
+  DEFAULT_USD_TO_BDT,
+  formatMoney,
+  getUsdToBdtRate,
+  setUsdToBdtRate,
+  sumUsd,
+} from "./money";
 
 describe("convertCurrency", () => {
   it("leaves same currency unchanged", () => {
@@ -63,5 +70,36 @@ describe("formatMoney", () => {
   it("formats BDT as rounded whole amount", () => {
     expect(formatMoney(5, "BDT")).toBe("৳600");
     expect(formatMoney(1.234, "BDT")).toBe("৳148");
+  });
+});
+
+describe("live USD→BDT rate", () => {
+  afterEach(() => {
+    // Restore the default so other suites/files see a clean rate.
+    setUsdToBdtRate(DEFAULT_USD_TO_BDT);
+  });
+
+  it("defaults to DEFAULT_USD_TO_BDT", () => {
+    expect(getUsdToBdtRate()).toBe(DEFAULT_USD_TO_BDT);
+  });
+
+  it("convertCurrency and formatMoney use the live rate when no rate is passed", () => {
+    setUsdToBdtRate(110);
+    expect(getUsdToBdtRate()).toBe(110);
+    expect(convertCurrency(1, "USD", "BDT")).toBe(110);
+    expect(formatMoney(1, "BDT")).toBe("৳110");
+  });
+
+  it("an explicit rate argument still overrides the live rate", () => {
+    setUsdToBdtRate(110);
+    expect(convertCurrency(1, "USD", "BDT", 130)).toBe(130);
+  });
+
+  it("ignores non-positive or non-finite rates", () => {
+    setUsdToBdtRate(125);
+    setUsdToBdtRate(0);
+    setUsdToBdtRate(-5);
+    setUsdToBdtRate(Number.NaN);
+    expect(getUsdToBdtRate()).toBe(125);
   });
 });
