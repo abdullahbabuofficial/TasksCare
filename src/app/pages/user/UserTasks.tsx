@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect } from "react";
 import { Search, Briefcase, Lock, CheckCircle, Clock, XCircle } from "lucide-react";
 import { TaskCard } from "../../components/TaskCard";
 import { EmptyState } from "../../components/EmptyState";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { Input } from "../../components/ui/input";
 import { FilterDrawer, TaskFilters } from "../../components/FilterDrawer";
 import { PageContainer } from "../../components/ui/page-container";
@@ -35,7 +36,7 @@ function isSubmittedStatus(status: string) {
 }
 
 export function UserTasks() {
-  const { currency, setActiveTab, setSelectedTaskId, tasks, submissions, user } = useApp();
+  const { currency, setActiveTab, setSelectedTaskId, tasks, submissions, user, isDemoMode, isDataLoading, remoteDataEnabled } = useApp();
 
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -55,8 +56,12 @@ export function UserTasks() {
   );
 
   const userSubmissions = useMemo(
-    () => submissions.filter((submission) => !submission.userId || submission.userId === user.id),
-    [submissions, user.id],
+    () =>
+      submissions.filter((submission) =>
+        // Real data must match this user; only demo rows (which may lack a userId) are permissive.
+        submission.userId === user.id || (isDemoMode && !submission.userId),
+      ),
+    [submissions, user.id, isDemoMode],
   );
 
   const stats = useMemo(() => {
@@ -126,6 +131,19 @@ export function UserTasks() {
             "Your account cannot pick new tasks right now."
           }
         />
+      </PageContainer>
+    );
+  }
+
+  // Initial-load skeleton only (avoid flashing during background refreshes).
+  if (remoteDataEnabled && isDataLoading && tasks.length === 0 && submissions.length === 0) {
+    return (
+      <PageContainer variant="dashboard">
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <TaskCardSkeleton key={i} />
+          ))}
+        </div>
       </PageContainer>
     );
   }

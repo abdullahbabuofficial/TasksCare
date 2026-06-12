@@ -22,6 +22,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface, ListRow } from "../../components/ui/list-row";
 import { useApp } from "../../contexts/AppContext";
+import { WalletCardSkeleton, StatCardSkeleton, TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { convertCurrency, formatMoney } from "@/lib/money";
 import { getLevelTiers, getLevelData } from "@/lib/levels";
 
@@ -58,7 +59,7 @@ const TX_TYPE_ACCENT: Record<
 };
 
 export function UserHome() {
-  const { user, currency, setActiveTab, setSelectedTaskId, tasks, transactions, userStreak } = useApp();
+  const { user, currency, setActiveTab, setSelectedTaskId, tasks, transactions, userStreak, isDataLoading, remoteDataEnabled } = useApp();
 
   const availableTasks = tasks.filter((t) => t.status === "available");
   const allUserTransactions = transactions.filter((t) => t.userId === user.id);
@@ -74,8 +75,10 @@ export function UserHome() {
     (t) => t.type === "earning" && t.status === "approved" && t.createdAt.startsWith(today),
   ).length;
 
+  // Only money coming IN that isn't cleared yet. Pending withdrawals are already
+  // deducted from walletUSD at request time, so including them here double-counts.
   const pendingEarningsUSD = allUserTransactions
-    .filter((t) => t.status === "pending")
+    .filter((t) => (t.type === "earning" || t.type === "commission") && t.status === "pending")
     .reduce((sum, t) => sum + t.amountUSD, 0);
 
   const referralEarningsUSD = allUserTransactions
@@ -97,6 +100,25 @@ export function UserHome() {
 
   const fmt = (usd: number) => formatMoney(usd, currency);
 
+  // Initial-load skeleton only (don't flash during background refreshes that keep data).
+  if (remoteDataEnabled && isDataLoading && tasks.length === 0 && transactions.length === 0) {
+    return (
+      <PageContainer variant="dashboard">
+        <WalletCardSkeleton />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <TaskCardSkeleton key={i} />
+          ))}
+        </div>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer variant="dashboard">
       {/* Hero row: WalletCard is the visual top, no text band */}
@@ -105,9 +127,8 @@ export function UserHome() {
           <WalletCard
             totalBalance={currency === "USD" ? user.walletUSD : user.walletBDT}
             availableBalance={
-              currency === "USD"
-                ? user.walletUSD - pendingEarningsUSD
-                : convertCurrency(user.walletUSD - pendingEarningsUSD, "USD", "BDT")
+              // walletUSD is already the cleared, withdrawable balance.
+              currency === "USD" ? user.walletUSD : user.walletBDT
             }
             pendingBalance={
               currency === "USD" ? pendingEarningsUSD : convertCurrency(pendingEarningsUSD, "USD", "BDT")

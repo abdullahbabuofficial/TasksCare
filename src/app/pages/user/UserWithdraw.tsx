@@ -22,7 +22,7 @@ import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 import { fetchWalletFromProfile } from "@/lib/api/remoteData";
 
 export function UserWithdraw() {
-  const { user, currency } = useApp();
+  const { user, currency, refreshProfile, refreshData } = useApp();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethodId>("bkash");
   const [accountNumber, setAccountNumber] = useState("");
@@ -114,6 +114,10 @@ export function UserWithdraw() {
       setNote("");
       setAmountError("");
       setAccountError("");
+      // Reflect the immediately-reserved balance and the new pending row.
+      await refreshWallet().catch(() => {});
+      await refreshProfile().catch(() => {});
+      refreshData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Submission failed");
     } finally {

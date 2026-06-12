@@ -55,8 +55,10 @@ export function UserWallet() {
     [transactions, user.id],
   );
 
+  // Incoming, not-yet-cleared funds only. Pending withdrawals are already deducted
+  // from walletUsd at request time, so counting them here would double-count.
   const pendingBalance = userTransactions
-    .filter((t) => t.status === "pending")
+    .filter((t) => (t.type === "earning" || t.type === "commission") && t.status === "pending")
     .reduce((sum, t) => sum + t.amountUSD, 0);
 
   const totalEarnedUSD = userTransactions
@@ -97,9 +99,8 @@ export function UserWallet() {
       <WalletCard
         totalBalance={currency === "USD" ? walletUsd : convertCurrency(walletUsd, "USD", "BDT")}
         availableBalance={
-          currency === "USD"
-            ? walletUsd - pendingBalance
-            : convertCurrency(walletUsd - pendingBalance, "USD", "BDT")
+          // walletUsd is already the cleared, withdrawable balance.
+          currency === "USD" ? walletUsd : convertCurrency(walletUsd, "USD", "BDT")
         }
         pendingBalance={
           currency === "USD" ? pendingBalance : convertCurrency(pendingBalance, "USD", "BDT")
