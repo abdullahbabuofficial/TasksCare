@@ -42,7 +42,6 @@ interface KYCApplication {
   submittedAt: string;
   status: KYCStatus;
   nidFront: string;
-  nidBack: string;
   selfie: string;
   nidNumber?: string;
   dob?: string;
@@ -81,7 +80,6 @@ function mapKYCRow(row: {
     submittedAt: row.created_at ? new Date(row.created_at).toLocaleString() : "",
     status,
     nidFront: row.kyc_nid_url || "",
-    nidBack: "",
     selfie: row.kyc_selfie_url || "",
     riskLabel: "low",
     riskScore: 0,
@@ -111,6 +109,7 @@ export function AdminKYCReview() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [selectedApp, setSelectedApp] = useState<KYCApplication | null>(null);
   const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [reviewNote, setReviewNote] = useState("");
   const [proofImage, setProofImage] = useState<string | null>(null);
   const [proofLabel, setProofLabel] = useState("");
@@ -145,11 +144,12 @@ export function AdminKYCReview() {
   const rejected = applications.filter((a) => a.status === "rejected");
 
   const handleReview = async () => {
-    if (!selectedApp || !reviewAction) return;
+    if (!selectedApp || !reviewAction || isProcessing) return;
     if (reviewAction === "reject" && !reviewNote.trim()) {
       toast.error("Please provide a rejection reason");
       return;
     }
+    setIsProcessing(true);
     try {
       if (reviewAction === "approve") {
         await approveKYCRemote(selectedApp.userId);
@@ -175,6 +175,8 @@ export function AdminKYCReview() {
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
+    } finally {
+      setIsProcessing(false);
     }
     setSelectedApp(null);
     setReviewAction(null);
@@ -389,15 +391,6 @@ export function AdminKYCReview() {
                       <img src={selectedApp.nidFront} alt="NID Front" className="w-full" />
                     </button>
                   </div>
-                  <div>
-                    <p className="mb-2 text-sm font-medium flex items-center gap-2"><FileText className="size-4" />NID Back</p>
-                    <button
-                      onClick={() => { setProofImage(selectedApp.nidBack); setProofLabel("NID Back"); }}
-                      className="w-full overflow-hidden rounded-lg border hover:opacity-90 transition-opacity"
-                    >
-                      <img src={selectedApp.nidBack} alt="NID Back" className="w-full" />
-                    </button>
-                  </div>
                 </div>
                 <div className="mt-3">
                   <p className="mb-2 text-sm font-medium flex items-center gap-2"><Camera className="size-4" />Selfie with NID</p>
@@ -484,8 +477,9 @@ export function AdminKYCReview() {
               variant={reviewAction === "approve" ? "default" : "destructive"}
               className={reviewAction === "approve" ? "bg-success hover:bg-success/90" : ""}
               onClick={handleReview}
+              disabled={isProcessing}
             >
-              {reviewAction === "approve" ? "Approve KYC" : "Reject KYC"}
+              {isProcessing ? "Processing…" : reviewAction === "approve" ? "Approve KYC" : "Reject KYC"}
             </Button>
           </DialogFooter>
         </DialogContent>

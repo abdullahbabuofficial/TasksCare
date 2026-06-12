@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { AlertTriangle, Ban, Eye, Users, Smartphone, MapPin, CheckCircle } from "lucide-react";
+import { AlertTriangle, Ban, Users, CheckCircle } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -17,11 +17,8 @@ interface FraudAlert {
   users: string[];
   userIds: string[];
   details: string;
-  deviceId?: string;
-  ipAddress?: string;
-  rate?: string;
   date: string;
-  status: "active" | "investigating" | "resolved";
+  status: "active" | "resolved";
   resolution?: string;
 }
 
@@ -41,7 +38,6 @@ function mapSubmissionToFraudAlert(sub: Submission): FraudAlert {
 export function AdminFraud() {
   const [fraudAlerts, setFraudAlerts] = useState<FraudAlert[]>([]);
   const [banTarget, setBanTarget] = useState<{ names: string[]; ids: string[] } | null>(null);
-  const [resolveTarget, setResolveTarget] = useState<string | null>(null);
 
   useEffect(() => {
     fetchFlaggedSubmissions()
@@ -50,17 +46,10 @@ export function AdminFraud() {
   }, []);
 
   const activeAlerts = fraudAlerts.filter(a => a.status === "active");
-  const investigatingAlerts = fraudAlerts.filter(a => a.status === "investigating");
   const resolvedAlerts = fraudAlerts.filter(a => a.status === "resolved");
 
-  // ✅ FIX #25: Dynamic counts
   const highRiskCount = activeAlerts.filter(a => a.severity === "high").length;
   const mediumRiskCount = activeAlerts.filter(a => a.severity === "medium").length;
-
-  const handleInvestigate = (alertId: string) => {
-    setFraudAlerts(prev => prev.map(a => a.id === alertId ? { ...a, status: "investigating" as const } : a));
-    toast.info("Case moved to Investigating");
-  };
 
   const handleConfirmBan = async () => {
     if (!banTarget) return;
@@ -88,20 +77,6 @@ export function AdminFraud() {
     else toast.success(`Banned: ${names.join(", ")}`);
   };
 
-  const handleConfirmResolve = () => {
-    if (resolveTarget) {
-      setFraudAlerts((prev) =>
-        prev.map((a) =>
-          a.id === resolveTarget
-            ? { ...a, status: "resolved" as const, resolution: "Manually resolved by admin" }
-            : a,
-        ),
-      );
-      toast.success("Case resolved successfully");
-      setResolveTarget(null);
-    }
-  };
-
   const getSeverityColor = (severity: string) => {
     switch (severity) {
       case "high": return "bg-destructive/10 text-destructive";
@@ -124,16 +99,6 @@ export function AdminFraud() {
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Users className="size-4" /><span>Users: {alert.users.join(", ")}</span>
             </div>
-            {alert.deviceId && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Smartphone className="size-4" /><span>Device: {alert.deviceId}</span>
-              </div>
-            )}
-            {alert.ipAddress && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <MapPin className="size-4" /><span>IP: {alert.ipAddress}</span>
-              </div>
-            )}
             {alert.resolution && (
               <div className="mt-2 rounded bg-success/5 border border-success/20 p-2">
                 <p className="text-sm text-success">{alert.resolution}</p>
@@ -141,23 +106,11 @@ export function AdminFraud() {
             )}
           </div>
         </div>
-        {showActions && (
+        {showActions && alert.status === "active" && (
           <div className="flex flex-col gap-2">
-            {alert.status === "active" && (
-              <Button size="sm" variant="outline" className="gap-2" onClick={() => handleInvestigate(alert.id)}>
-                <Eye className="size-3.5" />Investigate
-              </Button>
-            )}
-            {(alert.status === "active" || alert.status === "investigating") && (
-              <>
-                <Button size="sm" variant="destructive" className="gap-2" onClick={() => setBanTarget({ names: alert.users, ids: alert.userIds })}>
-                  <Ban className="size-3.5" />Ban Users
-                </Button>
-                <Button size="sm" variant="outline" className="gap-2 text-success border-success/30 hover:bg-success/10" onClick={() => setResolveTarget(alert.id)}>
-                  <CheckCircle className="size-3.5" />Resolve
-                </Button>
-              </>
-            )}
+            <Button size="sm" variant="destructive" className="gap-2" onClick={() => setBanTarget({ names: alert.users, ids: alert.userIds })}>
+              <Ban className="size-3.5" />Ban Users
+            </Button>
           </div>
         )}
       </div>
@@ -195,20 +148,14 @@ export function AdminFraud() {
 
       <Card className="p-4">
         <Tabs defaultValue="active">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="active">Active ({activeAlerts.length})</TabsTrigger>
-            <TabsTrigger value="investigating">Investigating ({investigatingAlerts.length})</TabsTrigger>
             <TabsTrigger value="resolved">Resolved ({resolvedAlerts.length})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="active" className="mt-4 space-y-3">
             {activeAlerts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No active alerts</p>
               : activeAlerts.map((alert) => <AlertCard key={alert.id} alert={alert} showActions />)}
-          </TabsContent>
-
-          <TabsContent value="investigating" className="mt-4 space-y-3">
-            {investigatingAlerts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No cases under investigation</p>
-              : investigatingAlerts.map((alert) => <AlertCard key={alert.id} alert={alert} showActions />)}
           </TabsContent>
 
           <TabsContent value="resolved" className="mt-4 space-y-3">
@@ -245,17 +192,6 @@ export function AdminFraud() {
         description={`This will permanently ban ${banTarget?.names.join(", ")} from the platform. All their active tasks and earnings will be forfeited.`}
         confirmLabel="Ban All Users"
         onConfirm={handleConfirmBan}
-      />
-
-      {/* ✅ FIX #43: Resolve confirm */}
-      <ConfirmDialog
-        open={resolveTarget !== null}
-        onOpenChange={(open) => { if (!open) setResolveTarget(null); }}
-        title="Resolve Case?"
-        description="Mark this fraud alert as resolved. The case will be moved to the Resolved tab and no further action will be taken."
-        confirmLabel="Resolve Case"
-        variant="default"
-        onConfirm={handleConfirmResolve}
       />
     </div>
   );
