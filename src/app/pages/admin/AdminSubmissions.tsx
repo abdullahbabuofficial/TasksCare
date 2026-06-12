@@ -41,6 +41,7 @@ export function AdminSubmissions() {
   const [note, setNote] = useState("");
   const [showBulkRejectConfirm, setShowBulkRejectConfirm] = useState(false);
   const [bulkRejectReason, setBulkRejectReason] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
     setIsLoading(true);
@@ -121,7 +122,8 @@ export function AdminSubmissions() {
   };
 
   const handleReview = async () => {
-    if (!selectedSubmission || !reviewAction) return;
+    if (!selectedSubmission || !reviewAction || isProcessing) return;
+    setIsProcessing(true);
     try {
       if (reviewAction === "approve") {
         await approveSubmissionRemote(selectedSubmission.id);
@@ -133,6 +135,8 @@ export function AdminSubmissions() {
       await refreshAfterAction();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
+    } finally {
+      setIsProcessing(false);
     }
     setSelectedSubmission(null);
     setReviewAction(null);
@@ -375,8 +379,8 @@ export function AdminSubmissions() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setReviewAction(null); setNote(""); }}>Cancel</Button>
-            <Button variant={reviewAction === "approve" ? "default" : "destructive"} onClick={handleReview}>
-              Confirm
+            <Button variant={reviewAction === "approve" ? "default" : "destructive"} onClick={handleReview} disabled={isProcessing}>
+              {isProcessing ? "Processing…" : "Confirm"}
             </Button>
           </DialogFooter>
         </DialogContent>

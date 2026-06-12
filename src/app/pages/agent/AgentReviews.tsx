@@ -31,6 +31,7 @@ export function AgentReviews() {
   const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isReviewing, setIsReviewing] = useState(false);
   const [loadError, setLoadError] = useState("");
 
   const loadSubmissions = useCallback(async () => {
@@ -70,11 +71,12 @@ export function AgentReviews() {
   const rejectedList = localSubmissions.filter(s => s.status === "rejected");
 
   const handleReview = async () => {
-    if (!selectedSubmission) return;
+    if (!selectedSubmission || isReviewing) return;
     if (reviewAction === "reject" && !rejectionReason) {
       toast.error("Please provide rejection reason");
       return;
     }
+    setIsReviewing(true);
     try {
       if (reviewAction === "approve") {
         await agentApproveSubmissionRemote(selectedSubmission.id);
@@ -87,6 +89,7 @@ export function AgentReviews() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
     } finally {
+      setIsReviewing(false);
       setSelectedSubmission(null);
       setReviewAction(null);
       setRejectionReason("");
@@ -364,8 +367,9 @@ export function AgentReviews() {
             <Button
               variant={reviewAction === "approve" ? "default" : "destructive"}
               onClick={handleReview}
+              disabled={isReviewing}
             >
-              Confirm {reviewAction === "approve" ? "Approval" : "Rejection"}
+              {isReviewing ? "Processing…" : `Confirm ${reviewAction === "approve" ? "Approval" : "Rejection"}`}
             </Button>
           </DialogFooter>
         </DialogContent>

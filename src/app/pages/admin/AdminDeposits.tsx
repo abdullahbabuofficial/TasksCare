@@ -90,6 +90,7 @@ export function AdminDeposits() {
   const [selectedDeposit, setSelectedDeposit] = useState<Deposit | null>(null);
   const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
   const [adminNote, setAdminNote] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
 
@@ -128,11 +129,12 @@ export function AdminDeposits() {
   const totalVolume = deposits.reduce((s, d) => s + d.amountUSD, 0);
 
   const handleReview = async () => {
-    if (!selectedDeposit || !reviewAction) return;
+    if (!selectedDeposit || !reviewAction || isProcessing) return;
     if (reviewAction === "reject" && !adminNote.trim()) {
       toast.error("Please provide a rejection reason");
       return;
     }
+    setIsProcessing(true);
     try {
       if (reviewAction === "approve") {
         await approveDepositRemote(selectedDeposit.id, selectedDeposit.agentId, selectedDeposit.amountUSD);
@@ -157,6 +159,8 @@ export function AdminDeposits() {
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
+    } finally {
+      setIsProcessing(false);
     }
     setSelectedDeposit(null);
     setReviewAction(null);
@@ -518,8 +522,9 @@ export function AdminDeposits() {
               variant={reviewAction === "approve" ? "default" : "destructive"}
               className={reviewAction === "approve" ? "bg-success hover:bg-success/90" : ""}
               onClick={handleReview}
+              disabled={isProcessing}
             >
-              Confirm {reviewAction === "approve" ? "Approval" : "Rejection"}
+              {isProcessing ? "Processing…" : `Confirm ${reviewAction === "approve" ? "Approval" : "Rejection"}`}
             </Button>
           </DialogFooter>
         </DialogContent>
