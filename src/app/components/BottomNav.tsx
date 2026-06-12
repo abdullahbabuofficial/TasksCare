@@ -47,12 +47,12 @@ export function BottomNav({ role, activeTab, onTabChange }: BottomNavProps) {
               aria-label={item.label}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors",
+                "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors",
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
               )}
             >
               <Icon className={cn("size-[1.125rem]", isActive && "fill-primary/20")} strokeWidth={isActive ? 2.5 : 2} />
-              <span className="text-[10px] font-medium leading-none">{item.label}</span>
+              <span className="max-w-full truncate text-[10px] font-medium leading-none">{item.label}</span>
             </button>
           );
         })}

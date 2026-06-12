@@ -59,7 +59,7 @@ export function WalletCard({
         </div>
 
         <div
-          className={`relative mt-4 grid gap-3 rounded-xl bg-black/10 p-3 text-left backdrop-blur-md dark:bg-black/20 sm:gap-4 sm:p-4 ${(pendingBalance > 0 || lockedBalance > 0) ? "grid-cols-3" : "grid-cols-2"
+          className={`relative mt-4 grid gap-3 rounded-xl bg-black/10 p-3 text-left backdrop-blur-md dark:bg-black/20 sm:gap-4 sm:p-4 ${(pendingBalance > 0 || lockedBalance > 0) ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"
             }`}
         >
           <div className="min-w-0">
