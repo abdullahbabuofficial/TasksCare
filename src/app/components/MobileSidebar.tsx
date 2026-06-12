@@ -182,6 +182,7 @@ export function MobileSidebar({
                     <button
                       key={item.id}
                       onClick={() => handleTabChange(item.id)}
+                      aria-current={isActive ? "page" : undefined}
                       className={cn(
                         "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                         isActive

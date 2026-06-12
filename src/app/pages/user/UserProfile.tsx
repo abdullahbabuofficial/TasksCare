@@ -812,6 +812,7 @@ export function UserProfile() {
                   <p className="text-sm text-muted-foreground">{item.desc}</p>
                 </div>
                 <Switch
+                  aria-label={item.label}
                   checked={notificationSettings[item.key as keyof typeof notificationSettings]}
                   onCheckedChange={(checked) => setNotificationSettings({ ...notificationSettings, [item.key]: checked })}
                 />

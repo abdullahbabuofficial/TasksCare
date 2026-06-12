@@ -35,7 +35,7 @@ export function ProfileDropdown({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-10 w-10 rounded-full p-0">
+        <Button variant="ghost" className="relative h-10 w-10 rounded-full p-0" aria-label="Account menu">
           <UserAvatar name={userName} avatarUrl={userAvatarUrl} className="size-10" />
         </Button>
       </DropdownMenuTrigger>
@@ -76,7 +76,7 @@ export function ProfileDropdown({
             Settings
           </DropdownMenuItem>
 
-          {onOpenConsultantDesk && (userRole === "admin" || userRole === "consultant") && (
+          {onOpenConsultantDesk && userRole === "admin" && (
             <DropdownMenuItem className="rounded-lg" onClick={onOpenConsultantDesk}>
               <Headset className="mr-2 size-4 opacity-80" />
               Open Consultant Desk

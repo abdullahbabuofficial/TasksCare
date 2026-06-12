@@ -44,6 +44,8 @@ export function BottomNav({ role, activeTab, onTabChange }: BottomNavProps) {
             <button
               key={item.id}
               onClick={() => onTabChange(item.id)}
+              aria-label={item.label}
+              aria-current={isActive ? "page" : undefined}
               className={cn(
                 "flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors",
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
