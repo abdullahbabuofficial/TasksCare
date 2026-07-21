@@ -12,7 +12,7 @@ import { DesktopSidebar } from "./components/DesktopSidebar";
 import { MobileSidebar } from "./components/MobileSidebar";
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { Button } from "./components/ui/button";
-import { Moon, Sun, RefreshCw } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 
 // Auth Pages
 import { Splash } from "./pages/auth/Splash";
@@ -26,18 +26,9 @@ import { PasswordResetVerify } from "./pages/auth/PasswordResetVerify";
 
 import { UserRole } from "./components/BottomNav";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
-import { demoToolsEnabled } from "@/lib/appConfig";
 import { isNativeApp } from "@/lib/nativePlatform";
 import { initWorkerPushNotifications } from "@/lib/pushNotifications";
 import { toast } from "sonner";
-
-const AuditTrackerPanel = demoToolsEnabled
-  ? lazy(() => import("./components/AuditTracker").then((m) => ({ default: m.AuditTracker })))
-  : null;
-
-const SupabaseTODODashboardPage = demoToolsEnabled
-  ? lazy(() => import("./components/SupabaseTODODashboard").then((m) => ({ default: m.SupabaseTODODashboard })))
-  : null;
 
 const SupportLauncher = lazy(() =>
   import("./components/SupportLauncher").then((m) => ({ default: m.SupportLauncher })),
@@ -207,7 +198,6 @@ function appPathFor(role: UserRole, tab: string): string {
     broadcast: "/broadcast",
     reports: "/reports",
     "system-logs": "/system-logs",
-    "supabase-todo": "/checklist",
     post: "/post",
     events: "/events",
     support: "/support",
@@ -294,7 +284,6 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     reports: "reports",
     logs: "system-logs",
     "system-logs": "system-logs",
-    checklist: "supabase-todo",
     post: "post",
     posts: "post",
     blog: "post",
@@ -361,7 +350,6 @@ function AuthFlow() {
     beginRegistration,
     completeOnboarding,
     handleRegister,
-    handleSkipAuth,
     pendingRegistration,
   } = useApp();
   const [showForgotPassword, setShowForgotPassword] = useState(false);
@@ -537,14 +525,6 @@ function AuthFlow() {
       return (
         <div className="relative">
           <Splash onComplete={() => navigateAuthStep("login")} />
-          {demoToolsEnabled && (
-            <button
-              onClick={handleSkipAuth}
-              className="absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full border border-white/30 bg-white/10 px-6 py-2 text-sm text-white backdrop-blur hover:bg-white/20 transition-colors"
-            >
-              Skip to Demo →
-            </button>
-          )}
         </div>
       );
 
@@ -635,13 +615,11 @@ function AppContent() {
     setActiveTab,
     currency: _currency,
     toggleCurrency: _toggleCurrency,
-    switchRole,
     user,
     authStep,
     handleLogout,
     authSessionResolved,
     isAuthenticated,
-    isDemoMode,
     remoteDataEnabled,
     hasSessionWithoutProfile,
     refreshProfile,
@@ -750,7 +728,7 @@ function AppContent() {
   }, [navigateTab, setSelectedTaskId]);
 
   useEffect(() => {
-    if (authStep !== "app" || !remoteDataEnabled || isDemoMode || !isAuthenticated) return;
+    if (authStep !== "app" || !remoteDataEnabled || !isAuthenticated) return;
     if (role !== "user" && role !== "agent") return;
     const pushOk =
       (user.notificationPrefs?.push !== false) && (user.notificationPrefs?.tasks !== false);
@@ -758,7 +736,6 @@ function AppContent() {
   }, [
     authStep,
     remoteDataEnabled,
-    isDemoMode,
     isAuthenticated,
     role,
     user.notificationPrefs?.push,
@@ -778,7 +755,6 @@ function AppContent() {
   if (
     remoteDataEnabled &&
     isAuthenticated &&
-    !isDemoMode &&
     hasSessionWithoutProfile
   ) {
     return (
@@ -890,13 +866,6 @@ function AppContent() {
       case "events": return <AdminEvents />;
       case "support": return <AdminSupport />;
       case "mailbox": return <AdminMailbox />;
-      case "supabase-todo":
-        if (!demoToolsEnabled || !SupabaseTODODashboardPage) return <AdminHome />;
-        return (
-          <Suspense fallback={<div className="py-8 text-center text-sm text-muted-foreground">Loading dashboard…</div>}>
-            <SupabaseTODODashboardPage />
-          </Suspense>
-        );
       default: return <AdminHome />;
     }
   };
@@ -976,42 +945,8 @@ function AppContent() {
             <SupportLauncher hideOnTabs={["help"]} />
           </Suspense>
         )}
-        {demoToolsEnabled ? (
-          <RoleSwitcher currentRole={role} onRoleChange={switchRole} />
-        ) : (
-          <DarkModeToggle />
-        )}
+        <DarkModeToggle />
       </div>
-
-      {demoToolsEnabled && AuditTrackerPanel && (
-        <Suspense fallback={null}>
-          <AuditTrackerPanel />
-        </Suspense>
-      )}
-    </div>
-  );
-}
-
-// ─── Role Switcher (Demo Tool) ────────────────────────────────────────────────
-
-function RoleSwitcher({ currentRole, onRoleChange }: { currentRole: UserRole; onRoleChange: (role: UserRole) => void }) {
-  return (
-    <div className="fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex flex-col gap-2 md:bottom-4">
-      <Button
-        size="sm"
-        variant="outline"
-        className="gap-2 bg-card shadow-lg"
-        onClick={() => {
-          const roles: UserRole[] = ["user", "agent", "admin"];
-          const currentIndex = roles.indexOf(currentRole);
-          const nextRole = roles[(currentIndex + 1) % roles.length];
-          onRoleChange(nextRole);
-        }}
-      >
-        <RefreshCw className="size-3.5" />
-        <span className="capitalize">{currentRole}</span>
-      </Button>
-      <DarkModeButton />
     </div>
   );
 }

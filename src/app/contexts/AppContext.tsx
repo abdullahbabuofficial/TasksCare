@@ -20,7 +20,6 @@ import {
   type DailyStat,
 } from "@/lib/api/remoteData";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
-import { demoToolsEnabled } from "@/lib/appConfig";
 import { isNativeApp } from "@/lib/nativePlatform";
 import { isAdminSubdomain } from "@/lib/siteUrl";
 import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
@@ -72,7 +71,6 @@ interface AppContextType {
   role: UserRole;
   currency: Currency;
   toggleCurrency: () => void;
-  switchRole: (role: UserRole) => void;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   selectedTaskId: string | null;
@@ -95,7 +93,6 @@ interface AppContextType {
   beginRegistration: (registration: PendingRegistrationDraft) => void;
   completeOnboarding: (kyc?: KYCSubmissionDraft) => Promise<void>;
   handleRegister: (role: "user" | "agent") => void;
-  handleSkipAuth: () => void;
   handleLogout: () => Promise<void>;
   pendingRole: "user" | "agent" | null;
   pendingRegistration: PendingRegistrationDraft | null;
@@ -116,7 +113,6 @@ interface AppContextType {
   refreshSubmissions: () => Promise<void>;
   /** First Supabase auth sync finished (getSession + initial profile attempt). */
   authSessionResolved: boolean;
-  isDemoMode: boolean;
   /** Session exists but `profiles` row missing or unreadable (RLS / onboarding). */
   hasSessionWithoutProfile: boolean;
   remoteDataEnabled: boolean;
@@ -180,7 +176,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pendingRole, setPendingRole] = useState<"user" | "agent" | null>(null);
   const [pendingRegistration, setPendingRegistration] = useState<PendingRegistrationDraft | null>(null);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   // ✅ FIX #36: Single source of truth for notifications
   const [notifications, setNotifications] = useState<AppNotification[]>(initialNotifications);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -280,14 +275,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setSessionStubUser(null);
           setHasSessionWithoutProfile(false);
           setIsAuthenticated(false);
-          if (!isDemoMode) {
-            setAuthStep((prev) => (prev === "app" ? "login" : prev));
-          }
+          setAuthStep((prev) => (prev === "app" ? "login" : prev));
           return;
         }
 
         setIsAuthenticated(true);
-        setIsDemoMode(false);
         if (!pendingRegistration) {
           setAuthStep("app");
         }
@@ -378,14 +370,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isActive = false;
       subscription.unsubscribe();
     };
-  }, [isDemoMode, pendingRegistration]);
+  }, [pendingRegistration]);
 
   const REMOTE_FETCH_MS = 45_000;
 
-  // Fetch remote app data only when signed in (avoids hung/empty state on auth screens; demo uses local UX).
+  // Fetch remote app data only when signed in (avoids hung/empty state on auth screens).
   useEffect(() => {
     if (!useSupabaseRemoteData) return;
-    if (!isAuthenticated || isDemoMode) {
+    if (!isAuthenticated) {
       setIsDataLoading(false);
       setDataLoadError(null);
       return;
@@ -434,7 +426,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
 
     return () => { active = false; };
-  }, [remoteUser, sessionStubUser, role, isAuthenticated, isDemoMode]);
+  }, [remoteUser, sessionStubUser, role, isAuthenticated]);
 
   /** Trigger a full data refresh from Supabase (call after any mutation). */
   const refreshData = () => {
@@ -502,14 +494,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toggleCurrency = () => {
     setCurrency((prev) => (prev === "USD" ? "BDT" : "USD"));
-  };
-
-  const switchRole = (newRole: UserRole) => {
-    if (!demoToolsEnabled && !isDemoMode) {
-      return;
-    }
-    setRole(newRole);
-    setActiveTab("home");
   };
 
   const markNotificationRead = (id: string) => {
@@ -591,7 +575,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingRegistration(null);
     setPendingRole(null);
     localStorage.removeItem("pending_referral_code");
-    setIsDemoMode(false);
     setIsAuthenticated(true);
     setSelectedTaskId(null);
     setActiveTab("home");
@@ -601,24 +584,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const handleRegister = (selectedRole: "user" | "agent") => {
     setPendingRole(selectedRole);
     setAuthStep("kyc");
-  };
-
-  const handleSkipAuth = () => {
-    if (!demoToolsEnabled || isAdminSubdomain()) {
-      return;
-    }
-    if (pendingRole) {
-      setRole(pendingRole);
-    }
-    setPendingRegistration(null);
-    setHasSessionWithoutProfile(false);
-    setRemoteUser(null);
-    setSessionStubUser(null);
-    setIsDemoMode(true);
-    setIsAuthenticated(true);
-    setSelectedTaskId(null);
-    setActiveTab("home");
-    setAuthStep("app");
   };
 
   const handleLogout = async () => {
@@ -640,7 +605,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setRole("user");
       setPendingRegistration(null);
       setPendingRole(null);
-      setIsDemoMode(false);
       setIsAuthenticated(false);
       setSelectedTaskId(null);
       setActiveTab("home");
@@ -670,7 +634,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         role,
         currency,
         toggleCurrency,
-        switchRole,
         activeTab,
         setActiveTab,
         selectedTaskId,
@@ -692,7 +655,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         beginRegistration,
         completeOnboarding,
         handleRegister,
-        handleSkipAuth,
         handleLogout,
         pendingRole,
         pendingRegistration,
@@ -707,7 +669,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         refreshTasks,
         refreshSubmissions,
         authSessionResolved,
-        isDemoMode,
         hasSessionWithoutProfile,
         remoteDataEnabled: useSupabaseRemoteData,
         dataLoadError,

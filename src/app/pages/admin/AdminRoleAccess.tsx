@@ -65,7 +65,7 @@ export function AdminRoleAccess() {
   const { user } = useApp();
   const [roles, setRoles] = useState(defaultRoles);
   const [isSaving, setIsSaving] = useState(false);
-  const [superAdminEmail, setSuperAdminEmail] = useState("Test@admin.com");
+  const [superAdminEmail, setSuperAdminEmail] = useState("");
   const isSuperAdmin = user.role === "admin" && user.email.toLowerCase() === superAdminEmail.toLowerCase();
 
   useEffect(() => {

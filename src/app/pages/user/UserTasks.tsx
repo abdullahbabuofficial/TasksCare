@@ -36,7 +36,7 @@ function isSubmittedStatus(status: string) {
 }
 
 export function UserTasks() {
-  const { currency, setActiveTab, setSelectedTaskId, tasks, submissions, user, isDemoMode, isDataLoading, remoteDataEnabled } = useApp();
+  const { currency, setActiveTab, setSelectedTaskId, tasks, submissions, user, isDataLoading, remoteDataEnabled } = useApp();
 
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -56,12 +56,8 @@ export function UserTasks() {
   );
 
   const userSubmissions = useMemo(
-    () =>
-      submissions.filter((submission) =>
-        // Real data must match this user; only demo rows (which may lack a userId) are permissive.
-        submission.userId === user.id || (isDemoMode && !submission.userId),
-      ),
-    [submissions, user.id, isDemoMode],
+    () => submissions.filter((submission) => submission.userId === user.id),
+    [submissions, user.id],
   );
 
   const stats = useMemo(() => {

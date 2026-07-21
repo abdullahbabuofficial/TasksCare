@@ -91,7 +91,6 @@ function adminTabMeta(tab: string): { title: string; path: string } {
     broadcast: { title: brandTitle("Broadcast"), path: "/broadcast" },
     reports: { title: brandTitle("Reports"), path: "/reports" },
     "system-logs": { title: brandTitle("System logs"), path: "/system-logs" },
-    "supabase-todo": { title: brandTitle("Checklist"), path: "/checklist" },
     post: { title: brandTitle("Blog Posts"), path: "/post" },
     events: { title: brandTitle("Events"), path: "/events" },
     support: { title: brandTitle("Support desk"), path: "/support" },
