@@ -49,11 +49,12 @@ export function AdminCurrency() {
   const [isSaving, setIsSaving] = useState(false);
   const [history, setHistory] = useState<CurrencyRatePoint[]>([]);
 
+  // Only USD and BDT are real: the conversion layer (src/lib/money.ts) supports
+  // exactly this pair. EUR/GBP toggles were removed rather than shown as inert
+  // controls that convert nothing.
   const [supportedCurrencies, setSupportedCurrencies] = useState([
     { code: "USD", name: "US Dollar", symbol: "$", enabled: true, locked: true },
     { code: "BDT", name: "Bangladeshi Taka", symbol: "৳", enabled: true, locked: true },
-    { code: "EUR", name: "Euro", symbol: "€", enabled: false, locked: false },
-    { code: "GBP", name: "British Pound", symbol: "£", enabled: false, locked: false },
   ]);
 
   useEffect(() => {
@@ -250,32 +251,18 @@ export function AdminCurrency() {
               />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Set the rate manually. Real-time FX integration is tracked separately (Stream D/E).
+              The USD→BDT rate is managed manually here and applied across the app immediately on save.
             </p>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border p-4">
+          <div className="flex items-center justify-between rounded-lg border border-dashed p-4 opacity-70">
             <div>
-              <p className="font-medium">Auto Update Rate</p>
+              <p className="font-medium">Automatic rate updates</p>
               <p className="text-sm text-muted-foreground">
-                Automatically fetch latest rates from API
+                Live FX-provider integration is not connected. The rate stays as set above until changed manually.
               </p>
             </div>
-            <Switch checked={autoUpdateRate} onCheckedChange={setAutoUpdateRate} />
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border p-4">
-            <div>
-              <p className="font-medium">Update Frequency</p>
-              <p className="text-sm text-muted-foreground">How often to update rates</p>
-            </div>
-            <Input
-              type="number"
-              value={updateFrequency}
-              onChange={(e) => setUpdateFrequency(e.target.value)}
-              className="w-20"
-            />
-            <span className="text-sm text-muted-foreground">hours</span>
+            <Switch checked={false} disabled aria-label="Automatic rate updates (unavailable)" />
           </div>
         </div>
       </Card>

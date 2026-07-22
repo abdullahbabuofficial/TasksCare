@@ -116,6 +116,10 @@ interface AppContextType {
   /** Session exists but `profiles` row missing or unreadable (RLS / onboarding). */
   hasSessionWithoutProfile: boolean;
   remoteDataEnabled: boolean;
+  /** Admin-controlled maintenance mode: when true, non-admins see a maintenance screen. */
+  maintenanceMode: boolean;
+  /** Admin-controlled: when false, public sign-up is disabled. */
+  registrationEnabled: boolean;
   /** Last bulk remote fetch failed (e.g. timeout). */
   dataLoadError: string | null;
   clearDataLoadError: () => void;
@@ -200,6 +204,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [dataLoadError, setDataLoadError] = useState<string | null>(null);
   /** JWT-backed stub until `profiles` hydrates (real-time `remoteUser`). */
   const [sessionStubUser, setSessionStubUser] = useState<User | null>(null);
+  /** Platform-wide toggles from platform_settings (admin-controlled). */
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [registrationEnabled, setRegistrationEnabled] = useState(true);
 
   const clearDataLoadError = useCallback(() => setDataLoadError(null), []);
 
@@ -216,11 +223,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!useSupabaseRemoteData) return;
     let cancelled = false;
-    loadPlatformSettingsMap(["exchangeRate"])
+    loadPlatformSettingsMap(["exchangeRate", "maintenanceMode", "newUserRegistration"])
       .then((settings) => {
         if (cancelled) return;
         const rate = parseFloat(settings.exchangeRate ?? "");
         if (Number.isFinite(rate) && rate > 0) setUsdToBdtRate(rate);
+        setMaintenanceMode(settings.maintenanceMode === "true");
+        // Defaults to enabled unless an admin explicitly turned it off.
+        setRegistrationEnabled(settings.newUserRegistration !== "false");
       })
       .catch(() => {});
     return () => {
@@ -671,6 +681,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         authSessionResolved,
         hasSessionWithoutProfile,
         remoteDataEnabled: useSupabaseRemoteData,
+        maintenanceMode,
+        registrationEnabled,
         dataLoadError,
         clearDataLoadError,
       }}

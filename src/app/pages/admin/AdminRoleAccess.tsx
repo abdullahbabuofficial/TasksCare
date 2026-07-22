@@ -126,6 +126,9 @@ export function AdminRoleAccess() {
         <p className="mt-2 text-sm text-muted-foreground">
           Users and agents are the same account family. Agent is an upgraded user with campaign creation, recharge, review, and custom reward capabilities. Individual restrictions are managed from the Users detail page.
         </p>
+        <p className="mt-2 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
+          <strong>Reference only.</strong> Actual access is enforced by database security policies (row-level security) keyed on each account&apos;s role, not by this grid. These templates document the intended capabilities per role; editing them does not change live permissions.
+        </p>
         {!isSuperAdmin && (
           <p className="mt-2 text-sm font-medium text-warning">
             Viewing only: templates can be edited only by the Super Admin ({superAdminEmail}).
