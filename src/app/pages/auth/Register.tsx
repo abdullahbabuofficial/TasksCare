@@ -6,6 +6,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Checkbox } from "../../components/ui/checkbox";
 import { AuthLayout } from "../../components/AuthLayout";
+import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 import { toast } from "sonner";
 import type { PendingRegistrationDraft } from "@/lib/api/auth";
 import { isValidEmail } from "@/lib/validators";
@@ -343,6 +344,8 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
             </>
           )}
         </Button>
+
+        <GoogleSignInButton label="Sign up with Google" disabled={isLoading} />
 
         <p className="pt-1 text-center text-sm text-muted-foreground">
           Already have an account?{" "}
