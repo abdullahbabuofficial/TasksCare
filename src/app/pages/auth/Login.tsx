@@ -6,6 +6,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Checkbox } from "../../components/ui/checkbox";
 import { AuthLayout } from "../../components/AuthLayout";
+import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 import { toast } from "sonner";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { isValidEmail } from "@/lib/validators";
@@ -232,6 +233,8 @@ export function Login({
             </>
           )}
         </Button>
+
+        <GoogleSignInButton label="Continue with Google" disabled={isLoading} />
 
         {!hideRegister && (
           <p className="pt-1 text-center text-sm text-muted-foreground">
