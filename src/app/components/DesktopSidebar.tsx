@@ -88,7 +88,7 @@ const adminSections: NavSection[] = [
     title: "System",
     items: [
       { id: "referrals", label: "Referrals", icon: Users },
-      { id: "fraud", label: "Fraud Monitor", icon: AlertTriangle, badge: 3 },
+      { id: "fraud", label: "Fraud Monitor", icon: AlertTriangle },
       { id: "system-logs", label: "System Logs", icon: Activity },
       { id: "announcements", label: "Announcements", icon: Megaphone },
       { id: "broadcast", label: "Broadcast", icon: Send },

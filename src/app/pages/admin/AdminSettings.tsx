@@ -65,7 +65,7 @@ export function AdminSettings() {
   const { user } = useApp();
   const [settings, setSettings] = useState<SettingsState>({ ...DEFAULTS });
   const [hasChanges, setHasChanges] = useState(false);
-  const [superAdminEmail, setSuperAdminEmail] = useState("Test@admin.com");
+  const [superAdminEmail, setSuperAdminEmail] = useState("");
   const [health, setHealth] = useState<SuperAdminSystemHealth | null>(null);
   const [secretRegistry, setSecretRegistry] = useState<SecretRegistry | null>(null);
   const [isLoadingConsole, setIsLoadingConsole] = useState(false);
@@ -84,7 +84,15 @@ export function AdminSettings() {
   const isSuperAdmin = user.role === "admin" && user.email.toLowerCase() === superAdminEmail.toLowerCase();
 
   useEffect(() => {
-    loadPlatformSettingsMap([...SETTING_KEYS, "superAdminEmail"]).then((map) => {
+    loadPlatformSettingsMap([
+      ...SETTING_KEYS,
+      "superAdminEmail",
+      // Canonical enforced keys — preferred over the legacy display keys so the
+      // panel reflects the values the server actually enforces.
+      "min_withdrawal_usd",
+      "min_deposit_usd",
+      "max_withdrawal_usd",
+    ]).then((map) => {
       if (map.superAdminEmail) setSuperAdminEmail(map.superAdminEmail);
       if (Object.keys(map).length === 0) return;
       setSettings((prev) => {
@@ -99,6 +107,10 @@ export function AdminSettings() {
             }
           }
         }
+        // Canonical enforced keys win when present.
+        if (map.min_withdrawal_usd !== undefined) next.minWithdraw = map.min_withdrawal_usd;
+        if (map.min_deposit_usd !== undefined) next.minDeposit = map.min_deposit_usd;
+        if (map.max_withdrawal_usd !== undefined) next.maxWithdraw = map.max_withdrawal_usd;
         return next;
       });
     }).catch(() => {/* silently use defaults */});
@@ -143,6 +155,12 @@ export function AdminSettings() {
       for (const [k, v] of Object.entries(settings)) {
         map[k] = String(v);
       }
+      // Also write the canonical keys the server-side enforcement actually reads
+      // (enforce_transaction_minimums / max-withdrawal trigger). Without these the
+      // admin edits were saved to orphan keys and silently had no effect.
+      map.min_withdrawal_usd = String(settings.minWithdraw);
+      map.min_deposit_usd = String(settings.minDeposit);
+      map.max_withdrawal_usd = String(settings.maxWithdraw);
       await savePlatformSettingsMap(map);
       toast.success(
         `Settings saved — Rate: 1 USD = ${settings.exchangeRate} BDT | Min Withdraw: $${settings.minWithdraw}`

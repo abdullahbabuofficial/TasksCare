@@ -12,7 +12,7 @@ import { DesktopSidebar } from "./components/DesktopSidebar";
 import { MobileSidebar } from "./components/MobileSidebar";
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { Button } from "./components/ui/button";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, Wrench } from "lucide-react";
 
 // Auth Pages
 import { Splash } from "./pages/auth/Splash";
@@ -351,6 +351,7 @@ function AuthFlow() {
     completeOnboarding,
     handleRegister,
     pendingRegistration,
+    registrationEnabled,
   } = useApp();
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [showPasswordResetVerify, setShowPasswordResetVerify] = useState(false);
@@ -541,7 +542,7 @@ function AuthFlow() {
               setShowForgotPassword(true);
             }
           }}
-          hideRegister={adminHost}
+          hideRegister={adminHost || !registrationEnabled}
           hideForgotPassword={adminHost}
           title={adminHost ? "Admin Sign In" : undefined}
           subtitle={adminHost ? "Authorized administrators only" : undefined}
@@ -549,6 +550,17 @@ function AuthFlow() {
       );
 
     case "register":
+      if (!registrationEnabled) {
+        return (
+          <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
+            <h1 className="text-lg font-semibold">Sign-ups are paused</h1>
+            <p className="max-w-md text-sm text-muted-foreground">
+              New account registration is temporarily disabled. Please check back soon, or sign in if you already have an account.
+            </p>
+            <Button onClick={() => navigateAuthStep("login")}>Go to sign in</Button>
+          </div>
+        );
+      }
       return (
         <Register
           onRegister={(registration) => {
@@ -622,6 +634,7 @@ function AppContent() {
     isAuthenticated,
     remoteDataEnabled,
     hasSessionWithoutProfile,
+    maintenanceMode,
     refreshProfile,
     dataLoadError,
     clearDataLoadError,
@@ -782,6 +795,23 @@ function AppContent() {
   // Prevent flash of non-admin content on admin subdomain while redirecting
   if (isAdminSubdomain() && role !== "admin") {
     return <AppLoadingScreen message="Redirecting to the main site…" />;
+  }
+
+  // Admin-controlled maintenance mode: admins keep full access to operate the
+  // platform; everyone else sees a maintenance notice instead of the app.
+  if (maintenanceMode && role !== "admin") {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
+        <Wrench className="size-10 text-muted-foreground" />
+        <h1 className="text-lg font-semibold">We&apos;ll be right back</h1>
+        <p className="max-w-md text-sm text-muted-foreground">
+          TasksCare is temporarily down for scheduled maintenance. Your balance and data are safe. Please check back shortly.
+        </p>
+        <Button variant="outline" onClick={() => void handleLogout()}>
+          Sign out
+        </Button>
+      </div>
+    );
   }
 
   const handleNavigateToProfile = () => navigateTab("profile");

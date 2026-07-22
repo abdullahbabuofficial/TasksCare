@@ -20,6 +20,7 @@ import {
 } from "@/lib/paymentMethods";
 import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 import { fetchWalletFromProfile } from "@/lib/api/remoteData";
+import { loadPlatformSettingsMap } from "@/lib/api/mutationApi";
 
 export function UserWithdraw() {
   const { user, currency, refreshProfile, refreshData } = useApp();
@@ -32,8 +33,11 @@ export function UserWithdraw() {
   const [accountError, setAccountError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [availableBalance, setAvailableBalance] = useState(user.walletUSD);
+  // Real limits from platform_settings (the same keys the server trigger
+  // enforces), not a hardcoded value. Defaults match the server fallbacks.
+  const [minWithdraw, setMinWithdraw] = useState(5);
+  const [maxWithdraw, setMaxWithdraw] = useState<number | null>(null);
 
-  const minWithdraw = 5;
   const withdrawalsBlocked = Boolean(user.withdrawalsDisabled);
   const activeMeta = resolvePaymentMethod(method)!;
   const isCrypto = activeMeta.kind === "crypto";
@@ -53,6 +57,17 @@ export function UserWithdraw() {
     });
   }, [refreshWallet]);
 
+  useEffect(() => {
+    loadPlatformSettingsMap(["min_withdrawal_usd", "max_withdrawal_usd"])
+      .then((map) => {
+        const min = parseFloat(map.min_withdrawal_usd ?? "");
+        if (Number.isFinite(min) && min > 0) setMinWithdraw(min);
+        const max = parseFloat(map.max_withdrawal_usd ?? "");
+        if (Number.isFinite(max) && max > 0) setMaxWithdraw(max);
+      })
+      .catch(() => {/* keep defaults */});
+  }, []);
+
   const validateAmount = (value: string, balanceUsd = availableBalance) => {
     if (!value) {
       setAmountError("Amount is required");
@@ -66,6 +81,10 @@ export function UserWithdraw() {
     const usdAmount = currency === "USD" ? numValue : convertCurrency(numValue, "BDT", "USD");
     if (usdAmount < minWithdraw) {
       setAmountError(`Minimum withdrawal is $${minWithdraw}`);
+      return false;
+    }
+    if (maxWithdraw != null && usdAmount > maxWithdraw) {
+      setAmountError(`Maximum withdrawal is $${maxWithdraw}`);
       return false;
     }
     if (usdAmount > balanceUsd) {
