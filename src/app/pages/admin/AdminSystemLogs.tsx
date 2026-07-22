@@ -69,9 +69,9 @@ function mapAuditToSystemLog(entry: AuditLogEntry): SystemLog {
   };
 }
 
-// ─── Mock Log Data (fallback when Supabase data is not enabled) ───────────────
+// ─── Empty fallback (used when there are no audit-log entries yet) ────────────
 
-const mockLogs: SystemLog[] = [];
+const EMPTY_LOGS: SystemLog[] = [];
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -172,9 +172,9 @@ export function AdminSystemLogs() {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 8;
 
-  // Convert audit log entries to SystemLog shape; fall back to empty mockLogs when no remote data
+  // Convert audit log entries to SystemLog shape; fall back to empty EMPTY_LOGS when no remote data
   const allLogs: SystemLog[] = useMemo(
-    () => (auditLogs.length > 0 ? auditLogs.map(mapAuditToSystemLog) : mockLogs),
+    () => (auditLogs.length > 0 ? auditLogs.map(mapAuditToSystemLog) : EMPTY_LOGS),
     [auditLogs],
   );
 

@@ -30,7 +30,7 @@ import {
   type AdjustmentHistoryRow,
 } from "@/lib/api/mutationApi";
 
-const mockAdjustments: AdjustmentHistoryRow[] = [];
+const EMPTY_ADJUSTMENTS: AdjustmentHistoryRow[] = [];
 
 const reasons = [
   { value: "bonus", label: "Performance Bonus" },
@@ -53,7 +53,7 @@ export function AdminWalletAdjust() {
   const [amountError, setAmountError] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [adjustments, setAdjustments] = useState<AdjustmentHistoryRow[]>(mockAdjustments);
+  const [adjustments, setAdjustments] = useState<AdjustmentHistoryRow[]>(EMPTY_ADJUSTMENTS);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
 

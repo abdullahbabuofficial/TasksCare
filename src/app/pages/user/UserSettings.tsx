@@ -436,7 +436,7 @@ export function UserSettings() {
 
   const onSaveNotifs = async () => {
     if (!liveBackend) {
-      toast.info("Demo mode — preferences aren't saved.");
+      toast.error("Backend is not connected — preferences can't be saved right now.");
       return;
     }
     setNotifsBusy(true);
@@ -463,7 +463,7 @@ export function UserSettings() {
 
   const onSavePrivacy = async () => {
     if (!liveBackend) {
-      toast.info("Demo mode — preferences aren't saved.");
+      toast.error("Backend is not connected — preferences can't be saved right now.");
       return;
     }
     setPrivacyBusy(true);

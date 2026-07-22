@@ -816,3 +816,31 @@ export async function adminSetSuperAdminEmailRemote(email: string): Promise<{ er
   }
   return { error: null };
 }
+
+export type CurrencyRatePoint = {
+  rate: number;
+  createdAt: string;
+};
+
+/**
+ * Real USD→BDT rate history (admin only), newest first, capped to `limit`.
+ * Backed by the `currency_rate_history` table populated on every exchangeRate
+ * change. Returns [] when remote data is disabled or on error.
+ */
+export async function fetchCurrencyRateHistoryRemote(limit = 30): Promise<CurrencyRatePoint[]> {
+  if (!useSupabaseRemoteData) return [];
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("currency_rate_history")
+    .select("rate, created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error || !data) {
+    if (error) console.warn("[remoteData] currency_rate_history:", error.message);
+    return [];
+  }
+  return (data as Array<{ rate: number | string; created_at: string }>).map((r) => ({
+    rate: Number(r.rate),
+    createdAt: r.created_at,
+  }));
+}

@@ -9,7 +9,27 @@ import { PageHeader } from "../../components/ui/page-header";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 import { loadPlatformSettingsMap, savePlatformSettingsMap } from "@/lib/api/mutationApi";
+import { fetchCurrencyRateHistoryRemote, type CurrencyRatePoint } from "@/lib/api/remoteData";
 import { setUsdToBdtRate } from "@/lib/money";
+
+function formatRelativeTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return "—";
+  const diffMs = Date.now() - then;
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function formatDayLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
 const DEFAULT_CURRENCY_SETTINGS = {
   displayCurrency: "BDT",
@@ -27,6 +47,7 @@ export function AdminCurrency() {
   const [updateFrequency, setUpdateFrequency] = useState("6");
   const [autoUpdateRate, setAutoUpdateRate] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [history, setHistory] = useState<CurrencyRatePoint[]>([]);
 
   const [supportedCurrencies, setSupportedCurrencies] = useState([
     { code: "USD", name: "US Dollar", symbol: "$", enabled: true, locked: true },
@@ -51,6 +72,7 @@ export function AdminCurrency() {
         }
       })
       .catch(() => {});
+    fetchCurrencyRateHistoryRemote(30).then(setHistory).catch(() => {});
   }, []);
 
   const handleSave = async () => {
@@ -71,6 +93,9 @@ export function AdminCurrency() {
       // Apply the new rate to the live in-memory rate so BDT figures across the
       // app update immediately instead of only after a full reload.
       setUsdToBdtRate(rate);
+      // The save wrote exchangeRate, which the DB trigger records into
+      // currency_rate_history. Reload so the chart/change/last-updated reflect it.
+      fetchCurrencyRateHistoryRemote(30).then(setHistory).catch(() => {});
       toast.success("Currency settings saved successfully");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save currency settings");
@@ -91,15 +116,36 @@ export function AdminCurrency() {
     toast.success("Currency settings reset to default values");
   };
 
-  const rateHistory = [
-    { date: "Apr 20", rate: 118 },
-    { date: "Apr 21", rate: 119 },
-    { date: "Apr 22", rate: 120 },
-    { date: "Apr 23", rate: 119.5 },
-    { date: "Apr 24", rate: 120 },
-    { date: "Apr 25", rate: 121 },
-    { date: "Apr 26", rate: 120 },
-  ];
+  // Real rate history (oldest → newest) for the chart.
+  const chronological = [...history].reverse();
+  const rateHistory = chronological.map((point) => ({
+    date: formatDayLabel(point.createdAt),
+    rate: point.rate,
+  }));
+
+  // Real 24h change: latest recorded rate vs the last point older than 24h ago
+  // (falls back to the earliest point we have if none is older than 24h).
+  const latestPoint = history[0] ?? null;
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const prior =
+    history.find((p) => new Date(p.createdAt).getTime() <= cutoff) ??
+    history[history.length - 1] ??
+    null;
+  const change24h =
+    latestPoint && prior && prior !== latestPoint ? latestPoint.rate - prior.rate : 0;
+  const changePct =
+    prior && prior.rate > 0 && prior !== latestPoint ? (change24h / prior.rate) * 100 : 0;
+  const hasChange = latestPoint != null && prior != null && prior !== latestPoint;
+  const lastUpdated = latestPoint ? formatRelativeTime(latestPoint.createdAt) : "No changes yet";
+
+  const rateDomain = (() => {
+    if (rateHistory.length === 0) return [0, 1] as [number, number];
+    const rates = rateHistory.map((p) => p.rate);
+    const min = Math.min(...rates);
+    const max = Math.max(...rates);
+    const pad = Math.max((max - min) * 0.1, 1);
+    return [Math.floor(min - pad), Math.ceil(max + pad)] as [number, number];
+  })();
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
@@ -123,17 +169,25 @@ export function AdminCurrency() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground">24h Change</p>
-              <p className="mt-2 text-2xl font-semibold text-success">+0.50</p>
-              <p className="text-xs text-muted-foreground">+0.42%</p>
+              <p
+                className={`mt-2 text-2xl font-semibold ${
+                  !hasChange ? "" : change24h >= 0 ? "text-success" : "text-destructive"
+                }`}
+              >
+                {hasChange ? `${change24h >= 0 ? "+" : ""}${change24h.toFixed(2)}` : "—"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {hasChange ? `${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%` : "No prior data"}
+              </p>
             </div>
-            <TrendingUp className="size-8 text-success" />
+            <TrendingUp className={`size-8 ${change24h >= 0 ? "text-success" : "text-destructive"}`} />
           </div>
         </Card>
         <Card className="p-4">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground">Last Updated</p>
-              <p className="mt-2 text-sm font-semibold">2 hours ago</p>
+              <p className="mt-2 text-sm font-semibold">{lastUpdated}</p>
               <p className="text-xs text-muted-foreground">Manual update</p>
             </div>
             <RefreshCw className="size-8 text-info" />
@@ -228,24 +282,33 @@ export function AdminCurrency() {
 
       <Card className="p-6">
         <div className="mb-4">
-          <h3 className="font-medium">Rate History (Last 7 Days)</h3>
+          <h3 className="font-medium">Rate History</h3>
+          <p className="text-sm text-muted-foreground">
+            Recorded automatically each time the exchange rate is changed.
+          </p>
         </div>
 
-        <ResponsiveContainer width="100%" height={200}>
-          <LineChart data={rateHistory}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-            <YAxis domain={[115, 125]} stroke="hsl(var(--muted-foreground))" fontSize={12} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: "hsl(var(--card))",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "8px",
-              }}
-            />
-            <Line type="monotone" dataKey="rate" stroke="hsl(var(--primary))" strokeWidth={2} />
-          </LineChart>
-        </ResponsiveContainer>
+        {rateHistory.length === 0 ? (
+          <div className="flex h-[200px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
+            No rate changes recorded yet. Save a new exchange rate to start tracking history.
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height={200}>
+            <LineChart data={rateHistory}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis domain={rateDomain} stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: "hsl(var(--card))",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "8px",
+                }}
+              />
+              <Line type="monotone" dataKey="rate" stroke="hsl(var(--primary))" strokeWidth={2} dot />
+            </LineChart>
+          </ResponsiveContainer>
+        )}
       </Card>
 
       <Card className="p-6">

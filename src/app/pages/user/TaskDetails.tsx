@@ -28,30 +28,6 @@ interface TaskDetailsProps {
   onBack?: () => void;
 }
 
-const DEMO_FALLBACK_TASK = {
-  id: "t1",
-  title: "Install CashFlow App and Sign Up",
-  description:
-    "Download the CashFlow app from your app store, install it on your device, and complete the full signup process including email verification.",
-  rewardUSD: 0.5,
-  difficulty: "easy" as const,
-  status: "available" as const,
-  slotsAvailable: 45,
-  totalSlots: 100,
-  timeLeft: "2d 5h",
-  type: "app_install" as const,
-  createdBy: "a1",
-  createdAt: "2026-04-24",
-  expiresAt: "2026-12-31",
-  requirements: [
-    "Download CashFlow app from Play Store or App Store",
-    "Install the app on your device",
-    "Complete signup with your email",
-    "Verify your email address",
-    "Take a screenshot of the welcome screen",
-  ],
-};
-
 const DIFFICULTY_TINT: Record<string, string> = {
   easy: "bg-success/10 text-success",
   medium: "bg-warning/10 text-warning",
@@ -59,20 +35,16 @@ const DIFFICULTY_TINT: Record<string, string> = {
 };
 
 export function TaskDetails({ onBack }: TaskDetailsProps) {
-  const { currency, selectedTaskId, tasks, user, refreshSubmissions, refreshTasks, isDataLoading, isDemoMode } = useApp();
+  const { currency, selectedTaskId, tasks, user, refreshSubmissions, refreshTasks, isDataLoading } = useApp();
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofPreview, setProofPreview] = useState<string | undefined>();
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Submit against Supabase for every real (remote-backed) session. Only the
-  // explicit demo flow (skip-auth) falls back to local handling.
-  const useRemoteSubmit = useSupabaseRemoteData && !isDemoMode;
+  // Submit against Supabase for every real (remote-backed) session.
+  const useRemoteSubmit = useSupabaseRemoteData;
 
-  const foundTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : null;
-  // The sample task is sample data — show it ONLY in demo mode. Real users get
-  // the proper empty/not-found state instead of fabricated, submittable task data.
-  const task = foundTask ?? (isDemoMode ? DEMO_FALLBACK_TASK : null);
+  const task = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) ?? null : null;
 
   const getInstructions = (type: string) => {
     switch (type) {
