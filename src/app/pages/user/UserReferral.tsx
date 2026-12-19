@@ -19,7 +19,7 @@ import {
   loadReferralCommissionSettings,
   type ReferralCommissionSettings,
 } from "@/lib/api/referralApi";
-import { publicSiteOrigin } from "@/lib/siteUrl";
+import { getRuntimePublicOrigin } from "@/lib/siteUrl";
 
 const TIER_CONFIG = [
   { level: 1, label: "Direct referrals", accentBg: "bg-primary/10", accentFg: "text-primary", avatarBg: "bg-primary/10 text-primary" },
@@ -65,7 +65,7 @@ export function UserReferral() {
 
   const referralLink = user.referralCode
     && settings.referral_enabled !== false
-    ? `${publicSiteOrigin}/ref/${user.referralCode}`
+    ? `${getRuntimePublicOrigin()}/ref/${user.referralCode}`
     : "";
   const hasReferralLink = referralLink.length > 0;
 

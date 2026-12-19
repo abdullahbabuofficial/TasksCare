@@ -27,8 +27,9 @@ export default defineConfig({
   assetsInclude: ['**/*.svg', '**/*.csv'],
 
   server: {
-    // Allow local admin subdomain testing via admin.taskscare.local:5173
+    // Allow local admin subdomain testing via admin.taskscare.local:5181
     host: '0.0.0.0',
+    port: Number(process.env.VITE_DEV_PORT) || 5180,
     allowedHosts: ['localhost', '127.0.0.1', 'admin.taskscare.local'],
   },
   build: {

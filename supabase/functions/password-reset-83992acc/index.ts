@@ -11,6 +11,12 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "https://taskscare.com",
   "https://www.taskscare.com",
   "https://admin.taskscare.com",
+  "http://localhost:5180",
+  "http://127.0.0.1:5180",
+  "http://localhost:5181",
+  "http://127.0.0.1:5181",
+  "http://localhost:5182",
+  "http://127.0.0.1:5182",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ];

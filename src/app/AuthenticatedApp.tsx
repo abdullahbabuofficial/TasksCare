@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { AppLoadingScreen } from "./components/AppLoadingScreen";
 import { ThemeToggleButton } from "./components/ThemeToggleButton";
 import { AppProvider, useApp, type AuthStep } from "./contexts/AppContext";
-import { isAdminSubdomain, publicSiteOrigin } from "@/lib/siteUrl";
+import { getRuntimePublicOrigin, isAdminSubdomain } from "@/lib/siteUrl";
 import { stripBasePath } from "@/lib/siteConfig";
 import { buildFullPath, type SpaAuthView } from "@/lib/spaRouteMeta";
 import { useSpaRoute } from "@/lib/useSpaRoute";
@@ -943,7 +943,7 @@ function AppContent() {
   // On admin subdomain, redirect non-admin users back to the main site.
   useEffect(() => {
     if (adminHost && authStep === "app" && role !== "admin") {
-      window.location.replace(publicSiteOrigin);
+      window.location.replace(getRuntimePublicOrigin());
     }
   }, [adminHost, authStep, role]);
 

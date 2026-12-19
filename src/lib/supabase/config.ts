@@ -22,6 +22,13 @@ function isPlaceholderValue(value: string): boolean {
 function isValidSupabaseUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
+    if (
+      isDev &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
     return parsed.protocol === "https:" && parsed.hostname.endsWith(".supabase.co");
   } catch {
     return false;

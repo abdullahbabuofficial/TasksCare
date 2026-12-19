@@ -13,14 +13,33 @@ export const consultantDeskUrl =
   (import.meta.env.VITE_CONSULTANT_DESK_URL as string | undefined)?.replace(/\/$/, "") ||
   "https://consultants.tasks.care";
 
+function isLocalDevHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1";
+}
+
+export function getRuntimeConsultantDeskUrl(): string {
+  const configured = (import.meta.env.VITE_CONSULTANT_DESK_URL as string | undefined)?.trim();
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+  if (
+    typeof window !== "undefined" &&
+    import.meta.env.DEV &&
+    isLocalDevHost(window.location.hostname)
+  ) {
+    return `${window.location.protocol}//${window.location.hostname}:5182`;
+  }
+  return consultantDeskUrl;
+}
+
 export function getRuntimePublicOrigin(): string {
   if (typeof window === "undefined") {
     return publicSiteOrigin;
   }
-  if (
-    import.meta.env.DEV &&
-    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-  ) {
+  if (import.meta.env.DEV && isLocalDevHost(window.location.hostname)) {
+    if (window.location.port === "5181") {
+      return `${window.location.protocol}//${window.location.hostname}:5180`;
+    }
     return window.location.origin;
   }
   return publicSiteOrigin;

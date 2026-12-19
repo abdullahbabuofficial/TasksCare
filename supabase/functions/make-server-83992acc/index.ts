@@ -10,7 +10,7 @@ const app = new Hono();
 app.use('*', logger(console.log));
 
 // CORS: production = www + apex taskscare.com (and other product domains as needed), e.g.
-// CORS_ALLOWED_ORIGINS="https://www.taskscare.com,https://taskscare.com,http://localhost:5173"
+// CORS_ALLOWED_ORIGINS="https://www.taskscare.com,https://taskscare.com,http://localhost:5180,http://localhost:5181,http://localhost:5182"
 // Omit for dev (*); in production list every web origin that calls this Edge function.
 const corsOrigins = Deno.env.get("CORS_ALLOWED_ORIGINS")?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
 const isDeployedEdge = !!Deno.env.get("DENO_DEPLOYMENT_ID");
