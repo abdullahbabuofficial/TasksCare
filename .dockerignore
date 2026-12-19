@@ -1,0 +1,21 @@
+node_modules
+consultant-desk/frontend/node_modules
+dist
+consultant-desk/frontend/dist
+Build Frontend/Admin
+Build Frontend/Public
+.git
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+coverage
+playwright-report
+test-results
+artifacts
+.vite
+.wrangler
+supabase/.temp
+mobile
+TASKS.CARE-APK-main.zip
