@@ -184,7 +184,7 @@ export function MobileSidebar({
                       onClick={() => handleTabChange(item.id)}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                        "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
                         isActive
                           ? "bg-primary text-primary-foreground"
                           : "text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -206,7 +206,7 @@ export function MobileSidebar({
           ))}
         </nav>
 
-        <div className="border-t p-3">
+        <div className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
           <Button
             variant="ghost"
             className="w-full justify-start gap-3 text-muted-foreground"

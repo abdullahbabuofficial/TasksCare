@@ -1,3 +1,5 @@
+import { CANONICAL_SITE_ORIGIN } from "./siteConfig";
+
 /**
  * Canonical public origin for the SPA. Cloudflare Pages serves production at
  * taskscare.com / www.taskscare.com. Match VITE_PUBLIC_SITE_URL in deployment
@@ -5,7 +7,7 @@
  */
 export const publicSiteOrigin = (
   import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined
-)?.replace(/\/$/, "") || "https://www.taskscare.com";
+)?.replace(/\/$/, "") || CANONICAL_SITE_ORIGIN;
 
 export const consultantDeskUrl =
   (import.meta.env.VITE_CONSULTANT_DESK_URL as string | undefined)?.replace(/\/$/, "") ||

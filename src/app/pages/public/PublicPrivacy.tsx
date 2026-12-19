@@ -1,8 +1,21 @@
+import type { ReactNode } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
+import { SUPPORT_EMAIL } from "@/lib/siteConfig";
+import { buildFullPath } from "@/lib/spaRouteMeta";
 
-const SECTIONS: { title: string; body: string[] }[] = [
+const FOCUS_LINK_CLASS =
+  "rounded-sm font-medium text-primary underline underline-offset-2 outline-none hover:text-primary/80 focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+interface LegalSection {
+  id: string;
+  title: string;
+  body: ReactNode[];
+}
+
+const SECTIONS: LegalSection[] = [
   {
+    id: "information-we-collect",
     title: "1. Information we collect",
     body: [
       "Account information: name, email address, password (stored hashed), phone number, optional address.",
@@ -12,15 +25,17 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "how-we-use-your-information",
     title: "2. How we use your information",
     body: [
       "To provide and operate the Service: account access, task review, payment processing, customer support.",
       "To prevent fraud and abuse: detect multi-accounting, bot activity, and referral manipulation.",
       "To meet legal obligations: AML/KYC compliance, tax reporting where required.",
-      "To improve the product: aggregate analytics on which tasks workers find easy or hard, where users get stuck. Aggregate analytics never identify you personally.",
+      "To improve the product: aggregate operational metrics on which tasks workers find easy or hard and where reliability issues occur. Aggregate metrics never identify you personally.",
     ],
   },
   {
+    id: "how-we-share-your-information",
     title: "3. How we share your information",
     body: [
       "With service providers: payment processors, cloud hosting (Supabase, Cloudflare), email delivery. These providers are contractually bound to use your data only for the purposes we specify.",
@@ -29,29 +44,33 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "cookies-and-tracking",
     title: "4. Cookies and tracking",
     body: [
-      "TasksCare uses essential cookies for authentication and session management. We use minimal first-party analytics to understand how the product is used in aggregate; you can opt out under Settings → Privacy → Allow analytics.",
-      "We do not use third-party advertising trackers.",
+      "TasksCare uses essential browser storage and cookies required for authentication, session management, and security. We also collect basic first-party operational logs (such as request timestamps, device/browser details, and IP address) to keep the Service reliable and prevent abuse.",
+      "We do not use third-party advertising trackers or sell browsing profiles.",
     ],
   },
   {
+    id: "your-rights",
     title: "5. Your rights",
     body: [
       "Access: request a copy of the data we hold about you. Use Settings → Privacy → Export my data, or email us.",
       "Correction: update most fields directly in Profile and Settings. For KYC corrections, contact support.",
-      "Deletion: request permanent deletion of your account at any time via Settings → Delete account. Your account is suspended immediately and processed within 48 hours.",
+      "Deletion: request permanent deletion of your account at any time via Settings → Delete account. Closure suspends the account immediately and deletion is processed promptly after security/balance reconciliation, typically within 48 hours of confirmed request; backup logs purge within 90 days.",
       "Withdrawal of consent: you may revoke processing consent at any time by deleting your account.",
     ],
   },
   {
+    id: "data-retention",
     title: "6. Data retention",
     body: [
-      "We retain your personal data while your account is active. After account deletion, identifying data is removed within 90 days, except where retention is required by law (e.g. tax records, anti-fraud audit trails).",
+      "We retain your personal data while your account is active. Deletion is processed promptly after security/balance reconciliation, typically within 48 hours of confirmed request; backup logs purge within 90 days, except where longer retention is required by law (e.g. tax records, anti-fraud audit trails).",
       "KYC documents are retained for a minimum period required by Bangladeshi AML regulations and securely deleted thereafter.",
     ],
   },
   {
+    id: "security",
     title: "7. Security",
     body: [
       "We use industry-standard encryption in transit (TLS 1.2+) and at rest. Passwords are hashed with bcrypt-equivalent algorithms. KYC documents are stored in a private bucket with row-level access control.",
@@ -59,27 +78,41 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "international-transfers",
     title: "8. International transfers",
     body: [
       "TasksCare's data is hosted in the Asia-Pacific region (Tokyo) by Supabase. If you access the Service from outside this region, your data may be transferred internationally for the purpose of providing the Service. We rely on standard contractual clauses where applicable.",
     ],
   },
   {
+    id: "children",
     title: "9. Children",
     body: [
       "TasksCare is not directed to children under 18. We do not knowingly collect data from minors. If you believe a minor has provided us with personal information, please contact us so we can delete it.",
     ],
   },
   {
+    id: "changes-to-this-policy",
     title: "10. Changes to this policy",
     body: [
       "We may update this Privacy Policy from time to time. Material changes will be communicated by email or in-app notification at least 7 days before they take effect.",
     ],
   },
   {
+    id: "contact",
     title: "11. Contact",
     body: [
-      "Questions about this policy or your data? Email info@taskscare.com or use the Contact page.",
+      <>
+        Questions about this policy or your data? Email{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className={`${FOCUS_LINK_CLASS} break-all`}>
+          {SUPPORT_EMAIL}
+        </a>{" "}
+        or use the{" "}
+        <a href={buildFullPath("/contact")} className={FOCUS_LINK_CLASS}>
+          Contact page
+        </a>
+        .
+      </>,
     ],
   },
 ];
@@ -88,7 +121,7 @@ export function PublicPrivacy() {
   return (
     <div>
       <section className="border-b border-border/60 bg-card/50">
-        <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
           <Badge
             variant="outline"
             className="border-primary/30 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary"
@@ -104,21 +137,49 @@ export function PublicPrivacy() {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-        <Card className="rounded-2xl border-border/60 p-6 sm:p-8">
-          <div className="space-y-8">
-            {SECTIONS.map((s) => (
-              <div key={s.title}>
-                <h2 className="text-base font-semibold tracking-tight">{s.title}</h2>
-                <div className="mt-2 space-y-3 text-sm leading-relaxed text-muted-foreground">
-                  {s.body.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
+      <section className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          <nav
+            aria-label="On this page"
+            className="rounded-2xl border border-border/60 bg-card p-5 print:hidden lg:sticky lg:top-20 lg:col-span-4"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              On this page
+            </p>
+            <ul className="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
+              {SECTIONS.map((s) => (
+                <li key={s.id}>
+                  <a
+                    href={`#${s.id}`}
+                    className="inline-flex min-h-9 w-full items-center rounded-md px-2 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    {s.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <Card className="rounded-2xl border-border/60 p-6 sm:p-8 lg:col-span-8">
+            <div className="space-y-8">
+              {SECTIONS.map((s) => (
+                <div key={s.id}>
+                  <h2
+                    id={s.id}
+                    className="scroll-mt-20 text-base font-semibold tracking-tight"
+                  >
+                    {s.title}
+                  </h2>
+                  <div className="mt-2 space-y-3 text-sm leading-relaxed text-muted-foreground">
+                    {s.body.map((p, i) => (
+                      <p key={i}>{p}</p>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+              ))}
+            </div>
+          </Card>
+        </div>
       </section>
     </div>
   );

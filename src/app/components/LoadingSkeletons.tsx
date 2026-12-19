@@ -77,3 +77,51 @@ export function TableRowSkeleton({ columns = 4 }: { columns?: number }) {
     </tr>
   );
 }
+
+export function BlogCardSkeleton() {
+  return (
+    <Card className="flex flex-col gap-0 overflow-hidden" aria-hidden="true">
+      <Skeleton className="h-44 w-full rounded-none bg-muted" />
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <Skeleton className="h-5 w-4/5 bg-muted" />
+        <div className="space-y-1.5 pt-1">
+          <Skeleton className="h-3.5 w-full bg-muted" />
+          <Skeleton className="h-3.5 w-full bg-muted" />
+          <Skeleton className="h-3.5 w-2/3 bg-muted" />
+        </div>
+        <div className="mt-auto flex items-center justify-between pt-3">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-5 w-24 rounded-md bg-muted" />
+            <Skeleton className="h-4 w-16 bg-muted" />
+          </div>
+          <Skeleton className="size-4 rounded-sm bg-muted" />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export function BlogDetailSkeleton() {
+  return (
+    <div className="mx-auto max-w-2xl space-y-6" aria-hidden="true">
+      <Skeleton className="h-8 w-24 rounded-md bg-muted" />
+      <Skeleton className="aspect-[16/9] max-h-[340px] w-full rounded-xl bg-muted" />
+      <div className="space-y-3">
+        <Skeleton className="h-8 w-4/5 bg-muted sm:h-9" />
+        <div className="flex flex-wrap items-center gap-3">
+          <Skeleton className="h-4 w-28 bg-muted" />
+          <Skeleton className="h-4 w-20 bg-muted" />
+          <Skeleton className="ml-auto h-7 w-16 rounded-md bg-muted" />
+        </div>
+      </div>
+      <div className="space-y-2.5 pt-2">
+        <Skeleton className="h-4 w-full bg-muted" />
+        <Skeleton className="h-4 w-11/12 bg-muted" />
+        <Skeleton className="h-4 w-full bg-muted" />
+        <Skeleton className="h-4 w-4/5 bg-muted" />
+        <Skeleton className="h-4 w-full bg-muted" />
+        <Skeleton className="h-4 w-3/4 bg-muted" />
+      </div>
+    </div>
+  );
+}

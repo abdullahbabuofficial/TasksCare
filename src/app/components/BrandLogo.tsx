@@ -49,8 +49,8 @@ export function BrandLogo({
       <img
         src={TASKSCARE_LOGO_SRC}
         alt={alt}
-        width={1132}
-        height={258}
+        width={640}
+        height={146}
         decoding="async"
         draggable={false}
         className={cn("block w-auto object-contain", imageSizeClasses[size], imageClassName)}

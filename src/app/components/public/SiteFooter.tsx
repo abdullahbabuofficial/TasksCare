@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import {
   Mail,
   MapPin,
@@ -8,8 +9,16 @@ import {
   Github,
   Star,
   ExternalLink,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  SOCIAL_LINKS,
+  SUPPORT_EMAIL,
+  shouldHandleClientNavigation,
+  type SocialLinkId,
+} from "@/lib/siteConfig";
+import { buildFullPath } from "@/lib/spaRouteMeta";
 import { BrandLogo } from "../BrandLogo";
 
 interface SiteFooterProps {
@@ -45,7 +54,7 @@ const COLUMNS: FooterColumn[] = [
       { label: "About us", href: "/about" },
       { label: "Blog", href: "/blogs" },
       { label: "Contact", href: "/contact" },
-      { label: "Careers", href: "mailto:contacts@taskscare.com", external: true },
+      { label: "Careers", href: `mailto:${SUPPORT_EMAIL}`, external: true },
     ],
   },
   {
@@ -66,42 +75,51 @@ const COLUMNS: FooterColumn[] = [
   },
 ];
 
-const SOCIALS = [
-  { Icon: Facebook,  href: "https://facebook.com",  label: "Facebook" },
-  { Icon: Instagram, href: "https://instagram.com", label: "Instagram" },
-  { Icon: Twitter,   href: "https://twitter.com",   label: "Twitter / X" },
-  { Icon: Linkedin,  href: "https://linkedin.com",  label: "LinkedIn" },
-  { Icon: Github,    href: "https://github.com",    label: "GitHub" },
-] as const;
+const SOCIAL_ICONS: Record<SocialLinkId, LucideIcon> = {
+  facebook: Facebook,
+  instagram: Instagram,
+  twitter: Twitter,
+  linkedin: Linkedin,
+  github: Github,
+};
 
 const TRUSTPILOT_REVIEW_URL = "https://www.trustpilot.com/review/tasks.care";
 
+const FOCUS_RING_CLASS =
+  "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
 export function SiteFooter({ onNavigate }: SiteFooterProps) {
-  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>, link: FooterLink) => {
+  const handleInternalClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) => {
+    if (!shouldHandleClientNavigation(e)) return;
+    e.preventDefault();
+    onNavigate(href);
+  };
+
+  const handleClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    link: FooterLink,
+  ) => {
     if (link.external) return;
     if (link.href.startsWith("/sign-")) return; // let the browser do a real nav
-    if (link.href.startsWith("/#")) {
-      // Anchors: navigate to the page first, then smooth-scroll. We let the
-      // browser handle hash navigation — works on all targets.
-      return;
-    }
-    e.preventDefault();
-    onNavigate(link.href);
+    handleInternalClick(e, link.href);
   };
 
   return (
-    <footer className="mt-16 border-t border-border/60 bg-card">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <div className="grid gap-10 md:grid-cols-12">
+    <footer className="mt-16 border-t border-border/60 bg-card pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
+      <div className="mx-auto max-w-6xl px-4 pt-12 pb-[max(2rem,env(safe-area-inset-bottom,0px))] sm:px-6">
+        <div className="grid gap-10 lg:grid-cols-12">
           {/* Brand block */}
-          <div className="md:col-span-4">
+          <div className="lg:col-span-4">
             <a
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate("/");
-              }}
-              className="inline-flex items-center"
+              href={buildFullPath("/")}
+              onClick={(e) => handleInternalClick(e, "/")}
+              className={cn(
+                "inline-flex items-center rounded-lg",
+                FOCUS_RING_CLASS,
+              )}
               aria-label="TasksCare home"
             >
               <BrandLogo size="xl" loading="lazy" />
@@ -110,39 +128,48 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
               Work smart. Earn more. Grow without limits. Real microtasks from trusted brands,
               paid into your wallet within minutes.
             </p>
-            <div className="mt-5 space-y-1.5 text-xs text-muted-foreground">
+            <div className="mt-5 space-y-1 text-xs text-muted-foreground">
               <p className="flex items-center gap-2">
-                <Mail className="size-3.5 shrink-0" />
+                <Mail className="size-3.5 shrink-0" aria-hidden="true" />
                 <a
-                  className="hover:text-foreground"
-                  href="mailto:info@taskscare.com"
+                  className={cn(
+                    "inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground md:min-h-8",
+                    FOCUS_RING_CLASS,
+                  )}
+                  href={`mailto:${SUPPORT_EMAIL}`}
                 >
-                  info@taskscare.com
+                  {SUPPORT_EMAIL}
                 </a>
               </p>
               <p className="flex items-center gap-2">
-                <MapPin className="size-3.5 shrink-0" />
+                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                 Dhaka, Bangladesh
               </p>
             </div>
 
-            <div className="mt-5 flex items-center gap-2">
-              {SOCIALS.map(({ Icon, href, label }) => (
-                <a
-                  key={href}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={label}
-                  className={cn(
-                    "flex size-9 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors",
-                    "hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
-                  )}
-                >
-                  <Icon className="size-4" />
-                </a>
-              ))}
-            </div>
+            {SOCIAL_LINKS.length > 0 && (
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                {SOCIAL_LINKS.map(({ id, href, label }) => {
+                  const Icon = SOCIAL_ICONS[id];
+                  return (
+                    <a
+                      key={id}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${label} (opens in new tab)`}
+                      className={cn(
+                        "flex size-11 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors md:size-9",
+                        "hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
+                        FOCUS_RING_CLASS,
+                      )}
+                    >
+                      <Icon className="size-4" aria-hidden="true" />
+                    </a>
+                  );
+                })}
+              </div>
+            )}
 
             <a
               href={TRUSTPILOT_REVIEW_URL}
@@ -151,16 +178,20 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
               className={cn(
                 "mt-6 flex max-w-xs items-center gap-3 rounded-lg border border-[#00b67a]/35 bg-[#00b67a]/10 p-3 text-left transition-colors",
                 "hover:border-[#00b67a]/70 hover:bg-[#00b67a]/15",
+                FOCUS_RING_CLASS,
               )}
-              aria-label="Review TasksCare on Trustpilot"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-[#00b67a] text-white">
-                <Star className="size-5 fill-current" />
+              <span
+                className="flex size-10 shrink-0 items-center justify-center rounded-md bg-[#00b67a] text-[#0f172a]"
+                aria-hidden="true"
+              >
+                <Star className="size-5 fill-current" aria-hidden="true" />
               </span>
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                   Review us on Trustpilot
-                  <ExternalLink className="size-3.5 shrink-0" />
+                  <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="sr-only"> (opens in new tab)</span>
                 </span>
                 <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
                   Share your TasksCare experience with future workers and agents.
@@ -170,36 +201,56 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
           </div>
 
           {/* Link columns */}
-          <div className="grid grid-cols-2 gap-6 md:col-span-8 md:grid-cols-4">
+          <nav
+            aria-label="Footer"
+            className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-8 lg:gap-6"
+          >
             {COLUMNS.map((col) => (
               <div key={col.title}>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">
                   {col.title}
-                </h4>
-                <ul className="mt-3 space-y-2.5">
-                  {col.links.map((link) => (
-                    <li key={`${col.title}-${link.label}`}>
-                      <a
-                        href={link.href}
-                        target={link.external ? "_blank" : undefined}
-                        rel={link.external ? "noopener noreferrer" : undefined}
-                        onClick={(e) => handleClick(e, link)}
-                        className="break-words text-sm text-muted-foreground transition-colors hover:text-foreground"
-                      >
-                        {link.label}
-                      </a>
-                    </li>
-                  ))}
+                </h2>
+                <ul className="mt-3 space-y-0">
+                  {col.links.map((link) => {
+                    const opensNewTab = Boolean(
+                      link.external && !link.href.startsWith("mailto:"),
+                    );
+                    const href = link.external
+                      ? link.href
+                      : buildFullPath(link.href);
+                    return (
+                      <li key={`${col.title}-${link.label}`}>
+                        <a
+                          href={href}
+                          target={opensNewTab ? "_blank" : undefined}
+                          rel={opensNewTab ? "noopener noreferrer" : undefined}
+                          onClick={(e) => handleClick(e, link)}
+                          className={cn(
+                            "inline-flex min-h-11 items-center rounded-sm break-words text-sm text-muted-foreground transition-colors hover:text-foreground md:min-h-8",
+                            FOCUS_RING_CLASS,
+                          )}
+                        >
+                          {link.label}
+                          {opensNewTab && (
+                            <span className="sr-only"> (opens in new tab)</span>
+                          )}
+                        </a>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ))}
-          </div>
+          </nav>
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} TasksCare. All rights reserved.</p>
           <p className="flex items-center gap-1.5">
-            <span className="inline-block size-1.5 rounded-full bg-success" />
+            <span
+              className="inline-block size-1.5 rounded-full bg-success"
+              aria-hidden="true"
+            />
             Made with care in Bangladesh
           </p>
         </div>

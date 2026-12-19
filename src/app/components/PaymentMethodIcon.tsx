@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
 import {
   resolvePaymentMethod,
@@ -29,15 +29,21 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
   const meta = typeof method === "string" || method == null ? resolvePaymentMethod(method) : method;
   const [imgFailed, setImgFailed] = useState(false);
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [meta?.iconUrl]);
+
   if (!meta) {
     return (
       <span
+        role="img"
+        aria-label="Payment method"
         className={cn(
-          "inline-flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground",
+          "inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground",
           className,
         )}
       >
-        <Building2 className="size-4" />
+        <Building2 className="size-4" aria-hidden="true" />
       </span>
     );
   }
@@ -49,22 +55,26 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
     return (
       <span
         className={cn(
-          "relative inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-border/60",
+          "relative inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-border/60",
           className,
         )}
-        aria-label={meta.label}
       >
-        <img
-          src={meta.iconUrl}
-          alt={meta.label}
-          loading="lazy"
-          decoding="async"
-          onError={() => setImgFailed(true)}
-          className="h-full w-full object-contain p-1"
-        />
+        <span className="inline-flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit]">
+          <img
+            src={meta.iconUrl}
+            alt={meta.label}
+            width={48}
+            height={48}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-contain p-1"
+          />
+        </span>
         {meta.kind === "crypto" && !hideBadge && meta.badge && (
           <span
-            className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded px-1 py-px text-[8px] font-bold leading-none text-white shadow"
+            aria-hidden="true"
+            className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded px-1 py-px text-[10px] font-bold leading-tight text-white shadow"
             style={{ backgroundColor: "#0B0F19" }}
           >
             {meta.badge}
@@ -78,14 +88,15 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
   if (meta.kind === "bank") {
     return (
       <span
+        role="img"
+        aria-label={meta.label}
         className={cn(
           "inline-flex size-9 shrink-0 items-center justify-center rounded-lg",
           className,
         )}
         style={{ backgroundColor: meta.brandColor }}
-        aria-label={meta.label}
       >
-        <Building2 className="size-5" style={{ color: fg }} />
+        <Building2 className="size-5" style={{ color: fg }} aria-hidden="true" />
       </span>
     );
   }
@@ -93,14 +104,17 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
   // Fallback monogram for any method without an iconUrl (or after a load error).
   return (
     <span
+      role="img"
+      aria-label={meta.label}
       className={cn(
         "inline-flex size-9 shrink-0 items-center justify-center rounded-lg font-bold tracking-tight",
         className,
       )}
       style={{ backgroundColor: meta.brandColor, color: fg }}
-      aria-label={meta.label}
     >
-      <span className="text-[13px] leading-none">{meta.badge ?? meta.label.charAt(0)}</span>
+      <span className="text-[13px] leading-none" aria-hidden="true">
+        {meta.badge ?? meta.label.charAt(0)}
+      </span>
     </span>
   );
 }

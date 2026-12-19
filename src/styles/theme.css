@@ -1,6 +1,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: light;
   --font-size: 16px;
 
   /* Fintech Color System - Light Mode */
@@ -12,27 +13,27 @@
   --popover-foreground: #0f172a;
 
   /* Primary - Deep Blue */
-  --primary: #0066ff;
+  --primary: #0057d9;
   --primary-foreground: #ffffff;
-  --primary-light: #3d8bff;
-  --primary-dark: #0052cc;
+  --primary-light: #2563eb;
+  --primary-dark: #0044ad;
 
   /* Secondary - Emerald Green */
-  --secondary: #10b981;
+  --secondary: #047857;
   --secondary-foreground: #ffffff;
-  --secondary-light: #34d399;
-  --secondary-dark: #059669;
+  --secondary-light: #059669;
+  --secondary-dark: #065f46;
 
   /* Success */
-  --success: #10b981;
+  --success: #047857;
   --success-foreground: #ffffff;
 
-  /* Warning - Orange */
-  --warning: #f59e0b;
+  /* Warning - Amber */
+  --warning: #b45309;
   --warning-foreground: #ffffff;
 
   /* Danger - Red */
-  --destructive: #ef4444;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
 
   /* Accent - Gold for earnings */
@@ -41,7 +42,7 @@
 
   /* Muted */
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #475569;
 
   /* Border & Input
    * --input is the *border* of every Input, Textarea, and SelectTrigger.
@@ -49,13 +50,13 @@
    * makes form fields disappear into the surface until focus.
    *
    * Light-mode strategy: a slightly off-white surface (slate-50) sitting inside
-   * pure-white cards reads as a real, depressed input pill, and the slate-400
-   * border is strong enough to outline the field on either a white card or the
-   * light-gray page background. Combined with shadow-sm in input.tsx /
-   * textarea.tsx / select.tsx the field looks like a proper interactive box
-   * without needing focus first. */
+   * pure-white cards reads as a real, depressed input pill, and the slate-500
+   * border (#64748b, >= 4.5:1 on white, canvas, and input-background) meets
+   * WCAG 1.4.11 non-text contrast without needing focus first. Combined with
+   * shadow-sm in input.tsx / textarea.tsx / select.tsx the field looks like a
+   * proper interactive box. */
   --border: #e2e8f0;
-  --input: #94a3b8;
+  --input: #64748b;
   --input-background: #f8fafc;
   --switch-background: #cbd5e1;
 
@@ -66,11 +67,11 @@
   --font-weight-bold: 700;
 
   /* Ring */
-  --ring: #0066ff;
+  --ring: #0057d9;
 
   /* Charts */
-  --chart-1: #0066ff;
-  --chart-2: #10b981;
+  --chart-1: #0057d9;
+  --chart-2: #047857;
   --chart-3: #fbbf24;
   --chart-4: #8b5cf6;
   --chart-5: #ec4899;
@@ -81,22 +82,22 @@
   /* Sidebar */
   --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
-  --sidebar-primary: #0066ff;
+  --sidebar-primary: #0057d9;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f8fafc;
   --sidebar-accent-foreground: #0f172a;
   --sidebar-border: #e2e8f0;
-  --sidebar-ring: #0066ff;
+  --sidebar-ring: #0057d9;
 
   /* Additional Fintech Colors */
-  --info: #3b82f6;
+  --info: #1d4ed8;
   --info-foreground: #ffffff;
 
   /* Status Colors */
-  --status-pending: #f59e0b;
-  --status-approved: #10b981;
-  --status-rejected: #ef4444;
-  --status-processing: #3b82f6;
+  --status-pending: #b45309;
+  --status-approved: #047857;
+  --status-rejected: #dc2626;
+  --status-processing: #1d4ed8;
 
   /* Glass Effect */
   --glass-bg: rgba(255, 255, 255, 0.7);
@@ -104,6 +105,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /*
    * Fintech Color System - Dark Mode
    *
@@ -122,9 +124,9 @@
   --popover: #0f1729;
   --popover-foreground: #f1f5f9;
 
-  /* Primary - Electric Blue (brighter for dark) */
+  /* Primary - Electric Blue (brighter for dark, AA with #0a0e1a text and on dark surfaces) */
   --primary: #3d8bff;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #0a0e1a;
   --primary-light: #60a5ff;
   --primary-dark: #0066ff;
 
@@ -144,7 +146,7 @@
 
   /* Danger */
   --destructive: #f87171;
-  --destructive-foreground: #ffffff;
+  --destructive-foreground: #0a0e1a;
 
   /* Accent - Gold */
   --accent: #fcd34d;
@@ -154,12 +156,12 @@
   --muted: #1a2440;
   --muted-foreground: #94a3b8;
 
-  /* Border & Input — border tuned to match muted so edges dissolve.
-   * --input matches --border so all `dark:bg-input/30` and
-   * `dark:border-input` overrides resolve to a real, subtle color
-   * instead of disappearing. */
+  /* Border & Input — border stays tuned to muted so card edges dissolve.
+   * --input uses slate-500 (#64748b) so control borders clear WCAG 1.4.11
+   * (3:1) against background (4.05:1), card (3.76:1), and muted (3.22:1),
+   * while `dark:bg-input/30` remains a subtle cool fill with AA text contrast. */
   --border: #1c2541;
-  --input: #1c2541;
+  --input: #64748b;
   --input-background: #0f1729;
   --switch-background: #1a2440;
 
@@ -183,7 +185,7 @@
   --sidebar: #0f1729;
   --sidebar-foreground: #f1f5f9;
   --sidebar-primary: #3d8bff;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: #0a0e1a;
   --sidebar-accent: #1a2440;
   --sidebar-accent-foreground: #f1f5f9;
   --sidebar-border: #1c2541;
@@ -191,7 +193,7 @@
 
   /* Additional Fintech Colors */
   --info: #60a5fa;
-  --info-foreground: #ffffff;
+  --info-foreground: #0a0e1a;
 
   /* Status Colors */
   --status-pending: #fbbf24;
@@ -268,6 +270,7 @@
 
   body {
     @apply bg-background text-foreground;
+    overflow-wrap: break-word;
   }
 
   /**
@@ -280,11 +283,36 @@
   #root {
     width: 100%;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   html {
     font-size: var(--font-size);
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  a,
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 
   h1 {
@@ -338,7 +366,9 @@
     line-height: 1.5;
   }
 
-  input {
+  input,
+  textarea,
+  select {
     font-size: var(--text-base);
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
@@ -352,17 +382,42 @@
     min-height: 100dvh;
     align-items: center;
     justify-content: center;
-    overflow-x: hidden;
+    overflow-x: clip;
     background: var(--background);
-    padding: 1rem;
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
   }
 
   @media (max-width: 640px) {
     .auth-screen {
       align-items: flex-start;
-      padding-block: 1.25rem;
-      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+      padding-top: max(1.25rem, env(safe-area-inset-top, 0px));
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  .scroll-smooth {
+    scroll-behavior: auto;
+  }
+
+  .animate-bounce,
+  .animate-ping,
+  .animate-pulse {
+    animation: none;
+  }
+
+  .animate-spin {
+    animation-duration: 3s;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-property: color, background-color, border-color, opacity;
   }
 }

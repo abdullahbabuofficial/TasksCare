@@ -1,66 +1,103 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { BrandLogo } from "../../components/BrandLogo";
+import { Button } from "../../components/ui/button";
+import { prefersReducedMotion } from "@/lib/siteConfig";
 
 interface SplashProps {
   onComplete?: () => void;
 }
 
 export function Splash({ onComplete }: SplashProps) {
+  const [reducedMotion] = useState<boolean>(() => prefersReducedMotion());
+  const onCompleteRef = useRef(onComplete);
+  const hasCompletedRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      onComplete?.();
-    }, 2500);
-    return () => clearTimeout(timer);
+    onCompleteRef.current = onComplete;
   }, [onComplete]);
 
+  const finish = useCallback(() => {
+    if (hasCompletedRef.current) return;
+    hasCompletedRef.current = true;
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    onCompleteRef.current?.();
+  }, []);
+
+  useEffect(() => {
+    const delayMs = reducedMotion ? 400 : 2500;
+    timerRef.current = setTimeout(finish, delayMs);
+    return () => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [finish, reducedMotion]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary via-primary-dark to-secondary">
+    <main
+      id="main-content"
+      className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-[#0044ad] via-[#0057d9] to-[#047857] px-6 py-10 text-white supports-[min-height:100dvh]:min-h-dvh"
+    >
+      <h1 className="sr-only">TasksCare</h1>
       <motion.div
-        initial={{ scale: 0.5, opacity: 0 }}
+        initial={reducedMotion ? false : { scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
+        transition={reducedMotion ? { duration: 0 } : { duration: 0.5, ease: "easeOut" }}
         className="text-center"
       >
         <motion.div
-          initial={{ y: 20, opacity: 0 }}
+          initial={reducedMotion ? false : { y: 16, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.5 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.5, delay: 0.25 }}
           className="flex justify-center"
         >
           <BrandLogo size="xl" className="shadow-xl ring-white/20" loading="eager" />
         </motion.div>
         <motion.p
-          initial={{ y: 20, opacity: 0 }}
+          initial={reducedMotion ? false : { y: 16, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.7 }}
-          className="mt-3 text-white/90"
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.5, delay: 0.4 }}
+          className="mt-3 text-base font-medium text-white"
         >
           Your trusted earning platform
         </motion.p>
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={reducedMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, delay: 1 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.5, delay: 0.6 }}
           className="mt-8 flex justify-center gap-2"
+          aria-hidden="true"
         >
-          <motion.div
-            animate={{ scale: [1, 1.2, 1] }}
-            transition={{ duration: 1, repeat: Infinity, delay: 0 }}
-            className="size-2 rounded-full bg-white"
-          />
-          <motion.div
-            animate={{ scale: [1, 1.2, 1] }}
-            transition={{ duration: 1, repeat: Infinity, delay: 0.2 }}
-            className="size-2 rounded-full bg-white"
-          />
-          <motion.div
-            animate={{ scale: [1, 1.2, 1] }}
-            transition={{ duration: 1, repeat: Infinity, delay: 0.4 }}
-            className="size-2 rounded-full bg-white"
-          />
+          {[0, 0.2, 0.4].map((delay) =>
+            reducedMotion ? (
+              <div key={delay} className="size-2 rounded-full bg-white" />
+            ) : (
+              <motion.div
+                key={delay}
+                animate={{ scale: [1, 1.2, 1] }}
+                transition={{ duration: 1, repeat: Infinity, delay }}
+                className="size-2 rounded-full bg-white"
+              />
+            ),
+          )}
         </motion.div>
+        <div className="mt-8">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={finish}
+            className="min-h-11 rounded-full px-5 text-sm font-medium text-white hover:bg-white/15 hover:text-white focus-visible:ring-white/70 dark:hover:bg-white/15"
+          >
+            Skip
+          </Button>
+        </div>
       </motion.div>
-    </div>
+    </main>
   );
 }

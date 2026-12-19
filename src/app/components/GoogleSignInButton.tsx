@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { signInWithGoogle } from "@/lib/api/oauth";
 import { toast } from "sonner";
@@ -39,15 +39,38 @@ interface GoogleSignInButtonProps {
  */
 export function GoogleSignInButton({ label = "Continue with Google", disabled = false }: GoogleSignInButtonProps) {
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const inFlightRef = useRef(false);
+
+  // Reset redirecting state if the browser restores this page from bfcache
+  // after the user navigates back from the Google consent screen.
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        inFlightRef.current = false;
+        setIsRedirecting(false);
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
 
   const handleClick = async () => {
+    if (disabled || inFlightRef.current) return;
+    inFlightRef.current = true;
     setIsRedirecting(true);
-    const { error } = await signInWithGoogle();
-    if (error) {
+    try {
+      const { error } = await signInWithGoogle();
+      if (error) {
+        inFlightRef.current = false;
+        setIsRedirecting(false);
+        toast.error(error || "Could not start Google sign-in. Please try again.");
+      }
+      // On success the browser navigates to Google, so no further UI is needed.
+    } catch {
+      inFlightRef.current = false;
       setIsRedirecting(false);
-      toast.error(error || "Could not start Google sign-in. Please try again.");
+      toast.error("Could not start Google sign-in. Please try again.");
     }
-    // On success the browser navigates to Google, so no further UI is needed.
   };
 
   return (
@@ -62,10 +85,11 @@ export function GoogleSignInButton({ label = "Continue with Google", disabled = 
         variant="outline"
         size="lg"
         className="h-11 w-full gap-3 text-sm font-semibold"
-        disabled={disabled || isRedirecting}
+        loading={isRedirecting}
+        disabled={disabled}
         onClick={handleClick}
       >
-        <GoogleIcon className="size-5" />
+        {!isRedirecting && <GoogleIcon className="size-5" />}
         {isRedirecting ? "Redirecting…" : label}
       </Button>
     </div>

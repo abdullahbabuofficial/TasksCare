@@ -1,15 +1,29 @@
+import type { ReactNode } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
+import { SUPPORT_EMAIL } from "@/lib/siteConfig";
+import { buildFullPath } from "@/lib/spaRouteMeta";
 
-const SECTIONS: { title: string; body: string[] }[] = [
+const FOCUS_LINK_CLASS =
+  "rounded-sm font-medium text-primary underline underline-offset-2 outline-none hover:text-primary/80 focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+interface LegalSection {
+  id: string;
+  title: string;
+  body: ReactNode[];
+}
+
+const SECTIONS: LegalSection[] = [
   {
+    id: "acceptance-of-terms",
     title: "1. Acceptance of terms",
     body: [
-      "By accessing or using TasksCare (the \"Service\"), you agree to be bound by these Terms of Service. If you do not agree, please do not use the Service.",
-      "We may revise these terms from time to time. We will post the most current version on this page and update the \"Last updated\" date.",
+      'By accessing or using TasksCare (the "Service"), you agree to be bound by these Terms of Service. If you do not agree, please do not use the Service.',
+      'We may revise these terms from time to time. We will post the most current version on this page and update the "Last updated" date.',
     ],
   },
   {
+    id: "eligibility",
     title: "2. Eligibility",
     body: [
       "You must be at least 18 years old, or the age of majority in your jurisdiction, to use TasksCare.",
@@ -17,6 +31,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "accounts-and-kyc",
     title: "3. Accounts and KYC",
     body: [
       "You are responsible for maintaining the confidentiality of your account credentials. You agree to notify us immediately of any unauthorised use of your account.",
@@ -25,22 +40,25 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "tasks-and-submissions",
     title: "4. Tasks and submissions",
     body: [
       "When you submit work for a task, you confirm that the submission complies with the task's stated requirements and applicable laws.",
       "We review submissions in good faith but reserve the right to reject any submission that fails to meet the task requirements, contains fraudulent activity, or appears artificially generated.",
-      "Approved submissions are credited to your TasksCare wallet immediately. Rejected submissions are not paid; you may request a re-review by contacting support if you believe a rejection was made in error.",
+      "Approved submissions are credited to your TasksCare wallet from pre-funded escrow after approval. Rejected submissions are not paid; you may request a re-review by contacting support if you believe a rejection was made in error.",
     ],
   },
   {
+    id: "escrow-and-payments",
     title: "5. Escrow and payments",
     body: [
-      "All paying tasks are funded in advance via our escrow model — the agent (campaign creator) deposits the full reward pool before the task is published. This guarantees that approved submissions can be paid immediately from a pre-funded balance.",
+      "All paying tasks are funded in advance via our escrow model — the agent (campaign creator) deposits the full reward pool before the task is published, enabling verified escrow-funded payouts for approved submissions.",
       "TasksCare does not charge workers any fees on completed-task earnings or wallet withdrawals. Payment-provider fees (e.g. mobile-wallet cash-out fees, blockchain network fees) may apply on the receiving side and are not within our control.",
-      "Withdrawals are subject to admin review for fraud prevention. We aim to process every withdrawal within 24-48 hours.",
+      "Withdrawals follow platform-configured minimum and maximum limits and are subject to admin review for fraud prevention. We aim to process every withdrawal within 24–48 hours.",
     ],
   },
   {
+    id: "prohibited-conduct",
     title: "6. Prohibited conduct",
     body: [
       "You agree not to: (a) use bots, scripts, or automated tools to complete tasks; (b) submit work that misrepresents the action taken (e.g. fake screenshots); (c) operate multiple accounts; (d) impersonate another person; (e) attempt to circumvent our anti-fraud or rate-limit systems.",
@@ -48,13 +66,15 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "referral-program",
     title: "7. Referral program",
     body: [
-      "TasksCare operates a three-level referral program. Commissions are paid as a percentage of approved-task earnings of your network and credited to your wallet automatically.",
+      "TasksCare operates an up to 3-level referral program. Commissions are calculated using platform-configured rates on approved-task earnings in your network and credited to your wallet.",
       "Self-referral, fake referrals, and circular referrals (creating chains for the sole purpose of generating commissions) are prohibited. Detected fraud results in commission forfeiture and possible account termination.",
     ],
   },
   {
+    id: "intellectual-property",
     title: "8. Intellectual property",
     body: [
       "TasksCare and its logos, trademarks, and platform are the property of TasksCare. You may not copy, modify, or create derivative works of the Service without our written permission.",
@@ -62,20 +82,23 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "termination",
     title: "9. Termination",
     body: [
-      "You may close your account at any time from Settings → Delete account. Closure suspends the account immediately and queues it for permanent deletion within 48 hours.",
+      "You may close your account at any time from Settings → Delete account. Closure suspends the account immediately and deletion is processed promptly after security/balance reconciliation, typically within 48 hours of confirmed request; backup logs purge within 90 days.",
       "We may suspend or terminate accounts that violate these terms, with or without prior notice. Where possible, any earned-but-unwithdrawn balance will be made available for withdrawal before termination, subject to anti-fraud review.",
     ],
   },
   {
+    id: "disclaimer-of-warranties",
     title: "10. Disclaimer of warranties",
     body: [
-      "The Service is provided \"as is\" and \"as available\" without warranties of any kind, express or implied. We do not guarantee uninterrupted availability, error-free operation, or that any specific task will be available or completable.",
+      'The Service is provided "as is" and "as available" without warranties of any kind, express or implied. We do not guarantee uninterrupted availability, error-free operation, or that any specific task will be available or completable.',
       "We do not guarantee any specific level of earnings. Income depends on task availability, completion rate, and review outcomes.",
     ],
   },
   {
+    id: "limitation-of-liability",
     title: "11. Limitation of liability",
     body: [
       "To the maximum extent permitted by law, TasksCare shall not be liable for indirect, incidental, special, consequential, or punitive damages arising from your use of the Service.",
@@ -83,15 +106,27 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "governing-law",
     title: "12. Governing law",
     body: [
       "These terms are governed by the laws of Bangladesh. Any dispute shall be resolved in the courts of Dhaka, Bangladesh.",
     ],
   },
   {
+    id: "contact",
     title: "13. Contact",
     body: [
-      "Questions about these terms? Email info@taskscare.com or use the form on the Contact page.",
+      <>
+        Questions about these terms? Email{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className={`${FOCUS_LINK_CLASS} break-all`}>
+          {SUPPORT_EMAIL}
+        </a>{" "}
+        or use the form on the{" "}
+        <a href={buildFullPath("/contact")} className={FOCUS_LINK_CLASS}>
+          Contact page
+        </a>
+        .
+      </>,
     ],
   },
 ];
@@ -100,7 +135,7 @@ export function PublicTerms() {
   return (
     <div>
       <section className="border-b border-border/60 bg-card/50">
-        <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
           <Badge
             variant="outline"
             className="border-primary/30 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary"
@@ -111,26 +146,54 @@ export function PublicTerms() {
             Terms of service
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">
-            Last updated: 2 May 2026 · Plain-language summaries below the legal text where helpful.
+            Last updated: 2 May 2026 · Please read these terms carefully before using TasksCare.
           </p>
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-        <Card className="rounded-2xl border-border/60 p-6 sm:p-8">
-          <div className="space-y-8">
-            {SECTIONS.map((s) => (
-              <div key={s.title}>
-                <h2 className="text-base font-semibold tracking-tight">{s.title}</h2>
-                <div className="mt-2 space-y-3 text-sm leading-relaxed text-muted-foreground">
-                  {s.body.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
+      <section className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          <nav
+            aria-label="On this page"
+            className="rounded-2xl border border-border/60 bg-card p-5 print:hidden lg:sticky lg:top-20 lg:col-span-4"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              On this page
+            </p>
+            <ul className="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
+              {SECTIONS.map((s) => (
+                <li key={s.id}>
+                  <a
+                    href={`#${s.id}`}
+                    className="inline-flex min-h-9 w-full items-center rounded-md px-2 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    {s.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <Card className="rounded-2xl border-border/60 p-6 sm:p-8 lg:col-span-8">
+            <div className="space-y-8">
+              {SECTIONS.map((s) => (
+                <div key={s.id}>
+                  <h2
+                    id={s.id}
+                    className="scroll-mt-20 text-base font-semibold tracking-tight"
+                  >
+                    {s.title}
+                  </h2>
+                  <div className="mt-2 space-y-3 text-sm leading-relaxed text-muted-foreground">
+                    {s.body.map((p, i) => (
+                      <p key={i}>{p}</p>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+              ))}
+            </div>
+          </Card>
+        </div>
       </section>
     </div>
   );

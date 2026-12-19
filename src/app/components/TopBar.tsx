@@ -49,8 +49,8 @@ export function TopBar({
         {/* Left: menu + mobile brand */}
         <div className="flex min-w-0 shrink-0 items-center gap-1">
           {showMenu && (
-            <Button variant="ghost" size="icon" onClick={onMenuClick} className="size-9 md:hidden" aria-label="Open menu">
-              <Menu className="size-[1.125rem]" />
+            <Button variant="ghost" size="icon" onClick={onMenuClick} className="size-11 md:size-9 md:hidden" aria-label="Open menu">
+              <Menu className="size-[1.125rem]" aria-hidden="true" />
             </Button>
           )}
           {/* Brand visible only on mobile (desktop sidebar has it) */}
@@ -60,18 +60,18 @@ export function TopBar({
         {/* Right: actions */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {showSearch && (
-            <Button variant="ghost" size="icon" onClick={onSearchClick} className="size-9" aria-label="Search">
-              <Search className="size-[1.125rem]" />
+            <Button variant="ghost" size="icon" onClick={onSearchClick} className="size-11 md:size-9" aria-label="Search">
+              <Search className="size-[1.125rem]" aria-hidden="true" />
             </Button>
           )}
           {showFilter && (
-            <Button variant="ghost" size="icon" onClick={onFilterClick} className="size-9" aria-label="Filter">
-              <Filter className="size-[1.125rem]" />
+            <Button variant="ghost" size="icon" onClick={onFilterClick} className="size-11 md:size-9" aria-label="Filter">
+              <Filter className="size-[1.125rem]" aria-hidden="true" />
             </Button>
           )}
           {showCreate && (
             <Button size="sm" onClick={onCreateClick} className="gap-1.5 px-3 text-xs" aria-label="Create new">
-              <Plus className="size-3.5" />
+              <Plus className="size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Create</span>
             </Button>
           )}

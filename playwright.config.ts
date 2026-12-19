@@ -19,6 +19,9 @@ export default defineConfig({
     baseURL: previewUrl,
     trace: "on-first-retry",
     ...devices["Desktop Chrome"],
+    ...(process.env.PW_CHROMIUM_EXECUTABLE_PATH
+      ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_EXECUTABLE_PATH } }
+      : {}),
   },
   ...(!skipWeb
     ? {

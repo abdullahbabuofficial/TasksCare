@@ -50,6 +50,7 @@ import {
 } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 import { cn } from "@/lib/utils";
 import { useApp } from "../contexts/AppContext";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
@@ -134,7 +135,7 @@ export function SupportChatDialog({ open, onOpenChange }: SupportChatDialogProps
       <DialogContent
         className={cn(
           "sm:max-w-lg p-0 gap-0 overflow-hidden",
-          "h-[85vh] sm:h-[640px] max-h-[640px]",
+          "h-[85dvh] max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:h-[640px] sm:max-h-[min(640px,calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))]",
           "flex flex-col",
         )}
       >
@@ -440,18 +441,14 @@ function NewTicketForm({
         </div>
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">Message</label>
-          <textarea
+          <Textarea
             rows={6}
             maxLength={10_000}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             disabled={submitting}
             placeholder="Share details — task ID, transaction ID, screenshots described in words, etc."
-            className={cn(
-              "w-full resize-none rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-sm dark:shadow-none transition-[color,box-shadow,border-color]",
-              "placeholder:text-muted-foreground hover:border-ring/50 dark:hover:border-ring/60 focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-            )}
+            className="resize-none field-sizing-fixed"
           />
           <p className="text-[11px] text-muted-foreground text-right">
             {body.length}/10000
@@ -779,7 +776,7 @@ function ChatThread({
         )}
       </div>
 
-      <div className="border-t bg-background p-2.5 flex flex-col gap-2">
+      <div className="border-t bg-background p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] flex flex-col gap-2">
         {(pendingFile || fileError) && (
           <div
             className={cn(
@@ -830,7 +827,7 @@ function ChatThread({
           >
             <Paperclip className="size-4 text-muted-foreground" />
           </button>
-          <textarea
+          <Textarea
             rows={2}
             maxLength={10_000}
             disabled={sending || closed}
@@ -843,11 +840,7 @@ function ChatThread({
               }
             }}
             placeholder={closed ? "This conversation is closed." : "Type a message…"}
-            className={cn(
-              "flex-1 resize-none rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-sm dark:shadow-none transition-[color,box-shadow,border-color]",
-              "placeholder:text-muted-foreground hover:border-ring/50 dark:hover:border-ring/60 focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-            )}
+            className="flex-1 min-w-0 w-auto resize-none max-h-36"
           />
           <Button
             size="icon"

@@ -1,16 +1,87 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Mail, Lock, User, Eye, EyeOff, CheckCircle, Gift, ArrowRight } from "lucide-react";
+import { Mail, Lock, User, CheckCircle, Gift, ArrowRight } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Checkbox } from "../../components/ui/checkbox";
 import { AuthLayout } from "../../components/AuthLayout";
 import { GoogleSignInButton } from "../../components/GoogleSignInButton";
+import { PasswordInput } from "@/app/components/PasswordInput";
 import { toast } from "sonner";
 import type { PendingRegistrationDraft } from "@/lib/api/auth";
 import { isValidEmail } from "@/lib/validators";
 import { mergeReferralSources } from "@/lib/referralCode";
+import { buildFullPath } from "@/lib/spaRouteMeta";
+
+const REGISTER_DRAFT_STORAGE_KEY = "tc_register_draft";
+
+interface RegisterFormDraft {
+  fullName?: string;
+  email?: string;
+  inviteCode?: string;
+  agreeTerms?: boolean;
+}
+
+function readRegisterDraft(): RegisterFormDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(REGISTER_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const candidate = parsed as Record<string, unknown>;
+    return {
+      fullName: typeof candidate.fullName === "string" ? candidate.fullName : undefined,
+      email: typeof candidate.email === "string" ? candidate.email : undefined,
+      inviteCode: typeof candidate.inviteCode === "string" ? candidate.inviteCode : undefined,
+      agreeTerms: typeof candidate.agreeTerms === "boolean" ? candidate.agreeTerms : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeRegisterDraft(draft: RegisterFormDraft): void {
+  if (typeof window === "undefined") return;
+  try {
+    // Store only non-sensitive fields — never passwords.
+    window.sessionStorage.setItem(
+      REGISTER_DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        fullName: draft.fullName ?? "",
+        email: draft.email ?? "",
+        inviteCode: draft.inviteCode ?? "",
+        agreeTerms: Boolean(draft.agreeTerms),
+      }),
+    );
+  } catch {
+    // Ignore storage errors in private browsing / restricted contexts.
+  }
+}
+
+function clearRegisterDraft(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(REGISTER_DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function readStoredReferralCode(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem("pending_referral_code");
+  } catch {
+    return null;
+  }
+}
+
+function readQueryReferralCode(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("ref");
+}
 
 interface RegisterProps {
   onRegister?: (registration: PendingRegistrationDraft) => void;
@@ -18,14 +89,15 @@ interface RegisterProps {
 }
 
 export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-    agreeTerms: false,
+  const [formData, setFormData] = useState(() => {
+    const draft = readRegisterDraft();
+    return {
+      name: draft?.fullName ?? "",
+      email: draft?.email ?? "",
+      password: "",
+      confirmPassword: "",
+      agreeTerms: draft?.agreeTerms ?? false,
+    };
   });
 
   const [errors, setErrors] = useState({
@@ -33,18 +105,40 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
     email: "",
     password: "",
     confirmPassword: "",
+    agreeTerms: "",
   });
 
-  const [isLoading, setIsLoading] = useState(false);
-  const [isNavigating, setIsNavigating] = useState(false);
-  /** Invite / referral code (optional). Prefilled from ?ref= or /ref/:code redirect. */
-  const [inviteCode, setInviteCode] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  /** Invite / referral code (optional). Prefilled from draft, ?ref=, or /ref/:code redirect. */
+  const [inviteCode, setInviteCode] = useState(() => {
+    const draft = readRegisterDraft();
+    const merged = mergeReferralSources(
+      draft?.inviteCode,
+      readStoredReferralCode(),
+      readQueryReferralCode(),
+    );
+    return merged ?? draft?.inviteCode ?? "";
+  });
+
+  const hasSubmittedRef = useRef(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordInputRef = useRef<HTMLInputElement>(null);
+  const termsContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const fromUrl = mergeReferralSources(undefined, localStorage.getItem("pending_referral_code"), params.get("ref"));
-    if (fromUrl) setInviteCode(fromUrl);
-  }, []);
+    if (!formData.name && !formData.email && !inviteCode && !formData.agreeTerms) {
+      clearRegisterDraft();
+      return;
+    }
+    writeRegisterDraft({
+      fullName: formData.name,
+      email: formData.email,
+      inviteCode,
+      agreeTerms: formData.agreeTerms,
+    });
+  }, [formData.name, formData.email, inviteCode, formData.agreeTerms]);
 
   const validateName = (value: string) => {
     if (!value.trim()) return "Full name is required";
@@ -53,7 +147,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
   };
 
   const validateEmail = (value: string) => {
-    if (!value) return "Email is required";
+    if (!value.trim()) return "Email is required";
     if (!isValidEmail(value)) return "Invalid email format";
     return "";
   };
@@ -84,53 +178,82 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
   };
 
   const handleRegister = async () => {
+    if (hasSubmittedRef.current) return;
+
     const nameError = validateName(formData.name);
     const emailError = validateEmail(formData.email);
     const passwordError = validatePassword(formData.password);
-    const confirmPasswordError = validateConfirmPassword(formData.confirmPassword, formData.password);
+    const confirmPasswordError = validateConfirmPassword(
+      formData.confirmPassword,
+      formData.password,
+    );
+    const agreeTermsError = formData.agreeTerms
+      ? ""
+      : "You must agree to the Terms of Service and Privacy Policy";
 
     setErrors({
       name: nameError,
       email: emailError,
       password: passwordError,
       confirmPassword: confirmPasswordError,
+      agreeTerms: agreeTermsError,
     });
 
-    if (nameError || emailError || passwordError || confirmPasswordError) {
-      toast.error("Please fix the errors before continuing");
-      return;
-    }
-
-    if (!formData.agreeTerms) {
-      toast.error("You must agree to the Terms of Service");
+    if (nameError || emailError || passwordError || confirmPasswordError || agreeTermsError) {
+      if (nameError) {
+        nameInputRef.current?.focus();
+      } else if (emailError) {
+        emailInputRef.current?.focus();
+      } else if (passwordError) {
+        passwordInputRef.current?.focus();
+      } else if (confirmPasswordError) {
+        confirmPasswordInputRef.current?.focus();
+      } else if (agreeTermsError) {
+        termsContainerRef.current
+          ?.querySelector<HTMLButtonElement>('[role="checkbox"]')
+          ?.focus();
+      }
+      toast.error(
+        nameError || emailError || passwordError || confirmPasswordError
+          ? "Please fix the errors before continuing"
+          : "You must agree to the Terms of Service and Privacy Policy",
+      );
       return;
     }
 
     const referredBy = mergeReferralSources(
       inviteCode,
-      localStorage.getItem("pending_referral_code"),
-      new URLSearchParams(window.location.search).get("ref"),
+      readStoredReferralCode(),
+      readQueryReferralCode(),
     );
 
-    const registrationDraft = {
-      fullName: formData.name.trim(),
-      email: formData.email.trim(),
+    const trimmedName = formData.name.trim();
+    const trimmedEmail = formData.email.trim();
+    const registrationDraft: PendingRegistrationDraft = {
+      fullName: trimmedName,
+      email: trimmedEmail,
       password: formData.password,
       ...(referredBy ? { referredBy } : {}),
     };
 
-    setIsLoading(true);
-    toast.success("Details saved. Please verify your email to continue.");
-    setFormData({
-      name: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-      agreeTerms: false,
-    });
-    setErrors({ name: "", email: "", password: "", confirmPassword: "" });
-    onRegister?.(registrationDraft);
-    setIsLoading(false);
+    hasSubmittedRef.current = true;
+    setIsSubmitting(true);
+
+    try {
+      // Persist non-sensitive draft so clicking Back from /verify restores inputs.
+      writeRegisterDraft({
+        fullName: trimmedName,
+        email: trimmedEmail,
+        inviteCode,
+        agreeTerms: formData.agreeTerms,
+      });
+      toast.success("Next, verify your email to finish creating your account.");
+      onRegister?.(registrationDraft);
+    } catch (error) {
+      hasSubmittedRef.current = false;
+      setIsSubmitting(false);
+      throw error;
+    }
   };
 
   const passwordStrength = getPasswordStrength(formData.password);
@@ -150,7 +273,9 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
         transition={{ duration: 0.35 }}
       >
         <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Create your account</h2>
-        <p className="mt-1.5 text-sm text-muted-foreground">It takes less than a minute. No credit card needed.</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          It takes less than a minute. No credit card needed.
+        </p>
       </motion.div>
 
       <motion.form
@@ -164,200 +289,332 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
         noValidate
         className="mt-7 space-y-4"
       >
-        <div>
-          <Label htmlFor="name" className="text-sm font-medium">Full name</Label>
-          <div className="relative mt-2">
-            <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="name"
-              autoComplete="name"
-              placeholder="Jane Doe"
-              value={formData.name}
-              onChange={(e) => {
-                setFormData({ ...formData, name: e.target.value });
-                if (errors.name) setErrors({ ...errors, name: validateName(e.target.value) });
-              }}
-              onBlur={() => setErrors({ ...errors, name: validateName(formData.name) })}
-              className={`h-11 pl-10 ${errors.name ? "border-destructive" : ""}`}
-            />
-          </div>
-          {errors.name && <p className="mt-1 text-xs text-destructive">{errors.name}</p>}
-        </div>
-
-        <div>
-          <Label htmlFor="email" className="text-sm font-medium">Email address</Label>
-          <div className="relative mt-2">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={formData.email}
-              onChange={(e) => {
-                setFormData({ ...formData, email: e.target.value });
-                if (errors.email) setErrors({ ...errors, email: validateEmail(e.target.value) });
-              }}
-              onBlur={() => setErrors({ ...errors, email: validateEmail(formData.email) })}
-              className={`h-11 pl-10 ${errors.email ? "border-destructive" : ""}`}
-            />
-          </div>
-          {errors.email && <p className="mt-1 text-xs text-destructive">{errors.email}</p>}
-        </div>
-
-        <div>
-          <Label htmlFor="inviteCode" className="text-sm font-medium">
-            Invite code <span className="text-xs font-normal text-muted-foreground">(optional)</span>
-          </Label>
-          <div className="relative mt-2">
-            <Gift className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="inviteCode"
-              placeholder="From a friend's invite link"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              className="h-11 pl-10 font-mono text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
+        <fieldset disabled={isSubmitting} className="m-0 min-w-0 space-y-4 border-0 p-0">
           <div>
-            <Label htmlFor="password" className="text-sm font-medium">Password</Label>
+            <Label htmlFor="name" className="text-sm font-medium">
+              Full name
+            </Label>
             <div className="relative mt-2">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={(e) => {
-                  setFormData({ ...formData, password: e.target.value });
-                  if (errors.password) setErrors({ ...errors, password: validatePassword(e.target.value) });
-                }}
-                onBlur={() => setErrors({ ...errors, password: validatePassword(formData.password) })}
-                className={`h-11 pl-10 pr-10 ${errors.password ? "border-destructive" : ""}`}
+              <User
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </button>
-            </div>
-            {errors.password && <p className="mt-1 text-xs text-destructive">{errors.password}</p>}
-          </div>
-
-          <div>
-            <Label htmlFor="confirmPassword" className="text-sm font-medium">Confirm password</Label>
-            <div className="relative mt-2">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                id="confirmPassword"
-                type={showConfirmPassword ? "text" : "password"}
-                autoComplete="new-password"
-                placeholder="••••••••"
-                value={formData.confirmPassword}
+                ref={nameInputRef}
+                id="name"
+                autoComplete="name"
+                autoCapitalize="words"
+                enterKeyHint="next"
+                placeholder="Jane Doe"
+                value={formData.name}
+                aria-invalid={Boolean(errors.name)}
+                aria-describedby={errors.name ? "register-name-error" : undefined}
                 onChange={(e) => {
-                  setFormData({ ...formData, confirmPassword: e.target.value });
-                  if (errors.confirmPassword) {
-                    setErrors({ ...errors, confirmPassword: validateConfirmPassword(e.target.value, formData.password) });
-                  }
+                  const value = e.target.value;
+                  setFormData((prev) => ({ ...prev, name: value }));
+                  if (errors.name) setErrors((prev) => ({ ...prev, name: validateName(value) }));
                 }}
-                onBlur={() => setErrors({ ...errors, confirmPassword: validateConfirmPassword(formData.confirmPassword, formData.password) })}
-                className={`h-11 pl-10 pr-10 ${errors.confirmPassword ? "border-destructive" : ""}`}
+                onBlur={() => setErrors((prev) => ({ ...prev, name: validateName(formData.name) }))}
+                className={`h-11 pl-10 ${errors.name ? "border-destructive" : ""}`}
               />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-              >
-                {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </button>
             </div>
-            {errors.confirmPassword && <p className="mt-1 text-xs text-destructive">{errors.confirmPassword}</p>}
-            {formData.confirmPassword && !errors.confirmPassword && formData.confirmPassword === formData.password && (
-              <p className="mt-1 flex items-center gap-1 text-xs text-success">
-                <CheckCircle className="size-3" /> Passwords match
+            {errors.name && (
+              <p id="register-name-error" role="alert" className="mt-1 text-xs text-destructive">
+                {errors.name}
               </p>
             )}
           </div>
-        </div>
 
-        {formData.password && (
-          <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Password strength</span>
-              <span
-                className={`text-xs font-semibold ${
-                  passwordStrength <= 2 ? "text-destructive" : passwordStrength <= 3 ? "text-warning" : "text-success"
-                }`}
-              >
-                {strengthLabel}
-              </span>
+          <div>
+            <Label htmlFor="email" className="text-sm font-medium">
+              Email address
+            </Label>
+            <div className="relative mt-2">
+              <Mail
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                ref={emailInputRef}
+                id="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                placeholder="you@example.com"
+                value={formData.email}
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "register-email-error" : undefined}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setFormData((prev) => ({ ...prev, email: value }));
+                  if (errors.email) setErrors((prev) => ({ ...prev, email: validateEmail(value) }));
+                }}
+                onBlur={() =>
+                  setErrors((prev) => ({ ...prev, email: validateEmail(formData.email) }))
+                }
+                className={`h-11 pl-10 ${errors.email ? "border-destructive" : ""}`}
+              />
             </div>
-            <div className="mt-2 flex gap-1">
-              {[...Array(5)].map((_, i) => (
-                <div
-                  key={i}
-                  className={`h-1 flex-1 rounded-full transition-colors ${i < passwordStrength ? strengthColor : "bg-muted"}`}
-                />
-              ))}
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-              At least 8 characters with one uppercase, one lowercase, and one number.
-            </p>
+            {errors.email && (
+              <p id="register-email-error" role="alert" className="mt-1 text-xs text-destructive">
+                {errors.email}
+              </p>
+            )}
           </div>
-        )}
 
-        <div className="flex items-start gap-2 pt-1">
-          <Checkbox
-            id="terms"
-            checked={formData.agreeTerms}
-            onCheckedChange={(checked) => setFormData({ ...formData, agreeTerms: checked as boolean })}
-            className="mt-0.5"
-          />
-          <label htmlFor="terms" className="cursor-pointer text-sm leading-snug text-muted-foreground">
-            I agree to the <span className="font-medium text-foreground">Terms of Service</span> and{" "}
-            <span className="font-medium text-foreground">Privacy Policy</span>.
-          </label>
-        </div>
+          <div>
+            <Label htmlFor="inviteCode" className="text-sm font-medium">
+              Invite code{" "}
+              <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+            </Label>
+            <div className="relative mt-2">
+              <Gift
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                id="inviteCode"
+                placeholder="From a friend's invite link"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                className="h-11 pl-10 font-mono text-base lg:text-sm"
+              />
+            </div>
+          </div>
 
-        <Button
-          className="group h-11 w-full gap-2 text-sm font-semibold"
-          type="submit"
-          size="lg"
-          disabled={!formData.agreeTerms || isLoading}
-        >
-          {isLoading ? (
-            "Creating account..."
-          ) : (
-            <>
-              Create account
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-            </>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="password" className="text-sm font-medium">
+                Password
+              </Label>
+              <div className="relative mt-2">
+                <Lock
+                  className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <PasswordInput
+                  ref={passwordInputRef}
+                  id="password"
+                  autoComplete="new-password"
+                  enterKeyHint="next"
+                  placeholder="••••••••"
+                  value={formData.password}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "register-password-error" : undefined}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setFormData((prev) => ({ ...prev, password: value }));
+                    setErrors((prev) => ({
+                      ...prev,
+                      ...(prev.password ? { password: validatePassword(value) } : {}),
+                      ...(prev.confirmPassword
+                        ? { confirmPassword: validateConfirmPassword(formData.confirmPassword, value) }
+                        : {}),
+                    }));
+                  }}
+                  onBlur={() =>
+                    setErrors((prev) => ({
+                      ...prev,
+                      password: validatePassword(formData.password),
+                    }))
+                  }
+                  className={`h-11 pl-10 ${errors.password ? "border-destructive" : ""}`}
+                />
+              </div>
+              {errors.password && (
+                <p
+                  id="register-password-error"
+                  role="alert"
+                  className="mt-1 text-xs text-destructive"
+                >
+                  {errors.password}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="confirmPassword" className="text-sm font-medium">
+                Confirm password
+              </Label>
+              <div className="relative mt-2">
+                <Lock
+                  className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <PasswordInput
+                  ref={confirmPasswordInputRef}
+                  id="confirmPassword"
+                  autoComplete="new-password"
+                  enterKeyHint="go"
+                  placeholder="••••••••"
+                  value={formData.confirmPassword}
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                  aria-describedby={
+                    errors.confirmPassword ? "register-confirm-password-error" : undefined
+                  }
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setFormData((prev) => ({ ...prev, confirmPassword: value }));
+                    if (errors.confirmPassword) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        confirmPassword: validateConfirmPassword(value, formData.password),
+                      }));
+                    }
+                  }}
+                  onBlur={() =>
+                    setErrors((prev) => ({
+                      ...prev,
+                      confirmPassword: validateConfirmPassword(
+                        formData.confirmPassword,
+                        formData.password,
+                      ),
+                    }))
+                  }
+                  className={`h-11 pl-10 ${errors.confirmPassword ? "border-destructive" : ""}`}
+                />
+              </div>
+              {errors.confirmPassword && (
+                <p
+                  id="register-confirm-password-error"
+                  role="alert"
+                  className="mt-1 text-xs text-destructive"
+                >
+                  {errors.confirmPassword}
+                </p>
+              )}
+              {formData.confirmPassword &&
+                !errors.confirmPassword &&
+                formData.confirmPassword === formData.password && (
+                  <p className="mt-1 flex items-center gap-1 text-xs text-success">
+                    <CheckCircle className="size-3" aria-hidden="true" /> Passwords match
+                  </p>
+                )}
+            </div>
+          </div>
+
+          {formData.password && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-lg border border-border/60 bg-muted/30 p-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">Password strength</span>
+                <span
+                  className={`text-xs font-semibold ${
+                    passwordStrength <= 2
+                      ? "text-destructive"
+                      : passwordStrength <= 3
+                        ? "text-warning"
+                        : "text-success"
+                  }`}
+                >
+                  {strengthLabel}
+                </span>
+              </div>
+              <div className="mt-2 flex gap-1" aria-hidden="true">
+                {[...Array(5)].map((_, i) => (
+                  <div
+                    key={i}
+                    className={`h-1 flex-1 rounded-full transition-colors ${i < passwordStrength ? strengthColor : "bg-muted"}`}
+                  />
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                At least 8 characters with one uppercase, one lowercase, and one number.
+              </p>
+            </div>
           )}
-        </Button>
 
-        <GoogleSignInButton label="Sign up with Google" disabled={isLoading} />
+          <div>
+            <div ref={termsContainerRef} className="flex min-h-10 items-start gap-2.5 pt-1">
+              <Checkbox
+                id="terms"
+                checked={formData.agreeTerms}
+                aria-invalid={Boolean(errors.agreeTerms)}
+                aria-describedby={errors.agreeTerms ? "register-terms-error" : undefined}
+                onCheckedChange={(checked) => {
+                  const next = checked === true;
+                  setFormData((prev) => ({ ...prev, agreeTerms: next }));
+                  if (errors.agreeTerms && next) {
+                    setErrors((prev) => ({ ...prev, agreeTerms: "" }));
+                  }
+                }}
+                className="mt-1"
+              />
+              <div className="text-sm leading-relaxed text-muted-foreground">
+                <label htmlFor="terms" className="cursor-pointer select-none">
+                  I agree to the Terms of Service and Privacy Policy.
+                </label>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                  <a
+                    href={buildFullPath("/terms")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-10 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    Read Terms of Service
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                  <a
+                    href={buildFullPath("/privacy")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-10 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    Read Privacy Policy
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+            {errors.agreeTerms && (
+              <p id="register-terms-error" role="alert" className="mt-1 text-xs text-destructive">
+                {errors.agreeTerms}
+              </p>
+            )}
+          </div>
+
+          <Button
+            className="group h-11 w-full gap-2 text-sm font-semibold"
+            type="submit"
+            size="lg"
+            loading={isSubmitting}
+          >
+            {isSubmitting ? (
+              "Creating account..."
+            ) : (
+              <>
+                Create account
+                <ArrowRight
+                  className="size-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </>
+            )}
+          </Button>
+        </fieldset>
+
+        <GoogleSignInButton label="Sign up with Google" disabled={isSubmitting} />
 
         <p className="pt-1 text-center text-sm text-muted-foreground">
           Already have an account?{" "}
           <Button
             type="button"
             variant="link"
-            className="h-auto p-0 text-sm font-semibold"
-            disabled={isNavigating || isLoading}
-            onClick={() => {
-              setIsNavigating(true);
-              onNavigateToLogin?.();
-            }}
+            className="inline-flex h-auto min-h-10 items-center px-1 text-sm font-semibold"
+            disabled={isSubmitting}
+            onClick={() => onNavigateToLogin?.()}
           >
             Sign in
           </Button>

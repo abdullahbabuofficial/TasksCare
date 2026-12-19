@@ -21,10 +21,15 @@ import {
 } from "../../components/ui/accordion";
 import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 import { PAYMENT_METHODS } from "@/lib/paymentMethods";
+import { shouldHandleClientNavigation } from "@/lib/siteConfig";
+import { buildFullPath } from "@/lib/spaRouteMeta";
 
 interface PublicHomeProps {
   onNavigate: (path: string) => void;
 }
+
+const FOCUS_LINK_CLASS =
+  "rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 const FEATURE_CARDS = [
   {
@@ -39,7 +44,7 @@ const FEATURE_CARDS = [
     accent: "bg-success/10 text-success",
     title: "Escrow-funded",
     body:
-      "Every campaign budget is reserved before the task goes live. The moment your submission is approved, the money is already there.",
+      "Every campaign budget is reserved before the task goes live. Approved submissions receive verified escrow-funded payouts.",
   },
   {
     icon: Smartphone,
@@ -69,14 +74,14 @@ const STEPS = [
   {
     icon: Wallet,
     title: "Get paid",
-    body: "Approved within 24h. Withdraw to bKash, Nagad, Rocket, Upay, bank or USDT.",
+    body: "Typically reviewed within 24 hours. Withdraw to bKash, Nagad, Rocket, Upay, bank or USDT.",
   },
 ];
 
 const STATS = [
   { value: "৳3.2 Cr+", label: "Paid to workers" },
   { value: "180k+", label: "Tasks completed" },
-  { value: "24h", label: "Avg review time" },
+  { value: "24h", label: "Typical review time" },
   { value: "7", label: "Withdrawal methods" },
 ];
 
@@ -87,23 +92,23 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "How quickly do I get paid?",
-    a: "Submissions are reviewed within 24 hours. Once approved, the reward lands in your TasksCare wallet immediately. Withdrawals to mobile wallets typically clear within 24–48 hours after admin review.",
+    a: "Submissions are typically reviewed within 24 hours. Once approved, verified escrow-funded payouts are credited to your TasksCare wallet. Withdrawals typically clear within 24–48 hours after admin review.",
   },
   {
     q: "Do I need KYC verification?",
-    a: "Yes. We require a one-time identity check (national ID + selfie) before your first withdrawal. This is what keeps the platform safe — and lets us guarantee no scam-buyer can drain the wallet.",
+    a: "Yes. We require a one-time identity check (national ID + selfie) before your first withdrawal. This is what keeps the platform safe — and helps protect workers and campaign funds.",
   },
   {
     q: "What payment methods do you support?",
-    a: "Seven methods today: bKash, Nagad, Rocket, Upay, bank transfer (any Bangladeshi bank), USDT on TRON (TRC20), and USDT on Ethereum (ERC20). Minimum withdrawal is $5.",
+    a: "Seven methods today: bKash, Nagad, Rocket, Upay, bank transfer (any Bangladeshi bank), USDT on TRON (TRC20), and USDT on Ethereum (ERC20). Withdrawal minimums and maximums are configurable by the platform.",
   },
   {
     q: "What is escrow and why does it matter?",
-    a: "Every campaign budget is locked from the agent's wallet at task creation. The money is gone from the agent's available balance the moment the task goes live. So when your submission is approved, the platform pays you from a pool we already hold — never an IOU.",
+    a: "Every campaign budget is locked from the agent's wallet at task creation. The funds are reserved from the agent's available balance before the task goes live, so approved submissions receive verified escrow-funded payouts from a pool we already hold.",
   },
   {
     q: "How do referrals work?",
-    a: "Three levels: 20% from your direct referrals (Level 1), 5% from their referrals (Level 2), and 2% one tier deeper (Level 3). It's a small percentage of every approved task across your network — for as long as they stay active.",
+    a: "TasksCare offers up to 3-level referral rewards on approved tasks across your network. Commission rates are platform-configured and displayed in your Referrals dashboard.",
   },
   {
     q: "Can I withdraw outside Bangladesh?",
@@ -111,19 +116,26 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Is there a minimum withdrawal?",
-    a: "$5 USD (≈ ৳600). There is no maximum, although bank transfers are the most efficient choice for amounts above $50.",
+    a: "Yes — withdrawals follow configurable minimum and maximum limits set by the platform. Current limits are shown on the Withdraw page before you submit a request, and bank transfers are often the most efficient choice for larger amounts.",
   },
 ];
 
 export function PublicHome({ onNavigate }: PublicHomeProps) {
+  const handleInternalLink =
+    (path: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (!shouldHandleClientNavigation(e)) return;
+      e.preventDefault();
+      onNavigate(path);
+    };
+
   return (
     <div className="flex flex-col">
       {/* ────────────────────────── Hero ─────────────────────────────── */}
-      <section className="relative overflow-hidden">
+      <section className="relative isolate overflow-hidden">
         <div className="absolute inset-0 -z-10 bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06]" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(ellipse_60%_60%_at_50%_-10%,hsl(var(--primary)/0.15),transparent)]" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(ellipse_60%_60%_at_50%_-10%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent)]" />
 
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-12 lg:gap-12 lg:pb-24 lg:pt-24">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-12 lg:items-center lg:gap-12 lg:pb-24 lg:pt-24">
           <div className="lg:col-span-7">
             <Badge
               variant="outline"
@@ -136,44 +148,52 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               <br />
               Earn More.
               <br />
-              <span className="bg-gradient-to-br from-primary via-primary-dark to-secondary bg-clip-text text-transparent">
+              <span className="bg-gradient-to-br from-primary via-primary-dark to-[var(--secondary)] bg-clip-text text-transparent dark:via-primary-light dark:to-[var(--secondary)]">
                 Grow Without Limits.
               </span>
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
               Join a trusted platform where freelancers complete simple microtasks, earn real
-              rewards, and build a steady income stream — all in one place. Every campaign is
-              escrow-funded, so your work is paid the moment it&apos;s approved.
+              rewards, and build a steady income stream — all in one place. Every campaign offers
+              verified escrow-funded payouts, typically reviewed within 24 hours.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Button
+                asChild
                 size="lg"
                 className="group h-12 gap-2 px-6 text-sm font-semibold shadow-md"
-                onClick={() => (window.location.href = "/sign-up")}
               >
-                Get started — it&apos;s free
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                <a href={buildFullPath("/sign-up")}>
+                  Get started — it&apos;s free
+                  <ArrowRight
+                    className="size-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
               </Button>
               <Button
+                asChild
                 variant="outline"
                 size="lg"
                 className="h-12 px-6 text-sm font-semibold"
-                onClick={() => (window.location.href = "/sign-in")}
               >
-                Sign in
+                <a href={buildFullPath("/sign-in")}>Sign in</a>
               </Button>
             </div>
 
             <ul className="mt-7 grid max-w-lg gap-2.5 text-sm text-muted-foreground sm:grid-cols-2">
               {[
                 "No credit card needed",
-                "Withdraw from $5",
-                "24h average review",
-                "Three-level referral commissions",
+                "Verified escrow-funded payouts",
+                "Typically reviewed within 24h",
+                "Up to 3-level referral rewards",
               ].map((item) => (
                 <li key={item} className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                  <CheckCircle2
+                    className="mt-0.5 size-4 shrink-0 text-success"
+                    aria-hidden="true"
+                  />
                   <span>{item}</span>
                 </li>
               ))}
@@ -181,39 +201,50 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
           </div>
 
           <div className="relative hidden lg:col-span-5 lg:block">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-3xl shadow-2xl ring-1 ring-border/60">
-              <img
-                src="/auth-hero.jpg"
-                alt="A worker earning on TasksCare from her phone"
-                className="h-full w-full object-cover"
-                loading="eager"
-                decoding="async"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-card/80 via-transparent to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 rounded-2xl border border-white/30 bg-card/80 p-4 backdrop-blur-md">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-success/15 text-success">
-                    <Wallet className="size-5" />
+            <div className="relative aspect-[4/3] overflow-hidden rounded-3xl shadow-2xl ring-1 ring-border/60">
+              <picture>
+                <source srcSet="/auth-hero.webp" type="image/webp" />
+                <img
+                  src="/auth-hero.jpg"
+                  alt="A worker earning on TasksCare from her phone"
+                  width={1200}
+                  height={800}
+                  className="h-full w-full object-cover"
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </picture>
+              <div className="absolute inset-0 bg-gradient-to-t from-card/85 via-transparent to-transparent" />
+              <div className="absolute bottom-4 left-4 right-4 rounded-2xl border border-white/30 bg-card/90 p-3.5 shadow-lg backdrop-blur-md dark:border-white/15">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Sample dashboard preview
                   </span>
-                  <div>
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
+                    <Wallet className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
                       Today&apos;s earnings
                     </p>
-                    <p className="text-lg font-semibold tabular-nums">$12.40</p>
+                    <p className="text-lg font-semibold leading-tight tabular-nums">$12.40</p>
                   </div>
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px] text-muted-foreground">
-                  <div>
-                    <p className="font-semibold tabular-nums text-foreground">9</p>
-                    <p>tasks</p>
-                  </div>
-                  <div>
-                    <p className="font-semibold tabular-nums text-foreground">7</p>
-                    <p>day streak</p>
-                  </div>
-                  <div>
-                    <p className="font-semibold tabular-nums text-foreground">L4</p>
-                    <p>level</p>
+                  <div className="ml-auto grid grid-cols-3 gap-3 text-center text-[11px] text-muted-foreground">
+                    <div>
+                      <p className="font-semibold tabular-nums text-foreground">9</p>
+                      <p>tasks</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold tabular-nums text-foreground">7</p>
+                      <p>streak</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold tabular-nums text-foreground">L4</p>
+                      <p>level</p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -239,7 +270,10 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
       </section>
 
       {/* ─────────────── What is TasksCare ──────────────── */}
-      <section id="what-is-taskscare" className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+      <section
+        id="what-is-taskscare"
+        className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20"
+      >
         <div className="max-w-2xl">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
             What is TasksCare
@@ -254,7 +288,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
           </p>
         </div>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+        <div className="mt-10 grid gap-4 md:grid-cols-3 lg:gap-6">
           {FEATURE_CARDS.map((f) => {
             const Icon = f.icon;
             return (
@@ -262,7 +296,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                 <span
                   className={`inline-flex size-11 items-center justify-center rounded-xl ${f.accent}`}
                 >
-                  <Icon className="size-5" strokeWidth={2.25} />
+                  <Icon className="size-5" strokeWidth={2.25} aria-hidden="true" />
                 </span>
                 <h3 className="mt-4 text-lg font-semibold tracking-tight">{f.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
@@ -275,7 +309,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
       {/* ───────────────── How it works ─────────────────── */}
       <section
         id="how-it-works"
-        className="border-y border-border/60 bg-gradient-to-b from-card to-card/40"
+        className="scroll-mt-20 border-y border-border/60 bg-gradient-to-b from-card to-card/40"
       >
         <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <div className="max-w-2xl">
@@ -283,7 +317,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               How it works
             </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-              From sign-up to first payout in under a day.
+              From sign-up to first payout — simple and transparent.
             </h2>
           </div>
 
@@ -295,13 +329,16 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                   key={step.title}
                   className="relative rounded-2xl border border-border/60 bg-card p-5 shadow-sm"
                 >
-                  <span className="absolute -top-3 left-5 inline-flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold tabular-nums text-primary-foreground shadow ring-4 ring-background">
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-3 left-5 inline-flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold tabular-nums text-primary-foreground shadow ring-4 ring-background"
+                  >
                     {i + 1}
                   </span>
                   <span className="mt-2 inline-flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <Icon className="size-5" strokeWidth={2.25} />
+                    <Icon className="size-5" strokeWidth={2.25} aria-hidden="true" />
                   </span>
-                  <p className="mt-3 text-base font-semibold tracking-tight">{step.title}</p>
+                  <h3 className="mt-3 text-base font-semibold tracking-tight">{step.title}</h3>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
                 </li>
               );
@@ -318,20 +355,21 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
                 Withdraw your way
               </p>
-              <h3 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
                 Seven methods. One wallet.
-              </h3>
+              </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                 Cash out to a Bangladeshi mobile wallet, a bank account, or stablecoins on TRON or
-                Ethereum. Minimum $5. Most withdrawals clear within 24-48 hours.
+                Ethereum. Configurable minimum and maximum limits apply; most withdrawals clear
+                within 24–48 hours after admin review.
               </p>
             </div>
             <div className="lg:col-span-8">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
+              <div className="flex flex-wrap justify-center gap-3">
                 {PAYMENT_METHODS.map((m) => (
                   <div
                     key={m.id}
-                    className="flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-card p-4 transition-colors hover:border-primary/40"
+                    className="flex w-[calc(50%-0.375rem)] flex-col items-center gap-2 rounded-xl border border-border/60 bg-card p-4 sm:w-[152px]"
                   >
                     <PaymentMethodIcon method={m} className="size-12" />
                     <p className="text-center text-xs font-medium leading-tight">{m.label}</p>
@@ -346,36 +384,38 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
       {/* ─────────────── Prize milestones teaser ────────── */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-20">
         <Card className="overflow-hidden rounded-3xl border-border/60 p-0">
-          <div className="grid items-center gap-6 bg-gradient-to-br from-violet-700 via-fuchsia-600 to-rose-500 p-6 text-white sm:p-10 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-8">
+          <div className="grid items-center gap-6 bg-gradient-to-br from-violet-800 via-fuchsia-800 to-rose-700 p-5 text-white sm:p-10 lg:grid-cols-12 lg:gap-10">
+            <div className="lg:col-span-7">
               <Badge
                 variant="outline"
                 className="border-white/30 bg-white/10 text-[10px] font-semibold uppercase tracking-wider text-white"
               >
                 Bonus rewards
               </Badge>
-              <h3 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                 Unlock real-world prizes as you complete tasks.
-              </h3>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85">
+              </h2>
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/95">
                 Every approved task counts towards a milestone. Hit the threshold and the prize —
                 smartphones, vouchers, gear — ships to your door, in addition to your cash
                 earnings. No purchase, no random draws.
               </p>
               <div className="mt-5">
                 <Button
+                  asChild
                   size="lg"
                   variant="outline"
                   className="h-11 gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                  onClick={() => (window.location.href = "/sign-up")}
                 >
-                  Start earning prizes
-                  <Trophy className="size-4" />
+                  <a href={buildFullPath("/sign-up")}>
+                    Start earning prizes
+                    <Trophy className="size-4" aria-hidden="true" />
+                  </a>
                 </Button>
               </div>
             </div>
-            <div className="lg:col-span-4">
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="lg:col-span-5">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
                 {[
                   { count: "50", label: "Voucher" },
                   { count: "200", label: "Gear pack" },
@@ -383,12 +423,12 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                 ].map((p) => (
                   <div
                     key={p.label}
-                    className="rounded-2xl border border-white/30 bg-white/10 p-3 text-center backdrop-blur-sm"
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/30 bg-white/10 px-3.5 py-3 backdrop-blur-sm sm:flex-col sm:items-start sm:gap-1"
                   >
-                    <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
+                    <p className="text-xs font-semibold uppercase tracking-wider tabular-nums text-white/95">
                       {p.count} tasks
                     </p>
-                    <p className="mt-1 text-sm font-semibold">{p.label}</p>
+                    <p className="break-words text-sm font-semibold text-white">{p.label}</p>
                   </div>
                 ))}
               </div>
@@ -409,7 +449,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             </h2>
           </div>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+          <div className="mt-10 grid gap-4 md:grid-cols-3 lg:gap-6">
             {[
               {
                 icon: ShieldCheck,
@@ -419,7 +459,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               {
                 icon: Zap,
                 title: "Fast review",
-                body: "Most submissions reviewed within 24 hours. Approved? You're paid the same minute.",
+                body: "Submissions are typically reviewed within 24 hours, with verified escrow-funded payouts once approved.",
               },
               {
                 icon: HeartHandshake,
@@ -434,10 +474,10 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                   className="flex items-start gap-4 rounded-2xl border border-border/60 bg-card p-5"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <Icon className="size-5" strokeWidth={2.25} />
+                    <Icon className="size-5" strokeWidth={2.25} aria-hidden="true" />
                   </span>
-                  <div>
-                    <p className="font-semibold tracking-tight">{b.title}</p>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold tracking-tight">{b.title}</h3>
                     <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{b.body}</p>
                   </div>
                 </div>
@@ -448,7 +488,10 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
       </section>
 
       {/* ─────────────────────── FAQ ─────────────────────── */}
-      <section id="faq" className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6 sm:py-20">
+      <section
+        id="faq"
+        className="mx-auto w-full max-w-3xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20"
+      >
         <div className="text-center">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
             Frequently asked
@@ -462,9 +505,9 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             <AccordionItem
               key={i}
               value={`q-${i}`}
-              className="overflow-hidden rounded-xl border border-border/60 bg-card px-4"
+              className="rounded-xl border border-border/60 bg-card px-4 last:border-b"
             >
-              <AccordionTrigger className="text-left text-sm font-semibold hover:no-underline">
+              <AccordionTrigger className="rounded-lg text-left text-sm font-semibold hover:no-underline">
                 {f.q}
               </AccordionTrigger>
               <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
@@ -476,12 +519,13 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
 
         <p className="mt-8 text-center text-sm text-muted-foreground">
           Still have a question?{" "}
-          <button
-            className="font-medium text-primary underline-offset-2 hover:underline"
-            onClick={() => onNavigate("/contact")}
+          <a
+            href={buildFullPath("/contact")}
+            onClick={handleInternalLink("/contact")}
+            className={`inline-flex min-h-10 items-center font-medium text-primary underline-offset-2 hover:underline ${FOCUS_LINK_CLASS}`}
           >
             Contact us
-          </button>
+          </a>
           .
         </p>
       </section>
@@ -493,25 +537,35 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             Ready to turn your time into real income?
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
-            Sign up in under a minute. No credit card. Withdraw your first earnings to bKash within
-            48 hours.
+            Sign up in under a minute. No credit card required. Most submissions are typically
+            reviewed within 24 hours.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Button
+              asChild
               size="lg"
               className="group h-12 gap-2 px-6 text-sm font-semibold shadow-md"
-              onClick={() => (window.location.href = "/sign-up")}
             >
-              Create my free account
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+              <a href={buildFullPath("/sign-up")}>
+                Create my free account
+                <ArrowRight
+                  className="size-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </a>
             </Button>
             <Button
+              asChild
               variant="outline"
               size="lg"
               className="h-12 px-6 text-sm font-semibold"
-              onClick={() => onNavigate("/blogs")}
             >
-              Read the blog first
+              <a
+                href={buildFullPath("/blogs")}
+                onClick={handleInternalLink("/blogs")}
+              >
+                Read the blog first
+              </a>
             </Button>
           </div>
         </div>

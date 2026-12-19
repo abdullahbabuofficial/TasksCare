@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mail, ArrowLeft, Send, CheckCircle2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
+import { fetchJsonWithTimeout } from "@/lib/siteConfig";
 import { authFetchHeaders, passwordResetAuthUrl } from "@/lib/supabase/config";
 import { isValidEmail } from "@/lib/validators";
 
@@ -16,63 +17,99 @@ interface ForgotPasswordProps {
 export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
-  const [isSending, setIsSending] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const inFlightRef = useRef(false);
+  const mountedRef = useRef(true);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleSubmit = async () => {
+    if (inFlightRef.current) return;
+
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!normalizedEmail) {
       setEmailError("Email is required");
+      emailInputRef.current?.focus();
       return;
     }
     if (!isValidEmail(normalizedEmail)) {
       setEmailError("Please enter a valid email address");
+      emailInputRef.current?.focus();
       return;
     }
 
     setEmailError("");
     setEmail(normalizedEmail);
-    setIsSending(true);
+    inFlightRef.current = true;
+    setIsLoading(true);
 
     try {
-      const response = await fetch(passwordResetAuthUrl("/auth/send-otp"), {
-        method: "POST",
-        headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email: normalizedEmail, purpose: "password-reset" }),
-      });
+      const { response, data } = await fetchJsonWithTimeout(
+        passwordResetAuthUrl("/auth/send-otp"),
+        {
+          method: "POST",
+          headers: { ...authFetchHeaders },
+          body: JSON.stringify({ email: normalizedEmail, purpose: "password-reset" }),
+        },
+      );
 
-      const data = await response.json();
+      if (!mountedRef.current) return;
 
       if (!response.ok) {
-        toast.error(data.error || "Failed to send reset code");
+        const errorMessage =
+          typeof data.error === "string" && data.error.trim()
+            ? data.error
+            : "Failed to send reset code";
+        toast.error(errorMessage);
         return;
       }
 
       toast.success("Password reset code sent to your email!", {
-        icon: <CheckCircle2 className="size-4" />,
+        icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
         duration: 4000,
       });
 
       onSent?.(normalizedEmail);
     } catch (error) {
       console.error("Error sending password reset:", error);
-      toast.error("Failed to send reset code. Please try again.");
+      if (!mountedRef.current) return;
+      const message =
+        error instanceof Error && error.message.includes("timed out")
+          ? error.message
+          : "Failed to send reset code. Please try again.";
+      toast.error(message);
     } finally {
-      setIsSending(false);
+      inFlightRef.current = false;
+      if (mountedRef.current) {
+        setIsLoading(false);
+      }
     }
   };
 
   return (
-    <div className="auth-screen">
-      <Card className="w-full max-w-md p-8">
-        <Button variant="ghost" size="sm" onClick={onBack} className="mb-4 -ml-2 gap-2">
-          <ArrowLeft className="size-4" />
+    <main id="main-content" tabIndex={-1} className="auth-screen">
+      <Card className="w-full max-w-md p-5 sm:p-8">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
           Back to Login
         </Button>
 
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-            <Mail className="size-8 text-primary" />
+            <Mail className="size-8 text-primary" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-semibold">Forgot Password?</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -80,39 +117,61 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
           </p>
         </div>
 
-        <div className="space-y-4">
-          <div>
-            <Label htmlFor="email">Email Address</Label>
-            <div className="relative mt-2">
-              <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setEmailError("");
-                }}
-                className={`pl-10 ${emailError ? "border-destructive" : ""}`}
-              />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSubmit();
+          }}
+          noValidate
+        >
+          <fieldset disabled={isLoading} className="min-w-0 space-y-4">
+            <div>
+              <Label htmlFor="email">Email Address</Label>
+              <div className="relative mt-2">
+                <Mail
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  ref={emailInputRef}
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="send"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (emailError) setEmailError("");
+                  }}
+                  aria-invalid={Boolean(emailError)}
+                  aria-describedby={emailError ? "forgot-email-error" : undefined}
+                  className={`h-11 pl-10 ${emailError ? "border-destructive" : ""}`}
+                />
+              </div>
+              {emailError && (
+                <p id="forgot-email-error" role="alert" className="mt-1 text-xs text-destructive">
+                  {emailError}
+                </p>
+              )}
             </div>
-            {emailError && (
-              <p className="mt-1 text-xs text-destructive">{emailError}</p>
-            )}
-          </div>
 
-          <Button
-            className="w-full gap-2"
-            size="lg"
-            onClick={handleSubmit}
-            disabled={isSending}
-          >
-            <Send className="size-4" />
-            {isSending ? "Sending..." : "Send Reset Code"}
-          </Button>
-        </div>
+            <Button
+              type="submit"
+              loading={isLoading}
+              className="h-11 w-full gap-2"
+              size="lg"
+            >
+              {!isLoading && <Send className="size-4" aria-hidden="true" />}
+              {isLoading ? "Sending..." : "Send Reset Code"}
+            </Button>
+          </fieldset>
+        </form>
       </Card>
-    </div>
+    </main>
   );
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import type { Session, User as AuthUser } from "@supabase/supabase-js";
 import { Currency } from "../components/CurrencyToggle";
 import { UserRole } from "../components/BottomNav";
@@ -25,6 +25,7 @@ import { isAdminSubdomain } from "@/lib/siteUrl";
 import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import {
   completeSupabaseOnboarding,
+  type CompleteOnboardingResult,
   type KYCSubmissionDraft,
   type PendingRegistrationDraft,
 } from "@/lib/api/auth";
@@ -91,7 +92,7 @@ interface AppContextType {
   setAuthStep: (step: AuthStep) => void;
   isAuthenticated: boolean;
   beginRegistration: (registration: PendingRegistrationDraft) => void;
-  completeOnboarding: (kyc?: KYCSubmissionDraft) => Promise<void>;
+  completeOnboarding: (kyc?: KYCSubmissionDraft) => Promise<CompleteOnboardingResult | undefined>;
   handleRegister: (role: "user" | "agent") => void;
   handleLogout: () => Promise<void>;
   pendingRole: "user" | "agent" | null;
@@ -104,7 +105,7 @@ interface AppContextType {
   deleteNotification: (id: string) => void;
   clearAllNotifications: () => void;
   /** Re-fetches all remote data (tasks, transactions, etc.) from Supabase. */
-  refreshData: () => void;
+  refreshData: () => Promise<void>;
   /** Reload profile from Supabase after avatar/name updates */
   refreshProfile: () => Promise<void>;
   /** Reload tasks from Supabase (after admin/agent task changes) */
@@ -210,6 +211,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const clearDataLoadError = useCallback(() => setDataLoadError(null), []);
 
+  const pendingRegistrationRef = useRef<PendingRegistrationDraft | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    pendingRegistrationRef.current = pendingRegistration;
+  }, [pendingRegistration]);
+
   const AUTH_BOOTSTRAP_MAX_MS = 12_000;
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -290,7 +305,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         setIsAuthenticated(true);
-        if (!pendingRegistration) {
+        if (!pendingRegistrationRef.current) {
           setAuthStep("app");
         }
 
@@ -380,7 +395,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isActive = false;
       subscription.unsubscribe();
     };
-  }, [pendingRegistration]);
+  }, []);
 
   const REMOTE_FETCH_MS = 45_000;
 
@@ -423,7 +438,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     Promise.race([
       batch,
       new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error(`Loading timed out after ${REMOTE_FETCH_MS / 1000}s. Check network and Supabase.`)), REMOTE_FETCH_MS);
+        setTimeout(() => reject(new Error(`Loading timed out after ${REMOTE_FETCH_MS / 1000}s. Check your connection and try again.`)), REMOTE_FETCH_MS);
       }),
     ])
       .catch((err: unknown) => {
@@ -439,25 +454,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [remoteUser, sessionStubUser, role, isAuthenticated]);
 
   /** Trigger a full data refresh from Supabase (call after any mutation). */
-  const refreshData = () => {
+  const refreshData = useCallback(async () => {
     const u = remoteUser ?? sessionStubUser;
     if (!useSupabaseRemoteData || !u) return;
     const scope = u.role;
+    const isAdminScope = scope === "admin";
+    setDataLoadError(null);
     setIsDataLoading(true);
-    Promise.all([
-      listTasksRemote().then((r) => { if (r !== null) setTasks(r); }),
-      fetchNotificationsRemote().then((r) => { if (r !== null) setNotifications(r as AppNotification[]); }),
-      fetchScopedTransactionsRemote(scope).then((r) => { if (r !== null) setTransactions(r); }),
-      fetchReferralsRemote().then((r) => { if (r !== null) setReferrals(r); }),
-      fetchAnnouncementsRemote().then((r) => { if (r !== null) setAnnouncements(r); }),
-      fetchLeaderboardRemote().then((r) => { if (r !== null) setLeaderboard(r); }),
-      fetchProfilesRemote(scope).then((r) => { if (r !== null) setProfiles(r); }),
-      fetchSubmissionsRemote(scope, u.id).then((r) => { if (r !== null) setSubmissions(r); }),
-      fetchAuditLogsRemote().then((r) => { if (r !== null) setAuditLogs(r); }),
-      fetchAdminDailyStatsRemote(30).then((r) => { if (r !== null) setDailyStats(r); }),
-      fetchUserStreakRemote().then((r) => { if (r !== null) setUserStreak(r); }),
-    ]).finally(() => setIsDataLoading(false));
-  };
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const batch = Promise.all([
+        listTasksRemote().then((r) => { if (isMountedRef.current && r !== null) setTasks(r); }),
+        fetchNotificationsRemote().then((r) => { if (isMountedRef.current && r !== null) setNotifications(r as AppNotification[]); }),
+        fetchScopedTransactionsRemote(scope).then((r) => { if (isMountedRef.current && r !== null) setTransactions(r); }),
+        fetchReferralsRemote().then((r) => { if (isMountedRef.current && r !== null) setReferrals(r); }),
+        fetchAnnouncementsRemote().then((r) => { if (isMountedRef.current && r !== null) setAnnouncements(r); }),
+        fetchLeaderboardRemote().then((r) => { if (isMountedRef.current && r !== null) setLeaderboard(r); }),
+        fetchProfilesRemote(scope).then((r) => { if (isMountedRef.current && r !== null) setProfiles(r); }),
+        fetchSubmissionsRemote(scope, u.id).then((r) => { if (isMountedRef.current && r !== null) setSubmissions(r); }),
+        isAdminScope
+          ? fetchAuditLogsRemote().then((r) => { if (isMountedRef.current && r !== null) setAuditLogs(r); })
+          : Promise.resolve(),
+        isAdminScope
+          ? fetchAdminDailyStatsRemote(30).then((r) => { if (isMountedRef.current && r !== null) setDailyStats(r); })
+          : Promise.resolve(),
+        fetchUserStreakRemote().then((r) => { if (isMountedRef.current && r !== null) setUserStreak(r); }),
+      ]);
+      await Promise.race([
+        batch,
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error(`Loading timed out after ${REMOTE_FETCH_MS / 1000}s. Check your connection and try again.`)),
+            REMOTE_FETCH_MS,
+          );
+        }),
+      ]);
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setDataLoadError(err instanceof Error ? err.message : "Could not load data");
+      }
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+      if (isMountedRef.current) setIsDataLoading(false);
+    }
+  }, [remoteUser, sessionStubUser]);
 
   const user = remoteUser ?? sessionStubUser ?? buildFallbackUser(role);
 
@@ -543,11 +583,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const beginRegistration = (registration: PendingRegistrationDraft) => {
+    pendingRegistrationRef.current = registration;
     setPendingRole(null);
     setPendingRegistration(registration);
   };
 
-  const completeOnboarding = async (kyc?: KYCSubmissionDraft) => {
+  const completeOnboarding = async (
+    kyc?: KYCSubmissionDraft,
+  ): Promise<CompleteOnboardingResult | undefined> => {
     if (!pendingRegistration) {
       throw new Error("Registration details are missing. Please start registration again.");
     }
@@ -582,13 +625,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     setRole(accountRole);
+    pendingRegistrationRef.current = null;
     setPendingRegistration(null);
     setPendingRole(null);
-    localStorage.removeItem("pending_referral_code");
+    try {
+      localStorage.removeItem("pending_referral_code");
+    } catch {
+      // Storage may be unavailable in private browsing or restricted contexts.
+    }
     setIsAuthenticated(true);
     setSelectedTaskId(null);
     setActiveTab("home");
     setAuthStep("app");
+    return onboardingResult;
   };
 
   const handleRegister = (selectedRole: "user" | "agent") => {
@@ -609,6 +658,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Failed to sign out cleanly:", error);
     } finally {
+      try {
+        localStorage.removeItem("pending_referral_code");
+      } catch {
+        // Storage may be unavailable in private browsing or restricted contexts.
+      }
+      pendingRegistrationRef.current = null;
       setRemoteUser(null);
       setSessionStubUser(null);
       setHasSessionWithoutProfile(false);

@@ -40,6 +40,13 @@ export default defineConfig({
           if (id.includes('@radix-ui')) return 'vendor-radix'
           if (id.includes('recharts')) return 'vendor-charts'
           if (id.includes('motion')) return 'vendor-motion'
+          if (
+            id.includes('/clsx/') ||
+            id.includes('/tailwind-merge/') ||
+            id.includes('/class-variance-authority/')
+          ) {
+            return 'vendor-utils'
+          }
           if (id.includes('react') || id.includes('scheduler')) return 'vendor-react'
           return undefined
         },
