@@ -50,6 +50,32 @@ function computeSonnerStyleHash(): string {
   return `'sha256-${digest}'`;
 }
 
+function walkFiles(dir: string, extensions: Set<string>): string[] {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full, extensions));
+    } else if (entry.isFile() && extensions.has(path.extname(entry.name))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+/**
+ * Explicit allowlist for files that require dynamic runtime inline `style={{ ... }}`
+ * (CSS transforms, runtime percentages, or chart series colors that cannot be
+ * expressed as static utility classes). Any other JSX `style={{` violates the
+ * strict `style-src-attr 'none'` CSP policy.
+ */
+const ALLOWED_INLINE_STYLE_FILES = new Set([
+  "src/app/components/ui/progress.tsx",
+  "src/app/components/ui/chart.tsx",
+  "src/app/pages/public/PublicBlog.tsx",
+  "src/app/pages/admin/AdminReports.tsx",
+]);
+
 describe("Content-Security-Policy hardening", () => {
   const policies: Array<[string, string]> = [
     ["public/_headers", extractCspFromHeadersFile("public/_headers")],
@@ -98,5 +124,35 @@ describe("Content-Security-Policy hardening", () => {
     expect(fs.readFileSync(path.join(ROOT, "netlify.toml"), "utf8")).toMatch(
       /^\s*Cross-Origin-Opener-Policy\s*=\s*"same-origin"$/m,
     );
+  });
+
+  it("forbids unauthorized JSX inline style={{ across main app and consultant desk", () => {
+    const jsxExts = new Set([".tsx", ".jsx"]);
+    const files = [
+      ...walkFiles(path.join(ROOT, "src"), jsxExts),
+      ...walkFiles(path.join(ROOT, "consultant-desk/frontend/src"), jsxExts),
+    ].filter((absPath) => !/\.test\.[tj]sx?$/.test(absPath));
+
+    const unauthorized: string[] = [];
+    for (const absPath of files) {
+      const relPath = path.relative(ROOT, absPath).split(path.sep).join("/");
+      const content = fs.readFileSync(absPath, "utf8");
+      if (/\bstyle\s*=\s*\{\{/.test(content) && !ALLOWED_INLINE_STYLE_FILES.has(relPath)) {
+        unauthorized.push(relPath);
+      }
+    }
+
+    expect(unauthorized).toEqual([]);
+  });
+
+  it("ships SPA fallback _redirects and HSTS header for consultant desk", () => {
+    const redirectsPath = path.join(ROOT, "consultant-desk/frontend/public/_redirects");
+    expect(fs.existsSync(redirectsPath)).toBe(true);
+    const redirects = fs.readFileSync(redirectsPath, "utf8");
+    expect(redirects).toMatch(/^\s*\/\*\s+\/index\.html\s+200\s*$/m);
+
+    const headersPath = path.join(ROOT, "consultant-desk/frontend/public/_headers");
+    const headers = fs.readFileSync(headersPath, "utf8");
+    expect(headers).toMatch(/^\s*Strict-Transport-Security:\s*max-age=\d+/m);
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { formatCurrency } from "../app/components/CurrencyToggle";
 import {
   convertCurrency,
   DEFAULT_USD_TO_BDT,
@@ -58,18 +59,56 @@ describe("convertCurrency", () => {
 describe("sumUsd", () => {
   it("sums", () => {
     expect(sumUsd([1, 2, 3])).toBe(6);
+    expect(sumUsd([])).toBe(0);
   });
 });
 
 describe("formatMoney", () => {
-  it("formats USD with two decimals", () => {
-    expect(formatMoney(5, "USD")).toBe("$5.00");
-    expect(formatMoney(1.239, "USD")).toBe("$1.24");
+  afterEach(() => {
+    setUsdToBdtRate(DEFAULT_USD_TO_BDT);
   });
 
-  it("formats BDT as rounded whole amount", () => {
+  it("formats USD with two decimals", () => {
+    expect(formatMoney(5, "USD")).toBe("$5.00");
+    expect(formatMoney(10, "USD")).toBe("$10.00");
+    expect(formatMoney(1.239, "USD")).toBe("$1.24");
+    expect(formatMoney(0, "USD")).toBe("$0.00");
+  });
+
+  it("formats BDT as rounded whole amount and converts $10 USD once to ৳1200 (never ৳144000)", () => {
     expect(formatMoney(5, "BDT")).toBe("৳600");
     expect(formatMoney(1.234, "BDT")).toBe("৳148");
+    expect(formatMoney(10, "BDT")).toBe("৳1200");
+    expect(formatMoney(10, "BDT")).not.toBe("৳144000");
+    expect(formatMoney(0, "BDT")).toBe("৳0");
+  });
+});
+
+describe("formatCurrency (no double conversion)", () => {
+  afterEach(() => {
+    setUsdToBdtRate(DEFAULT_USD_TO_BDT);
+  });
+
+  it("formats USD amounts with two decimals", () => {
+    expect(formatCurrency(10, "USD")).toBe("$10.00");
+    expect(formatCurrency(1.239, "USD")).toBe("$1.24");
+  });
+
+  it("formats already-converted BDT amounts without multiplying by the exchange rate again", () => {
+    const bdtFrom10Usd = convertCurrency(10, "USD", "BDT");
+    expect(bdtFrom10Usd).toBe(1200);
+    expect(formatCurrency(bdtFrom10Usd, "BDT")).toBe("৳1200");
+    expect(formatCurrency(bdtFrom10Usd, "BDT")).not.toBe("৳144000");
+    expect(formatCurrency(bdtFrom10Usd, "BDT")).toBe(formatMoney(10, "BDT"));
+  });
+
+  it("stays consistent with formatMoney when admin overrides the live rate", () => {
+    setUsdToBdtRate(125);
+    const bdt = convertCurrency(10, "USD", "BDT");
+    expect(bdt).toBe(1250);
+    expect(formatMoney(10, "BDT")).toBe("৳1250");
+    expect(formatCurrency(bdt, "BDT")).toBe("৳1250");
+    expect(formatCurrency(bdt, "BDT")).not.toBe("৳156250");
   });
 });
 
