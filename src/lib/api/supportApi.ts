@@ -108,23 +108,35 @@ export async function postUserMessage(params: {
   if (trimmed.length > 10_000) throw new Error("Message too long");
 
   const sb = getSupabaseBrowserClient();
-  const { data, error } = await sb
-    .from("support_messages")
-    .insert({
-      ticket_id: params.ticketId,
-      author_id: params.authorId,
-      author_role: "user",
-      body: trimmed || (params.attachment ? "(attachment)" : ""),
-      internal: false,
-      attachment_path: params.attachment?.path ?? null,
-      attachment_name: params.attachment?.name ?? null,
-      attachment_mime: params.attachment?.mime ?? null,
-      attachment_size: params.attachment?.size ?? null,
-    })
-    .select(MSG_COLS)
-    .single();
-  if (error) throw error;
-  return data as SupportMessage;
+  try {
+    const { data, error } = await sb
+      .from("support_messages")
+      .insert({
+        ticket_id: params.ticketId,
+        author_id: params.authorId,
+        author_role: "user",
+        body: trimmed || (params.attachment ? "(attachment)" : ""),
+        internal: false,
+        attachment_path: params.attachment?.path ?? null,
+        attachment_name: params.attachment?.name ?? null,
+        attachment_mime: params.attachment?.mime ?? null,
+        attachment_size: params.attachment?.size ?? null,
+      })
+      .select(MSG_COLS)
+      .single();
+    if (error) throw error;
+    return data as SupportMessage;
+  } catch (err) {
+    if (params.attachment?.path) {
+      await sb.storage
+        .from(SUPPORT_ATTACHMENT_BUCKET)
+        .remove([params.attachment.path])
+        .catch((cleanupErr) => {
+          console.warn("[support] Failed to clean up orphaned attachment:", cleanupErr);
+        });
+    }
+    throw err;
+  }
 }
 
 /**
@@ -167,19 +179,40 @@ export async function uploadSupportAttachment(params: {
   };
 }
 
+const SAFE_INLINE_IMAGE_MIME = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+]);
+const SAFE_INLINE_IMAGE_EXT_RE = /\.(?:png|jpe?g|gif|webp)$/i;
+
 /**
  * Generate a short-lived signed URL for displaying / downloading an
  * attachment. Expires in `expiresInSeconds` (default 5 minutes), more
- * than long enough to render a chat thread.
+ * than long enough to render a chat thread. Non-raster attachments (such as
+ * PDFs) always set `download: true` so browsers serve them as attachments.
  */
 export async function getAttachmentSignedUrl(
   storagePath: string,
   expiresInSeconds = 300,
+  options?: { download?: boolean | string; mime?: string | null },
 ): Promise<string | null> {
   const sb = getSupabaseBrowserClient();
+  const forceDownload =
+    options?.download !== undefined
+      ? options.download
+      : options?.mime
+        ? !SAFE_INLINE_IMAGE_MIME.has(options.mime)
+        : !SAFE_INLINE_IMAGE_EXT_RE.test(storagePath);
+
   const { data, error } = await sb.storage
     .from(SUPPORT_ATTACHMENT_BUCKET)
-    .createSignedUrl(storagePath, expiresInSeconds);
+    .createSignedUrl(
+      storagePath,
+      expiresInSeconds,
+      forceDownload ? { download: forceDownload } : undefined,
+    );
   if (error) {
     console.warn("[support] signed url failed", error);
     return null;

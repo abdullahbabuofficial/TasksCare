@@ -344,14 +344,14 @@ export function UserProfile() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h2 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+                  <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
                     {user.name}
-                  </h2>
+                  </h1>
                   {curLvl.level >= 5 && <Star className="size-4 shrink-0 fill-warning text-warning" />}
                 </div>
                 <p className="mt-0.5 truncate text-sm text-muted-foreground">{user.email}</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  <Badge variant="outline" className="bg-success/10 text-[11px] capitalize text-success">
+                  <Badge variant="outline" className="bg-success/10 text-[11px] capitalize text-success-text">
                     {user.status}
                   </Badge>
                   <Badge variant="outline" className="text-[11px] capitalize">
@@ -363,8 +363,8 @@ export function UserProfile() {
                       user.kycStatus === "approved"
                         ? "bg-primary/10 text-primary"
                         : user.kycStatus === "pending"
-                          ? "bg-warning/10 text-warning"
-                          : "bg-destructive/10 text-destructive"
+                          ? "bg-warning/10 text-warning-text"
+                          : "bg-destructive/10 text-destructive-text"
                     }`}
                   >
                     KYC: {user.kycStatus}
@@ -397,7 +397,7 @@ export function UserProfile() {
                   : "Max level reached"}
               </p>
             </div>
-            <div className="shrink-0 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-[11px] font-semibold text-warning tabular-nums">
+            <div className="shrink-0 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-[11px] font-semibold text-warning-text tabular-nums">
               {userStreak ?? 0}d streak
             </div>
           </div>
@@ -456,7 +456,7 @@ export function UserProfile() {
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     Earned
                   </p>
-                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-success sm:text-lg">
+                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-success-text sm:text-lg">
                     {fmt(totalEarnedUSD)}
                   </p>
                 </div>
@@ -464,7 +464,7 @@ export function UserProfile() {
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     Withdrawn
                   </p>
-                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-warning sm:text-lg">
+                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-warning-text sm:text-lg">
                     {fmt(totalWithdrawnUSD)}
                   </p>
                 </div>
@@ -864,24 +864,24 @@ export function UserProfile() {
                 variant="outline"
                 className={`capitalize ${
                   user.kycStatus === "approved"
-                    ? "bg-success/10 text-success"
+                    ? "bg-success/10 text-success-text"
                     : user.kycStatus === "pending"
-                      ? "bg-warning/10 text-warning"
-                      : "bg-destructive/10 text-destructive"
+                      ? "bg-warning/10 text-warning-text"
+                      : "bg-destructive/10 text-destructive-text"
                 }`}
               >
                 {user.kycStatus}
               </Badge>
             </div>
             {user.kycStatus === "approved" && (
-              <div className="rounded-lg bg-success/10 p-4 text-sm text-success">Your account is fully verified. You can withdraw funds and access all features.</div>
+              <div className="rounded-lg bg-success/10 p-4 text-sm text-success-text">Your account is fully verified. You can withdraw funds and access all features.</div>
             )}
             {user.kycStatus === "pending" && (
-              <div className="rounded-lg bg-warning/10 p-4 text-sm text-warning">Your KYC documents are under review. This usually takes 24-48 hours.</div>
+              <div className="rounded-lg bg-warning/10 p-4 text-sm text-warning-text">Your KYC documents are under review. This usually takes 24-48 hours.</div>
             )}
             {user.kycStatus === "rejected" && (
               <div className="space-y-3">
-                <div className="rounded-lg bg-destructive/10 p-4 text-sm text-destructive">
+                <div className="rounded-lg bg-destructive/10 p-4 text-sm text-destructive-text">
                   Your KYC verification was rejected.
                   {user.kycRejectionReason ? ` Reason: ${user.kycRejectionReason}` : ""}
                 </div>
@@ -924,7 +924,7 @@ export function UserProfile() {
           </DialogHeader>
           <div className="space-y-4">
             {user.kycRejectionReason && (
-              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive-text">
                 Previous rejection reason: {user.kycRejectionReason}
               </div>
             )}
@@ -1079,7 +1079,7 @@ export function UserProfile() {
                 <p className="mt-1 text-sm text-muted-foreground">{describeCurrentDevice()}</p>
                 <p className="text-xs text-muted-foreground">You're signed in on this device now</p>
               </div>
-              <Badge variant="outline" className="bg-success/10 text-success">Active</Badge>
+              <Badge variant="outline" className="bg-success/10 text-success-text">Active</Badge>
             </div>
             <p className="text-sm text-muted-foreground">
               To review every active session and sign out other devices, open Settings → Security → Active sessions.

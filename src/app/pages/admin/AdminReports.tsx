@@ -8,6 +8,8 @@ import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { StatCard } from "../../components/StatCard";
+import { StatCardSkeleton } from "../../components/LoadingSkeletons";
+import { Skeleton } from "../../components/ui/skeleton";
 import { EmptyState } from "../../components/EmptyState";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
@@ -50,7 +52,7 @@ const tooltipStyle = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function AdminReports() {
-  const { currency, profiles, tasks, transactions, dailyStats, submissions } = useApp();
+  const { currency, profiles, tasks, transactions, dailyStats, submissions, isDataLoading, remoteDataEnabled } = useApp();
   const isMobile = useIsMobile();
   const [dateRange, setDateRange] = useState("7d");
   const [reportTab, setReportTab] = useState("overview");
@@ -62,7 +64,7 @@ export function AdminReports() {
     void (async () => {
       const [overview, volume] = await Promise.all([
         fetchAdminOverviewStatsRemote(),
-        fetchAdminDailyVolumeRemote(3650),
+        fetchAdminDailyVolumeRemote(365),
       ]);
       if (cancelled) return;
       if (overview) setOverviewStats(overview);
@@ -73,24 +75,18 @@ export function AdminReports() {
     };
   }, []);
 
-  // Live stats from real context data
+  // Live stats from real context data (lifetime KPIs from overviewStats RPC)
   const totalUsers = overviewStats?.totalUsers ?? profiles.filter((profile) => profile.role === "user").length;
   const totalAgents = overviewStats?.totalAgents ?? profiles.filter((profile) => profile.role === "agent").length;
-  const totalDepositsUSD = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "deposit" && t.status === "approved")
-      .reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawalsUSD = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.withdrawalVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "withdrawal" && t.status !== "rejected")
-      .reduce((s, t) => s + t.amountUSD, 0);
-  const taskPayoutsUSD = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.earningVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "earning" && t.status === "approved")
-      .reduce((s, t) => s + t.amountUSD, 0);
+  const totalDepositsUSD = overviewStats?.lifetimeDepositsUsd ?? transactions
+    .filter((t) => t.type === "deposit" && t.status === "approved")
+    .reduce((s, t) => s + t.amountUSD, 0);
+  const totalWithdrawalsUSD = overviewStats?.lifetimeWithdrawalsUsd ?? transactions
+    .filter((t) => t.type === "withdrawal" && t.status !== "rejected")
+    .reduce((s, t) => s + t.amountUSD, 0);
+  const taskPayoutsUSD = overviewStats?.lifetimeEarningsUsd ?? transactions
+    .filter((t) => t.type === "earning" && t.status === "approved")
+    .reduce((s, t) => s + t.amountUSD, 0);
   const netRevenue = totalDepositsUSD - totalWithdrawalsUSD - taskPayoutsUSD;
   const approvedSubmissions = submissions.filter((s) => s.status === "approved").length;
   const avgReward = tasks.length > 0
@@ -265,6 +261,29 @@ export function AdminReports() {
     toast.success(`${type} report exported as CSV`);
   };
 
+  if (remoteDataEnabled && isDataLoading && profiles.length === 0 && transactions.length === 0 && !overviewStats) {
+    return (
+      <PageContainer variant="dashboard">
+        <PageHeader
+          variant="hero"
+          icon={BarChart2}
+          eyebrow="Admin"
+          title="Platform Analytics & Reports"
+          description="Comprehensive performance insights and metrics"
+        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+        <Card className="p-4 space-y-3">
+          <Skeleton className="h-5 w-44" />
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </Card>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer variant="dashboard">
       {/* Header */}
@@ -298,7 +317,7 @@ export function AdminReports() {
           icon={DollarSign}
           label="Gross Revenue"
           value={fmt(totalDepositsUSD)}
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
         <StatCard
@@ -411,8 +430,8 @@ export function AdminReports() {
         <TabsContent value="finance" className="mt-5 space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              { label: "Total Deposits", val: totalDepositsUSD, icon: ArrowDownRight, color: "text-success", bg: "bg-success/10" },
-              { label: "Total Withdrawals", val: totalWithdrawalsUSD, icon: ArrowUpRight, color: "text-warning", bg: "bg-warning/10" },
+              { label: "Total Deposits", val: totalDepositsUSD, icon: ArrowDownRight, color: "text-success-text", bg: "bg-success/10" },
+              { label: "Total Withdrawals", val: totalWithdrawalsUSD, icon: ArrowUpRight, color: "text-warning-text", bg: "bg-warning/10" },
               { label: "Task Payouts", val: taskPayoutsUSD, icon: TrendingUp, color: "text-primary", bg: "bg-primary/10" },
               { label: "Net Revenue", val: Math.max(0, netRevenue), icon: Activity, color: "text-success-text", bg: "bg-success/10" },
             ].map((item, i) => {
@@ -547,7 +566,7 @@ export function AdminReports() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {[
               { label: "Total Tasks", value: tasks.length.toString(), sub: "All time", icon: Briefcase, color: "text-primary", bg: "bg-primary/10" },
-              { label: "Avg Reward", value: `$${avgReward.toFixed(2)}`, sub: "Per task", icon: DollarSign, color: "text-success", bg: "bg-success/10" },
+              { label: "Avg Reward", value: `$${avgReward.toFixed(2)}`, sub: "Per task", icon: DollarSign, color: "text-success-text", bg: "bg-success/10" },
               { label: "Completion Rate", value: `${completionRate}%`, sub: "Approved submissions", icon: Activity, color: "text-success-text", bg: "bg-success/10" },
             ].map((item, i) => {
               const Icon = item.icon;
@@ -672,8 +691,8 @@ export function AdminReports() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {[
               { label: "Active Users", value: profiles.filter((p) => p.role === "user" && p.status === "active").length.toString(), icon: Activity, color: "text-primary", bg: "bg-primary/10" },
-              { label: "KYC Verified", value: kycVerified.toString(), icon: Globe, color: "text-success", bg: "bg-success/10" },
-              { label: "Suspended Users", value: profiles.filter((p) => p.role === "user" && p.status === "suspended").length.toString(), icon: TrendingDown, color: "text-destructive", bg: "bg-destructive/10" },
+              { label: "KYC Verified", value: kycVerified.toString(), icon: Globe, color: "text-success-text", bg: "bg-success/10" },
+              { label: "Suspended Users", value: profiles.filter((p) => p.role === "user" && p.status === "suspended").length.toString(), icon: TrendingDown, color: "text-destructive-text", bg: "bg-destructive/10" },
             ].map((item, i) => {
               const Icon = item.icon;
               return (

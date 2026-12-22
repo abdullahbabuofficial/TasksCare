@@ -22,7 +22,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { StatCard } from "../../components/StatCard";
 import { toast } from "sonner";
 import { approveKYCRemote, rejectKYCRemote, fetchKYCApplications } from "@/lib/api/mutationApi";
-import { fetchKycRiskScoreRemote, useSupabaseRemoteData } from "@/lib/api/remoteData";
+import { createKycSignedUrl } from "@/lib/api/auth";
+import { fetchKycRiskScoresBatchRemote, useSupabaseRemoteData } from "@/lib/api/remoteData";
 
 const KYC_REJECTION_TEMPLATES: { value: string; label: string }[] = [
   { value: "NID document photo is too blurry to verify. Please resubmit with a clearer scan or photo.", label: "Document photo unclear" },
@@ -90,18 +91,18 @@ function mapKYCRow(row: {
 }
 
 async function applyKycRiskScores(rows: KYCApplication[]): Promise<KYCApplication[]> {
-  return Promise.all(rows.map(async (row) => {
-    try {
-      const risk = await fetchKycRiskScoreRemote(row.userId);
-      return {
-        ...row,
-        riskLabel: risk?.scoreLabel ?? row.riskLabel,
-        riskScore: risk?.scoreNumeric ?? row.riskScore,
-      };
-    } catch {
-      return row;
-    }
-  }));
+  const userIds = rows.map((r) => r.userId);
+  if (userIds.length === 0) return rows;
+  const scores = await fetchKycRiskScoresBatchRemote(userIds);
+  return rows.map((row) => {
+    const risk = scores[row.userId];
+    if (!risk) return row;
+    return {
+      ...row,
+      riskLabel: risk.scoreLabel,
+      riskScore: risk.scoreNumeric,
+    };
+  });
 }
 
 export function AdminKYCReview() {
@@ -116,6 +117,36 @@ export function AdminKYCReview() {
   const [reviewNote, setReviewNote] = useState("");
   const [proofImage, setProofImage] = useState<string | null>(null);
   const [proofLabel, setProofLabel] = useState("");
+  const [signedUrls, setSignedUrls] = useState<Record<string, string | null>>({});
+
+  useEffect(() => {
+    if (!selectedApp) return;
+    const rawPaths = [selectedApp.nidFront, selectedApp.selfie].filter(
+      (path): path is string => Boolean(path && !(path in signedUrls)),
+    );
+    if (rawPaths.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      rawPaths.map(async (rawPath) => {
+        const signed = await createKycSignedUrl(rawPath);
+        return [rawPath, signed] as const;
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      setSignedUrls((prev) => {
+        const next = { ...prev };
+        for (const [key, value] of entries) {
+          next[key] = value;
+        }
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedApp, signedUrls]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -261,10 +292,10 @@ export function AdminKYCReview() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
-        <StatCard icon={Clock} label="Pending Review" value={pending.length.toString()} trend={{ value: "~24h SLA", positive: true }} iconColor="text-warning" iconBgColor="bg-warning/10" />
-        <StatCard icon={CheckCircle} label="Approved" value={approved.length.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
+        <StatCard icon={Clock} label="Pending Review" value={pending.length.toString()} trend={{ value: "~24h SLA", positive: true }} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={CheckCircle} label="Approved" value={approved.length.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <div className="col-span-2 sm:col-span-1">
-          <StatCard icon={XCircle} label="Rejected" value={rejected.length.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+          <StatCard icon={XCircle} label="Rejected" value={rejected.length.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
         </div>
       </div>
 
@@ -382,29 +413,63 @@ export function AdminKYCReview() {
                 )}
               </Card>
 
-              {/* Documents */}
+              {/* Documents (resolved strictly via signed URLs — never fall back to raw DB path/URL) */}
               <div>
                 <h3 className="mb-3 font-medium flex items-center gap-2"><CreditCard className="size-4" />Identity Documents</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <p className="mb-2 text-sm font-medium flex items-center gap-2"><FileText className="size-4" />NID Front</p>
-                    <button
-                      type="button"
-                      onClick={() => { setProofImage(selectedApp.nidFront); setProofLabel("NID Front"); }}
-                      className="block w-full overflow-hidden rounded-lg border bg-muted/30 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    >
-                      <img src={selectedApp.nidFront} alt="NID Front" className="aspect-[4/3] w-full object-contain" />
-                    </button>
+                    {selectedApp.nidFront && !(selectedApp.nidFront in signedUrls) ? (
+                      <div className="flex aspect-[4/3] w-full items-center justify-center rounded-lg border bg-muted/30 text-xs text-muted-foreground">
+                        Loading document…
+                      </div>
+                    ) : selectedApp.nidFront && signedUrls[selectedApp.nidFront] ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = signedUrls[selectedApp.nidFront];
+                          if (url) {
+                            setProofImage(url);
+                            setProofLabel("NID Front");
+                          }
+                        }}
+                        className="block w-full overflow-hidden rounded-lg border bg-muted/30 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      >
+                        <img src={signedUrls[selectedApp.nidFront] ?? undefined} alt="NID Front" className="aspect-[4/3] w-full object-contain" />
+                      </button>
+                    ) : (
+                      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed bg-muted/20 p-4 text-center text-xs text-muted-foreground">
+                        <FileText className="size-5 opacity-60" aria-hidden="true" />
+                        <span>Unavailable document</span>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <p className="mb-2 text-sm font-medium flex items-center gap-2"><Camera className="size-4" />Selfie with NID</p>
-                    <button
-                      type="button"
-                      onClick={() => { setProofImage(selectedApp.selfie); setProofLabel("Selfie Photo"); }}
-                      className="block w-full overflow-hidden rounded-lg border bg-muted/30 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    >
-                      <img src={selectedApp.selfie} alt="Selfie" className="aspect-[4/3] w-full object-contain" />
-                    </button>
+                    {selectedApp.selfie && !(selectedApp.selfie in signedUrls) ? (
+                      <div className="flex aspect-[4/3] w-full items-center justify-center rounded-lg border bg-muted/30 text-xs text-muted-foreground">
+                        Loading document…
+                      </div>
+                    ) : selectedApp.selfie && signedUrls[selectedApp.selfie] ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = signedUrls[selectedApp.selfie];
+                          if (url) {
+                            setProofImage(url);
+                            setProofLabel("Selfie Photo");
+                          }
+                        }}
+                        className="block w-full overflow-hidden rounded-lg border bg-muted/30 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      >
+                        <img src={signedUrls[selectedApp.selfie] ?? undefined} alt="Selfie" className="aspect-[4/3] w-full object-contain" />
+                      </button>
+                    ) : (
+                      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed bg-muted/20 p-4 text-center text-xs text-muted-foreground">
+                        <Camera className="size-5 opacity-60" aria-hidden="true" />
+                        <span>Unavailable document</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -438,6 +503,9 @@ export function AdminKYCReview() {
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{proofLabel}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Full-size preview of the submitted KYC identity document
+            </DialogDescription>
           </DialogHeader>
           {proofImage && <img src={proofImage} alt={proofLabel} className="w-full rounded-lg" />}
           <DialogFooter>
@@ -458,10 +526,10 @@ export function AdminKYCReview() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <Label>{reviewAction === "approve" ? "Approval Note (Optional)" : "Rejection Reason *"}</Label>
+            <Label htmlFor="kyc-review-note">{reviewAction === "approve" ? "Approval Note (Optional)" : "Rejection Reason *"}</Label>
             {reviewAction === "reject" && (
               <Select value="" onValueChange={(v) => setReviewNote(v)}>
-                <SelectTrigger><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
+                <SelectTrigger aria-label="Rejection reason template"><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
                 <SelectContent>
                   {KYC_REJECTION_TEMPLATES.map((t) => (
                     <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
@@ -470,6 +538,7 @@ export function AdminKYCReview() {
               </Select>
             )}
             <Textarea
+              id="kyc-review-note"
               placeholder={reviewAction === "approve" ? "Verified — all documents genuine" : "e.g., NID documents are blurry, selfie doesn't match NID photo..."}
               value={reviewNote}
               onChange={(e) => setReviewNote(e.target.value)}

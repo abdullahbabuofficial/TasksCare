@@ -4,7 +4,6 @@ import {
   Info,
   Clock,
   ShieldCheck,
-  Check,
   Smartphone,
   Landmark,
   User,
@@ -17,9 +16,9 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Badge } from "../../components/ui/badge";
-import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { PageContainer } from "../../components/ui/page-container";
 import { Icon3D } from "../../components/ui/icon-3d";
+import { PaymentMethodGrid } from "../../components/PaymentMethodGrid";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency, formatMoney } from "@/lib/money";
 import { toast } from "sonner";
@@ -27,25 +26,49 @@ import { Alert, AlertDescription } from "../../components/ui/alert";
 import { submitWithdrawalRemote } from "@/lib/api/safeFinancialApi";
 import { cn } from "@/lib/utils";
 import {
-  PAYMENT_METHODS,
   validateAccountForMethod,
   resolvePaymentMethod,
   type PaymentMethodId,
-  type PaymentMethodMeta,
 } from "@/lib/paymentMethods";
-import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 import { fetchWalletFromProfile } from "@/lib/api/remoteData";
 import { loadPlatformSettingsMap } from "@/lib/api/mutationApi";
+import type { User as UserModel } from "@/lib/models";
 
-const MOBILE_WALLETS = PAYMENT_METHODS.filter((m) => m.kind === "mobile_wallet");
-const BANK_AND_CRYPTO = PAYMENT_METHODS.filter((m) => m.kind !== "mobile_wallet");
+function getSavedPayoutDetails(
+  paymentMethods: UserModel["paymentMethods"],
+  methodId: PaymentMethodId,
+): { accountNumber: string; accountName?: string } | null {
+  if (!paymentMethods) return null;
+  if (methodId === "bank") {
+    const acct = paymentMethods.bank?.accountNumber?.trim();
+    if (!acct) return null;
+    return {
+      accountNumber: acct,
+      accountName: paymentMethods.bank?.accountName?.trim() || undefined,
+    };
+  }
+  const saved = paymentMethods[methodId]?.trim();
+  if (!saved) return null;
+  return { accountNumber: saved };
+}
 
 export function UserWithdraw() {
   const { user, currency, refreshProfile, refreshData } = useApp();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethodId>("bkash");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [accountName, setAccountName] = useState(user.name ?? "");
+  const [accountNumber, setAccountNumber] = useState(() => {
+    const saved = getSavedPayoutDetails(user.paymentMethods, "bkash");
+    return saved?.accountNumber ?? "";
+  });
+  const [accountName, setAccountName] = useState(() => {
+    const saved = getSavedPayoutDetails(user.paymentMethods, "bkash");
+    return saved?.accountName ?? user.name ?? "";
+  });
+  const [isPrefilled, setIsPrefilled] = useState(() =>
+    Boolean(getSavedPayoutDetails(user.paymentMethods, "bkash")),
+  );
+  const [accountManuallyEdited, setAccountManuallyEdited] = useState(false);
+  const [nameManuallyEdited, setNameManuallyEdited] = useState(false);
   const [note, setNote] = useState("");
   const [amountError, setAmountError] = useState("");
   const [accountError, setAccountError] = useState("");
@@ -89,6 +112,43 @@ export function UserWithdraw() {
       .catch(() => {/* keep defaults */});
   }, []);
 
+  useEffect(() => {
+    if (accountManuallyEdited) return;
+    const saved = getSavedPayoutDetails(user.paymentMethods, method);
+    if (saved) {
+      setAccountNumber(saved.accountNumber);
+      setIsPrefilled(true);
+      if (!nameManuallyEdited) {
+        setAccountName(saved.accountName ?? user.name ?? "");
+      }
+    } else {
+      setAccountNumber("");
+      setIsPrefilled(false);
+      if (!nameManuallyEdited) {
+        setAccountName(user.name ?? "");
+      }
+    }
+  }, [method, user.paymentMethods, user.name, accountManuallyEdited, nameManuallyEdited]);
+
+  const handleMethodChange = (nextId: string) => {
+    const next = nextId as PaymentMethodId;
+    setMethod(next);
+    setAccountManuallyEdited(false);
+    setNameManuallyEdited(false);
+    const saved = getSavedPayoutDetails(user.paymentMethods, next);
+    if (saved) {
+      setAccountNumber(saved.accountNumber);
+      setAccountName(saved.accountName ?? user.name ?? "");
+      setIsPrefilled(true);
+      validateAccount(saved.accountNumber, next);
+    } else {
+      setAccountNumber("");
+      setAccountName(user.name ?? "");
+      setIsPrefilled(false);
+      setAccountError("");
+    }
+  };
+
   const validateAmount = (value: string, balanceUsd = availableBalance) => {
     if (!value) {
       setAmountError("Amount is required");
@@ -101,11 +161,11 @@ export function UserWithdraw() {
     }
     const usdAmount = currency === "USD" ? numValue : convertCurrency(numValue, "BDT", "USD");
     if (usdAmount < minWithdraw) {
-      setAmountError(`Minimum withdrawal is $${minWithdraw}`);
+      setAmountError(`Minimum withdrawal is ${minDisplay}`);
       return false;
     }
     if (maxWithdraw != null && usdAmount > maxWithdraw) {
-      setAmountError(`Maximum withdrawal is $${maxWithdraw}`);
+      setAmountError(`Maximum withdrawal is ${formatMoney(maxWithdraw, currency)}`);
       return false;
     }
     if (usdAmount > balanceUsd) {
@@ -151,8 +211,12 @@ export function UserWithdraw() {
       });
       toast.success("Withdrawal request submitted for admin approval");
       setAmount("");
-      setAccountNumber("");
-      setAccountName(user.name ?? "");
+      setAccountManuallyEdited(false);
+      setNameManuallyEdited(false);
+      const savedAfter = getSavedPayoutDetails(user.paymentMethods, method);
+      setAccountNumber(savedAfter?.accountNumber ?? "");
+      setAccountName(savedAfter?.accountName ?? user.name ?? "");
+      setIsPrefilled(Boolean(savedAfter));
       setNote("");
       setAmountError("");
       setAccountError("");
@@ -168,12 +232,11 @@ export function UserWithdraw() {
 
   const parsedAmount = parseFloat(amount);
   const hasNumericAmount = Boolean(amount) && Number.isFinite(parsedAmount) && parsedAmount > 0;
-  const convertedAmount =
-    hasNumericAmount
-      ? currency === "USD"
-        ? convertCurrency(parsedAmount, "USD", "BDT")
-        : convertCurrency(parsedAmount, "BDT", "USD")
-      : 0;
+  const amountUSD = hasNumericAmount
+    ? currency === "USD"
+      ? parsedAmount
+      : convertCurrency(parsedAmount, "BDT", "USD")
+    : 0;
   const minDisplay =
     currency === "USD"
       ? `$${minWithdraw}`
@@ -190,68 +253,9 @@ export function UserWithdraw() {
 
   const AccountFieldIcon = isCrypto ? Wallet : isBank ? Landmark : Smartphone;
 
-  const renderMethodCard = (m: PaymentMethodMeta, extraClass?: string) => {
-    const isActive = method === m.id;
-    const isUsdt = m.kind === "crypto";
-    return (
-      <Label
-        key={m.id}
-        htmlFor={`wm-${m.id}`}
-        className={cn(
-          "group relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-center transition-[transform,border-color,background-color,box-shadow] duration-150 active:scale-[0.98]",
-          m.softBgClass,
-          isActive
-            ? cn(m.selectedClass, "shadow-sm")
-            : "hover:-translate-y-px hover:shadow-xs",
-          withdrawalsBlocked && "cursor-not-allowed opacity-60",
-          extraClass,
-        )}
-      >
-        <RadioGroupItem
-          value={m.id}
-          id={`wm-${m.id}`}
-          aria-label={m.label}
-          className="sr-only"
-        />
-        {isActive && (
-          <span
-            aria-hidden="true"
-            className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs"
-          >
-            <Check className="size-3" strokeWidth={3} />
-          </span>
-        )}
-        <PaymentMethodIcon
-          method={m}
-          hideBadge
-          className="size-12 rounded-[14px]"
-        />
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center justify-center gap-1">
-            <span className="text-xs font-semibold leading-tight text-foreground">
-              {isUsdt ? "USDT" : m.label}
-            </span>
-            {isUsdt && m.badge && (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-px text-[11px] font-semibold leading-tight",
-                  m.chipClass ?? "bg-muted text-foreground",
-                )}
-              >
-                {m.badge}
-              </span>
-            )}
-          </div>
-          <p className="truncate text-[11px] leading-tight text-muted-foreground">
-            {m.description}
-          </p>
-        </div>
-      </Label>
-    );
-  };
-
   return (
     <PageContainer variant="form">
+      <h1 className="sr-only">Withdraw Funds</h1>
       {/* Balance hero */}
       <Card className="overflow-hidden rounded-2xl border-border/70 p-0 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] dark:border-white/[0.08]">
         <div className="flex items-center justify-between gap-4 bg-gradient-to-br from-success/[0.14] via-card to-primary/[0.08] p-5 sm:p-6 dark:from-success/[0.18] dark:via-card dark:to-primary/[0.12]">
@@ -315,7 +319,7 @@ export function UserWithdraw() {
                     setAmount(val);
                     validateAmount(val);
                   }}
-                  className="cursor-pointer text-xs font-semibold text-primary transition-colors hover:text-primary/80 disabled:pointer-events-none disabled:opacity-50"
+                  className="cursor-pointer rounded-sm text-xs font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
                 >
                   Use max
                 </button>
@@ -334,7 +338,7 @@ export function UserWithdraw() {
                 name="amount"
                 type="number"
                 inputMode="decimal"
-                placeholder={`Min ${minWithdraw}`}
+                placeholder={`Min ${minDisplay}`}
                 value={amount}
                 onChange={(e) => {
                   setAmount(e.target.value);
@@ -377,7 +381,7 @@ export function UserWithdraw() {
                       validateAmount(val);
                     }}
                     className={cn(
-                      "cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition-[background-color,border-color,color,transform] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
+                      "cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition-[background-color,border-color,color,transform] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
                       isSelected
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border/70 bg-muted/40 text-muted-foreground hover:border-border hover:text-foreground",
@@ -396,7 +400,7 @@ export function UserWithdraw() {
             )}
             {hasNumericAmount && !amountError && (
               <p id="amount-fx" className="text-xs text-muted-foreground tabular-nums">
-                ≈ {formatMoney(convertedAmount, currency === "USD" ? "BDT" : "USD")} equivalent
+                ≈ {formatMoney(amountUSD, currency === "USD" ? "BDT" : "USD")} equivalent
               </p>
             )}
           </fieldset>
@@ -413,39 +417,13 @@ export function UserWithdraw() {
                 </span>
               </div>
 
-              <RadioGroup
+              <PaymentMethodGrid
                 value={method}
-                onValueChange={(v) => {
-                  const next = v as PaymentMethodId;
-                  setMethod(next);
-                  if (accountNumber) validateAccount(accountNumber, next);
-                  else setAccountError("");
-                }}
-                className="space-y-3"
+                onChange={handleMethodChange}
+                idPrefix="wm"
+                name="paymentMethod"
                 disabled={withdrawalsBlocked}
-              >
-                {/* Row 1 — Mobile wallets (4 balanced columns) */}
-                <div className="space-y-2">
-                  <p className="text-[11px] font-medium text-muted-foreground">
-                    Mobile wallets
-                  </p>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {MOBILE_WALLETS.map((m) => renderMethodCard(m))}
-                  </div>
-                </div>
-
-                {/* Row 2 — Bank & crypto (3 balanced columns, zero orphan slot) */}
-                <div className="space-y-2">
-                  <p className="text-[11px] font-medium text-muted-foreground">
-                    Bank &amp; crypto
-                  </p>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {BANK_AND_CRYPTO.map((m, idx) =>
-                      renderMethodCard(m, idx === 0 ? "col-span-2 sm:col-span-1" : undefined),
-                    )}
-                  </div>
-                </div>
-              </RadioGroup>
+              />
             </fieldset>
           </div>
 
@@ -457,9 +435,19 @@ export function UserWithdraw() {
               </legend>
 
               <div className="space-y-1.5">
-                <Label htmlFor="account" className="text-xs font-medium text-foreground/90">
-                  {activeMeta.accountLabel} <span className="text-destructive-text" aria-hidden="true">*</span>
-                </Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="account" className="text-xs font-medium text-foreground/90">
+                    {activeMeta.accountLabel} <span className="text-destructive-text" aria-hidden="true">*</span>
+                  </Label>
+                  {isPrefilled && (
+                    <Badge
+                      variant="outline"
+                      className="rounded-full border-success/30 bg-success/10 px-2 py-0 text-[11px] font-medium text-success-text"
+                    >
+                      Saved in Settings
+                    </Badge>
+                  )}
+                </div>
                 <div className="relative">
                   <AccountFieldIcon
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70"
@@ -479,6 +467,8 @@ export function UserWithdraw() {
                     value={accountNumber}
                     onChange={(e) => {
                       setAccountNumber(e.target.value);
+                      setAccountManuallyEdited(true);
+                      setIsPrefilled(false);
                       if (accountError) validateAccount(e.target.value, method);
                     }}
                     onBlur={() => {
@@ -528,7 +518,10 @@ export function UserWithdraw() {
                       autoComplete="name"
                       placeholder="Full name on the account"
                       value={accountName}
-                      onChange={(e) => setAccountName(e.target.value)}
+                      onChange={(e) => {
+                        setAccountName(e.target.value);
+                        setNameManuallyEdited(true);
+                      }}
                       className="h-10 rounded-xl pl-9"
                       disabled={withdrawalsBlocked}
                     />
@@ -574,7 +567,7 @@ export function UserWithdraw() {
             {isLoading
               ? "Submitting request…"
               : hasNumericAmount && !amountError
-                ? `Request ${formatMoney(currency === "USD" ? parsedAmount : convertCurrency(parsedAmount, "BDT", "USD"), currency)} Withdrawal`
+                ? `Request ${formatMoney(amountUSD, currency)} Withdrawal`
                 : "Request Withdrawal"}
           </Button>
         </form>

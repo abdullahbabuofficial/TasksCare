@@ -8,6 +8,15 @@ interface AvatarProps {
   className?: string;
 }
 
+function sizeClasses(size: number): string {
+  if (size <= 28) return "size-7 text-[11px]";
+  if (size <= 32) return "size-8 text-xs";
+  if (size <= 36) return "size-9 text-sm";
+  if (size <= 40) return "size-10 text-sm";
+  if (size <= 44) return "size-11 text-base";
+  return "size-12 text-lg";
+}
+
 function initials(name?: string | null, email?: string | null): string {
   const src = (name ?? "").trim() || (email ?? "").trim();
   if (!src) return "?";
@@ -18,22 +27,26 @@ function initials(name?: string | null, email?: string | null): string {
 }
 
 export function Avatar({ name, email, src, size = 36, className }: AvatarProps) {
-  const dim = `${size}px`;
+  const dimClass = sizeClasses(size);
   if (src) {
     return (
       <img
         src={src}
         alt={name ?? email ?? "avatar"}
-        style={{ width: dim, height: dim }}
-        className={cn("rounded-full object-cover ring-1 ring-slate-700", className)}
+        className={cn(
+          "shrink-0 rounded-full object-cover ring-1 ring-slate-700",
+          dimClass,
+          className,
+        )}
       />
     );
   }
   return (
     <div
-      style={{ width: dim, height: dim, fontSize: Math.max(10, size * 0.4) }}
+      aria-hidden="true"
       className={cn(
-        "rounded-full bg-indigo-500/20 ring-1 ring-indigo-400/40 text-indigo-200 font-semibold flex items-center justify-center select-none",
+        "shrink-0 rounded-full bg-indigo-500/20 ring-1 ring-indigo-400/40 text-indigo-200 font-semibold flex items-center justify-center select-none",
+        dimClass,
         className,
       )}
     >

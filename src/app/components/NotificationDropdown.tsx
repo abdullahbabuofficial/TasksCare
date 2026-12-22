@@ -144,10 +144,13 @@ export function NotificationDropdown() {
                       <div className="flex items-center gap-1.5">
                         <p className="truncate text-sm font-medium">{n.title}</p>
                         {!n.read && (
-                          <span
-                            className="size-1.5 shrink-0 rounded-full bg-primary"
-                            aria-label="Unread"
-                          />
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="size-1.5 shrink-0 rounded-full bg-primary"
+                            />
+                            <span className="sr-only">Unread</span>
+                          </>
                         )}
                       </div>
                       <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">

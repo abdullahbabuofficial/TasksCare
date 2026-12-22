@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   MessageCircle,
   Mail,
-  Phone,
   ChevronDown,
   ChevronUp,
   BookOpen,
@@ -11,10 +10,9 @@ import {
   Users,
   Shield,
   ArrowRight,
-  Search,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
+import { SearchInput } from "../../components/ui/filter-bar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { PageContainer } from "../../components/ui/page-container";
 import { ListSurface } from "../../components/ui/list-row";
@@ -48,7 +46,7 @@ const faqs = [
   {
     category: "Earnings & Payments",
     icon: DollarSign,
-    color: "bg-success/10 text-success",
+    color: "bg-success/10 text-success-text",
     items: [
       {
         q: "When will my earnings be credited?",
@@ -60,11 +58,11 @@ const faqs = [
       },
       {
         q: "How long does withdrawal processing take?",
-        a: "Withdrawal requests are reviewed by admin within 24 hours. After approval, payment is sent to your bKash/Nagad/Bank account within 1-3 business days.",
+        a: "Withdrawal requests are reviewed by admin within 24 hours. After approval, payment is sent to your selected mobile wallet, bank account, or USDT address within 1–3 business days.",
       },
       {
         q: "What payment methods are supported?",
-        a: "We currently support bKash, Nagad, and Bank Transfer (local Bangladesh banks). We do not support international transfers yet.",
+        a: "We currently support 7 payout methods: bKash, Nagad, Rocket, Upay, Bank Transfer (BDT), USDT (TRC20), and USDT (ERC20).",
       },
       {
         q: "Why was my task submission rejected?",
@@ -125,15 +123,16 @@ function FAQItem({ q, a }: { q: string; a: string }) {
   return (
     <button
       type="button"
-      className="group w-full px-4 py-3 text-left transition-colors hover:bg-muted/40"
+      aria-expanded={open}
+      className="group w-full px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
       onClick={() => setOpen(!open)}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="flex-1 text-sm font-medium">{q}</p>
         {open ? (
-          <ChevronUp className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <ChevronUp className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         ) : (
-          <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         )}
       </div>
       {open && (
@@ -159,16 +158,14 @@ export function UserHelp() {
 
   return (
     <PageContainer variant="form">
+      <h1 className="sr-only">Help &amp; FAQ</h1>
       {/* Search is the visual top */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search help…"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-11 pl-9"
-        />
-      </div>
+      <SearchInput
+        placeholder="Search help…"
+        ariaLabel="Search help articles"
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+      />
 
       {/* Search Results */}
       {searchQuery && filteredFAQs && (
@@ -250,10 +247,10 @@ export function UserHelp() {
         <button
           type="button"
           onClick={() => setChatOpen(true)}
-          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <MessageCircle className="size-4" strokeWidth={2.25} />
+            <MessageCircle className="size-4" strokeWidth={2.25} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">Live Chat</span>
@@ -261,29 +258,23 @@ export function UserHelp() {
               Talk to a consultant — replies arrive in real time
             </span>
           </span>
-          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </button>
 
         <a
           href="mailto:support@taskscare.com"
-          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
-            <Mail className="size-4" strokeWidth={2.25} />
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success-text">
+            <Mail className="size-4" strokeWidth={2.25} aria-hidden="true" />
           </span>
-          <p className="min-w-0 flex-1 truncate text-sm font-medium">support@taskscare.com</p>
-          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-        </a>
-
-        <a
-          href="tel:+8801700000000"
-          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
-            <Phone className="size-4" strokeWidth={2.25} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">support@taskscare.com</span>
+            <span className="block text-[11px] text-muted-foreground">
+              Email our support team — responses within 24 hours
+            </span>
           </span>
-          <p className="min-w-0 flex-1 truncate text-sm font-medium">+880 1700-000000</p>
-          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </a>
       </ListSurface>
 

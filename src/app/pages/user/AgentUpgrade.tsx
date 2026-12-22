@@ -122,7 +122,7 @@ export function AgentUpgrade() {
       if (kycUrl.startsWith("data:")) {
         kycUrl = await uploadImageToStorage(
           "kyc-documents",
-          `upgrade/${user.id}-${Date.now()}.jpg`,
+          `${user.id}/upgrade-${Date.now()}.jpg`,
           kycUrl,
         );
       }
@@ -151,7 +151,7 @@ export function AgentUpgrade() {
           <div className="mx-auto mb-5 flex justify-center">
             <Icon3D icon={CheckCircle2} variant="success" size="xl" />
           </div>
-          <h2 className="text-2xl font-bold tracking-tight">Application submitted</h2>
+          <h1 className="text-2xl font-bold tracking-tight">Application submitted</h1>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Our admin team will review your business details and KYC document within 2–3 business days.
           </p>
@@ -183,9 +183,9 @@ export function AgentUpgrade() {
                 <Shield className="size-3" aria-hidden="true" />
                 Agent Program
               </span>
-              <h2 className="mt-2.5 text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl">
+              <h1 className="mt-2.5 text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl">
                 Agent toolkit
-              </h2>
+              </h1>
               <p className="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
                 Publish verified campaigns, manage workers, and scale your payouts.
               </p>

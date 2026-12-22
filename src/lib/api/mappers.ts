@@ -82,6 +82,7 @@ export function mapProfileToUser(row: ProfileRow): User {
     name: row.full_name || "User",
     email: row.email || "",
     role: (row.role === "agent" || row.role === "admin" ? row.role : "user") as User["role"],
+    isConsultant: row.role === "consultant",
     avatar: row.avatar_url || undefined,
     walletUSD: Number(row.wallet_usd),
     walletBDT: Number(row.wallet_bdt),
@@ -232,13 +233,19 @@ const TRANSACTION_STATUSES: TransactionStatus[] = [
 ];
 
 function normalizeTransactionType(raw: string): TransactionType {
-  return TRANSACTION_TYPES.includes(raw as TransactionType) ? (raw as TransactionType) : "earning";
+  if (TRANSACTION_TYPES.includes(raw as TransactionType)) {
+    return raw as TransactionType;
+  }
+  console.warn("[mappers] Unknown transaction type:", raw);
+  return "adjustment";
 }
 
 function normalizeTransactionStatus(raw: string): TransactionStatus {
-  return TRANSACTION_STATUSES.includes(raw as TransactionStatus)
-    ? (raw as TransactionStatus)
-    : "completed";
+  if (TRANSACTION_STATUSES.includes(raw as TransactionStatus)) {
+    return raw as TransactionStatus;
+  }
+  console.warn("[mappers] Unknown transaction status:", raw);
+  return "pending";
 }
 
 export function mapTransactionRow(row: TransactionRow): Transaction {
@@ -288,6 +295,8 @@ export type AnnouncementRow = {
   type: string;
   created_at: string;
   data: Record<string, unknown> | null;
+  views?: number | null;
+  dismissals?: number | null;
 };
 
 export function mapAnnouncementRow(row: AnnouncementRow): Announcement {
@@ -303,6 +312,8 @@ export function mapAnnouncementRow(row: AnnouncementRow): Announcement {
     isRead: false,
     actionLabel: typeof row.data?.actionLabel === "string" ? row.data.actionLabel : undefined,
     actionTab: typeof row.data?.actionTab === "string" ? row.data.actionTab : undefined,
+    views: row.views != null ? Number(row.views) : undefined,
+    dismissals: row.dismissals != null ? Number(row.dismissals) : undefined,
   };
 }
 
@@ -389,7 +400,7 @@ export function mapSubmissionRow(row: SubmissionRow): Submission {
       : "pending";
 
   const fraudRisk: Submission["fraudRisk"] =
-    status === "flagged" ? "high" : status === "pending" ? "medium" : "low";
+    status === "flagged" ? "high" : "low";
 
   const task = firstJoin(row.task ?? row.tasks);
   const user = firstJoin(row.user ?? row.profiles);
@@ -406,6 +417,7 @@ export function mapSubmissionRow(row: SubmissionRow): Submission {
     agentName: agent?.full_name || task?.created_by || "",
     rewardUSD: Number(row.reward_usd ?? 0),
     submittedAt: new Date(row.submitted_at).toLocaleString(),
+    submittedAtIso: row.submitted_at,
     proof: row.proof_url || "",
     note: row.note || "",
     status,

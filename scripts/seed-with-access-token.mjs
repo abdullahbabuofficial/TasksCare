@@ -41,8 +41,10 @@ function loadEnvFiles() {
 
 loadEnvFiles();
 
+const PROD_PROJECT_REF = "zrkulovinrubcegrnxwv";
 const pat = process.env.SUPABASE_ACCESS_TOKEN?.trim();
-const viteUrl = process.env.VITE_SUPABASE_URL ?? "";
+const seedPassword = process.env.SEED_TEST_PASSWORD;
+const viteUrl = process.env.SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim() || "";
 const refMatch = viteUrl.match(/https:\/\/([a-z0-9]+)\.supabase\.co/i);
 const projectRef = process.env.SUPABASE_PROJECT_REF?.trim() || refMatch?.[1];
 
@@ -50,8 +52,17 @@ if (!pat) {
   console.error("[seed-auto] Missing SUPABASE_ACCESS_TOKEN in .env (account tokens page).");
   process.exit(1);
 }
+if (!seedPassword || seedPassword.length < 12) {
+  console.error("[seed-auto] SEED_TEST_PASSWORD is required and must be at least 12 characters long.");
+  process.exit(1);
+}
 if (!projectRef) {
-  console.error("[seed-auto] Could not infer project ref from VITE_SUPABASE_URL.");
+  console.error("[seed-auto] Could not infer project ref from SUPABASE_URL / VITE_SUPABASE_URL.");
+  process.exit(1);
+}
+if (projectRef === PROD_PROJECT_REF && process.env.ALLOW_PROD_SEED !== "1") {
+  console.error(`[seed-auto] Refusing to target production Supabase project (${PROD_PROJECT_REF}).`);
+  console.error("            Set ALLOW_PROD_SEED=1 explicitly if you intend to seed production.");
   process.exit(1);
 }
 
@@ -82,6 +93,7 @@ const child = spawnSync(process.execPath, [path.join(ROOT, "scripts", "seed-test
   env: {
     ...process.env,
     SUPABASE_SERVICE_ROLE_KEY: service.api_key,
+    SEED_TEST_PASSWORD: seedPassword,
   },
   stdio: "inherit",
 });
@@ -93,6 +105,10 @@ if (child.status !== 0) {
 console.log("[seed-auto] Running smoke:test-accounts…");
 const smoke = spawnSync(process.execPath, [path.join(ROOT, "scripts", "smoke-test-accounts.mjs")], {
   cwd: ROOT,
+  env: {
+    ...process.env,
+    SEED_TEST_PASSWORD: seedPassword,
+  },
   stdio: "inherit",
 });
 process.exit(smoke.status === null ? 1 : smoke.status);

@@ -27,6 +27,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { PageContainer } from "../../components/ui/page-container";
@@ -58,17 +59,17 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_TONE: Record<string, string> = {
   open: "bg-primary/10 text-primary",
-  pending_user: "bg-warning/15 text-warning",
+  pending_user: "bg-warning/15 text-warning-text",
   pending_staff: "bg-accent/15 text-accent-text",
-  resolved: "bg-success/10 text-success",
+  resolved: "bg-success/10 text-success-text",
   closed: "bg-muted text-muted-foreground",
 };
 
 const PRIORITY_TONE: Record<string, string> = {
   low: "bg-muted text-muted-foreground",
   normal: "bg-primary/10 text-primary",
-  high: "bg-warning/15 text-warning",
-  urgent: "bg-destructive/15 text-destructive",
+  high: "bg-warning/15 text-warning-text",
+  urgent: "bg-destructive/15 text-destructive-text",
 };
 
 function fmtDuration(secs: number | null | undefined): string {
@@ -99,10 +100,12 @@ export function AdminSupport() {
   const [consultants, setConsultants] = useState<SupportConsultantRow[]>([]);
   const [openTickets, setOpenTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const reload = useCallback(async () => {
     setRefreshing(true);
+    setLoadError(null);
     try {
       const [s, c, o] = await Promise.all([
         fetchSupportAnalyticsSummary(windowDays),
@@ -113,7 +116,9 @@ export function AdminSupport() {
       setConsultants(c);
       setOpenTickets(o);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load analytics");
+      const msg = err instanceof Error ? err.message : "Failed to load analytics";
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -141,6 +146,19 @@ export function AdminSupport() {
         title="Support analytics"
         description="Live metrics for the consultant desk. Open tickets, response times, and team load."
       />
+
+      {loadError && !loading && (
+        <Alert variant="destructive">
+          <AlertTriangle className="size-4" />
+          <AlertTitle>Failed to load support analytics</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{loadError}</span>
+            <Button size="sm" variant="outline" onClick={() => void reload()}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Window picker + refresh */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -187,7 +205,7 @@ export function AdminSupport() {
           label="Urgent open"
           value={loading ? "…" : (summary?.urgent_open ?? 0)}
           presentation="kpi"
-          iconColor="text-destructive"
+          iconColor="text-destructive-text"
           iconBgColor="bg-destructive/10"
         />
         <StatCard
@@ -195,7 +213,7 @@ export function AdminSupport() {
           label="Unassigned"
           value={loading ? "…" : (summary?.unassigned_open ?? 0)}
           presentation="kpi"
-          iconColor="text-warning"
+          iconColor="text-warning-text"
           iconBgColor="bg-warning/15"
         />
         <StatCard
@@ -203,7 +221,7 @@ export function AdminSupport() {
           label={`Resolved · ${windowDays}d`}
           value={loading ? "…" : (summary?.resolved_window ?? 0)}
           presentation="kpi"
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
       </div>
@@ -337,7 +355,7 @@ export function AdminSupport() {
                         className={cn(
                           "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
                           c.resolved_count > 0
-                            ? "bg-success/10 text-success"
+                            ? "bg-success/10 text-success-text"
                             : "bg-muted text-muted-foreground",
                         )}
                       >

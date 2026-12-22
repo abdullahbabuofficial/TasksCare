@@ -8,6 +8,10 @@ import { getSupabaseBrowserClient } from "./supabaseClient";
 import type { Submission, Task, Transaction } from "@/lib/models";
 import { mapSubmissionRow, mapTaskRow, mapTransactionRow, type SubmissionRow, type TaskRow, type TransactionRow } from "./mappers";
 import { edgeAuthUrl } from "@/lib/supabase/config";
+import { sanitizeWebsiteUrl } from "@/lib/safeUrl";
+export { createTaskRemote, type CreateTaskPayload } from "./safeTaskApi";
+
+const EDGE_FETCH_TIMEOUT_MS = 15_000;
 
 /** FCM device token for mobile push (see upsert_push_token migration). */
 export async function upsertPushTokenRemote(fcmToken: string, platform: string): Promise<void> {
@@ -52,76 +56,12 @@ export async function logAdminExportRemote(
   }
 }
 
-/**
- * Best-effort audit trail for admin actions performed via direct table writes.
- * RPC-backed paths already log server-side; this covers the plain-UPDATE admin
- * paths. Never throws — a failed audit insert must not surface on, or roll back,
- * the user-facing action it accompanies.
- */
-async function writeAdminAuditLog(
-  action: string,
-  targetTable: string,
-  targetId: string,
-  details: Record<string, unknown> = {},
-): Promise<void> {
-  const sb = getSupabaseBrowserClient();
-  const { data: session } = await sb.auth.getSession();
-  const actorId = session.session?.user?.id;
-  if (!actorId) return;
-
-  const { error } = await sb.from("audit_log").insert({
-    actor_id: actorId,
-    action,
-    target_table: targetTable,
-    target_id: targetId,
-    details,
-  });
-
-  if (error) {
-    console.warn(`[mutationApi] ${action} audit failed:`, error.message);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Tasks
 // ---------------------------------------------------------------------------
 
-export interface CreateTaskPayload {
-  title: string;
-  type: string;
-  description: string;
-  reward_usd: number;
-  difficulty: string;
-  slots_available: number;
-  total_slots: number;
-  requirements: string[];
-  expires_at: string | null;
-}
-
-export async function createTaskRemote(payload: CreateTaskPayload): Promise<Task> {
-  const sb = getSupabaseBrowserClient();
-  const { data: session } = await sb.auth.getSession();
-  const userId = session.session?.user?.id;
-  if (!userId) throw new Error("Not authenticated");
-
-  const { data: profile, error: profileError } = await sb
-    .from("profiles")
-    .select("status, tasks_disabled")
-    .eq("id", userId)
-    .single();
-  if (profileError) throw new Error(profileError.message);
-  if (profile?.status === "suspended") throw new Error("Your account is suspended.");
-  if (profile?.tasks_disabled) throw new Error("Task picking is disabled for this account.");
-
-  const { data, error } = await sb
-    .from("tasks")
-    .insert([{ ...payload, created_by: userId, status: "available" }])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return mapTaskRow(data as TaskRow);
-}
+// `createTaskRemote` and `CreateTaskPayload` are re-exported from `./safeTaskApi`
+// above so all task creation routes atomically through `create_task_atomic`.
 
 export async function updateTaskStatusRemote(
   taskId: string,
@@ -135,10 +75,12 @@ export async function updateTaskStatusRemote(
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Delegates to `archiveTaskRemote` so closing/deleting a task always refunds
+ * unspent campaign escrow and writes an audit log entry.
+ */
 export async function deleteTaskRemote(taskId: string): Promise<void> {
-  const sb = getSupabaseBrowserClient();
-  const { error } = await sb.from("tasks").delete().eq("id", taskId);
-  if (error) throw new Error(error.message);
+  return archiveTaskRemote(taskId);
 }
 
 /**
@@ -265,25 +207,19 @@ export async function approveSubmissionRemote(submissionId: string): Promise<voi
 }
 
 /**
- * Admin-only rejection. Allowed to perform a direct UPDATE because of the
- * `submissions_update_admin` policy on `task_submissions`.
+ * Admin-only rejection via the atomic `admin_reject_submission` RPC, which
+ * validates admin status, transitions state, and writes an audit log row.
  */
 export async function rejectSubmissionRemote(
   submissionId: string,
   reason: string,
 ): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("task_submissions")
-    .update({
-      status: "rejected",
-      rejection_reason: reason,
-      reviewed_at: new Date().toISOString(),
-    })
-    .eq("id", submissionId);
+  const { error } = await sb.rpc("admin_reject_submission", {
+    p_submission_id: submissionId,
+    p_reason: reason,
+  });
   if (error) throw new Error(error.message);
-
-  await writeAdminAuditLog("reject_submission", "task_submissions", submissionId, { reason });
 }
 
 /**
@@ -311,12 +247,18 @@ export async function agentRejectSubmissionRemote(
   if (error) throw new Error(error.message);
 }
 
-export async function flagSubmissionRemote(submissionId: string): Promise<void> {
+/**
+ * Admin-only flagging via the atomic `admin_flag_submission` RPC.
+ */
+export async function flagSubmissionRemote(
+  submissionId: string,
+  reason?: string,
+): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("task_submissions")
-    .update({ status: "flagged" })
-    .eq("id", submissionId);
+  const { error } = await sb.rpc("admin_flag_submission", {
+    p_submission_id: submissionId,
+    p_reason: reason ?? null,
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -342,35 +284,61 @@ export interface WithdrawalPayload {
 // ---------------------------------------------------------------------------
 
 export interface DepositPayload {
+  user_id?: string;
   amount_usd: number;
   method: string;
   transaction_id: string;
   proof_url?: string;
+  note?: string;
 }
 
 export async function submitDepositRemote(payload: DepositPayload): Promise<Transaction> {
   const sb = getSupabaseBrowserClient();
-  const { data: session } = await sb.auth.getSession();
-  const userId = session.session?.user?.id;
-  if (!userId) throw new Error("Not authenticated");
+  let proofUrl: string | null = payload.proof_url?.trim() || null;
+  let uploadedPath: string | null = null;
+
+  if (proofUrl && /^data:/i.test(proofUrl)) {
+    const sessionUserId = sb.auth
+      ? (await sb.auth.getSession()).data.session?.user?.id
+      : undefined;
+    const userId = sessionUserId ?? payload.user_id?.trim();
+    if (!userId) throw new Error("Not authenticated");
+
+    const objectPath = `${userId}/deposits/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    uploadedPath = await uploadImageToStorage(PROOF_STORAGE_BUCKET, objectPath, proofUrl);
+    proofUrl = uploadedPath;
+  }
+
+  let txId: unknown;
+  let rpcError: { message: string } | null = null;
+  try {
+    const res = await sb.rpc("request_deposit_atomic", {
+      p_amount: payload.amount_usd,
+      p_method: payload.method,
+      p_transaction_id: payload.transaction_id,
+      p_proof_url: proofUrl,
+      p_note: payload.note ?? null,
+    });
+    txId = res.data;
+    rpcError = res.error;
+  } catch (err) {
+    if (uploadedPath) {
+      await sb.storage.from(PROOF_STORAGE_BUCKET).remove([uploadedPath]).catch(() => undefined);
+    }
+    throw err;
+  }
+
+  if (rpcError || !txId) {
+    if (uploadedPath) {
+      await sb.storage.from(PROOF_STORAGE_BUCKET).remove([uploadedPath]).catch(() => undefined);
+    }
+    throw new Error(rpcError?.message || "Deposit request did not return a transaction id.");
+  }
 
   const { data, error } = await sb
     .from("transactions")
-    .insert([
-      {
-        user_id: userId,
-        type: "deposit",
-        amount_usd: payload.amount_usd,
-        status: "pending",
-        description: `Deposit via ${payload.method}`,
-        meta: {
-          method: payload.method,
-          transaction_id: payload.transaction_id,
-          proof_url: payload.proof_url,
-        },
-      },
-    ])
-    .select()
+    .select("*")
+    .eq("id", txId as string)
     .single();
 
   if (error) throw new Error(error.message);
@@ -379,17 +347,11 @@ export async function submitDepositRemote(payload: DepositPayload): Promise<Tran
 
 export async function rejectDepositRemote(transactionId: string, reason: string): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("transactions")
-    .update({
-      status: "rejected",
-      rejection_reason: reason,
-      reviewed_at: new Date().toISOString(),
-    })
-    .eq("id", transactionId);
+  const { error } = await sb.rpc("reject_deposit_atomic", {
+    p_tx: transactionId,
+    p_reason: reason,
+  });
   if (error) throw new Error(error.message);
-
-  await writeAdminAuditLog("reject_deposit", "transactions", transactionId, { reason });
 }
 
 // ---------------------------------------------------------------------------
@@ -398,19 +360,20 @@ export async function rejectDepositRemote(transactionId: string, reason: string)
 
 export async function approveKYCRemote(userId: string): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("profiles")
-    .update({ kyc_status: "approved" })
-    .eq("id", userId);
+  const { error } = await sb.rpc("admin_review_kyc", {
+    p_user_id: userId,
+    p_decision: "approved",
+  });
   if (error) throw new Error(error.message);
 }
 
 export async function rejectKYCRemote(userId: string, reason: string): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("profiles")
-    .update({ kyc_status: "rejected", kyc_rejection_reason: reason })
-    .eq("id", userId);
+  const { error } = await sb.rpc("admin_review_kyc", {
+    p_user_id: userId,
+    p_decision: "rejected",
+    p_reason: reason,
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -486,6 +449,7 @@ export async function adminResetPasswordRemote(
       targetEmail: targetEmail.trim(),
       newPassword,
     }),
+    signal: AbortSignal.timeout(EDGE_FETCH_TIMEOUT_MS),
   });
 
   const data = await response.json().catch(() => ({}));
@@ -528,6 +492,9 @@ export async function updateProfileRemote(payload: UpdateProfilePayload): Promis
   // Update plain profile columns (everything except platform_settings) directly.
   const dbPayload: Record<string, unknown> = { ...payload };
   delete dbPayload.platform_settings;
+  if (typeof payload.website === "string") {
+    dbPayload.website = sanitizeWebsiteUrl(payload.website);
+  }
   if (Object.keys(dbPayload).length > 0) {
     const { error } = await sb.from("profiles").update(dbPayload).eq("id", userId);
     if (error) throw new Error(error.message);
@@ -547,15 +514,108 @@ const PROOF_STORAGE_BUCKET = "task-proofs";
 const AVATAR_OBJECT_PATH = "avatar";
 const PROOF_STORAGE_SUBDIR = "proofs";
 const PROOF_SIGNED_URL_TTL_SECONDS = 60 * 60;
+const SIGNED_URL_BATCH_SIZE = 100;
+const PRIVATE_STORAGE_BUCKETS = new Set(["kyc-documents", "task-proofs", "support-attachments"]);
+const AVATAR_ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const PROOF_ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+const DATA_URL_IMAGE_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i;
+const LEGACY_DEPOSIT_DATA_IMAGE_RE =
+  /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
+const MAX_UPLOAD_IMAGE_BYTES = 10 * 1024 * 1024;
 const PRIVATE_PROOF_PATH_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/proofs\/[^?#]+$/i;
 type SupabaseBrowserClient = ReturnType<typeof getSupabaseBrowserClient>;
 
-function assertProofImageFile(file: File): void {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Please choose an image file (JPEG, PNG, GIF, or WebP).");
+function normalizePrivateDepositProofPath(proofUrl: string | null | undefined): string | null {
+  const value = proofUrl?.trim();
+  if (!value) return null;
+  if (/^(?:https?:|data:|javascript:|blob:)/i.test(value)) return null;
+  if (value.startsWith("/") || value.includes("://") || value.includes("\\") || value.includes("\0")) {
+    return null;
   }
-  if (file.size > 10 * 1024 * 1024) {
+  if (value.includes("?") || value.includes("#")) return null;
+  const withoutBucket = value.startsWith(`${PROOF_STORAGE_BUCKET}/`)
+    ? value.slice(PROOF_STORAGE_BUCKET.length + 1)
+    : value;
+  const segments = withoutBucket.split("/");
+  if (
+    segments.length < 2 ||
+    segments.some((seg) => !seg || seg === "." || seg === ".." || !/^[A-Za-z0-9._-]+$/.test(seg))
+  ) {
+    return null;
+  }
+  return withoutBucket;
+}
+
+async function signDepositProofRows(
+  sb: SupabaseBrowserClient,
+  rows: TransactionRow[],
+): Promise<TransactionRow[]> {
+  const pathByRowIndex = new Map<number, string>();
+  const uniquePaths = new Set<string>();
+
+  rows.forEach((row, index) => {
+    const rawProof =
+      row.meta && typeof row.meta.proof_url === "string" ? row.meta.proof_url.trim() : "";
+    if (!rawProof || LEGACY_DEPOSIT_DATA_IMAGE_RE.test(rawProof)) return;
+    const objectPath = normalizePrivateDepositProofPath(rawProof);
+    if (objectPath) {
+      pathByRowIndex.set(index, objectPath);
+      uniquePaths.add(objectPath);
+    }
+  });
+
+  const signedUrlByPath = new Map<string, string>();
+  if (uniquePaths.size > 0) {
+    const allPaths = Array.from(uniquePaths);
+    for (let i = 0; i < allPaths.length; i += SIGNED_URL_BATCH_SIZE) {
+      const chunk = allPaths.slice(i, i + SIGNED_URL_BATCH_SIZE);
+      const { data, error } = await sb.storage
+        .from(PROOF_STORAGE_BUCKET)
+        .createSignedUrls(chunk, PROOF_SIGNED_URL_TTL_SECONDS);
+
+      if (error) {
+        console.warn("[mutationApi] batched deposit proof signed URLs failed:", error.message);
+        continue;
+      }
+
+      for (const item of data ?? []) {
+        if (!item.error && item.path && item.signedUrl) {
+          signedUrlByPath.set(item.path, item.signedUrl);
+        } else if (item.error) {
+          console.warn("[mutationApi] deposit proof signed URL item failed:", item.path, item.error);
+        }
+      }
+    }
+  }
+
+  return rows.map((row, index) => {
+    const meta = row.meta ?? null;
+    if (!meta || !("proof_url" in meta)) return row;
+    const rawProof = typeof meta.proof_url === "string" ? meta.proof_url.trim() : "";
+    if (!rawProof) {
+      return meta.proof_url === "" ? row : { ...row, meta: { ...meta, proof_url: "" } };
+    }
+    if (LEGACY_DEPOSIT_DATA_IMAGE_RE.test(rawProof)) {
+      return row;
+    }
+    const objectPath = pathByRowIndex.get(index);
+    const signedUrl = objectPath ? signedUrlByPath.get(objectPath) : undefined;
+    return {
+      ...row,
+      meta: {
+        ...meta,
+        proof_url: signedUrl || "",
+      },
+    };
+  });
+}
+
+function assertProofImageFile(file: File): void {
+  if (!PROOF_ALLOWED_MIME.has(file.type)) {
+    throw new Error("Please choose a JPEG, PNG, or WebP screenshot.");
+  }
+  if (file.size > MAX_UPLOAD_IMAGE_BYTES) {
     throw new Error("Screenshot must be 10MB or smaller.");
   }
 }
@@ -569,33 +629,66 @@ function normalizePrivateProofPath(proofUrl: string | null | undefined): string 
   return PRIVATE_PROOF_PATH_RE.test(withoutBucket) ? withoutBucket : null;
 }
 
-async function getReviewProofUrl(
+/**
+ * Resolves private `task-proofs` storage paths on a list of submission rows
+ * using batched `createSignedUrls` calls (100 paths per request) instead of N+1
+ * `createSignedUrl` calls.
+ */
+export async function signTaskProofSubmissionRows(
   sb: SupabaseBrowserClient,
-  proofUrl: string | null,
-): Promise<string | null> {
-  const objectPath = normalizePrivateProofPath(proofUrl);
-  if (!objectPath) return proofUrl;
+  rows: SubmissionRow[],
+): Promise<SubmissionRow[]> {
+  const pathByRowIndex = new Map<number, string>();
+  const uniquePaths = new Set<string>();
 
-  const { data, error } = await sb.storage
-    .from(PROOF_STORAGE_BUCKET)
-    .createSignedUrl(objectPath, PROOF_SIGNED_URL_TTL_SECONDS);
-  if (error || !data?.signedUrl) {
-    console.warn("[mutationApi] proof signed URL failed:", error?.message ?? "No signed URL returned");
-    return proofUrl;
+  rows.forEach((row, index) => {
+    const objectPath = normalizePrivateProofPath(row.proof_url);
+    if (objectPath) {
+      pathByRowIndex.set(index, objectPath);
+      uniquePaths.add(objectPath);
+    }
+  });
+
+  if (uniquePaths.size === 0) {
+    return rows;
   }
-  return data.signedUrl;
+
+  const signedUrlByPath = new Map<string, string>();
+  const allPaths = Array.from(uniquePaths);
+
+  for (let i = 0; i < allPaths.length; i += SIGNED_URL_BATCH_SIZE) {
+    const chunk = allPaths.slice(i, i + SIGNED_URL_BATCH_SIZE);
+    const { data, error } = await sb.storage
+      .from(PROOF_STORAGE_BUCKET)
+      .createSignedUrls(chunk, PROOF_SIGNED_URL_TTL_SECONDS);
+
+    if (error) {
+      console.warn("[mutationApi] batched proof signed URLs failed:", error.message);
+      continue;
+    }
+
+    for (const item of data ?? []) {
+      if (!item.error && item.path && item.signedUrl) {
+        signedUrlByPath.set(item.path, item.signedUrl);
+      } else if (item.error) {
+        console.warn("[mutationApi] proof signed URL item failed:", item.path, item.error);
+      }
+    }
+  }
+
+  return rows.map((row, index) => {
+    const objectPath = pathByRowIndex.get(index);
+    if (!objectPath) return row;
+    const signedUrl = signedUrlByPath.get(objectPath);
+    return signedUrl ? { ...row, proof_url: signedUrl } : row;
+  });
 }
 
 async function mapReviewSubmissionRows(
   sb: SupabaseBrowserClient,
   rows: SubmissionRow[],
 ): Promise<Submission[]> {
-  const signedRows = await Promise.all(
-    rows.map(async (row) => ({
-      ...row,
-      proof_url: await getReviewProofUrl(sb, row.proof_url),
-    })),
-  );
+  const signedRows = await signTaskProofSubmissionRows(sb, rows);
   return signedRows.map(mapSubmissionRow);
 }
 
@@ -647,8 +740,8 @@ export async function submitTaskProofRemote(
 }
 
 function assertImageFile(file: File): void {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Please choose an image file (JPEG, PNG, GIF, or WebP).");
+  if (!AVATAR_ALLOWED_MIME.has(file.type)) {
+    throw new Error("Please choose a JPEG, PNG, GIF, or WebP image file.");
   }
   if (file.size > 2 * 1024 * 1024) {
     throw new Error("Image must be 2MB or smaller.");
@@ -749,6 +842,26 @@ export {
 // Fetch helpers re-exported for convenience (avoids double-import in components)
 // ---------------------------------------------------------------------------
 
+const SUBMISSION_REVIEW_AGENT_SELECT = `
+  id,
+  task_id,
+  user_id,
+  proof_url,
+  note,
+  status,
+  reward_usd,
+  submitted_at,
+  rejection_reason,
+  tasks!inner(
+    title,
+    created_by,
+    agent:profiles!tasks_created_by_fkey(
+      full_name,
+      avatar_url
+    )
+  )
+`;
+
 const SUBMISSION_REVIEW_SELECT = `
   id,
   task_id,
@@ -773,16 +886,66 @@ const SUBMISSION_REVIEW_SELECT = `
   )
 `;
 
+type TaskReviewSubmitterRow = {
+  id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+};
+
+/**
+ * Batch-fetches minimal submitter identity (id, full_name, avatar_url) from
+ * the `task_review_submitters` view so agents reviewing submissions on their
+ * own tasks never need direct SELECT access on worker `profiles` PII.
+ */
+export async function attachReviewSubmitters(
+  sb: SupabaseBrowserClient,
+  rows: SubmissionRow[],
+): Promise<SubmissionRow[]> {
+  const uniqueUserIds = Array.from(
+    new Set(rows.map((r) => r.user_id).filter((id): id is string => Boolean(id))),
+  );
+  if (uniqueUserIds.length === 0) return rows;
+
+  const submitterById = new Map<string, { full_name: string | null; avatar_url: string | null }>();
+  for (let i = 0; i < uniqueUserIds.length; i += SIGNED_URL_BATCH_SIZE) {
+    const chunk = uniqueUserIds.slice(i, i + SIGNED_URL_BATCH_SIZE);
+    const { data, error } = await sb
+      .from("task_review_submitters")
+      .select("id, full_name, avatar_url")
+      .in("id", chunk);
+    if (error) {
+      console.warn("[mutationApi] task_review_submitters lookup failed:", error.message);
+      continue;
+    }
+    for (const submitter of (data ?? []) as TaskReviewSubmitterRow[]) {
+      submitterById.set(submitter.id, {
+        full_name: submitter.full_name,
+        avatar_url: submitter.avatar_url,
+      });
+    }
+  }
+
+  return rows.map((row) => {
+    if (!row.user_id) return row;
+    const submitter = submitterById.get(row.user_id);
+    return submitter ? { ...row, user: submitter } : row;
+  });
+}
+
 export async function fetchSubmissionsForAgent(agentId: string): Promise<Submission[]> {
   const sb = getSupabaseBrowserClient();
   const { data, error } = await sb
     .from("task_submissions")
-    .select(SUBMISSION_REVIEW_SELECT)
+    .select(SUBMISSION_REVIEW_AGENT_SELECT)
     .eq("tasks.created_by", agentId)
     .order("submitted_at", { ascending: false });
 
-  if (error) return [];
-  return mapReviewSubmissionRows(sb, data as SubmissionRow[]);
+  if (error) {
+    console.warn("[mutationApi] fetchSubmissionsForAgent failed:", error.message);
+    throw new Error(error.message);
+  }
+  const rowsWithSubmitters = await attachReviewSubmitters(sb, (data ?? []) as SubmissionRow[]);
+  return mapReviewSubmissionRows(sb, rowsWithSubmitters);
 }
 
 export async function fetchSubmissionsForAdmin(): Promise<Submission[]> {
@@ -792,8 +955,11 @@ export async function fetchSubmissionsForAdmin(): Promise<Submission[]> {
     .select(SUBMISSION_REVIEW_SELECT)
     .order("submitted_at", { ascending: false });
 
-  if (error) return [];
-  return mapReviewSubmissionRows(sb, data as SubmissionRow[]);
+  if (error) {
+    console.warn("[mutationApi] fetchSubmissionsForAdmin failed:", error.message);
+    throw new Error(error.message);
+  }
+  return mapReviewSubmissionRows(sb, (data ?? []) as SubmissionRow[]);
 }
 
 export async function fetchKYCApplications() {
@@ -805,7 +971,10 @@ export async function fetchKYCApplications() {
     .in("kyc_status", ["pending", "rejected"])
     .order("created_at", { ascending: false });
 
-  if (error) return [];
+  if (error) {
+    console.warn("[mutationApi] fetchKYCApplications failed:", error.message);
+    throw new Error(error.message);
+  }
   return data ?? [];
 }
 
@@ -817,8 +986,11 @@ export async function fetchWithdrawalsForAdmin() {
     .eq("type", "withdrawal")
     .order("created_at", { ascending: false });
 
-  if (error) return [];
-  return (data as TransactionRow[]).map(mapTransactionRow);
+  if (error) {
+    console.warn("[mutationApi] fetchWithdrawalsForAdmin failed:", error.message);
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as TransactionRow[]).map(mapTransactionRow);
 }
 
 export async function fetchDepositsForAdmin() {
@@ -829,20 +1001,27 @@ export async function fetchDepositsForAdmin() {
     .eq("type", "deposit")
     .order("created_at", { ascending: false });
 
-  if (error) return [];
-  return (data as TransactionRow[]).map(mapTransactionRow);
+  if (error) {
+    console.warn("[mutationApi] fetchDepositsForAdmin failed:", error.message);
+    throw new Error(error.message);
+  }
+  const signedRows = await signDepositProofRows(sb, (data ?? []) as TransactionRow[]);
+  return signedRows.map(mapTransactionRow);
 }
 
 export async function fetchFlaggedSubmissions(): Promise<Submission[]> {
   const sb = getSupabaseBrowserClient();
   const { data, error } = await sb
     .from("task_submissions")
-    .select("*")
+    .select(SUBMISSION_REVIEW_SELECT)
     .in("status", ["flagged"])
     .order("submitted_at", { ascending: false });
 
-  if (error) return [];
-  return (data as SubmissionRow[]).map(mapSubmissionRow);
+  if (error) {
+    console.warn("[mutationApi] fetchFlaggedSubmissions failed:", error.message);
+    throw new Error(error.message);
+  }
+  return mapReviewSubmissionRows(sb, (data ?? []) as SubmissionRow[]);
 }
 
 // ---------------------------------------------------------------------------
@@ -913,7 +1092,10 @@ export async function fetchAllAnnouncementsRemote(): Promise<AnnouncementRow[]> 
     .from("announcements")
     .select("*")
     .order("created_at", { ascending: false });
-  if (error) return [];
+  if (error) {
+    console.warn("[mutationApi] fetchAllAnnouncementsRemote failed:", error.message);
+    throw new Error(error.message);
+  }
   return (data ?? []) as AnnouncementRow[];
 }
 
@@ -1000,6 +1182,7 @@ export async function sendAdminBroadcastRemote(payload: AdminBroadcastPayload): 
       Authorization: `Bearer ${accessToken}`,
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(EDGE_FETCH_TIMEOUT_MS),
   });
 
   const data = await response.json().catch(() => ({}));
@@ -1014,6 +1197,89 @@ export async function sendAdminBroadcastRemote(payload: AdminBroadcastPayload): 
     emailFailed: Number(data.emailFailed ?? 0),
     skippedChannels: Array.isArray(data.skippedChannels) ? data.skippedChannels.map(String) : [],
   };
+}
+
+export interface BroadcastHistoryRecord {
+  id: string;
+  actorId: string | null;
+  title: string;
+  message: string;
+  target: AdminBroadcastPayload["target"];
+  requestedChannels: AdminBroadcastPayload["channels"];
+  deliveredChannels: AdminBroadcastPayload["channels"];
+  skippedChannels: string[];
+  recipientCount: number;
+  inAppSent: number;
+  emailDelivered: number;
+  emailFailed: number;
+  createdAt: string;
+}
+
+const VALID_BROADCAST_TARGETS = new Set<AdminBroadcastPayload["target"]>([
+  "all",
+  "users",
+  "agents",
+  "active",
+  "kyc-pending",
+]);
+const VALID_BROADCAST_CHANNELS = new Set<AdminBroadcastPayload["channels"][number]>([
+  "push",
+  "email",
+  "sms",
+  "in-app",
+]);
+
+function parseBroadcastChannels(value: unknown): AdminBroadcastPayload["channels"] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (c): c is AdminBroadcastPayload["channels"][number] =>
+      typeof c === "string" && VALID_BROADCAST_CHANNELS.has(c as AdminBroadcastPayload["channels"][number]),
+  );
+}
+
+/** Admin: persistent broadcast history backed by `audit_log` (`action = 'admin_broadcast'`). */
+export async function fetchBroadcastHistoryRemote(limit = 30): Promise<BroadcastHistoryRecord[]> {
+  const safeLimit = Math.min(Math.max(Number.isFinite(limit) ? Math.floor(limit) : 30, 1), 100);
+  const sb = getSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("audit_log")
+    .select("id, actor_id, details, created_at")
+    .eq("action", "admin_broadcast")
+    .order("created_at", { ascending: false })
+    .limit(safeLimit);
+
+  if (error) {
+    console.warn("[mutationApi] fetchBroadcastHistoryRemote failed:", error.message);
+    throw new Error(error.message);
+  }
+
+  return ((data ?? []) as Array<Record<string, unknown>>).map((row) => {
+    const details = (row.details as Record<string, unknown> | null) ?? {};
+    const rawTarget = String(details.target ?? "all");
+    const target: AdminBroadcastPayload["target"] = VALID_BROADCAST_TARGETS.has(
+      rawTarget as AdminBroadcastPayload["target"],
+    )
+      ? (rawTarget as AdminBroadcastPayload["target"])
+      : "all";
+
+    return {
+      id: String(row.id),
+      actorId: typeof row.actor_id === "string" ? row.actor_id : null,
+      title: typeof details.title === "string" ? details.title : "Broadcast",
+      message: typeof details.message === "string" ? details.message : "",
+      target,
+      requestedChannels: parseBroadcastChannels(details.requestedChannels),
+      deliveredChannels: parseBroadcastChannels(details.deliveredChannels),
+      skippedChannels: Array.isArray(details.skippedChannels)
+        ? details.skippedChannels.map(String)
+        : [],
+      recipientCount: Number(details.recipientCount ?? 0),
+      inAppSent: Number(details.inAppSent ?? 0),
+      emailDelivered: Number(details.emailDelivered ?? 0),
+      emailFailed: Number(details.emailFailed ?? 0),
+      createdAt: String(row.created_at ?? ""),
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1086,6 +1352,7 @@ async function fetchSuperAdminEdge<T>(path: string, init?: RequestInit): Promise
 
   const response = await fetch(edgeAuthUrl(path), {
     ...init,
+    signal: init?.signal ?? AbortSignal.timeout(EDGE_FETCH_TIMEOUT_MS),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
@@ -1140,7 +1407,10 @@ export async function fetchWalletAdjustmentsRemote(): Promise<AdjustmentHistoryR
     .order("created_at", { ascending: false })
     .limit(200);
 
-  if (error) return [];
+  if (error) {
+    console.warn("[mutationApi] fetchWalletAdjustmentsRemote failed:", error.message);
+    throw new Error(error.message);
+  }
   return (data ?? []).map((row: Record<string, unknown>) => {
     const meta = (row.meta as Record<string, unknown>) ?? {};
     return {
@@ -1161,30 +1431,45 @@ export async function fetchWalletAdjustmentsRemote(): Promise<AdjustmentHistoryR
 // ---------------------------------------------------------------------------
 
 /**
- * Uploads a base64 data-URL image to Supabase Storage and returns the public URL.
- * Throws on upload failure — callers must handle the error (they surface it to
- * the user via toast). Previously this fell back to returning the raw data URL,
- * which silently persisted an unusable `data:` URL in the database.
+ * Uploads a base64 data-URL raster image (`image/jpeg`, `image/png`, or `image/webp`,
+ * max 10 MB) to Supabase Storage.
+ * - For private buckets (`kyc-documents`, `task-proofs`, `support-attachments`),
+ *   returns the canonical storage object path so callers generate short-lived signed URLs.
+ * - For public buckets (`avatars`, `event-images`), returns the public URL.
+ * Throws on validation or upload failure.
  */
 export async function uploadImageToStorage(
   bucket: string,
   path: string,
   dataUrl: string,
 ): Promise<string> {
-  const sb = getSupabaseBrowserClient();
+  const match = dataUrl.trim().match(DATA_URL_IMAGE_RE);
+  if (!match) {
+    throw new Error("Unsupported image format. Only JPEG, PNG, and WebP images are allowed.");
+  }
+  const mime = match[1].toLowerCase();
+  const base64 = match[2].replace(/\s+/g, "");
 
-  // Convert base64 data URL to Blob
-  const [meta, base64] = dataUrl.split(",");
-  const mimeMatch = meta.match(/:(.*?);/);
-  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
-  const binary = atob(base64);
+  let binary: string;
+  try {
+    binary = atob(base64);
+  } catch {
+    throw new Error("Invalid image data.");
+  }
+  if (binary.length === 0) {
+    throw new Error("Image data is empty.");
+  }
+  if (binary.length > MAX_UPLOAD_IMAGE_BYTES) {
+    throw new Error("Image must be 10MB or smaller.");
+  }
+
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const blob = new Blob([bytes], { type: mime });
 
+  const sb = getSupabaseBrowserClient();
+
   // Retry once on a transient failure (network blips) before surfacing the error.
-  // Throwing — rather than the old silent data-URL fallback — lets callers show a
-  // real error instead of persisting an unusable data: URL.
   let lastError: { message: string } | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const { error } = await sb.storage.from(bucket).upload(path, blob, {
@@ -1192,6 +1477,9 @@ export async function uploadImageToStorage(
       upsert: true,
     });
     if (!error) {
+      if (PRIVATE_STORAGE_BUCKETS.has(bucket)) {
+        return path;
+      }
       const { data } = sb.storage.from(bucket).getPublicUrl(path);
       return data.publicUrl;
     }
@@ -1263,29 +1551,33 @@ export async function fetchAgentUpgradeRequestsRemote() {
     .select("*, profiles(full_name, email)")
     .eq("status", "pending")
     .order("created_at", { ascending: false });
-  if (error) return [];
+  if (error) {
+    console.warn("[mutationApi] fetchAgentUpgradeRequestsRemote failed:", error.message);
+    throw new Error(error.message);
+  }
   return data ?? [];
 }
 
-export async function approveAgentUpgradeRemote(requestId: string, userId: string): Promise<void> {
+export async function approveAgentUpgradeRemote(
+  requestId: string,
+  _userId?: string,
+): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  // Approve the request
-  const { error: reqErr } = await sb
-    .from("agent_upgrade_requests")
-    .update({ status: "approved", reviewed_at: new Date().toISOString() })
-    .eq("id", requestId);
-  if (reqErr) throw new Error(reqErr.message);
-  // Promote user role to agent
-  const { error: profileErr } = await sb.from("profiles").update({ role: "agent" }).eq("id", userId);
-  if (profileErr) throw new Error(profileErr.message);
+  const { error } = await sb.rpc("admin_approve_agent_upgrade", {
+    p_request_id: requestId,
+  });
+  if (error) throw new Error(error.message);
 }
 
-export async function rejectAgentUpgradeRemote(requestId: string): Promise<void> {
+export async function rejectAgentUpgradeRemote(
+  requestId: string,
+  reason?: string,
+): Promise<void> {
   const sb = getSupabaseBrowserClient();
-  const { error } = await sb
-    .from("agent_upgrade_requests")
-    .update({ status: "rejected", reviewed_at: new Date().toISOString() })
-    .eq("id", requestId);
+  const { error } = await sb.rpc("admin_reject_agent_upgrade", {
+    p_request_id: requestId,
+    p_reason: reason ?? null,
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -1322,7 +1614,10 @@ export async function fetchAllBlogPostsRemote(): Promise<BlogPostRow[]> {
     .from("blog_posts")
     .select("*")
     .order("created_at", { ascending: false });
-  if (error) return [];
+  if (error) {
+    console.warn("[mutationApi] fetchAllBlogPostsRemote failed:", error.message);
+    throw new Error(error.message);
+  }
   return (data ?? []) as BlogPostRow[];
 }
 
@@ -1431,10 +1726,10 @@ export async function deleteEventRemote(id: string): Promise<void> {
  * the event row's `prize_image_url`. Falls back to the bucket's public URL.
  */
 export async function uploadEventImageAndUpdate(eventId: string, file: File): Promise<string> {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Please choose an image file (JPEG, PNG, GIF, or WebP).");
+  if (!AVATAR_ALLOWED_MIME.has(file.type)) {
+    throw new Error("Please choose a JPEG, PNG, GIF, or WebP image file.");
   }
-  if (file.size > 10 * 1024 * 1024) {
+  if (file.size > MAX_UPLOAD_IMAGE_BYTES) {
     throw new Error("Image must be 10 MB or smaller.");
   }
   const sb = getSupabaseBrowserClient();

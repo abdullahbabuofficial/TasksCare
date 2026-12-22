@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Briefcase, Plus, Pause, Play, Edit, Trash, Eye, Save, DollarSign, Users, Clock, Filter, MoreVertical } from "lucide-react";
+import { Briefcase, Plus, Pause, Play, Edit, Archive, Eye, Save, DollarSign, Users, Clock, Filter, MoreVertical } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -16,19 +16,28 @@ import { PageHeader } from "../../components/ui/page-header";
 import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
 import { EmptyState } from "../../components/EmptyState";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import type { Task } from "@/lib/models";
 import { toast } from "sonner";
-import { updateTaskStatusRemote, deleteTaskRemote, editTaskRemote } from "@/lib/api/mutationApi";
+import { updateTaskStatusRemote, archiveTaskRemote, editTaskRemote } from "@/lib/api/mutationApi";
 
 export function AgentTaskList() {
-  // ✅ FIX #42: Destructure user for agent filter
-  const { currency, setActiveTab, user, tasks } = useApp();
+  const {
+    currency,
+    setActiveTab,
+    user,
+    tasks,
+    remoteDataEnabled,
+    isDataLoading,
+    refreshTasks,
+    refreshProfile,
+  } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [showFilter, setShowFilter] = useState(false);
   const [editForm, setEditForm] = useState({
@@ -38,7 +47,6 @@ export function AgentTaskList() {
 
   useEffect(() => { setLocalTasks(tasks); }, [tasks]);
 
-  // ✅ FIX #4: Filter by agent's own tasks + search + status
   const agentTasks = localTasks.filter((t) => {
     const isOwn = t.createdBy === user.id;
     const matchesSearch = searchQuery ? t.title.toLowerCase().includes(searchQuery.toLowerCase()) : true;
@@ -46,28 +54,34 @@ export function AgentTaskList() {
     return isOwn && matchesSearch && matchesStatus;
   });
   const allAgentTasks = localTasks.filter((t) => t.createdBy === user.id);
+  const showInitialLoading = remoteDataEnabled && isDataLoading && allAgentTasks.length === 0;
 
   const handlePauseResume = async (task: Task) => {
     const newStatus = task.status === "paused" ? "available" : "paused";
     try {
       await updateTaskStatusRemote(task.id, newStatus);
       setLocalTasks((prev) => prev.map((t) => t.id === task.id ? { ...t, status: newStatus } : t));
+      void refreshTasks();
       toast.success(newStatus === "paused" ? "Task paused" : "Task resumed");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
+  const handleConfirmArchive = async () => {
+    if (!archiveTarget) return;
     try {
-      await deleteTaskRemote(deleteTarget);
-      setLocalTasks((prev) => prev.filter((t) => t.id !== deleteTarget));
-      toast.success("Task deleted successfully");
+      await archiveTaskRemote(archiveTarget);
+      setLocalTasks((prev) =>
+        prev.map((t) => (t.id === archiveTarget ? { ...t, status: "expired" } : t)),
+      );
+      void refreshTasks();
+      void refreshProfile();
+      toast.success("Task archived and unused slots refunded");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
     } finally {
-      setDeleteTarget(null);
+      setArchiveTarget(null);
     }
   };
 
@@ -90,22 +104,18 @@ export function AgentTaskList() {
   };
 
   const handleSaveEdit = async () => {
-    if (!editForm.title || !editForm.description || !editForm.rewardUSD) {
-      toast.error("Please fill all editable fields"); return;
-    }
-    if (!selectedTask) return;
-    const reward = parseFloat(editForm.rewardUSD);
-    if (Number.isNaN(reward) || reward <= 0) {
-      toast.error("Reward must be greater than 0");
+    if (!editForm.title.trim() || !editForm.description.trim()) {
+      toast.error("Please fill all editable fields");
       return;
     }
+    if (!selectedTask) return;
     try {
       const updated = await editTaskRemote(selectedTask.id, {
-        title: editForm.title,
-        description: editForm.description,
-        reward_usd: reward,
+        title: editForm.title.trim(),
+        description: editForm.description.trim(),
       });
       setLocalTasks((prev) => prev.map((t) => t.id === updated.id ? updated : t));
+      void refreshTasks();
       toast.success("Task updated successfully");
       setActiveDialog(null);
     } catch (err) {
@@ -130,7 +140,7 @@ export function AgentTaskList() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-medium break-words">{task.title}</h3>
+              <h2 className="font-medium break-words">{task.title}</h2>
               <Badge variant="outline" className={task.status === "available" ? "border-success/20 bg-success/10 text-success-text" : task.status === "paused" ? "bg-muted text-muted-foreground" : "border-primary/20 bg-primary/10 text-primary"}>
                 {task.status}
               </Badge>
@@ -164,7 +174,10 @@ export function AgentTaskList() {
               <DropdownMenuItem onClick={() => handlePauseResume(task)}>
                 {task.status === "paused" ? <><Play className="mr-2 size-4" aria-hidden="true" />Resume</> : <><Pause className="mr-2 size-4" aria-hidden="true" />Pause</>}
               </DropdownMenuItem>
-              <DropdownMenuItem className="text-destructive-text" onClick={() => setDeleteTarget(task.id)}><Trash className="mr-2 size-4" aria-hidden="true" />Delete</DropdownMenuItem>
+              <DropdownMenuItem className="text-destructive-text" onClick={() => setArchiveTarget(task.id)}>
+                <Archive className="mr-2 size-4" aria-hidden="true" />
+                Archive task &amp; refund unused slots
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -212,7 +225,13 @@ export function AgentTaskList() {
         </TabsList>
 
         <TabsContent value="all" className="mt-4 space-y-3">
-          {agentTasks.length === 0 ? (
+          {showInitialLoading ? (
+            <div className="space-y-3" role="status" aria-label="Loading tasks">
+              <TaskCardSkeleton />
+              <TaskCardSkeleton />
+              <TaskCardSkeleton />
+            </div>
+          ) : agentTasks.length === 0 ? (
             allAgentTasks.length === 0 ? (
               <EmptyState
                 icon={Briefcase}
@@ -238,7 +257,12 @@ export function AgentTaskList() {
         </TabsContent>
 
         <TabsContent value="active" className="mt-4 space-y-3">
-          {activeTasks.length === 0 ? (
+          {showInitialLoading ? (
+            <div className="space-y-3" role="status" aria-label="Loading active tasks">
+              <TaskCardSkeleton />
+              <TaskCardSkeleton />
+            </div>
+          ) : activeTasks.length === 0 ? (
             <EmptyState
               compact
               icon={Play}
@@ -249,7 +273,11 @@ export function AgentTaskList() {
         </TabsContent>
 
         <TabsContent value="paused" className="mt-4 space-y-3">
-          {pausedTasks.length === 0 ? (
+          {showInitialLoading ? (
+            <div className="space-y-3" role="status" aria-label="Loading paused tasks">
+              <TaskCardSkeleton />
+            </div>
+          ) : pausedTasks.length === 0 ? (
             <EmptyState
               compact
               icon={Pause}
@@ -260,7 +288,11 @@ export function AgentTaskList() {
         </TabsContent>
 
         <TabsContent value="completed" className="mt-4 space-y-3">
-          {completedTasks.length === 0 ? (
+          {showInitialLoading ? (
+            <div className="space-y-3" role="status" aria-label="Loading completed tasks">
+              <TaskCardSkeleton />
+            </div>
+          ) : completedTasks.length === 0 ? (
             <EmptyState
               compact
               icon={Briefcase}
@@ -271,14 +303,13 @@ export function AgentTaskList() {
         </TabsContent>
       </Tabs>
 
-      {/* ✅ FIX #12: AlertDialog for delete */}
       <ConfirmDialog
-        open={deleteTarget !== null}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        title="Delete Task?"
-        description="This will permanently delete the task and notify all users currently working on it. Unused budget will be returned to your wallet. This cannot be undone."
-        confirmLabel="Delete Task"
-        onConfirm={handleConfirmDelete}
+        open={archiveTarget !== null}
+        onOpenChange={(open) => { if (!open) setArchiveTarget(null); }}
+        title="Archive task & refund unused slots?"
+        description="This will close the task so no new workers can claim slots and refund the budget for all unused slots back to your wallet. Existing submissions remain reviewable. This cannot be undone."
+        confirmLabel="Archive & Refund"
+        onConfirm={handleConfirmArchive}
       />
 
       {/* ✅ FIX #30: Filter Dialog */}
@@ -374,11 +405,22 @@ export function AgentTaskList() {
               <Textarea id="edit-description" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="mt-2" rows={4} />
             </div>
             <div>
-              <Label htmlFor="edit-reward">Reward (USD)</Label>
-              <Input id="edit-reward" type="number" step="0.01" min="0.10" value={editForm.rewardUSD} onChange={(e) => setEditForm({ ...editForm, rewardUSD: e.target.value })} className="mt-2 tabular-nums" />
+              <Label htmlFor="edit-reward">Reward per Slot (USD)</Label>
+              <Input
+                id="edit-reward"
+                type="number"
+                value={editForm.rewardUSD}
+                readOnly
+                disabled
+                aria-describedby="edit-reward-help"
+                className="mt-2 tabular-nums"
+              />
+              <p id="edit-reward-help" className="mt-1 text-xs text-muted-foreground">
+                Reward per slot is locked after budget escrow
+              </p>
             </div>
             <div className="rounded-lg bg-warning/10 p-3 text-sm text-warning-text">
-              Reward edits are blocked once a worker has submitted on this task. Slot count and difficulty cannot be changed after creation.
+              Reward per slot is locked after budget escrow. Slot count and difficulty cannot be changed after creation.
             </div>
           </div>
           <DialogFooter>

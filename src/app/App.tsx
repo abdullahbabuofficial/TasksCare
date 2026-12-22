@@ -75,8 +75,15 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  const normalizedPath = stripBasePath(pathname);
+  const isAuthenticatedBlogPath =
+    hasStoredAuthSession() &&
+    (normalizedPath === "/blogs" || normalizedPath === "/blog");
   const showPublicSite =
-    !isAdminSubdomain() && !isNativeApp() && isPublicMarketingPath(pathname);
+    !isAdminSubdomain() &&
+    !isNativeApp() &&
+    !isAuthenticatedBlogPath &&
+    isPublicMarketingPath(pathname);
 
   return (
     <ThemeProvider attribute="class" defaultTheme="light">

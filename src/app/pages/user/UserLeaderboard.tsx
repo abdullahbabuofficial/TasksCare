@@ -6,6 +6,9 @@ import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
+import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
+import { Skeleton } from "../../components/ui/skeleton";
+import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { useApp } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
 import { getLevelTiers } from "@/lib/levels";
@@ -13,10 +16,10 @@ import { cn } from "@/lib/utils";
 
 const RANK_ICON: Record<number, typeof Crown> = { 1: Crown, 2: Medal, 3: Star };
 
-const RANK_RING_CLASS: Record<number, string> = {
-  1: "bg-gradient-to-br from-warning to-accent text-warning-foreground",
-  2: "bg-gradient-to-br from-muted-foreground/40 to-muted-foreground/60 text-foreground",
-  3: "bg-gradient-to-br from-warning/70 to-warning text-warning-foreground",
+const RANK_VARIANT: Record<number, Icon3DVariant> = {
+  1: "accent",
+  2: "muted",
+  3: "warning",
 };
 
 function LeaderRow({
@@ -43,14 +46,12 @@ function LeaderRow({
     >
       <div className="flex w-8 shrink-0 items-center justify-center">
         {rank <= 3 && RankIcon ? (
-          <div
-            className={cn(
-              "flex size-8 items-center justify-center rounded-full shadow-sm",
-              RANK_RING_CLASS[rank],
-            )}
-          >
-            <RankIcon className="size-4" />
-          </div>
+          <Icon3D
+            icon={RankIcon}
+            variant={RANK_VARIANT[rank]}
+            size="sm"
+            className="rounded-full"
+          />
         ) : (
           <span className="text-sm font-semibold tabular-nums text-muted-foreground">
             #{rank}
@@ -87,7 +88,7 @@ function LeaderRow({
 }
 
 export function UserLeaderboard() {
-  const { user, currency, leaderboard } = useApp();
+  const { user, currency, leaderboard, isDataLoading, remoteDataEnabled } = useApp();
 
   const myEarnerRank = leaderboard.topEarners.findIndex((u) => u.id === user.id) + 1;
   const myReferrerRank = leaderboard.topReferrers.findIndex((u) => u.id === user.id) + 1;
@@ -95,8 +96,44 @@ export function UserLeaderboard() {
 
   const fmt = (usd: number) => formatMoney(usd, currency);
 
+  const isColdLoading =
+    remoteDataEnabled &&
+    isDataLoading &&
+    leaderboard.topEarners.length === 0 &&
+    leaderboard.topReferrers.length === 0 &&
+    leaderboard.topCompleters.length === 0;
+
+  if (isColdLoading) {
+    return (
+      <PageContainer variant="dashboard">
+        <h1 className="sr-only">Leaderboard</h1>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          <StatCardSkeleton />
+          <StatCardSkeleton />
+          <div className="col-span-2 sm:col-span-1">
+            <StatCardSkeleton />
+          </div>
+        </div>
+        <ListSurface>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 px-4 py-3" aria-hidden="true">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-3 w-1/4" />
+              </div>
+              <Skeleton className="h-4 w-14 shrink-0" />
+            </div>
+          ))}
+        </ListSurface>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Leaderboard</h1>
       {/* Your rank KPIs are the visual top */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <KpiCard
@@ -211,7 +248,7 @@ export function UserLeaderboard() {
             <p className="min-w-0 flex-1 text-sm font-medium tabular-nums text-muted-foreground">
               {tier.maxTasks >= 999 ? `${tier.minTasks}+` : `${tier.minTasks}–${tier.maxTasks}`}
             </p>
-            <Badge variant="outline" className="font-semibold text-success">
+            <Badge variant="outline" className="font-semibold text-success-text">
               {tier.bonus}
             </Badge>
           </div>

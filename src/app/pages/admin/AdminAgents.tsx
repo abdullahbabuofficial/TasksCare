@@ -39,10 +39,8 @@ import {
 } from "@/lib/api/mutationApi";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import {
-  fetchAdminDailyVolumeRemote,
   fetchAdminOverviewStatsRemote,
   type AdminOverviewStats,
-  type DailyVolumeRow,
 } from "@/lib/api/remoteData";
 
 export function AdminAgents() {
@@ -58,7 +56,6 @@ export function AdminAgents() {
   const [upgradeLoading, setUpgradeLoading] = useState(false);
   const [upgradeError, setUpgradeError] = useState(false);
   const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
-  const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
 
   useEffect(() => {
     setUpgradeLoading(true);
@@ -72,13 +69,9 @@ export function AdminAgents() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [overview, volume] = await Promise.all([
-        fetchAdminOverviewStatsRemote(),
-        fetchAdminDailyVolumeRemote(3650),
-      ]);
+      const overview = await fetchAdminOverviewStatsRemote();
       if (cancelled) return;
       if (overview) setOverviewStats(overview);
-      if (volume) setDailyVolume(volume);
     })();
     return () => {
       cancelled = true;
@@ -107,11 +100,9 @@ export function AdminAgents() {
     return matchesSearch && matchesStatus && matchesKYC;
   });
 
-  const totalDeposited = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "deposit" && t.status === "approved")
-      .reduce((s, t) => s + t.amountUSD, 0);
+  const totalDeposited = overviewStats?.lifetimeDepositsUsd ?? transactions
+    .filter((t) => t.type === "deposit" && t.status === "approved")
+    .reduce((s, t) => s + t.amountUSD, 0);
   const totalAgents = overviewStats?.totalAgents ?? agents.length;
   const activeAgents = agents.filter((a) => a.status === "active").length;
   const totalActiveTasks = tasks.filter((task) => task.status === "available").length;
@@ -211,9 +202,9 @@ export function AdminAgents() {
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 tabular-nums">
         <StatCard icon={Award} label="Total Agents" value={totalAgents.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
-        <StatCard icon={CheckCircle} label="Active Agents" value={activeAgents.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
+        <StatCard icon={CheckCircle} label="Active Agents" value={activeAgents.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <StatCard icon={Briefcase} label="Active Tasks" value={totalActiveTasks.toString()} iconColor="text-primary" iconBgColor="bg-primary/10" />
-        <StatCard icon={DollarSign} label="Total Deposits" value={`$${totalDeposited.toFixed(0)}`} iconColor="text-warning" iconBgColor="bg-warning/10" />
+        <StatCard icon={DollarSign} label="Total Deposits" value={`$${totalDeposited.toFixed(0)}`} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
       </div>
 
       {/* Search & Filter */}
@@ -504,9 +495,9 @@ export function AdminAgents() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Account Status</Label>
+              <Label htmlFor="agent-filter-status">Account Status</Label>
               <Select value={filters.status} onValueChange={(val) => setFilters({ ...filters, status: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="agent-filter-status" aria-label="Filter by account status" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
                   <SelectItem value="active">Active</SelectItem>
@@ -515,9 +506,9 @@ export function AdminAgents() {
               </Select>
             </div>
             <div>
-              <Label>KYC Status</Label>
+              <Label htmlFor="agent-filter-kyc">KYC Status</Label>
               <Select value={filters.kycStatus} onValueChange={(val) => setFilters({ ...filters, kycStatus: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="agent-filter-kyc" aria-label="Filter by KYC status" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All KYC Statuses</SelectItem>
                   <SelectItem value="approved">Approved</SelectItem>

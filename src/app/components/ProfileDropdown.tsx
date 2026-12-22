@@ -109,21 +109,23 @@ export function ProfileDropdown({
         </div>
 
         <div className="space-y-0.5 p-1.5">
-          <DropdownMenuItem
-            className="min-h-11 gap-2.5 rounded-xl px-2.5 text-sm font-medium md:min-h-9"
-            onClick={onNavigateToProfile}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-7 shrink-0 items-center justify-center rounded-lg",
-                NAV_ICON_TONE_CLASS.blue,
-              )}
+          {userRole !== "admin" && (
+            <DropdownMenuItem
+              className="min-h-11 gap-2.5 rounded-xl px-2.5 text-sm font-medium md:min-h-9"
+              onClick={onNavigateToProfile}
             >
-              <User className="size-4" strokeWidth={2} aria-hidden="true" />
-            </span>
-            Profile
-          </DropdownMenuItem>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-lg",
+                  NAV_ICON_TONE_CLASS.blue,
+                )}
+              >
+                <User className="size-4" strokeWidth={2} aria-hidden="true" />
+              </span>
+              Profile
+            </DropdownMenuItem>
+          )}
 
           <DropdownMenuItem
             className="min-h-11 gap-2.5 rounded-xl px-2.5 text-sm font-medium md:min-h-9"

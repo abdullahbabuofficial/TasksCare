@@ -125,7 +125,7 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
       role="img"
       aria-label={meta.label}
       className={cn(
-        "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-xl font-bold tracking-tight text-foreground",
+        "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-xl font-bold tracking-tight text-slate-900",
         BRAND_3D_CLASS[meta.id],
         className,
       )}

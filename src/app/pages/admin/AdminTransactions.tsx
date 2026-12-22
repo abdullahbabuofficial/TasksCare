@@ -20,6 +20,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../../components/ui/select";
 import { StatCard } from "../../components/StatCard";
+import { StatCardSkeleton, TransactionItemSkeleton } from "../../components/LoadingSkeletons";
+import { Skeleton } from "../../components/ui/skeleton";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
@@ -28,38 +30,49 @@ import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import { logAdminExportRemote } from "@/lib/api/mutationApi";
-import { fetchAdminDailyVolumeRemote, type DailyVolumeRow } from "@/lib/api/remoteData";
+import {
+  fetchAdminDailyVolumeRemote,
+  fetchAdminOverviewStatsRemote,
+  type AdminOverviewStats,
+  type DailyVolumeRow,
+} from "@/lib/api/remoteData";
 
 const typeConfig: Record<string, { icon: LucideIcon; label: string; color: string; bg: string; sign: string }> = {
-  deposit: { icon: ArrowDownRight, label: "Deposit", color: "text-success", bg: "bg-success/10", sign: "+" },
-  withdrawal: { icon: ArrowUpRight, label: "Withdrawal", color: "text-warning", bg: "bg-warning/10", sign: "-" },
+  deposit: { icon: ArrowDownRight, label: "Deposit", color: "text-success-text", bg: "bg-success/10", sign: "+" },
+  withdrawal: { icon: ArrowUpRight, label: "Withdrawal", color: "text-warning-text", bg: "bg-warning/10", sign: "-" },
   earning: { icon: DollarSign, label: "Earning", color: "text-primary", bg: "bg-primary/10", sign: "+" },
   commission: { icon: Gift, label: "Commission", color: "text-accent-text", bg: "bg-accent/10", sign: "+" },
 };
 
 const statusConfig: Record<string, { label: string; color: string }> = {
-  approved: { label: "Approved", color: "bg-success/10 text-success border-success/30" },
-  pending: { label: "Pending", color: "bg-warning/10 text-warning border-warning/30" },
+  approved: { label: "Approved", color: "bg-success/10 text-success-text border-success/30" },
+  pending: { label: "Pending", color: "bg-warning/10 text-warning-text border-warning/30" },
   processing: { label: "Processing", color: "bg-info/10 text-info border-info/30" },
-  completed: { label: "Completed", color: "bg-success/10 text-success border-success/30" },
-  rejected: { label: "Rejected", color: "bg-destructive/10 text-destructive border-destructive/30" },
-  failed: { label: "Failed", color: "bg-destructive/10 text-destructive border-destructive/30" },
+  completed: { label: "Completed", color: "bg-success/10 text-success-text border-success/30" },
+  rejected: { label: "Rejected", color: "bg-destructive/10 text-destructive-text border-destructive/30" },
+  failed: { label: "Failed", color: "bg-destructive/10 text-destructive-text border-destructive/30" },
 };
 
 
 export function AdminTransactions() {
-  const { currency, transactions, profiles } = useApp();
+  const { currency, transactions, profiles, isDataLoading, remoteDataEnabled } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedTx, setSelectedTx] = useState<(typeof transactions[number] & { userName: string; userAvatar: string }) | null>(null);
+  const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
   const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const rows = await fetchAdminDailyVolumeRemote(3650);
-      if (!cancelled && rows) setDailyVolume(rows);
+      const [overview, rows] = await Promise.all([
+        fetchAdminOverviewStatsRemote(),
+        fetchAdminDailyVolumeRemote(30),
+      ]);
+      if (cancelled) return;
+      if (overview) setOverviewStats(overview);
+      if (rows) setDailyVolume(rows);
     })();
     return () => {
       cancelled = true;
@@ -90,16 +103,10 @@ export function AdminTransactions() {
       };
     });
 
-  // Stats
-  const totalDepositsUSD = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd, 0)
-    : transactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
-  const totalWithdrawalsUSD = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.withdrawalVolumeUsd, 0)
-    : transactions.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0);
-  const totalPayoutsUSD = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.earningVolumeUsd, 0)
-    : transactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
+  // Stats (lifetime totals from overviewStats RPC)
+  const totalDepositsUSD = overviewStats?.lifetimeDepositsUsd ?? transactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
+  const totalWithdrawalsUSD = overviewStats?.lifetimeWithdrawalsUsd ?? transactions.filter((t) => t.type === "withdrawal").reduce((s, t) => s + t.amountUSD, 0);
+  const totalPayoutsUSD = overviewStats?.lifetimeEarningsUsd ?? transactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
   const totalCommissionsUSD = transactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
 
   const filteredTx = transactions.filter((t) => {
@@ -198,10 +205,21 @@ export function AdminTransactions() {
     const tc = typeConfig[txData.type] ?? typeConfig.earning;
     const sc = statusConfig[txData.status] ?? statusConfig.pending;
     const Icon = tc.icon;
+    const openDetails = () =>
+      setSelectedTx({ ...txData, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" });
     return (
       <Card
-        className="p-4 cursor-pointer hover:shadow-sm transition-shadow"
-        onClick={() => setSelectedTx({ ...txData, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" })}
+        role="button"
+        tabIndex={0}
+        aria-label={`View ${tc.label} transaction for ${user?.name ?? "Unknown"}`}
+        className="p-4 cursor-pointer hover:shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        onClick={openDetails}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openDetails();
+          }
+        }}
       >
         <div className="flex items-start gap-3">
           <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tc.bg}`}>
@@ -225,6 +243,34 @@ export function AdminTransactions() {
     );
   };
 
+  if (remoteDataEnabled && isDataLoading && transactions.length === 0 && !overviewStats) {
+    return (
+      <PageContainer variant="dashboard">
+        <PageHeader
+          variant="hero"
+          icon={BarChart2}
+          eyebrow="Admin"
+          title="Transaction Ledger"
+          description="Complete platform transaction history"
+        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+        <Card className="p-4 space-y-3">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-56 w-full rounded-xl" />
+        </Card>
+        <div className="space-y-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <TransactionItemSkeleton key={i} />
+          ))}
+        </div>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer variant="dashboard">
       {/* Header */}
@@ -243,8 +289,8 @@ export function AdminTransactions() {
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={ArrowDownRight} label="Total Deposits" value={fmt(totalDepositsUSD)} iconColor="text-success" iconBgColor="bg-success/10" />
-        <StatCard icon={ArrowUpRight} label="Total Withdrawals" value={fmt(totalWithdrawalsUSD)} iconColor="text-warning" iconBgColor="bg-warning/10" />
+        <StatCard icon={ArrowDownRight} label="Total Deposits" value={fmt(totalDepositsUSD)} iconColor="text-success-text" iconBgColor="bg-success/10" />
+        <StatCard icon={ArrowUpRight} label="Total Withdrawals" value={fmt(totalWithdrawalsUSD)} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
         <StatCard icon={DollarSign} label="Task Payouts" value={fmt(totalPayoutsUSD)} iconColor="text-primary" iconBgColor="bg-primary/10" />
         <StatCard icon={Gift} label="Commissions" value={fmt(totalCommissionsUSD)} iconColor="text-accent-text" iconBgColor="bg-accent/10" />
       </div>
@@ -292,7 +338,7 @@ export function AdminTransactions() {
           className="min-w-[200px]"
         />
         <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="Type" /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by transaction type" className="w-full sm:w-36"><SelectValue placeholder="Type" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Types</SelectItem>
             <SelectItem value="deposit">Deposits</SelectItem>
@@ -302,7 +348,7 @@ export function AdminTransactions() {
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-32"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by transaction status" className="w-full sm:w-32"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Status</SelectItem>
             <SelectItem value="approved">Approved</SelectItem>

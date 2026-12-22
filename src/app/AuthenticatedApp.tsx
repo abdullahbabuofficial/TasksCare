@@ -4,6 +4,7 @@ import { Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { AppLoadingScreen } from "./components/AppLoadingScreen";
 import { AppProvider, useApp, type AuthStep } from "./contexts/AppContext";
+import { clearAuthFlowStorage } from "@/lib/api/auth";
 import { getRuntimePublicOrigin, isAdminSubdomain } from "@/lib/siteUrl";
 import { stripBasePath } from "@/lib/siteConfig";
 import { buildFullPath, type SpaAuthView } from "@/lib/spaRouteMeta";
@@ -115,13 +116,6 @@ function writeSessionString(key: string, value: string): void {
   } catch {
     // Ignore storage errors (private mode / restricted WebView).
   }
-}
-
-function clearAuthFlowStorage(): void {
-  writeSessionString(SESSION_REGISTERED_EMAIL_KEY, "");
-  writeSessionString(SESSION_EMAIL_VERIFIED_KEY, "");
-  writeSessionString(SESSION_RESET_EMAIL_KEY, "");
-  writeSessionString("tc_register_draft", "");
 }
 
 function consumeOAuthErrorFromUrl(): string | null {
@@ -331,6 +325,7 @@ function appPathFor(role: UserRole, tab: string): string {
     events: "/events",
     support: "/support",
     mailbox: "/mailbox",
+    notifications: "/notifications",
   };
   const appPaths: Record<string, string> = {
     home: "/home",
@@ -413,12 +408,15 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     post: "post",
     posts: "post",
     blog: "post",
+    blogs: "post",
     events: "events",
     event: "events",
     support: "support",
     desk: "support",
     mailbox: "mailbox",
     inbox: "mailbox",
+    notifications: "notifications",
+    notification: "notifications",
   };
   const userAliases: Record<string, string> = {
     home: "home",
@@ -431,6 +429,7 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     referral: "referral",
     profile: "profile",
     notifications: "notifications",
+    notification: "notifications",
     upgrade: "agent-upgrade",
     leaderboard: "leaderboard",
     help: "help",
@@ -453,6 +452,8 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     reports: "reports",
     settings: "settings",
     profile: "profile",
+    notifications: "notifications",
+    notification: "notifications",
     blogs: "blogs",
     blog: "blogs",
   };
@@ -581,6 +582,7 @@ function AuthFlow({
     authStep,
     setAuthStep,
     beginRegistration,
+    setRegistrationToken,
     completeOnboarding,
     handleRegister,
     pendingRegistration,
@@ -795,13 +797,13 @@ function AuthFlow({
     case "register":
       if (!registrationEnabled) {
         return (
-          <div className={`flex ${FULL_HEIGHT_FALLBACK} flex-col items-center justify-center gap-4 bg-background px-6 text-center`}>
+          <main id="main-content" className={`flex ${FULL_HEIGHT_FALLBACK} flex-col items-center justify-center gap-4 bg-background px-6 text-center`}>
             <h1 className="text-lg font-semibold">Sign-ups are paused</h1>
             <p className="max-w-md text-sm text-muted-foreground">
               New account registration is temporarily disabled. Please check back soon, or sign in if you already have an account.
             </p>
             <Button onClick={() => navigateAuthStep("login", "push")}>Go to sign in</Button>
-          </div>
+          </main>
         );
       }
       return (
@@ -827,10 +829,11 @@ function AuthFlow({
           email={registeredEmail || undefined}
           purpose="verification"
           onBack={() => navigateAuthStep("register", "push")}
-          onVerified={() => {
+          onVerified={(registrationToken) => {
             setEmailVerified(true);
             writeSessionString(SESSION_EMAIL_VERIFIED_KEY, "1");
             guardStateRef.current.emailVerified = true;
+            setRegistrationToken(registrationToken);
             navigateAuthStep("role-select", "push");
           }}
         />
@@ -1076,7 +1079,7 @@ function AppContent() {
     return (
       <>
         <SpaRouteSync authStep={authStep} role={role} activeTab={activeTab} />
-        <div className={`flex ${FULL_HEIGHT_FALLBACK} flex-col items-center justify-center gap-4 bg-background px-6 text-center`}>
+        <main id="main-content" className={`flex ${FULL_HEIGHT_FALLBACK} flex-col items-center justify-center gap-4 bg-background px-6 text-center`}>
           <h1 className="text-lg font-semibold">Account setup incomplete</h1>
           <p className="max-w-md text-sm text-muted-foreground">
             You&apos;re signed in, but no profile was found in the database. This can happen if onboarding did not finish or row-level security blocked the read. Try again or sign out and contact support.
@@ -1085,7 +1088,7 @@ function AppContent() {
             <RetryProfileButton onRetry={refreshProfile} />
             <SignOutButton onSignOut={handleLogout} />
           </div>
-        </div>
+        </main>
       </>
     );
   }
@@ -1101,14 +1104,14 @@ function AppContent() {
     return (
       <>
         <SpaRouteSync authStep={authStep} role={role} activeTab={activeTab} />
-        <div className={`flex ${FULL_HEIGHT_FALLBACK} flex-col items-center justify-center gap-4 bg-background px-6 text-center`}>
+        <main id="main-content" className={`flex ${FULL_HEIGHT_FALLBACK} flex-col items-center justify-center gap-4 bg-background px-6 text-center`}>
           <Wrench className="size-10 text-muted-foreground" aria-hidden="true" />
           <h1 className="text-lg font-semibold">We&apos;ll be right back</h1>
           <p className="max-w-md text-sm text-muted-foreground">
             TasksCare is temporarily down for scheduled maintenance. Your balance and data are safe. Please check back shortly.
           </p>
           <SignOutButton onSignOut={handleLogout} />
-        </div>
+        </main>
       </>
     );
   }
@@ -1149,6 +1152,7 @@ function AppContent() {
       case "reports": return <AgentReports />;
       case "settings": return <AgentSettings />;
       case "profile": return <UserProfile />;
+      case "notifications": return <UserNotifications />;
       case "blogs": return <UserBlog />;
       default: return <AgentHome />;
     }
@@ -1181,6 +1185,7 @@ function AppContent() {
       case "events": return <AdminEvents />;
       case "support": return <AdminSupport />;
       case "mailbox": return <AdminMailbox />;
+      case "notifications": return <UserNotifications />;
       default: return <AdminHome />;
     }
   };
@@ -1189,7 +1194,7 @@ function AppContent() {
     if (appRouteNotFound) {
       return (
         <div className="mx-auto max-w-xl rounded-2xl border bg-card p-6 text-center shadow-sm">
-          <h2 className="text-xl font-semibold">Page not found</h2>
+          <h1 className="text-xl font-semibold">Page not found</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             This route is not mapped for your current role.
           </p>
@@ -1253,7 +1258,7 @@ function AppContent() {
         >
           {dataLoadError && (
             <div
-              className={`${shellGutters} border-b border-destructive/30 bg-destructive/10 py-3 text-sm text-destructive`}
+              className={`${shellGutters} border-b border-destructive/30 bg-destructive/10 py-3 text-sm text-destructive-text`}
               role="alert"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1280,7 +1285,17 @@ function AppContent() {
           )}
           {role === "user" && <AnnouncementBanner className={shellGutters} />}
           <div className={`${shellGutters} py-4 sm:py-5 lg:py-6`}>
-            <Suspense fallback={<div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>}>
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="py-8 text-center text-sm text-muted-foreground"
+                >
+                  Loading…
+                </div>
+              }
+            >
               {renderPage()}
             </Suspense>
           </div>

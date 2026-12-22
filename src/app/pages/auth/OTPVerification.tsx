@@ -24,7 +24,7 @@ interface OTPVerificationProps {
   email?: string;
   purpose?: "verification" | "password-reset";
   onBack?: () => void;
-  onVerified?: () => void;
+  onVerified?: (registrationToken?: string) => void;
 }
 
 export function OTPVerification({
@@ -164,6 +164,11 @@ export function OTPVerification({
         return;
       }
 
+      const registrationToken =
+        typeof data?.registrationToken === "string" && data.registrationToken.trim()
+          ? data.registrationToken.trim()
+          : undefined;
+
       setVerified(true);
       toast.success("Verification successful!", {
         icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
@@ -173,7 +178,7 @@ export function OTPVerification({
       verifyTimeoutRef.current = setTimeout(() => {
         verifyTimeoutRef.current = null;
         if (mountedRef.current) {
-          onVerified?.();
+          onVerified?.(registrationToken);
         }
       }, 500);
     } catch (error) {

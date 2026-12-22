@@ -10,6 +10,7 @@ export interface User {
   name: string;
   email: string;
   role: "user" | "agent" | "admin";
+  isConsultant?: boolean;
   avatar?: string;
   walletUSD: number;
   walletBDT: number;
@@ -112,6 +113,8 @@ export interface Submission {
   agentName: string;
   rewardUSD: number;
   submittedAt: string;
+  /** Raw ISO timestamp (`submitted_at`) for reliable date math/sorting. */
+  submittedAtIso?: string;
   proof: string;
   note: string;
   status: "pending" | "approved" | "rejected" | "flagged";
@@ -139,6 +142,8 @@ export interface Announcement {
   isRead: boolean;
   actionLabel?: string;
   actionTab?: string;
+  views?: number;
+  dismissals?: number;
 }
 
 export interface LeaderboardEntry extends User {

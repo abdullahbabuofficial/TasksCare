@@ -22,10 +22,46 @@ const MAILBOX_BUCKET = "mailbox-emails";
 const DEFAULT_ALLOWED_RECIPIENTS = ["contacts@taskscare.com", "info@taskscare.com"];
 const MAX_RAW_BYTES = 25 * 1024 * 1024;
 const MAX_BODY_CHARS = 100_000;
+const MAX_ATTACHMENTS = 20;
 const MAX_RETRY_ATTEMPTS = 4;
 const RETRYABLE_STATUSES = new Set([
   408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527,
 ]);
+
+// Allowlist of passive/safe attachment MIME types. Active or scriptable types
+// (text/html, image/svg+xml, application/xhtml+xml, text/javascript,
+// application/javascript, text/xml, etc.) are forced to application/octet-stream.
+const SAFE_ATTACHMENT_MIME_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/bmp",
+  "image/tiff",
+  "text/plain",
+  "text/csv",
+  "application/json",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/zip",
+  "application/gzip",
+  "application/octet-stream",
+]);
+
+function sanitizeAttachmentMimeType(mimeType: string | null | undefined): string {
+  const normalized = (mimeType ?? "").split(";")[0].trim().toLowerCase();
+  if (SAFE_ATTACHMENT_MIME_TYPES.has(normalized)) {
+    return normalized;
+  }
+  return "application/octet-stream";
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -220,21 +256,29 @@ async function streamToArrayBuffer(stream: ReadableStream<Uint8Array>, maxBytes:
   return merged.buffer;
 }
 
-function attachmentBlob(attachment: Attachment): Blob {
+function attachmentBlob(attachment: Attachment, safeContentType: string): Blob | null {
   const content = attachment.content;
   if (typeof content === "string") {
     if (attachment.encoding === "base64") {
-      const binary = atob(content);
-      const bytes = new Uint8Array(binary.length);
-      for (let index = 0; index < binary.length; index += 1) {
-        bytes[index] = binary.charCodeAt(index);
+      try {
+        const binary = atob(content.replace(/\s+/g, ""));
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index += 1) {
+          bytes[index] = binary.charCodeAt(index);
+        }
+        return new Blob([bytes], { type: safeContentType });
+      } catch (decodeError) {
+        console.warn("Skipping malformed base64 attachment", {
+          filename: attachment.filename ?? null,
+          error: errorMessage(decodeError),
+        });
+        return null;
       }
-      return new Blob([bytes], { type: attachment.mimeType || "application/octet-stream" });
     }
-    return new Blob([content], { type: attachment.mimeType || "text/plain" });
+    return new Blob([content], { type: safeContentType });
   }
   const bytes = content instanceof Uint8Array ? content : new Uint8Array(content);
-  return new Blob([bytes], { type: attachment.mimeType || "application/octet-stream" });
+  return new Blob([bytes], { type: safeContentType });
 }
 
 async function uploadBlob(
@@ -269,18 +313,43 @@ async function mailboxMessageExists(client: SupabaseClient, mailboxId: string): 
   return Boolean(data?.id);
 }
 
+async function findExistingByProviderMessageId(
+  client: SupabaseClient,
+  providerMessageId: string,
+  recipient: string,
+): Promise<string | null> {
+  const { data, error } = await retrySupabaseResult(`provider message lookup ${providerMessageId}`, () =>
+    client
+      .from("mailbox_messages")
+      .select("id")
+      .eq("provider_message_id", providerMessageId)
+      .eq("recipient_email", recipient)
+      .limit(1)
+      .maybeSingle(),
+  );
+  if (error) throw new Error(errorMessage(error));
+  return data?.id ? String(data.id) : null;
+}
+
 async function insertMailboxMessage(
   client: SupabaseClient,
   mailboxId: string,
   row: Record<string, unknown>,
-): Promise<void> {
+): Promise<"inserted" | "duplicate"> {
   for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
     const { error } = await client.from("mailbox_messages").insert(row);
-    if (!error || isDuplicateError(error)) return;
+    if (!error) return "inserted";
+
+    if (isDuplicateError(error)) {
+      if (await mailboxMessageExists(client, mailboxId)) {
+        return "inserted";
+      }
+      return "duplicate";
+    }
 
     if (isRetryableError(error)) {
       try {
-        if (await mailboxMessageExists(client, mailboxId)) return;
+        if (await mailboxMessageExists(client, mailboxId)) return "inserted";
       } catch (lookupError) {
         console.warn("Mailbox message insert lookup failed", lookupError);
       }
@@ -295,6 +364,8 @@ async function insertMailboxMessage(
     });
     await sleep(Math.min(8_000, 600 * 2 ** (attempt - 1)));
   }
+
+  return "inserted";
 }
 
 async function attachmentRowsExist(client: SupabaseClient, rows: AttachmentInsert[]): Promise<boolean> {
@@ -371,6 +442,10 @@ export default {
     }
 
     const mailboxId = crypto.randomUUID();
+    let client: SupabaseClient | null = null;
+    let insertedMessageId: string | null = null;
+    const uploadedPaths: string[] = [];
+
     try {
       if (message.rawSize > MAX_RAW_BYTES) {
         message.setReject("Message is too large for the TasksCare mailbox.");
@@ -387,16 +462,32 @@ export default {
       const textBody = truncate(parsed.text || (parsed.html ? stripHtml(parsed.html) : undefined), MAX_BODY_CHARS);
       const htmlBody = truncate(parsed.html, MAX_BODY_CHARS);
       const preview = truncate(textBody ?? stripHtml(htmlBody ?? ""), 320);
-      const source = classifySource(subject, textBody, parsed.attachments ?? []);
+      const allAttachments = parsed.attachments ?? [];
+      const source = classifySource(subject, textBody, allAttachments);
+      const providerMessageId = (parsed.messageId ?? message.headers.get("message-id") ?? "").trim() || null;
       const rawPath = `emails/${mailboxId}.eml`;
-      const client = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+      client = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },
         global: { fetch: retryingFetch },
       });
 
-      await uploadBlob(client, rawPath, new Blob([rawBuffer], { type: "message/rfc822" }), "message/rfc822");
+      // Deduplicate inbound emails by provider_message_id (idempotent no-op without rejecting)
+      if (providerMessageId) {
+        const existingId = await findExistingByProviderMessageId(client, providerMessageId, recipient);
+        if (existingId) {
+          console.log("Duplicate inbound email skipped", {
+            providerMessageId,
+            recipient,
+            existingMailboxId: existingId,
+          });
+          return;
+        }
+      }
 
-      await insertMailboxMessage(client, mailboxId, {
+      await uploadBlob(client, rawPath, new Blob([rawBuffer], { type: "message/rfc822" }), "message/rfc822");
+      uploadedPaths.push(rawPath);
+
+      const insertOutcome = await insertMailboxMessage(client, mailboxId, {
         id: mailboxId,
         source,
         recipient_email: recipient,
@@ -407,22 +498,50 @@ export default {
         text_body: textBody,
         html_body: htmlBody,
         raw_storage_path: rawPath,
-        provider_message_id: parsed.messageId ?? message.headers.get("message-id"),
+        provider_message_id: providerMessageId,
         in_reply_to: parsed.inReplyTo ?? message.headers.get("in-reply-to"),
         reference_headers: parsed.references ?? message.headers.get("references"),
         received_at: safeDate(parsed.date ?? message.headers.get("date") ?? undefined),
       });
 
+      if (insertOutcome === "duplicate") {
+        // Concurrent duplicate hit a 23505 unique constraint — clean up orphaned .eml and succeed idempotently
+        const { error: cleanupErr } = await client.storage.from(MAILBOX_BUCKET).remove([rawPath]);
+        if (cleanupErr) {
+          console.warn("Duplicate raw .eml cleanup failed", { rawPath, error: errorMessage(cleanupErr) });
+        }
+        console.log("Concurrent duplicate inbound email resolved idempotently", {
+          providerMessageId,
+          recipient,
+        });
+        return;
+      }
+
+      insertedMessageId = mailboxId;
+
+      if (allAttachments.length > MAX_ATTACHMENTS) {
+        console.warn("Mailbox attachment count exceeds cap; truncating", {
+          mailboxId,
+          total: allAttachments.length,
+          cap: MAX_ATTACHMENTS,
+        });
+      }
+
       const attachmentRows: AttachmentInsert[] = [];
-      for (const [index, attachment] of (parsed.attachments ?? []).entries()) {
+      for (const [index, attachment] of allAttachments.slice(0, MAX_ATTACHMENTS).entries()) {
         const fileName = sanitizeFilename(attachment.filename || `attachment-${index + 1}`);
+        const safeContentType = sanitizeAttachmentMimeType(attachment.mimeType);
+        const blob = attachmentBlob(attachment, safeContentType);
+        if (!blob) {
+          continue;
+        }
         const storagePath = `attachments/${mailboxId}/${index + 1}-${fileName}`;
-        const blob = attachmentBlob(attachment);
-        await uploadBlob(client, storagePath, blob, attachment.mimeType || "application/octet-stream");
+        await uploadBlob(client, storagePath, blob, safeContentType);
+        uploadedPaths.push(storagePath);
         attachmentRows.push({
           message_id: mailboxId,
           file_name: attachment.filename || fileName,
-          content_type: attachment.mimeType || "application/octet-stream",
+          content_type: safeContentType,
           byte_size: blob.size,
           storage_path: storagePath,
           disposition: attachment.disposition,
@@ -438,6 +557,52 @@ export default {
         console.warn("Mailbox forward failed", forwardError);
       }
     } catch (error) {
+      if (client) {
+        let rowDeleted = !insertedMessageId;
+        if (insertedMessageId) {
+          try {
+            const { error: rowCleanupError } = await client
+              .from("mailbox_messages")
+              .delete()
+              .eq("id", insertedMessageId);
+            if (rowCleanupError) {
+              console.warn("Compensating mailbox_messages delete failed", {
+                mailboxId: insertedMessageId,
+                error: errorMessage(rowCleanupError),
+              });
+            } else {
+              rowDeleted = true;
+            }
+          } catch (rowCleanupException) {
+            console.warn("Compensating mailbox_messages delete threw", {
+              mailboxId: insertedMessageId,
+              error: errorMessage(rowCleanupException),
+            });
+          }
+        }
+
+        if (rowDeleted && uploadedPaths.length > 0) {
+          try {
+            const { error: storageCleanupError } = await client.storage
+              .from(MAILBOX_BUCKET)
+              .remove(uploadedPaths);
+            if (storageCleanupError) {
+              console.warn("Compensating storage object cleanup failed", {
+                mailboxId,
+                paths: uploadedPaths,
+                error: errorMessage(storageCleanupError),
+              });
+            }
+          } catch (storageCleanupException) {
+            console.warn("Compensating storage object cleanup threw", {
+              mailboxId,
+              paths: uploadedPaths,
+              error: errorMessage(storageCleanupException),
+            });
+          }
+        }
+      }
+
       console.error("Mailbox email processing failed", {
         mailboxId,
         recipient,

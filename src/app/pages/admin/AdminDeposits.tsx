@@ -250,6 +250,7 @@ export function AdminDeposits() {
             onCheckedChange={(chk) =>
               setSelected(chk ? [...selected, deposit.id] : selected.filter((id) => id !== deposit.id))
             }
+            aria-label={`Select deposit from ${deposit.agentName} (${fmt(deposit.amountUSD)})`}
             className="mt-1"
           />
         )}
@@ -335,8 +336,8 @@ export function AdminDeposits() {
 
       {/* Stats */}
       <div className="grid gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
-        <StatCard icon={Clock} label="Pending Deposits" value={pending.length.toString()} trend={{ value: fmt(totalPending), positive: true }} iconColor="text-warning" iconBgColor="bg-warning/10" />
-        <StatCard icon={CheckCircle} label="Approved Total" value={fmt(totalApproved)} trend={{ value: `${approved.length} deposits`, positive: true }} iconColor="text-success" iconBgColor="bg-success/10" />
+        <StatCard icon={Clock} label="Pending Deposits" value={pending.length.toString()} trend={{ value: fmt(totalPending), positive: true }} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={CheckCircle} label="Approved Total" value={fmt(totalApproved)} trend={{ value: `${approved.length} deposits`, positive: true }} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <StatCard icon={TrendingUp} label="All Time Volume" value={fmt(totalVolume)} iconColor="text-primary" iconBgColor="bg-primary/10" />
       </div>
 

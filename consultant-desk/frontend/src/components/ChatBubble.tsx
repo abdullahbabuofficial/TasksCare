@@ -24,7 +24,7 @@ export function ChatBubble({
 
   if (isSystem) {
     return (
-      <div className="text-center text-[11px] text-slate-500 py-2">
+      <div className="text-center text-[11px] text-slate-400 py-2">
         {message.body} · {relativeTime(message.created_at)}
       </div>
     );
@@ -44,7 +44,7 @@ export function ChatBubble({
     <div className={cn("flex w-full", isConsultant ? "justify-end" : "justify-start")}>
       <div
         className={cn(
-          "max-w-[80%] rounded-2xl px-4 py-2.5 shadow-sm border",
+          "min-w-0 max-w-[85%] sm:max-w-[80%] rounded-2xl px-4 py-2.5 shadow-sm border",
           isConsultant && !message.internal && "bg-indigo-500 text-white border-indigo-400/40",
           isConsultant &&
             message.internal &&

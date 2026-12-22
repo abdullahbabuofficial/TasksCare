@@ -2,7 +2,7 @@ import type { AuthResponse } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { fetchJsonWithTimeout, safeDecodeURIComponent } from "@/lib/siteConfig";
 import { getSupabaseBrowserClient } from "./supabaseClient";
-import { authFetchHeaders, edgeAuthUrl } from "@/lib/supabase/config";
+import { authFetchHeaders, edgeAuthUrl, supabaseUrl } from "@/lib/supabase/config";
 import { uploadImageToStorage } from "./mutationApi";
 
 export interface PendingRegistrationDraft {
@@ -10,6 +10,90 @@ export interface PendingRegistrationDraft {
   email: string;
   password: string;
   referredBy?: string;
+  registrationToken?: string;
+}
+
+const SESSION_REGISTER_DRAFT_KEY = "tc_register_draft";
+const SESSION_REGISTRATION_TOKEN_KEY = "tc_auth_registration_token";
+const SESSION_AUTH_FLOW_KEYS = [
+  "tc_auth_registered_email",
+  "tc_auth_email_verified",
+  "tc_auth_reset_email",
+  SESSION_REGISTER_DRAFT_KEY,
+  SESSION_REGISTRATION_TOKEN_KEY,
+] as const;
+
+function readSessionValue(key: string): string {
+  try {
+    return sessionStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeSessionValue(key: string, value: string): void {
+  try {
+    if (value) {
+      sessionStorage.setItem(key, value);
+    } else {
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors (private mode / restricted WebView).
+  }
+}
+
+/** Persists the one-time registration token in sessionStorage only (never localStorage). */
+export function saveRegistrationToken(token: string): void {
+  writeSessionValue(SESSION_REGISTRATION_TOKEN_KEY, token.trim());
+}
+
+/** Reads the one-time registration token from sessionStorage. */
+export function loadRegistrationToken(): string {
+  return readSessionValue(SESSION_REGISTRATION_TOKEN_KEY).trim();
+}
+
+/** Removes the one-time registration token from sessionStorage. */
+export function clearRegistrationToken(): void {
+  writeSessionValue(SESSION_REGISTRATION_TOKEN_KEY, "");
+}
+
+/**
+ * Loads non-sensitive pending registration draft metadata + session-scoped
+ * `registrationToken` from `sessionStorage` only (never `localStorage`).
+ */
+export function loadPendingRegistration(): Partial<PendingRegistrationDraft> | null {
+  const token = loadRegistrationToken();
+  const rawDraft = readSessionValue(SESSION_REGISTER_DRAFT_KEY);
+  let draft: Partial<PendingRegistrationDraft> = {};
+
+  if (rawDraft) {
+    try {
+      const parsed = JSON.parse(rawDraft) as Record<string, unknown>;
+      if (typeof parsed.fullName === "string") draft.fullName = parsed.fullName;
+      if (typeof parsed.email === "string") draft.email = parsed.email;
+      if (typeof parsed.inviteCode === "string" && parsed.inviteCode.trim()) {
+        draft.referredBy = parsed.inviteCode.trim();
+      } else if (typeof parsed.referredBy === "string" && parsed.referredBy.trim()) {
+        draft.referredBy = parsed.referredBy.trim();
+      }
+    } catch {
+      draft = {};
+    }
+  }
+
+  if (token) {
+    draft.registrationToken = token;
+  }
+
+  return Object.keys(draft).length > 0 ? draft : null;
+}
+
+/** Clears all auth-flow sessionStorage entries including `registrationToken`. */
+export function clearAuthFlowStorage(): void {
+  for (const key of SESSION_AUTH_FLOW_KEYS) {
+    writeSessionValue(key, "");
+  }
 }
 
 export interface KYCSubmissionDraft {
@@ -43,7 +127,17 @@ export interface CompleteOnboardingResult {
 }
 
 const KYC_BUCKET = "kyc-documents";
-const KYC_OBJECT_URL_RE = /\/storage\/v1\/object\/(?:public|authenticated|sign)\/kyc-documents\/([^?#]+)/;
+const KYC_OBJECT_URL_RE = /^\/storage\/v1\/object\/(?:public|authenticated|sign)\/kyc-documents\/([^?#]+)$/;
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+
+function getExpectedSupabaseOrigin(): string | null {
+  try {
+    return new URL(supabaseUrl).origin;
+  } catch {
+    return null;
+  }
+}
 
 function trimOrNull(value: string): string | null {
   const trimmed = value.trim();
@@ -80,27 +174,54 @@ function buildOnboardingMetadata(
 
 function extractKycObjectPath(pathOrUrl: string): string | null {
   const trimmed = pathOrUrl.trim();
-  if (!trimmed) return null;
+  if (!trimmed || CONTROL_CHAR_RE.test(trimmed) || trimmed.includes("\\")) {
+    return null;
+  }
 
   let candidate = trimmed;
   if (trimmed.includes("://")) {
     try {
       const parsed = new URL(trimmed);
+      const expectedOrigin = getExpectedSupabaseOrigin();
+      if (
+        (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+        !expectedOrigin ||
+        parsed.origin !== expectedOrigin
+      ) {
+        return null;
+      }
       const match = parsed.pathname.match(KYC_OBJECT_URL_RE);
       if (!match?.[1]) return null;
       const decoded = safeDecodeURIComponent(match[1]);
-      if (!decoded) return null;
+      if (!decoded || CONTROL_CHAR_RE.test(decoded) || decoded.includes("\\")) {
+        return null;
+      }
       candidate = decoded;
     } catch {
       return null;
     }
   } else {
-    if (candidate.startsWith("//") || candidate.startsWith("/\\")) return null;
+    // Reject protocol-relative paths, scheme prefixes (javascript:, data:, etc.), and query/hash fragments.
+    if (
+      candidate.startsWith("//") ||
+      candidate.startsWith("/\\") ||
+      candidate.includes(":") ||
+      candidate.includes("?") ||
+      candidate.includes("#")
+    ) {
+      return null;
+    }
     candidate = candidate.replace(/^\/+/, "");
+    if (candidate.startsWith(`${KYC_BUCKET}/`)) {
+      candidate = candidate.slice(KYC_BUCKET.length + 1);
+    }
   }
 
   const segments = candidate.split("/").filter(Boolean);
-  if (segments.length === 0 || segments.some((segment) => segment === "..")) {
+  if (
+    segments.length === 0 ||
+    segments.some((segment) => segment === "." || segment === "..")
+  ) {
     return null;
   }
   return segments.join("/");
@@ -130,14 +251,25 @@ export async function createKycSignedUrl(
   return data.signedUrl;
 }
 
-export async function completeSupabaseOnboarding(args: {
-  registration: PendingRegistrationDraft;
+export interface RegisterConfirmedAccountParams {
+  email: string;
+  password: string;
+  fullName: string;
   role: "user" | "agent";
-  kyc?: KYCSubmissionDraft;
-}): Promise<CompleteOnboardingResult> {
-  const { registration, role, kyc } = args;
-  const supabase = getSupabaseBrowserClient();
-  const initialMetadata = buildOnboardingMetadata(registration, role, kyc);
+  phone?: string;
+  address?: string;
+  metadata?: Record<string, unknown>;
+  referredBy?: string;
+  registrationToken?: string;
+}
+
+export async function registerConfirmedAccount(
+  params: RegisterConfirmedAccountParams,
+): Promise<Record<string, unknown>> {
+  const registrationToken =
+    params.registrationToken?.trim() ||
+    loadPendingRegistration()?.registrationToken ||
+    "";
 
   const { response: registerResponse, data: registerData } = await fetchJsonWithTimeout(
     edgeAuthUrl("/auth/register-confirmed"),
@@ -145,16 +277,15 @@ export async function completeSupabaseOnboarding(args: {
       method: "POST",
       headers: { ...authFetchHeaders },
       body: JSON.stringify({
-        email: registration.email,
-        password: registration.password,
-        fullName: initialMetadata.full_name,
-        role,
-        phone: kyc?.phone,
-        address: kyc?.address
-          ? [kyc.address, kyc.city, kyc.country].filter(Boolean).join(", ")
-          : undefined,
-        metadata: initialMetadata,
-        ...(registration.referredBy ? { referredBy: registration.referredBy } : {}),
+        email: params.email,
+        password: params.password,
+        fullName: params.fullName,
+        role: params.role,
+        phone: params.phone,
+        address: params.address,
+        metadata: params.metadata,
+        registrationToken,
+        ...(params.referredBy ? { referredBy: params.referredBy } : {}),
       }),
     },
   );
@@ -166,6 +297,34 @@ export async function completeSupabaseOnboarding(args: {
         : "Failed to create account";
     throw new Error(message);
   }
+
+  return registerData;
+}
+
+export async function completeSupabaseOnboarding(args: {
+  registration: PendingRegistrationDraft;
+  role: "user" | "agent";
+  kyc?: KYCSubmissionDraft;
+}): Promise<CompleteOnboardingResult> {
+  const { registration, role, kyc } = args;
+  const supabase = getSupabaseBrowserClient();
+  const initialMetadata = buildOnboardingMetadata(registration, role, kyc);
+
+  await registerConfirmedAccount({
+    email: registration.email,
+    password: registration.password,
+    fullName: initialMetadata.full_name,
+    role,
+    phone: kyc?.phone,
+    address: kyc?.address
+      ? [kyc.address, kyc.city, kyc.country].filter(Boolean).join(", ")
+      : undefined,
+    metadata: initialMetadata,
+    referredBy: registration.referredBy,
+    registrationToken: registration.registrationToken,
+  });
+
+  clearRegistrationToken();
 
   const signInResult = await supabase.auth.signInWithPassword({
     email: registration.email,

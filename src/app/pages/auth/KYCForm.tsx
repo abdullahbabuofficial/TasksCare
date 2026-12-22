@@ -400,7 +400,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                       setFormData({ ...formData, dateOfBirth: e.target.value });
                       clearFieldError("dateOfBirth");
                     }}
-                    className="h-11 pl-10 md:h-10"
+                    className="h-9 pl-10"
                   />
                 </div>
                 {errors.dateOfBirth && (

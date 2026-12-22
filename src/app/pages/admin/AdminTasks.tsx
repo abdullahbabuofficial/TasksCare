@@ -22,12 +22,11 @@ import { MoreVertical } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import type { Task } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
-import { formatCurrency } from "../../components/CurrencyToggle";
-import { convertCurrency } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { toast } from "sonner";
 import {
   approveTaskPublishRemote,
-  deleteTaskRemote,
+  archiveTaskRemote,
   editTaskRemote,
   rejectTaskReviewRemote,
   updateTaskStatusRemote,
@@ -171,8 +170,8 @@ export function AdminTasks() {
   const handleBulkDeleteConfirm = () => {
     setBulkDeleteConfirm(false);
     void runWithRefresh(async () => {
-      await Promise.all(selectedTasks.map((id) => deleteTaskRemote(id)));
-      toast.success(`Removed ${selectedTasks.length} task(s)`);
+      await Promise.all(selectedTasks.map((id) => archiveTaskRemote(id)));
+      toast.success(`Archived ${selectedTasks.length} task(s) and refunded unspent escrow`);
       setSelectedTasks([]);
     });
   };
@@ -203,13 +202,13 @@ export function AdminTasks() {
     void (async () => {
       setActionLoading(true);
       try {
-        await deleteTaskRemote(id);
-        toast.success("Task removed");
+        await archiveTaskRemote(id);
+        toast.success("Task archived and unspent escrow refunded");
         setSelectedTask((t) => (t?.id === id ? null : t));
         await refreshTasks();
         await refreshSubmissions();
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Could not delete task");
+        toast.error(e instanceof Error ? e.message : "Could not archive task");
       } finally {
         setActionLoading(false);
       }
@@ -270,7 +269,7 @@ export function AdminTasks() {
                   <DropdownMenuItem onClick={() => handleViewTask(task.id)}><Eye className="mr-2 size-4" />View Details</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleApproveTask(task.id)}><CheckCircle className="mr-2 size-4" />Approve</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handlePauseTask(task.id)}><Pause className="mr-2 size-4" />Pause</DropdownMenuItem>
-                  <DropdownMenuItem className="text-destructive-text" onClick={() => setRejectTarget(task.id)}><XCircle className="mr-2 size-4" />Reject/Delete</DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive-text" onClick={() => setRejectTarget(task.id)}><XCircle className="mr-2 size-4" />Archive &amp; Refund</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -282,7 +281,7 @@ export function AdminTasks() {
               <Progress value={completionRate} />
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">{task.totalSlots - task.slotsAvailable} / {task.totalSlots} completed</span>
-                <span className="font-medium">{formatCurrency(task.rewardUSD * task.totalSlots, currency)} total</span>
+                <span className="font-medium">{formatMoney(task.rewardUSD * task.totalSlots, currency)} total</span>
               </div>
             </div>
           </div>
@@ -322,7 +321,7 @@ export function AdminTasks() {
           <Pause className="size-3.5" />Pause All
         </Button>
         <Button size="sm" variant="destructive" disabled={actionLoading} onClick={() => handleBulkAction("Rejected")}>
-          <XCircle className="size-3.5" />Reject All
+          <XCircle className="size-3.5" />Archive All
         </Button>
       </BulkActionBar>
 
@@ -380,9 +379,9 @@ export function AdminTasks() {
                     <p className="mt-1 text-sm tabular-nums text-muted-foreground">Submitted by: {getCreatorName(task.createdBy)} · {task.createdAt}</p>
                     <p className="mt-2 text-sm line-clamp-2 text-muted-foreground">{task.description}</p>
                     <div className="mt-2 flex flex-wrap gap-2 text-xs tabular-nums">
-                      <span className="rounded-md bg-muted px-2 py-0.5">{formatCurrency(task.rewardUSD, currency)} per slot</span>
+                      <span className="rounded-md bg-muted px-2 py-0.5">{formatMoney(task.rewardUSD, currency)} per slot</span>
                       <span className="rounded-md bg-muted px-2 py-0.5">{task.totalSlots} slots</span>
-                      <span className="rounded-md bg-muted px-2 py-0.5">Budget {formatCurrency(task.rewardUSD * task.totalSlots, currency)}</span>
+                      <span className="rounded-md bg-muted px-2 py-0.5">Budget {formatMoney(task.rewardUSD * task.totalSlots, currency)}</span>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
@@ -465,19 +464,21 @@ export function AdminTasks() {
       <ConfirmDialog
         open={bulkDeleteConfirm}
         onOpenChange={setBulkDeleteConfirm}
-        title={`Delete ${selectedTasks.length} task(s)?`}
-        description="This will permanently remove the selected tasks. Workers currently on these tasks will be notified. This cannot be undone."
-        confirmLabel="Delete All"
+        title={`Archive & Refund ${selectedTasks.length} task(s)?`}
+        description="This will archive the selected tasks and refund any unspent campaign escrow to the creators' wallets. Workers currently on these tasks will be notified."
+        confirmLabel="Archive & Refund All"
+        variant="destructive"
         onConfirm={handleBulkDeleteConfirm}
       />
 
-      {/* Reject Confirm (active task — hard delete) */}
+      {/* Archive Confirm (escrow-safe close + refund) */}
       <ConfirmDialog
         open={rejectTarget !== null}
         onOpenChange={(open) => { if (!open) setRejectTarget(null); }}
-        title="Reject & Delete Task?"
-        description="This will permanently remove the task. Any users currently working on it will be notified. This action cannot be undone."
-        confirmLabel="Reject & Delete"
+        title="Archive & Refund Task?"
+        description="This will close the task and refund any unspent campaign escrow back to the creator's wallet. Any users currently working on it will be notified."
+        confirmLabel="Archive & Refund"
+        variant="destructive"
         onConfirm={handleConfirmReject}
       />
 
@@ -489,9 +490,9 @@ export function AdminTasks() {
             <DialogDescription>The agent's reserved budget will be refunded. The agent is notified with your reason.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <Label>Reason for rejection</Label>
+            <Label htmlFor="task-review-reject-reason">Reason for rejection</Label>
             <Select value="" onValueChange={(v) => setReviewRejectReason(v)}>
-              <SelectTrigger><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
+              <SelectTrigger aria-label="Rejection reason template"><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="Insufficient task description or requirements.">Insufficient description / requirements</SelectItem>
                 <SelectItem value="Task violates community or content policy.">Violates community/content policy</SelectItem>
@@ -501,6 +502,7 @@ export function AdminTasks() {
               </SelectContent>
             </Select>
             <Textarea
+              id="task-review-reject-reason"
               placeholder="Explain why this task was rejected..."
               value={reviewRejectReason}
               onChange={(e) => setReviewRejectReason(e.target.value)}
@@ -525,9 +527,9 @@ export function AdminTasks() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Task Status</Label>
+              <Label htmlFor="task-filter-status">Task Status</Label>
               <Select value={filters.status} onValueChange={(val) => setFilters({ ...filters, status: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="task-filter-status" aria-label="Filter by task status" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
                   <SelectItem value="available">Available</SelectItem>
@@ -538,9 +540,9 @@ export function AdminTasks() {
               </Select>
             </div>
             <div>
-              <Label>Task Type</Label>
+              <Label htmlFor="task-filter-type">Task Type</Label>
               <Select value={filters.type} onValueChange={(val) => setFilters({ ...filters, type: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="task-filter-type" aria-label="Filter by task type" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Types</SelectItem>
                   <SelectItem value="app_install">App Install</SelectItem>
@@ -553,9 +555,9 @@ export function AdminTasks() {
               </Select>
             </div>
             <div>
-              <Label>Difficulty</Label>
+              <Label htmlFor="task-filter-difficulty">Difficulty</Label>
               <Select value={filters.difficulty} onValueChange={(val) => setFilters({ ...filters, difficulty: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="task-filter-difficulty" aria-label="Filter by difficulty" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Difficulties</SelectItem>
                   <SelectItem value="easy">Easy</SelectItem>
@@ -588,7 +590,7 @@ export function AdminTasks() {
               <div className="grid gap-4 sm:grid-cols-3 tabular-nums">
                 <div className="rounded-lg border p-3">
                   <div className="flex items-center gap-2 text-muted-foreground"><DollarSign className="size-4" /><p className="text-xs">Reward</p></div>
-                  <p className="mt-1 font-semibold">{formatCurrency(currency === "USD" ? selectedTask.rewardUSD : convertCurrency(selectedTask.rewardUSD, "USD", "BDT"), currency)}</p>
+                  <p className="mt-1 font-semibold">{formatMoney(selectedTask.rewardUSD, currency)}</p>
                 </div>
                 <div className="rounded-lg border p-3">
                   <div className="flex items-center gap-2 text-muted-foreground"><Users className="size-4" /><p className="text-xs">Slots</p></div>

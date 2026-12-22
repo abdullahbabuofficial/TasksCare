@@ -170,6 +170,7 @@ export function AdminSubmissions() {
                 ? [...selectedSubmissions, submission.id]
                 : selectedSubmissions.filter((id) => id !== submission.id));
             }}
+            aria-label={`Select submission from ${submission.userName} for ${submission.taskTitle}`}
           />
         )}
         <Avatar className="shrink-0"><AvatarFallback>{submission.userAvatar}</AvatarFallback></Avatar>
@@ -341,8 +342,9 @@ export function AdminSubmissions() {
             <DialogDescription>This will reject all selected submissions. Users will be notified and no rewards will be credited. This cannot be undone.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label>Reason for rejection</Label>
+            <Label htmlFor="bulk-reject-reason">Reason for rejection</Label>
             <Textarea
+              id="bulk-reject-reason"
               placeholder="Enter reason for bulk rejection…"
               value={bulkRejectReason}
               onChange={(e) => setBulkRejectReason(e.target.value)}
@@ -406,16 +408,16 @@ export function AdminSubmissions() {
               <p className="text-sm text-muted-foreground">Reward will be credited to user. Agent budget was reserved at task creation; this approval consumes one slot.</p>
             ) : (
               <div className="space-y-3">
-                <Label>Reason for Rejection</Label>
+                <Label htmlFor="submission-reject-reason">Reason for Rejection</Label>
                 <Select value="" onValueChange={(v) => setNote(v)}>
-                  <SelectTrigger><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
+                  <SelectTrigger aria-label="Rejection reason template"><SelectValue placeholder="Pick a template (optional)" /></SelectTrigger>
                   <SelectContent>
                     {SUBMISSION_REJECTION_TEMPLATES.map((t) => (
                       <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <Textarea placeholder="Explain why..." value={note} onChange={(e) => setNote(e.target.value)} rows={4} />
+                <Textarea id="submission-reject-reason" placeholder="Explain why..." value={note} onChange={(e) => setNote(e.target.value)} rows={4} />
               </div>
             )}
           </div>

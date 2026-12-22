@@ -137,17 +137,17 @@ export function AdminWalletAdjust() {
     <PageContainer variant="dashboard">
       {/* Header */}
       <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-warning/80 to-primary p-5 text-white">
+        <div className="bg-gradient-to-br from-primary via-primary to-primary-dark p-5 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white">
           <div className="flex items-center gap-3">
             <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
               <Wallet className="size-6" />
             </div>
             <div>
-              <h2 className="font-semibold">Wallet Adjustment</h2>
+              <h1 className="text-xl font-semibold">Wallet Adjustment</h1>
               <p className="text-sm opacity-90">Manually credit or debit user balances</p>
             </div>
           </div>
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/20 p-3 text-sm">
+          <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/15 p-3 text-sm">
             <AlertTriangle className="size-4 shrink-0" />
             <span className="opacity-90">
               All adjustments are logged and auditable. Use responsibly.
@@ -162,14 +162,14 @@ export function AdminWalletAdjust() {
           icon={Plus}
           label="Total Credited"
           value={fmt(totalCredited)}
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
         <StatCard
           icon={Minus}
           label="Total Debited"
           value={fmt(totalDebited)}
-          iconColor="text-destructive"
+          iconColor="text-destructive-text"
           iconBgColor="bg-destructive/10"
         />
         <StatCard
@@ -217,7 +217,7 @@ export function AdminWalletAdjust() {
                   <div>
                     <p className="font-medium">{selectedUser.name}</p>
                     <p className="text-xs text-muted-foreground">{selectedUser.email}</p>
-                    <p className="text-xs font-medium tabular-nums text-success">
+                    <p className="text-xs font-medium tabular-nums text-success-text">
                       Balance: {fmt(selectedUser.walletUSD)}
                     </p>
                   </div>
@@ -275,9 +275,9 @@ export function AdminWalletAdjust() {
                   <div className={`flex items-center gap-3 rounded-lg border p-4 cursor-pointer transition-colors ${adjustType === "credit" ? "border-success/50 bg-success/5" : ""}`}>
                     <RadioGroupItem value="credit" id="credit" />
                     <Label htmlFor="credit" className="flex cursor-pointer items-center gap-2">
-                      <Plus className="size-5 text-success" />
+                      <Plus className="size-5 text-success-text" />
                       <div>
-                        <p className="font-medium text-success">Credit</p>
+                        <p className="font-medium text-success-text">Credit</p>
                         <p className="text-xs text-muted-foreground">Add funds</p>
                       </div>
                     </Label>
@@ -285,9 +285,9 @@ export function AdminWalletAdjust() {
                   <div className={`flex items-center gap-3 rounded-lg border p-4 cursor-pointer transition-colors ${adjustType === "debit" ? "border-destructive/50 bg-destructive/5" : ""}`}>
                     <RadioGroupItem value="debit" id="debit" />
                     <Label htmlFor="debit" className="flex cursor-pointer items-center gap-2">
-                      <Minus className="size-5 text-destructive" />
+                      <Minus className="size-5 text-destructive-text" />
                       <div>
-                        <p className="font-medium text-destructive">Debit</p>
+                        <p className="font-medium text-destructive-text">Debit</p>
                         <p className="text-xs text-muted-foreground">Remove funds</p>
                       </div>
                     </Label>
@@ -298,7 +298,7 @@ export function AdminWalletAdjust() {
               {/* Amount */}
               <div>
                 <Label htmlFor="adj-amount">
-                  Amount (USD) <span className="text-destructive">*</span>
+                  Amount (USD) <span className="text-destructive-text">*</span>
                 </Label>
                 <div className="relative mt-2">
                   <DollarSign className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -313,7 +313,7 @@ export function AdminWalletAdjust() {
                     className={`pl-9 ${amountError ? "border-destructive" : ""}`}
                   />
                 </div>
-                {amountError && <p className="mt-1 text-xs text-destructive">{amountError}</p>}
+                {amountError && <p className="mt-1 text-xs text-destructive-text">{amountError}</p>}
                 {amount && !amountError && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     ≈ ৳{convertCurrency(parseFloat(amount) || 0, "USD", "BDT").toFixed(0)} BDT
@@ -323,11 +323,11 @@ export function AdminWalletAdjust() {
 
               {/* Reason */}
               <div>
-                <Label>
-                  Reason <span className="text-destructive">*</span>
+                <Label htmlFor="adj-reason">
+                  Reason <span className="text-destructive-text">*</span>
                 </Label>
                 <Select value={reason} onValueChange={setReason}>
-                  <SelectTrigger className="mt-2">
+                  <SelectTrigger id="adj-reason" aria-label="Adjustment reason" className="mt-2">
                     <SelectValue placeholder="Select reason..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -371,7 +371,7 @@ export function AdminWalletAdjust() {
                 <Separator />
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Adjustment</span>
-                  <span className={`font-semibold tabular-nums ${adjustType === "credit" ? "text-success" : "text-destructive"}`}>
+                  <span className={`font-semibold tabular-nums ${adjustType === "credit" ? "text-success-text" : "text-destructive-text"}`}>
                     {adjustType === "credit" ? "+" : "-"}{fmt(parseFloat(amount))}
                   </span>
                 </div>
@@ -407,7 +407,7 @@ export function AdminWalletAdjust() {
           )}
           {!historyLoading && historyError && (
             <div className="flex flex-col items-center gap-3 py-4 text-center">
-              <p className="text-sm text-destructive">Failed to load adjustment history.</p>
+              <p className="text-sm text-destructive-text">Failed to load adjustment history.</p>
               <Button size="sm" variant="outline" onClick={() => {
                 setHistoryLoading(true);
                 setHistoryError(false);
@@ -430,9 +430,9 @@ export function AdminWalletAdjust() {
                 <div className="flex min-w-0 items-center gap-3">
                   <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${adj.type === "credit" ? "bg-success/10" : "bg-destructive/10"}`}>
                     {adj.type === "credit" ? (
-                      <Plus className="size-5 text-success" />
+                      <Plus className="size-5 text-success-text" />
                     ) : (
-                      <Minus className="size-5 text-destructive" />
+                      <Minus className="size-5 text-destructive-text" />
                     )}
                   </div>
                   <div className="min-w-0">
@@ -445,10 +445,10 @@ export function AdminWalletAdjust() {
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className={`text-lg font-semibold tabular-nums ${adj.type === "credit" ? "text-success" : "text-destructive"}`}>
+                  <p className={`text-lg font-semibold tabular-nums ${adj.type === "credit" ? "text-success-text" : "text-destructive-text"}`}>
                     {adj.type === "credit" ? "+" : "-"}{fmt(adj.amountUsd)}
                   </p>
-                  <Badge variant="outline" className={`mt-1 ${adj.type === "credit" ? "text-success" : "text-destructive"}`}>
+                  <Badge variant="outline" className={`mt-1 ${adj.type === "credit" ? "text-success-text" : "text-destructive-text"}`}>
                     {adj.type}
                   </Badge>
                 </div>

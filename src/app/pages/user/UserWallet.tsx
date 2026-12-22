@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Wallet as WalletIcon, Download, TrendingUp, TrendingDown, Gift, Activity, RefreshCw } from "lucide-react";
+import { Wallet as WalletIcon, Download, TrendingUp, TrendingDown, Gift, Activity, RefreshCw, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { WalletCard } from "../../components/WalletCard";
 import { TransactionItem } from "../../components/TransactionItem";
 import { EmptyState } from "../../components/EmptyState";
+import { TransactionItemSkeleton } from "../../components/LoadingSkeletons";
+import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
@@ -24,7 +26,7 @@ const FILTERS = [
 type FilterId = (typeof FILTERS)[number]["id"];
 
 export function UserWallet() {
-  const { user, currency, setActiveTab, transactions } = useApp();
+  const { user, currency, setActiveTab, transactions, isDataLoading, remoteDataEnabled } = useApp();
   const [activeFilter, setActiveFilter] = useState<FilterId>("all");
   const [walletUsd, setWalletUsd] = useState(user.walletUSD);
   const [walletLoading, setWalletLoading] = useState(false);
@@ -96,6 +98,24 @@ export function UserWallet() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Wallet</h1>
+      {walletError && (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertDescription className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span>{walletError}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void refreshWallet()}
+              disabled={walletLoading}
+            >
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <WalletCard
         totalBalance={currency === "USD" ? walletUsd : convertCurrency(walletUsd, "USD", "BDT")}
         availableBalance={
@@ -185,7 +205,13 @@ export function UserWallet() {
           />
         </div>
 
-        {filteredTx.length === 0 ? (
+        {remoteDataEnabled && isDataLoading && userTransactions.length === 0 ? (
+          <div className="space-y-2.5">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <TransactionItemSkeleton key={i} />
+            ))}
+          </div>
+        ) : filteredTx.length === 0 ? (
           <EmptyState
             icon={WalletIcon}
             title="No transactions yet"

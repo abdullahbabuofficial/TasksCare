@@ -139,7 +139,7 @@ export function SupportChatDialog({ open, onOpenChange }: SupportChatDialogProps
           "flex flex-col",
         )}
       >
-        <DialogHeader className="px-4 py-3 border-b flex flex-row items-center gap-2 space-y-0">
+        <DialogHeader className="px-4 py-3 pr-14 md:pr-12 border-b flex flex-row items-center gap-2 space-y-0">
           {view.kind !== "list" && (
             <button
               onClick={() => setView({ kind: "list" })}
@@ -223,6 +223,7 @@ function TicketsList({
 }) {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [seen, setSeen] = useState<Record<string, string>>(() =>
     typeof localStorage !== "undefined"
       ? (JSON.parse(localStorage.getItem("taskscare.support.lastSeen") ?? "{}") as Record<string, string>)
@@ -243,11 +244,15 @@ function TicketsList({
   }, []);
 
   const reload = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const rows = await listMyTickets();
       setTickets(rows);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not load tickets");
+      const message = err instanceof Error ? err.message : "Could not load tickets";
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -310,8 +315,15 @@ function TicketsList({
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto">
         {loading ? (
-          <div className="flex items-center justify-center text-muted-foreground text-sm py-12">
-            <Loader2 className="size-4 animate-spin mr-2" /> Loading…
+          <div role="status" aria-live="polite" className="flex items-center justify-center text-muted-foreground text-sm py-12">
+            <Loader2 className="size-4 animate-spin mr-2" aria-hidden="true" /> Loading…
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="flex flex-col items-center justify-center text-center px-6 py-10 gap-3">
+            <p className="text-sm font-medium text-destructive-text">{loadError}</p>
+            <Button size="sm" variant="outline" onClick={() => void reload()}>
+              Retry
+            </Button>
           </div>
         ) : tickets.length === 0 ? (
           <EmptyTicketsCTA onNew={onNew} />
@@ -331,10 +343,13 @@ function TicketsList({
                     type="button"
                   >
                     {unread && (
-                      <span
-                        aria-label="Unread"
-                        className="absolute left-1 top-4 w-1.5 h-1.5 rounded-full bg-primary"
-                      />
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-1 top-4 w-1.5 h-1.5 rounded-full bg-primary"
+                        />
+                        <span className="sr-only">Unread</span>
+                      </>
                     )}
                     <div className="flex items-start justify-between gap-3">
                       <p
@@ -430,8 +445,11 @@ function NewTicketForm({
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Subject</label>
+          <label htmlFor="support-ticket-subject" className="text-xs font-medium text-muted-foreground">
+            Subject
+          </label>
           <Input
+            id="support-ticket-subject"
             placeholder="e.g. Withdrawal not credited"
             maxLength={200}
             value={subject}
@@ -440,8 +458,11 @@ function NewTicketForm({
           />
         </div>
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Message</label>
+          <label htmlFor="support-ticket-message" className="text-xs font-medium text-muted-foreground">
+            Message
+          </label>
           <Textarea
+            id="support-ticket-message"
             rows={6}
             maxLength={10_000}
             value={body}
@@ -480,6 +501,7 @@ function ChatThread({
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -513,6 +535,8 @@ function ChatThread({
   }, [ticket]);
 
   const loadAll = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const sb = getSupabaseBrowserClient();
       const [{ data: tRow, error: tErr }, msgs] = await Promise.all([
@@ -529,14 +553,15 @@ function ChatThread({
       setTicket((tRow as SupportTicket | null) ?? null);
       setMessages(msgs);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not load conversation");
+      const message = err instanceof Error ? err.message : "Could not load conversation";
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   }, [ticketId]);
 
   useEffect(() => {
-    setLoading(true);
     void loadAll();
   }, [loadAll]);
 
@@ -705,8 +730,19 @@ function ChatThread({
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
-        <Loader2 className="size-4 animate-spin mr-2" /> Loading conversation…
+      <div role="status" aria-live="polite" className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
+        <Loader2 className="size-4 animate-spin mr-2" aria-hidden="true" /> Loading conversation…
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div role="alert" className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-sm font-medium text-destructive-text">{loadError}</p>
+        <Button size="sm" variant="outline" onClick={() => void loadAll()}>
+          Retry
+        </Button>
       </div>
     );
   }
@@ -779,6 +815,7 @@ function ChatThread({
       <div className="border-t bg-background p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] flex flex-col gap-2">
         {(pendingFile || fileError) && (
           <div
+            role={fileError ? "alert" : undefined}
             className={cn(
               "text-xs rounded-md px-2.5 py-1.5 ring-1 flex items-center gap-2",
               fileError
@@ -830,6 +867,7 @@ function ChatThread({
           <Textarea
             rows={2}
             maxLength={10_000}
+            aria-label="Message reply"
             disabled={sending || closed}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

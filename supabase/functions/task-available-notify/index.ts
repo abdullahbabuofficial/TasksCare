@@ -7,15 +7,20 @@
  * Secrets (Dashboard → Edge Functions):
  *   SUPABASE_SERVICE_ROLE_KEY  (often auto)
  *   TASK_PUSH_WEBHOOK_SECRET   (generate a long random string; same value in webhook config if supported)
- *   FCM_SERVER_KEY             (Firebase Console → Project settings → Cloud Messaging → Server key)
+ *   FCM_SERVER_KEY / FIREBASE_SERVER_KEY (Firebase Console → Project settings → Cloud Messaging → Server key)
  */
 import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
 
-const corsHeaders: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-task-push-secret",
+const baseHeaders: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
 };
+
+function jsonResponse(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...baseHeaders, "Content-Type": "application/json" },
+  });
+}
 
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -45,35 +50,34 @@ function wantsTaskPush(platformSettings: unknown): boolean {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...baseHeaders, "Content-Type": "application/json", Allow: "POST" },
+    });
   }
 
   const secret = Deno.env.get("TASK_PUSH_WEBHOOK_SECRET");
   const hdr = req.headers.get("x-task-push-secret");
   if (!secret || !secretMatches(hdr, secret)) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Unauthorized" }, 401);
   }
 
-  const fcmKey = Deno.env.get("FCM_SERVER_KEY");
+  const fcmKey = Deno.env.get("FCM_SERVER_KEY") || Deno.env.get("FIREBASE_SERVER_KEY");
   if (!fcmKey) {
-    console.warn("[task-available-notify] FCM_SERVER_KEY not set — skipping send");
-    return new Response(JSON.stringify({ ok: true, skipped: true, reason: "no_fcm_key" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    console.warn("[task-available-notify] FCM_SERVER_KEY / FIREBASE_SERVER_KEY not set — skipping send");
+    return jsonResponse({ ok: true, skipped: true, reason: "no_fcm_key" });
   }
 
   let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonResponse({ error: "Invalid JSON" }, 400);
+    }
+    body = parsed as Record<string, unknown>;
   } catch {
-    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Invalid JSON" }, 400);
   }
 
   const taskId =
@@ -82,19 +86,13 @@ Deno.serve(async (req) => {
     ((body.new as Record<string, unknown> | undefined)?.id as string);
 
   if (!taskId || typeof taskId !== "string") {
-    return new Response(JSON.stringify({ error: "task_id required" }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "task_id required" }, 400);
   }
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) {
-    return new Response(JSON.stringify({ error: "Server misconfigured" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Server misconfigured" }, 500);
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
@@ -105,60 +103,102 @@ Deno.serve(async (req) => {
     .eq("id", taskId)
     .maybeSingle();
 
-  if (taskErr || !task) {
-    console.error("[task-available-notify] task load:", taskErr);
-    return new Response(JSON.stringify({ error: "Task not found" }), {
-      status: 404,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  if (taskErr) {
+    console.error("[task-available-notify] task load error:", taskErr);
+    return jsonResponse({ error: "Failed to load task" }, 500);
+  }
+  if (!task) {
+    return jsonResponse({ error: "Task not found" }, 404);
   }
 
   if (task.status !== "available") {
-    return new Response(JSON.stringify({ ok: true, skipped: true, reason: "not_available" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ ok: true, skipped: true, reason: "not_available" });
   }
 
   const title = "New task available";
   const bodyText = String(task.title ?? "Open the app to view and earn.");
 
-  const { data: tokenRows, error: tokErr } = await admin
-    .from("user_push_tokens")
-    .select("fcm_token, user_id");
+  // Paginate user_push_tokens to avoid PostgREST default 1000-row truncation
+  const TOKEN_PAGE_SIZE = 500;
+  const tokenRows: Array<{ fcm_token: string; user_id: string }> = [];
+  for (let offset = 0; ; offset += TOKEN_PAGE_SIZE) {
+    const { data: page, error: tokErr } = await admin
+      .from("user_push_tokens")
+      .select("fcm_token, user_id")
+      .order("id", { ascending: true })
+      .range(offset, offset + TOKEN_PAGE_SIZE - 1);
 
-  if (tokErr || !tokenRows?.length) {
-    return new Response(JSON.stringify({ ok: true, sent: 0, reason: "no_tokens" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    if (tokErr) {
+      console.error("[task-available-notify] push token load error:", tokErr);
+      return jsonResponse({ error: "Failed to load push tokens" }, 500);
+    }
+
+    if (!page || page.length === 0) {
+      break;
+    }
+
+    for (const row of page) {
+      if (typeof row.fcm_token === "string" && row.fcm_token.length > 20 && typeof row.user_id === "string") {
+        tokenRows.push({ fcm_token: row.fcm_token, user_id: row.user_id });
+      }
+    }
+
+    if (page.length < TOKEN_PAGE_SIZE) {
+      break;
+    }
   }
 
-  const userIds = [...new Set(tokenRows.map((r) => r.user_id as string))];
-  const { data: profiles } = await admin
-    .from("profiles")
-    .select("id, role, status, tasks_disabled, platform_settings")
-    .in("id", userIds);
+  if (!tokenRows.length) {
+    return jsonResponse({ ok: true, sent: 0, reason: "no_tokens" });
+  }
 
-  const profileById = new Map((profiles ?? []).map((p) => [p.id as string, p]));
+  // Chunk profile lookups in batches of 100 to prevent HTTP 414 URI Too Long
+  const userIds = [...new Set(tokenRows.map((r) => r.user_id))];
+  const profileById = new Map<
+    string,
+    { id: string; role: string; status: string; tasks_disabled: boolean | null; platform_settings: unknown }
+  >();
 
-  const tokens: string[] = [];
+  for (const idBatch of chunk(userIds, 100)) {
+    const { data: profiles, error: profErr } = await admin
+      .from("profiles")
+      .select("id, role, status, tasks_disabled, platform_settings")
+      .in("id", idBatch);
+
+    if (profErr) {
+      console.error("[task-available-notify] profiles load error:", profErr);
+      return jsonResponse({ error: "Failed to load user profiles" }, 500);
+    }
+
+    for (const p of profiles ?? []) {
+      profileById.set(p.id as string, {
+        id: p.id as string,
+        role: String(p.role ?? ""),
+        status: String(p.status ?? ""),
+        tasks_disabled: p.tasks_disabled as boolean | null,
+        platform_settings: p.platform_settings,
+      });
+    }
+  }
+
+  const eligibleTokenSet = new Set<string>();
   for (const row of tokenRows) {
-    const uid = row.user_id as string;
-    const p = profileById.get(uid);
+    const p = profileById.get(row.user_id);
     if (!p) continue;
     if (p.status !== "active") continue;
     if (p.role !== "user" && p.role !== "agent") continue;
     if (p.tasks_disabled === true) continue;
     if (!wantsTaskPush(p.platform_settings)) continue;
-    tokens.push(row.fcm_token as string);
+    eligibleTokenSet.add(row.fcm_token);
   }
 
+  const tokens = [...eligibleTokenSet];
   if (!tokens.length) {
-    return new Response(JSON.stringify({ ok: true, sent: 0, reason: "no_eligible_tokens" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ ok: true, sent: 0, reason: "no_eligible_tokens" });
   }
 
   let sent = 0;
+  let failed = 0;
   const dataPayload = {
     task_id: task.id as string,
     screen: "tasks",
@@ -166,34 +206,46 @@ Deno.serve(async (req) => {
   };
 
   for (const batch of chunk(tokens, 500)) {
-    const res = await fetch("https://fcm.googleapis.com/fcm/send", {
-      method: "POST",
-      headers: {
-        Authorization: `key=${fcmKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        registration_ids: batch,
-        notification: {
-          title,
-          body: bodyText,
-          sound: "default",
-          icon: "ic_notification",
+    try {
+      const res = await fetch("https://fcm.googleapis.com/fcm/send", {
+        method: "POST",
+        headers: {
+          Authorization: `key=${fcmKey}`,
+          "Content-Type": "application/json",
         },
-        data: dataPayload,
-        priority: "high",
-      }),
-    });
+        body: JSON.stringify({
+          registration_ids: batch,
+          notification: {
+            title,
+            body: bodyText,
+            sound: "default",
+            icon: "ic_notification",
+          },
+          data: dataPayload,
+          priority: "high",
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
 
-    if (!res.ok) {
-      const t = await res.text();
-      console.error("[task-available-notify] FCM error:", res.status, t);
-    } else {
-      sent += batch.length;
+      if (!res.ok) {
+        const t = await res.text().catch(() => "");
+        if (res.status === 404 || res.status === 410) {
+          console.error(
+            `[task-available-notify] Legacy FCM endpoint returned ${res.status} — the Legacy HTTP API is deprecated/retired; migrate to FCM HTTP v1 using a Firebase service account:`,
+            t,
+          );
+        } else {
+          console.error("[task-available-notify] FCM error:", res.status, t);
+        }
+        failed += batch.length;
+      } else {
+        sent += batch.length;
+      }
+    } catch (fetchErr) {
+      console.error("[task-available-notify] FCM request failed:", fetchErr);
+      failed += batch.length;
     }
   }
 
-  return new Response(JSON.stringify({ ok: true, sent, task_id: taskId }), {
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  return jsonResponse({ ok: true, sent, failed, task_id: taskId });
 });

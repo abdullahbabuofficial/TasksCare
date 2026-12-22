@@ -8,7 +8,7 @@
   --color-border-strong: #334155;
   --color-text: #e2e8f0;
   --color-text-muted: #94a3b8;
-  --color-text-dim: #64748b;
+  --color-text-dim: #94a3b8;
   --color-brand: #6366f1;
   --color-brand-strong: #4f46e5;
   --color-success: #10b981;
@@ -54,4 +54,22 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
+}
+
+/* Sonner toast styling without inline style attributes (CSP style-src-attr 'none') */
+[data-sonner-toast] {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border-color: #1e293b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

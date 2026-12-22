@@ -11,6 +11,7 @@ import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Checkbox } from "../../components/ui/checkbox";
 import { StatCard } from "../../components/StatCard";
+import { StatCardSkeleton, TableRowSkeleton } from "../../components/LoadingSkeletons";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { BulkActionBar } from "../../components/ui/bulk-action-bar";
@@ -35,14 +36,16 @@ import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { toast } from "sonner";
 import { adminResetPasswordRemote, banUserRemote, logAdminExportRemote, unbanUserRemote, updateUserAccessControlsRemote } from "@/lib/api/mutationApi";
+import { createKycSignedUrl } from "@/lib/api/auth";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import { fetchAdminOverviewStatsRemote, type AdminOverviewStats } from "@/lib/api/remoteData";
 
 export function AdminUsers() {
-  const { currency, setActiveTab, profiles, transactions, submissions, tasks, refreshData } = useApp();
+  const { currency, setActiveTab, profiles, transactions, submissions, tasks, refreshData, isDataLoading, remoteDataEnabled } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [signedKycUrls, setSignedKycUrls] = useState<Record<string, string | null>>({});
   const [suspendTarget, setSuspendTarget] = useState<User | null>(null);
   const [reactivateTarget, setReactivateTarget] = useState<User | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -55,6 +58,35 @@ export function AdminUsers() {
   const [resetPwd, setResetPwd] = useState("");
   const [resetBusy, setResetBusy] = useState(false);
   const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
+
+  useEffect(() => {
+    if (!selectedUser) return;
+    const rawPaths = [selectedUser.kycNidUrl, selectedUser.kycSelfieUrl].filter(
+      (path): path is string => Boolean(path && !(path in signedKycUrls)),
+    );
+    if (rawPaths.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      rawPaths.map(async (rawPath) => {
+        const signed = await createKycSignedUrl(rawPath);
+        return [rawPath, signed] as const;
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      setSignedKycUrls((prev) => {
+        const next = { ...prev };
+        for (const [key, value] of entries) {
+          next[key] = value;
+        }
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedUser, signedKycUrls]);
 
   useEffect(() => {
     let cancelled = false;
@@ -245,6 +277,33 @@ export function AdminUsers() {
       : s === "pending" ? "bg-warning/10 text-warning-text border-warning/30"
         : "bg-destructive/10 text-destructive-text border-destructive/30";
 
+  if (remoteDataEnabled && isDataLoading && profiles.length === 0 && !overviewStats) {
+    return (
+      <PageContainer variant="dashboard">
+        <PageHeader
+          eyebrow="Admin"
+          icon={Users}
+          title="User Management"
+          description="Manage accounts, KYC, balances & access"
+        />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+        <Card className="overflow-hidden">
+          <table className="w-full">
+            <tbody>
+              {Array.from({ length: 6 }).map((_, i) => (
+                <TableRowSkeleton key={i} columns={6} />
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer variant="dashboard">
       <PageHeader
@@ -263,9 +322,9 @@ export function AdminUsers() {
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 tabular-nums">
         <StatCard icon={Users} label="Total Users" value={totalUsers.toString()} iconColor="text-primary" iconBgColor="bg-primary/10" />
-        <StatCard icon={CheckCircle} label="Active" value={activeCount.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
-        <StatCard icon={Clock} label="KYC Pending" value={kycPending.toString()} iconColor="text-warning" iconBgColor="bg-warning/10" />
-        <StatCard icon={UserX} label="Suspended" value={suspendedCount.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+        <StatCard icon={CheckCircle} label="Active" value={activeCount.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
+        <StatCard icon={Clock} label="KYC Pending" value={kycPending.toString()} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={UserX} label="Suspended" value={suspendedCount.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
       </div>
 
       {/* KYC Pending Alert */}
@@ -573,9 +632,9 @@ export function AdminUsers() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Account Status</Label>
+              <Label htmlFor="user-filter-status">Account Status</Label>
               <Select value={filters.status} onValueChange={(val) => setFilters({ ...filters, status: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="user-filter-status" aria-label="Filter by account status" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
                   <SelectItem value="active">Active</SelectItem>
@@ -584,9 +643,9 @@ export function AdminUsers() {
               </Select>
             </div>
             <div>
-              <Label>KYC Status</Label>
+              <Label htmlFor="user-filter-kyc">KYC Status</Label>
               <Select value={filters.kycStatus} onValueChange={(val) => setFilters({ ...filters, kycStatus: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="user-filter-kyc" aria-label="Filter by KYC status" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All KYC Statuses</SelectItem>
                   <SelectItem value="approved">Approved</SelectItem>
@@ -745,8 +804,9 @@ export function AdminUsers() {
 	                    />
 	                  </div>
 	                  <div>
-	                    <Label className="text-xs text-muted-foreground">Restriction note</Label>
+	                    <Label htmlFor="user-restriction-note" className="text-xs text-muted-foreground">Restriction note</Label>
 	                    <Textarea
+	                      id="user-restriction-note"
 	                      value={restrictionNote}
 	                      onChange={(event) => setRestrictionNote(event.target.value)}
 	                      placeholder="Internal reason for access restrictions..."
@@ -757,7 +817,7 @@ export function AdminUsers() {
 	                </div>
 	              </div>
 
-	              {/* KYC Info */}
+	              {/* KYC Info (signed URLs only — never render raw DB URL) */}
               <div>
                 <Label className="text-sm font-medium">KYC Information</Label>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -773,22 +833,40 @@ export function AdminUsers() {
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">Document Photo</p>
-                    {selectedUser.kycNidUrl ? (
-                      <a className="mt-2 inline-flex text-sm font-medium text-primary hover:underline" href={selectedUser.kycNidUrl} target="_blank" rel="noreferrer">
+                    {!selectedUser.kycNidUrl ? (
+                      <p className="mt-2 text-sm">{emptyValue}</p>
+                    ) : !(selectedUser.kycNidUrl in signedKycUrls) ? (
+                      <p className="mt-2 text-sm text-muted-foreground">Loading signed link…</p>
+                    ) : signedKycUrls[selectedUser.kycNidUrl] ? (
+                      <a
+                        className="mt-2 inline-flex text-sm font-medium text-primary hover:underline"
+                        href={signedKycUrls[selectedUser.kycNidUrl] ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
                         Open document
                       </a>
                     ) : (
-                      <p className="mt-2 text-sm">{emptyValue}</p>
+                      <p className="mt-2 text-sm text-muted-foreground">Unavailable document</p>
                     )}
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">Selfie Photo</p>
-                    {selectedUser.kycSelfieUrl ? (
-                      <a className="mt-2 inline-flex text-sm font-medium text-primary hover:underline" href={selectedUser.kycSelfieUrl} target="_blank" rel="noreferrer">
+                    {!selectedUser.kycSelfieUrl ? (
+                      <p className="mt-2 text-sm">{emptyValue}</p>
+                    ) : !(selectedUser.kycSelfieUrl in signedKycUrls) ? (
+                      <p className="mt-2 text-sm text-muted-foreground">Loading signed link…</p>
+                    ) : signedKycUrls[selectedUser.kycSelfieUrl] ? (
+                      <a
+                        className="mt-2 inline-flex text-sm font-medium text-primary hover:underline"
+                        href={signedKycUrls[selectedUser.kycSelfieUrl] ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
                         Open selfie
                       </a>
                     ) : (
-                      <p className="mt-2 text-sm">{emptyValue}</p>
+                      <p className="mt-2 text-sm text-muted-foreground">Unavailable document</p>
                     )}
                   </div>
                 </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Trophy, CheckCircle2, Lock, Sparkles, Truck, XCircle, Clock,
   Gift, ChevronRight, Loader2, RefreshCw,
@@ -27,10 +27,10 @@ import type { EventClaim, EventClaimStatus, PrizeEvent } from "@/lib/models";
 import { cn } from "@/lib/utils";
 
 const STATUS_LABELS: Record<EventClaimStatus, { label: string; className: string; icon: typeof Clock }> = {
-  pending:  { label: "Pending review",      className: "bg-warning/10 text-warning border-warning/30",          icon: Clock },
+  pending:  { label: "Pending review",      className: "bg-warning/10 text-warning-text border-warning/30",          icon: Clock },
   approved: { label: "Approved — preparing", className: "bg-info/10 text-info border-info/30",                   icon: CheckCircle2 },
-  shipped:  { label: "Shipped",             className: "bg-success/10 text-success border-success/30",          icon: Truck },
-  rejected: { label: "Rejected",            className: "bg-destructive/10 text-destructive border-destructive/30", icon: XCircle },
+  shipped:  { label: "Shipped",             className: "bg-success/10 text-success-text border-success/30",          icon: Truck },
+  rejected: { label: "Rejected",            className: "bg-destructive/10 text-destructive-text border-destructive/30", icon: XCircle },
 };
 
 export function UserEvents() {
@@ -39,8 +39,10 @@ export function UserEvents() {
   const [myClaims, setMyClaims] = useState<EventClaim[]>([]);
   const [completed, setCompleted] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"available" | "claims">("available");
+  const hasLoadedRef = useRef(false);
 
   // Claim dialog state
   const [claimTarget, setClaimTarget] = useState<PrizeEvent | null>(null);
@@ -54,25 +56,37 @@ export function UserEvents() {
     notes: "",
   });
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent && !hasLoadedRef.current) {
+      setLoading(true);
+    }
+    setRefreshing(true);
+    if (!silent) {
+      setLoadError(null);
+    }
     try {
       const [evts, claims, count] = await Promise.all([
         fetchEventsRemote(),
         fetchMyEventClaimsRemote(),
         fetchMyApprovedTaskCountRemote(),
       ]);
+      hasLoadedRef.current = true;
       setEvents(evts ?? []);
       setMyClaims(claims ?? []);
       setCompleted(count ?? 0);
+      setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load events");
-      setEvents([]);
-      setMyClaims([]);
-      setCompleted(0);
+      if (!silent || !hasLoadedRef.current) {
+        setLoadError(err instanceof Error ? err.message : "Could not load events");
+      }
+      if (!hasLoadedRef.current) {
+        setEvents([]);
+        setMyClaims([]);
+        setCompleted(0);
+      }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -81,10 +95,41 @@ export function UserEvents() {
   }, [refresh]);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      void refresh();
-    }, 30000);
-    return () => window.clearInterval(id);
+    let intervalId: number | null = null;
+
+    const startPolling = () => {
+      if (intervalId !== null) return;
+      intervalId = window.setInterval(() => {
+        if (document.visibilityState === "visible") {
+          void refresh(true);
+        }
+      }, 30000);
+    };
+
+    const stopPolling = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refresh(true);
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    if (document.visibilityState === "visible") {
+      startPolling();
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [refresh]);
 
   // Map of event_id → most relevant claim (non-rejected wins)
@@ -200,15 +245,15 @@ export function UserEvents() {
                   variant="on-hero"
                   className="h-7 gap-1.5 rounded-full border-white/15 bg-white/[0.07] px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.14] hover:text-white"
                   onClick={() => void refresh()}
-                  disabled={loading}
+                  disabled={loading || refreshing}
                 >
-                  <RefreshCw className={cn("size-3", loading && "animate-spin")} aria-hidden="true" />
+                  <RefreshCw className={cn("size-3", (loading || refreshing) && "animate-spin")} aria-hidden="true" />
                   Refresh
                 </Button>
               </div>
-              <h2 className="mt-3 text-xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
+              <h1 className="mt-3 text-xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
                 Complete tasks. Unlock real-world prizes.
-              </h2>
+              </h1>
               <p className="mt-2 max-w-lg text-xs leading-relaxed text-slate-300 sm:text-sm">
                 Every approved task counts towards a milestone. Hit the threshold to claim the prize shipped to your door.
               </p>
@@ -291,13 +336,13 @@ export function UserEvents() {
         </TabsList>
 
         <TabsContent value="available" className="mt-4">
-          {loading ? (
+          {loading && events.length === 0 ? (
             <div className="flex justify-center py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
-          ) : loadError ? (
+          ) : loadError && events.length === 0 ? (
             <Card className="border-warning/40 bg-warning/10 p-10 text-center">
-              <p className="text-sm text-warning">{loadError}</p>
+              <p className="text-sm text-warning-text">{loadError}</p>
               <Button className="mt-4" variant="outline" onClick={() => void refresh()}>
                 Retry
               </Button>
@@ -370,9 +415,9 @@ export function UserEvents() {
                       {claim ? (
                         <div className="rounded-lg border bg-muted/40 p-2.5 text-xs">
                           {claim.status === "rejected" && claim.rejectionReason ? (
-                            <p className="text-destructive">Rejected: {claim.rejectionReason}</p>
+                            <p className="text-destructive-text">Rejected: {claim.rejectionReason}</p>
                           ) : claim.status === "shipped" ? (
-                            <p className="text-success">
+                            <p className="text-success-text">
                               Shipped{claim.trackingId ? ` — tracking ${claim.trackingId}` : ""}
                             </p>
                           ) : (
@@ -401,13 +446,13 @@ export function UserEvents() {
         </TabsContent>
 
         <TabsContent value="claims" className="mt-4 space-y-3">
-          {loading ? (
+          {loading && events.length === 0 && myClaims.length === 0 ? (
             <div className="flex justify-center py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
-          ) : loadError ? (
+          ) : loadError && events.length === 0 && myClaims.length === 0 ? (
             <Card className="border-warning/40 bg-warning/10 p-10 text-center">
-              <p className="text-sm text-warning">{loadError}</p>
+              <p className="text-sm text-warning-text">{loadError}</p>
               <Button className="mt-4" variant="outline" onClick={() => void refresh()}>
                 Retry
               </Button>
@@ -454,10 +499,10 @@ export function UserEvents() {
                       </p>
                     )}
                     {claim.trackingId && (
-                      <p className="mt-1 break-all text-xs font-mono text-success">Tracking: {claim.trackingId}</p>
+                      <p className="mt-1 break-all text-xs font-mono text-success-text">Tracking: {claim.trackingId}</p>
                     )}
                     {claim.rejectionReason && (
-                      <p className="mt-1 text-xs text-destructive">Reason: {claim.rejectionReason}</p>
+                      <p className="mt-1 text-xs text-destructive-text">Reason: {claim.rejectionReason}</p>
                     )}
                   </div>
                 </Card>

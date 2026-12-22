@@ -328,6 +328,7 @@ export function UserActivity() {
   if (remoteDataEnabled && isDataLoading && transactions.length === 0 && referrals.length === 0) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Activity</h1>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <StatCardSkeleton key={i} />
@@ -344,6 +345,7 @@ export function UserActivity() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Activity</h1>
       {/* All-time KPI strip is the visual top */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <KpiCard label="Tasks" value={tasksDoneCount.toString()} icon={Briefcase} accent="primary" />
@@ -355,7 +357,7 @@ export function UserActivity() {
       {/* Filters Row */}
       <div className="flex flex-wrap items-center gap-2">
         <Select value={period} onValueChange={(v) => setPeriod(v as PeriodFilter)}>
-          <SelectTrigger className="h-9 min-w-[6.5rem] flex-1 text-xs sm:w-32 sm:flex-none">
+          <SelectTrigger aria-label="Filter by time period" className="h-9 min-w-[6.5rem] flex-1 text-xs sm:w-32 sm:flex-none">
             <Calendar className="mr-1.5 size-3.5" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
@@ -367,7 +369,7 @@ export function UserActivity() {
         </Select>
 
         <Select value={filterType} onValueChange={(v) => setFilterType(v as ActivityFilter)}>
-          <SelectTrigger className="h-9 min-w-[6.5rem] flex-1 text-xs sm:w-32 sm:flex-none">
+          <SelectTrigger aria-label="Filter by activity type" className="h-9 min-w-[6.5rem] flex-1 text-xs sm:w-32 sm:flex-none">
             <Filter className="mr-1.5 size-3.5" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>

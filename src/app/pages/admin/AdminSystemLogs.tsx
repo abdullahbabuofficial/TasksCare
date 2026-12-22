@@ -78,26 +78,26 @@ const EMPTY_LOGS: SystemLog[] = [];
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const levelConfig: Record<LogLevel, { icon: LucideIcon; label: string; color: string; bg: string; badgeClass: string }> = {
-  success:  { icon: CheckCircle,   label: "Success",  color: "text-success",     bg: "bg-success/10",     badgeClass: "text-success border-success/30" },
-  info:     { icon: Info,          label: "Info",     color: "text-info",        bg: "bg-info/10",        badgeClass: "text-info border-info/30" },
-  warning:  { icon: AlertTriangle, label: "Warning",  color: "text-warning",     bg: "bg-warning/10",     badgeClass: "text-warning border-warning/30" },
-  error:    { icon: XCircle,       label: "Error",    color: "text-destructive", bg: "bg-destructive/10", badgeClass: "text-destructive border-destructive/30" },
-  security: { icon: Lock,          label: "Security", color: "text-success-text",   bg: "bg-success/10",   badgeClass: "text-success-text border-success/30" },
+  success:  { icon: CheckCircle,   label: "Success",  color: "text-success-text",     bg: "bg-success/10",     badgeClass: "text-success-text border-success/30" },
+  info:     { icon: Info,          label: "Info",     color: "text-info",             bg: "bg-info/10",        badgeClass: "text-info border-info/30" },
+  warning:  { icon: AlertTriangle, label: "Warning",  color: "text-warning-text",     bg: "bg-warning/10",     badgeClass: "text-warning-text border-warning/30" },
+  error:    { icon: XCircle,       label: "Error",    color: "text-destructive-text", bg: "bg-destructive/10", badgeClass: "text-destructive-text border-destructive/30" },
+  security: { icon: Lock,          label: "Security", color: "text-success-text",     bg: "bg-success/10",     badgeClass: "text-success-text border-success/30" },
 };
 
 const categoryConfig: Record<LogCategory, { icon: LucideIcon; color: string }> = {
   auth:        { icon: Lock,       color: "text-primary" },
-  transaction: { icon: DollarSign, color: "text-success" },
+  transaction: { icon: DollarSign, color: "text-success-text" },
   task:        { icon: Briefcase,  color: "text-info" },
-  user:        { icon: User,       color: "text-warning" },
+  user:        { icon: User,       color: "text-warning-text" },
   system:      { icon: Activity,   color: "text-muted-foreground" },
-  security:    { icon: Shield,     color: "text-destructive" },
+  security:    { icon: Shield,     color: "text-destructive-text" },
 };
 
 const roleColors: Record<string, string> = {
   user:   "bg-primary/10 text-primary",
   agent:  "bg-success/10 text-success-text",
-  admin:  "bg-destructive/10 text-destructive",
+  admin:  "bg-destructive/10 text-destructive-text",
   system: "bg-muted text-muted-foreground",
 };
 
@@ -279,8 +279,8 @@ export function AdminSystemLogs() {
       {/* Stats Row */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard icon={Activity} label="Total Events" value={counts.all.toString()} iconColor="text-primary" iconBgColor="bg-primary/10" />
-        <StatCard icon={AlertTriangle} label="Warnings" value={counts.warning.toString()} iconColor="text-warning" iconBgColor="bg-warning/10" />
-        <StatCard icon={XCircle} label="Errors" value={counts.error.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+        <StatCard icon={AlertTriangle} label="Warnings" value={counts.warning.toString()} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={XCircle} label="Errors" value={counts.error.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
         <StatCard icon={Shield} label="Security Events" value={counts.security.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
       </div>
 
@@ -317,7 +317,7 @@ export function AdminSystemLogs() {
             />
           </div>
           <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1); }}>
-            <SelectTrigger className="w-36"><SelectValue placeholder="Category" /></SelectTrigger>
+            <SelectTrigger aria-label="Filter logs by category" className="w-36"><SelectValue placeholder="Category" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Categories</SelectItem>
               <SelectItem value="auth">Auth</SelectItem>
@@ -329,7 +329,7 @@ export function AdminSystemLogs() {
             </SelectContent>
           </Select>
           <Select value={actorFilter} onValueChange={(v) => { setActorFilter(v); setPage(1); }}>
-            <SelectTrigger className="w-32"><SelectValue placeholder="Actor" /></SelectTrigger>
+            <SelectTrigger aria-label="Filter logs by actor role" className="w-32"><SelectValue placeholder="Actor" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Actors</SelectItem>
               <SelectItem value="admin">Admin</SelectItem>
@@ -426,7 +426,7 @@ export function AdminSystemLogs() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/10">
-              <Activity className="size-5 text-success" />
+              <Activity className="size-5 text-success-text" />
             </div>
             <div>
               <p className="font-medium">Real-time Monitoring Active</p>
@@ -434,7 +434,7 @@ export function AdminSystemLogs() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs text-success">
+            <div className="flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs text-success-text">
               <div className="size-1.5 rounded-full bg-success animate-pulse" />
               Monitoring
             </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Send,
   Megaphone,
@@ -14,11 +14,13 @@ import {
   Eye,
   Trash2,
   Plus,
+  AlertTriangle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
@@ -37,7 +39,11 @@ import {
 } from "../../components/ui/dialog";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
-import { sendAdminBroadcastRemote } from "@/lib/api/mutationApi";
+import {
+  fetchBroadcastHistoryRemote,
+  sendAdminBroadcastRemote,
+  type BroadcastHistoryRecord,
+} from "@/lib/api/mutationApi";
 
 type BroadcastChannel = "push" | "email" | "sms" | "in-app";
 type TargetAudience = "all" | "users" | "agents" | "active" | "kyc-pending";
@@ -57,11 +63,24 @@ interface BroadcastRecord {
 const channelConfig: Record<BroadcastChannel, { icon: LucideIcon; label: string; color: string }> = {
   push: { icon: Bell, label: "Push Notification", color: "text-primary bg-primary/10" },
   email: { icon: Mail, label: "Email", color: "text-info bg-info/10" },
-  sms: { icon: Smartphone, label: "SMS", color: "text-success bg-success/10" },
+  sms: { icon: Smartphone, label: "SMS", color: "text-success-text bg-success/10" },
   "in-app": { icon: MessageSquare, label: "In-App Banner", color: "text-accent-text bg-accent/10" },
 };
 
-const initialBroadcasts: BroadcastRecord[] = [];
+function mapBroadcastHistoryRecord(row: BroadcastHistoryRecord): BroadcastRecord {
+  const ch = row.deliveredChannels.length > 0 ? row.deliveredChannels : row.requestedChannels;
+  return {
+    id: row.id,
+    title: row.title,
+    message: row.message,
+    channel: ch.length > 0 ? ch : ["in-app"],
+    target: row.target,
+    sentAt: row.createdAt ? new Date(row.createdAt).toLocaleString() : "",
+    totalSent: row.recipientCount,
+    delivered: row.inAppSent + row.emailDelivered,
+    status: "sent",
+  };
+}
 
 const templateMessages = [
   {
@@ -93,7 +112,9 @@ const templateMessages = [
 
 export function AdminBroadcast() {
   const { profiles } = useApp();
-  const [broadcasts, setBroadcasts] = useState<BroadcastRecord[]>(initialBroadcasts);
+  const [broadcasts, setBroadcasts] = useState<BroadcastRecord[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [channels, setChannels] = useState<BroadcastChannel[]>(["in-app", "email"]);
@@ -102,6 +123,23 @@ export function AdminBroadcast() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const rows = await fetchBroadcastHistoryRemote();
+      setBroadcasts(rows.map(mapBroadcastHistoryRecord));
+    } catch (err) {
+      setHistoryError(err instanceof Error ? err.message : "Failed to load broadcast history");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
 
   const unsupportedChannels = channels.filter((channel) => channel === "push" || channel === "sms");
   const deliverableChannels = channels.filter((channel) => channel === "in-app" || channel === "email");
@@ -218,13 +256,13 @@ export function AdminBroadcast() {
   return (
     <PageContainer variant="dashboard">
       <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary to-accent p-5 text-white">
+        <div className="bg-gradient-to-br from-primary via-primary to-primary-dark p-5 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white">
           <div className="flex items-center gap-3">
             <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
               <Megaphone className="size-6" />
             </div>
             <div>
-              <h2 className="font-semibold">Broadcast Center</h2>
+              <h1 className="text-xl font-semibold">Broadcast Center</h1>
               <p className="text-sm opacity-90">Send multi-channel messages to your platform audience</p>
             </div>
           </div>
@@ -257,14 +295,14 @@ export function AdminBroadcast() {
           icon={CheckCircle}
           label="Delivery Rate"
           value={`${totalSent > 0 ? Math.round((totalDelivered / totalSent) * 100) : 0}%`}
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
         <StatCard
           icon={Clock}
           label="Provider-Gated"
           value="Push + SMS"
-          iconColor="text-warning"
+          iconColor="text-warning-text"
           iconBgColor="bg-warning/10"
         />
       </div>
@@ -354,7 +392,7 @@ export function AdminBroadcast() {
 
             <div>
               <Label htmlFor="bc-title">
-                Broadcast Title <span className="text-destructive">*</span>
+                Broadcast Title <span className="text-destructive-text">*</span>
               </Label>
               <Input
                 id="bc-title"
@@ -368,7 +406,7 @@ export function AdminBroadcast() {
 
             <div>
               <Label htmlFor="bc-message">
-                Message <span className="text-destructive">*</span>
+                Message <span className="text-destructive-text">*</span>
               </Label>
               <Textarea
                 id="bc-message"
@@ -418,12 +456,27 @@ export function AdminBroadcast() {
 
         <TabsContent value="history" className="mt-4 space-y-3">
           <p className="text-xs text-muted-foreground">
-            History reflects broadcasts sent during this session; it isn't stored on the server yet.
+            Persistent audit history of broadcasts sent from this platform.
           </p>
-          {broadcasts.length === 0 && (
+          {historyLoading && (
+            <p className="py-8 text-center text-sm text-muted-foreground">Loading broadcast history…</p>
+          )}
+          {!historyLoading && historyError && (
+            <Alert variant="destructive">
+              <AlertTriangle className="size-4" />
+              <AlertTitle>Could not load broadcast history</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                <span>{historyError}</span>
+                <Button size="sm" variant="outline" onClick={() => void loadHistory()}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+          {!historyLoading && !historyError && broadcasts.length === 0 && (
             <p className="py-8 text-center text-sm text-muted-foreground">No broadcasts sent yet.</p>
           )}
-          {broadcasts.map((b) => {
+          {!historyLoading && !historyError && broadcasts.map((b) => {
             const deliveryRate = b.totalSent > 0 ? Math.round((b.delivered / b.totalSent) * 100) : 0;
             return (
               <Card key={b.id} className="p-4">
@@ -433,7 +486,7 @@ export function AdminBroadcast() {
                       <p className="truncate font-medium">{b.title}</p>
                       <Badge
                         variant="outline"
-                        className={`capitalize text-xs ${b.status === "sent" ? "border-success/30 text-success" : "border-destructive/30 text-destructive"}`}
+                        className={`capitalize text-xs ${b.status === "sent" ? "border-success/30 text-success-text" : "border-destructive/30 text-destructive-text"}`}
                       >
                         {b.status}
                       </Badge>
@@ -459,7 +512,7 @@ export function AdminBroadcast() {
                         <p className="text-xs text-muted-foreground">Sent</p>
                       </div>
                       <div className="rounded-lg border p-2">
-                        <p className="text-sm font-semibold tabular-nums text-success">{deliveryRate}%</p>
+                        <p className="text-sm font-semibold tabular-nums text-success-text">{deliveryRate}%</p>
                         <p className="text-xs text-muted-foreground">Delivered</p>
                       </div>
                     </div>

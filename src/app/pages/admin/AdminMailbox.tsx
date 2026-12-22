@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Archive,
   CheckCircle2,
   Download,
@@ -16,6 +17,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -64,9 +66,9 @@ const SOURCE_OPTIONS: Array<{ value: MailboxSource | "all"; label: string }> = [
 const STATUS_TONE: Record<MailboxStatus, string> = {
   new: "border-primary/30 bg-primary/10 text-primary",
   read: "border-info/30 bg-info/10 text-info",
-  responded: "border-success/30 bg-success/10 text-success",
+  responded: "border-success/30 bg-success/10 text-success-text",
   archived: "border-muted-foreground/30 bg-muted text-muted-foreground",
-  spam: "border-destructive/30 bg-destructive/10 text-destructive",
+  spam: "border-destructive/30 bg-destructive/10 text-destructive-text",
 };
 
 const SOURCE_LABEL: Record<MailboxSource, string> = {
@@ -129,6 +131,7 @@ export function AdminMailbox() {
   const [recipientFilter, setRecipientFilter] = useState<string | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloadingPath, setDownloadingPath] = useState<string | null>(null);
@@ -136,6 +139,7 @@ export function AdminMailbox() {
 
   const reload = useCallback(async () => {
     setRefreshing(true);
+    setLoadError(null);
     try {
       const rows = await listMailboxMessagesRemote({
         status: statusFilter,
@@ -149,7 +153,9 @@ export function AdminMailbox() {
         return rows[0]?.id ?? null;
       });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load mailbox");
+      const msg = err instanceof Error ? err.message : "Failed to load mailbox";
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -235,10 +241,10 @@ export function AdminMailbox() {
     }
   };
 
-  const openStoredObject = async (storagePath: string) => {
+  const openStoredObject = async (storagePath: string, fileName?: string) => {
     setDownloadingPath(storagePath);
     try {
-      const url = await getMailboxObjectSignedUrl(storagePath);
+      const url = await getMailboxObjectSignedUrl(storagePath, 300, fileName);
       if (!url) {
         toast.error("Could not create download link");
         return;
@@ -255,6 +261,19 @@ export function AdminMailbox() {
         title="Mailbox"
         description="Inbound company messages, contact form submissions, blog subscriptions, and applications."
       />
+
+      {loadError && !loading && (
+        <Alert variant="destructive">
+          <AlertTriangle className="size-4" />
+          <AlertTitle>Failed to load mailbox</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{loadError}</span>
+            <Button size="sm" variant="outline" onClick={() => void reload()}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard icon={Inbox} label="Visible" value={loading ? "..." : counts.total} presentation="kpi" />
@@ -279,7 +298,7 @@ export function AdminMailbox() {
           label="Blog news"
           value={loading ? "..." : counts.subscribers}
           presentation="kpi"
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
       </div>
@@ -296,7 +315,7 @@ export function AdminMailbox() {
             />
           </div>
           <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as MailboxStatus | "all")}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Filter messages by status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -308,7 +327,7 @@ export function AdminMailbox() {
             </SelectContent>
           </Select>
           <Select value={sourceFilter} onValueChange={(value) => setSourceFilter(value as MailboxSource | "all")}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Filter messages by source">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -320,7 +339,7 @@ export function AdminMailbox() {
             </SelectContent>
           </Select>
           <Select value={recipientFilter} onValueChange={(value) => setRecipientFilter(value)}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Filter messages by mailbox recipient">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -484,7 +503,7 @@ export function AdminMailbox() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => void openStoredObject(attachment.storage_path)}
+                            onClick={() => void openStoredObject(attachment.storage_path, attachment.file_name)}
                             disabled={downloadingPath === attachment.storage_path}
                           >
                             {downloadingPath === attachment.storage_path ? (

@@ -45,3 +45,11 @@ mobile/android/app/src/main/assets/public/
 # Local debug APK copy (regenerate with npm run mobile:apk:debug)
 mobile/TasksCare-debug.apk
 mobile/*.apk
+
+# TypeScript build info & generated consultant Vite config artifacts
+*.tsbuildinfo
+consultant-desk/frontend/vite.config.js
+consultant-desk/frontend/vite.config.d.ts
+
+# Supabase CLI branch tracking state
+supabase/.branches/

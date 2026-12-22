@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Inbox, Loader2, RefreshCcw, Search } from "lucide-react";
+import { AlertCircle, Inbox, Loader2, RefreshCcw, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useAuth } from "@/auth/AuthProvider";
-import { listTickets } from "@/api/tickets";
+import { getInboxCounts, listTickets } from "@/api/tickets";
 import { getProfilesByIds } from "@/api/profiles";
 import { getSupabase } from "@/lib/supabase";
+import { cn } from "@/lib/cn";
 import type { InboxFilter, ProfileLite, SupportTicket } from "@/types/support";
 import { InboxFilterTabs } from "@/components/InboxFilterTabs";
 import { TicketListItem } from "@/components/TicketListItem";
@@ -32,44 +33,86 @@ function saveSeen(map: Record<string, string>) {
 export function InboxPage({
   selectedId,
   onSelect,
+  hiddenOnMobile = false,
 }: {
   selectedId: string | null;
   onSelect: (id: string) => void;
+  hiddenOnMobile?: boolean;
 }) {
   const { profile } = useAuth();
   const meId = profile?.id ?? "";
   const [filter, setFilter] = useState<InboxFilter>("mine");
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [counts, setCounts] = useState<Record<InboxFilter, number>>({
+    mine: 0,
+    unassigned: 0,
+    all: 0,
+  });
   const [users, setUsers] = useState<Record<string, ProfileLite>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [seen, setSeen] = useState<Record<string, string>>(() => loadSeen());
   const [search, setSearch] = useState("");
   const channelRef = useRef<RealtimeChannel | null>(null);
+  const loadedUserIdsRef = useRef<Set<string>>(new Set());
+  const inFlightUserIdsRef = useRef<Set<string>>(new Set());
 
-  const loadUsersFor = useCallback(
-    async (rows: SupportTicket[]) => {
-      const missing = rows.map((t) => t.user_id).filter((id) => !users[id]);
-      if (missing.length === 0) return;
-      try {
-        const map = await getProfilesByIds(missing);
-        setUsers((prev) => ({ ...prev, ...map }));
-      } catch (err) {
-        console.error("[inbox] profile fetch failed", err);
-      }
-    },
-    [users],
-  );
+  const loadUsersFor = useCallback(async (rows: SupportTicket[]) => {
+    const missing = Array.from(
+      new Set(
+        rows
+          .map((t) => t.user_id)
+          .filter(
+            (id) =>
+              !!id &&
+              !loadedUserIdsRef.current.has(id) &&
+              !inFlightUserIdsRef.current.has(id),
+          ),
+      ),
+    );
+    if (missing.length === 0) return;
+    missing.forEach((id) => inFlightUserIdsRef.current.add(id));
+    try {
+      const map = await getProfilesByIds(missing);
+      missing.forEach((id) => loadedUserIdsRef.current.add(id));
+      setUsers((prev) => ({ ...prev, ...map }));
+    } catch (err) {
+      console.error("[inbox] profile fetch failed", err);
+    } finally {
+      missing.forEach((id) => inFlightUserIdsRef.current.delete(id));
+    }
+  }, []);
+
+  const refreshCounts = useCallback(async () => {
+    if (!meId) return;
+    try {
+      const next = await getInboxCounts(meId);
+      setCounts(next);
+    } catch (err) {
+      console.error("[inbox] count fetch failed", err);
+    }
+  }, [meId]);
 
   const reload = useCallback(async () => {
     if (!meId) return;
     setRefreshing(true);
+    setLoadError(null);
     try {
-      const rows = await listTickets(filter, meId);
+      const [rows, nextCounts] = await Promise.all([
+        listTickets(filter, meId),
+        getInboxCounts(meId).catch((err) => {
+          console.error("[inbox] count fetch failed", err);
+          return null;
+        }),
+      ]);
       setTickets(rows);
+      if (nextCounts) setCounts(nextCounts);
       await loadUsersFor(rows);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load tickets");
+      const msg = err instanceof Error ? err.message : "Failed to load tickets";
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -92,11 +135,12 @@ export function InboxPage({
         { event: "INSERT", schema: "public", table: "support_tickets" },
         (payload) => {
           const row = payload.new as SupportTicket;
+          void refreshCounts();
           if (!matchesFilter(row, filter, meId)) return;
           setTickets((prev) =>
             sortByLastMessage([row, ...prev.filter((t) => t.id !== row.id)]),
           );
-          if (row.user_id && !users[row.user_id]) {
+          if (row.user_id && !loadedUserIdsRef.current.has(row.user_id)) {
             void loadUsersFor([row]);
           }
         },
@@ -106,11 +150,15 @@ export function InboxPage({
         { event: "UPDATE", schema: "public", table: "support_tickets" },
         (payload) => {
           const row = payload.new as SupportTicket;
+          void refreshCounts();
           setTickets((prev) => {
             const exists = prev.some((t) => t.id === row.id);
             const matches = matchesFilter(row, filter, meId);
             if (!exists && !matches) return prev;
             if (!exists && matches) {
+              if (row.user_id && !loadedUserIdsRef.current.has(row.user_id)) {
+                void loadUsersFor([row]);
+              }
               return sortByLastMessage([row, ...prev]);
             }
             if (exists && !matches) {
@@ -125,6 +173,7 @@ export function InboxPage({
         { event: "DELETE", schema: "public", table: "support_tickets" },
         (payload) => {
           const row = payload.old as { id?: string };
+          void refreshCounts();
           if (!row?.id) return;
           setTickets((prev) => prev.filter((t) => t.id !== row.id));
         },
@@ -135,18 +184,23 @@ export function InboxPage({
       void sb.removeChannel(ch);
       channelRef.current = null;
     };
-  }, [meId, filter, users, loadUsersFor]);
+  }, [meId, filter, loadUsersFor, refreshCounts]);
 
   // Refresh on window focus — backstop in case Realtime missed events.
   useEffect(() => {
     function onFocus() {
       void reload();
     }
+    function onVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void reload();
+      }
+    }
     window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [reload]);
 
@@ -162,12 +216,6 @@ export function InboxPage({
       return next;
     });
   }, [selectedId, tickets]);
-
-  const counts = useMemo<Record<InboxFilter, number>>(() => {
-    const mine = tickets.filter((t) => t.assignee_id === meId).length;
-    const unassigned = tickets.filter((t) => t.assignee_id == null).length;
-    return { mine, unassigned, all: tickets.length };
-  }, [tickets, meId]);
 
   const filteredTickets = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -206,58 +254,112 @@ export function InboxPage({
   }, [unreadCount]);
 
   return (
-    <section className="w-[380px] shrink-0 border-r border-slate-800 bg-slate-950 flex flex-col">
-      <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-slate-200">
-          <Inbox className="w-4 h-4 text-indigo-300" />
-          <span className="text-sm font-medium">Inbox</span>
+    <section
+      aria-label="Ticket inbox"
+      className={cn(
+        "w-full lg:w-[340px] xl:w-[360px] shrink-0 lg:border-r border-slate-800 bg-slate-950 flex-col min-h-0",
+        hiddenOnMobile ? "hidden lg:flex" : "flex",
+      )}
+    >
+      <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-slate-200 min-w-0">
+          <Inbox className="w-4 h-4 text-indigo-300 shrink-0" aria-hidden="true" />
+          {!selectedId ? (
+            <h1 className="text-sm font-semibold text-slate-100">Inbox</h1>
+          ) : (
+            <h2 className="text-sm font-semibold text-slate-100">Inbox</h2>
+          )}
           {unreadCount > 0 && (
-            <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[11px] font-semibold rounded-full bg-rose-500/20 ring-1 ring-rose-400/40 text-rose-200 px-1.5">
+            <span
+              aria-label={`${unreadCount} unread`}
+              className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[11px] font-semibold rounded-full bg-rose-500/20 ring-1 ring-rose-400/40 text-rose-200 px-1.5"
+            >
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
         </div>
         <button
+          type="button"
+          aria-label="Refresh tickets"
           onClick={() => void reload()}
           disabled={refreshing}
-          className="text-slate-400 hover:text-slate-200 disabled:opacity-50"
-          title="Refresh"
+          className="inline-flex items-center justify-center min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          title="Refresh tickets"
         >
           {refreshing ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
           ) : (
-            <RefreshCcw className="w-4 h-4" />
+            <RefreshCcw className="w-4 h-4" aria-hidden="true" />
           )}
         </button>
       </div>
 
       <InboxFilterTabs value={filter} counts={counts} onChange={setFilter} />
 
-      <div className="px-3 py-2 border-b border-slate-800">
-        <label className="relative block">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 pointer-events-none" />
+      <div className="px-4 sm:px-3 py-2 border-b border-slate-800">
+        <div className="relative">
+          <Search
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none"
+            aria-hidden="true"
+          />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search tickets"
             placeholder="Search subject, user, ticket ID…"
             autoComplete="off"
-            className="w-full rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 focus:border-indigo-500 pl-8 pr-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-500/40"
+            className="w-full min-h-10 sm:min-h-8 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 focus:border-indigo-500 pl-8 pr-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
           />
-        </label>
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        {loadError && tickets.length > 0 && (
+          <div
+            role="alert"
+            className="mx-4 sm:mx-3 mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2"
+          >
+            <span className="min-w-0 truncate">{loadError}</span>
+            <button
+              type="button"
+              onClick={() => void reload()}
+              className="shrink-0 rounded px-2 py-1 font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {loading ? (
-          <div className="flex items-center justify-center text-slate-500 text-sm py-10">
-            <Loader2 className="w-4 h-4 animate-spin mr-2" /> Loading…
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-center text-slate-400 text-sm py-10"
+          >
+            <Loader2 className="w-4 h-4 animate-spin mr-2" aria-hidden="true" /> Loading…
+          </div>
+        ) : loadError && tickets.length === 0 ? (
+          <div role="alert" className="px-4 py-10 text-center">
+            <div className="mx-auto mb-3 w-10 h-10 rounded-full bg-rose-500/15 ring-1 ring-rose-400/40 flex items-center justify-center">
+              <AlertCircle className="w-5 h-5 text-rose-300" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-medium text-slate-100">Couldn&rsquo;t load tickets</p>
+            <p className="text-xs text-slate-400 mt-1">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void reload()}
+              className="mt-4 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+            >
+              <RefreshCcw className="w-3.5 h-3.5" aria-hidden="true" /> Retry
+            </button>
           </div>
         ) : tickets.length === 0 ? (
-          <div className="text-center text-slate-500 text-sm py-12 px-6">
+          <div className="text-center text-slate-400 text-sm py-12 px-6">
             No tickets in this view.
           </div>
         ) : filteredTickets.length === 0 ? (
-          <div className="text-center text-slate-500 text-sm py-12 px-6">
+          <div className="text-center text-slate-400 text-sm py-12 px-6">
             No tickets match &ldquo;{search.trim()}&rdquo;.
           </div>
         ) : (

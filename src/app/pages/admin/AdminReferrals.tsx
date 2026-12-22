@@ -225,7 +225,7 @@ export function AdminReferrals() {
       />
 
       {error && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive-text">
           {error}
         </div>
       )}
@@ -246,7 +246,7 @@ export function AdminReferrals() {
               <p className="text-xs text-muted-foreground">Active Referrers</p>
               <p className="mt-2 text-2xl font-semibold tabular-nums">{overview.activeReferrers}</p>
             </div>
-            <TrendingUp className="size-8 text-success" />
+            <TrendingUp className="size-8 text-success-text" />
           </div>
         </Card>
         <Card className="p-4">
@@ -262,14 +262,14 @@ export function AdminReferrals() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted-foreground">Integrity</p>
-              <p className={`mt-2 text-2xl font-semibold ${integrityOk ? "text-success" : "text-warning"}`}>
+              <p className={`mt-2 text-2xl font-semibold ${integrityOk ? "text-success-text" : "text-warning-text"}`}>
                 {integrityOk ? "Clean" : "Review"}
               </p>
             </div>
             {integrityOk ? (
-              <ShieldCheck className="size-8 text-success" />
+              <ShieldCheck className="size-8 text-success-text" />
             ) : (
-              <AlertTriangle className="size-8 text-warning" />
+              <AlertTriangle className="size-8 text-warning-text" />
             )}
           </div>
         </Card>
@@ -372,7 +372,7 @@ export function AdminReferrals() {
                       <p className="truncate text-xs text-muted-foreground">{row.referrerEmail || row.referrerId}</p>
                     </div>
                     <div className="text-left md:text-right">
-                      <p className="text-sm font-semibold tabular-nums text-success">{usd(row.commissionsPaid)}</p>
+                      <p className="text-sm font-semibold tabular-nums text-success-text">{usd(row.commissionsPaid)}</p>
                       <p className="text-xs text-muted-foreground">{usd(row.earningsFromUser)} earned</p>
                     </div>
                   </div>
@@ -395,19 +395,19 @@ export function AdminReferrals() {
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-muted-foreground">Missing materialized rows</span>
-                <span className={`font-semibold tabular-nums ${overview.missingMaterializedRows ? "text-warning" : "text-success"}`}>
+                <span className={`font-semibold tabular-nums ${overview.missingMaterializedRows ? "text-warning-text" : "text-success-text"}`}>
                   {overview.missingMaterializedRows}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-muted-foreground">Duplicate groups</span>
-                <span className={`font-semibold tabular-nums ${overview.duplicateRelationshipGroups ? "text-warning" : "text-success"}`}>
+                <span className={`font-semibold tabular-nums ${overview.duplicateRelationshipGroups ? "text-warning-text" : "text-success-text"}`}>
                   {overview.duplicateRelationshipGroups}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-muted-foreground">Orphan rows</span>
-                <span className={`font-semibold tabular-nums ${overview.orphanReferralRows ? "text-warning" : "text-success"}`}>
+                <span className={`font-semibold tabular-nums ${overview.orphanReferralRows ? "text-warning-text" : "text-success-text"}`}>
                   {overview.orphanReferralRows}
                 </span>
               </div>
@@ -458,7 +458,7 @@ export function AdminReferrals() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold tabular-nums text-success">{usd(referrer.commissionUsd)}</p>
+                      <p className="text-sm font-semibold tabular-nums text-success-text">{usd(referrer.commissionUsd)}</p>
                       <p className="text-xs text-muted-foreground">paid</p>
                     </div>
                   </div>

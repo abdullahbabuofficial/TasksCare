@@ -119,6 +119,7 @@ export function UserTasks() {
   if (user.tasksDisabled) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Tasks</h1>
         <EmptyState
           icon={Lock}
           title="Tasks disabled"
@@ -135,6 +136,7 @@ export function UserTasks() {
   if (remoteDataEnabled && isDataLoading && tasks.length === 0 && submissions.length === 0) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Tasks</h1>
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <TaskCardSkeleton key={i} />
@@ -149,6 +151,7 @@ export function UserTasks() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Tasks</h1>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <KpiCard label="Available" value={stats.available.toString()} icon={Briefcase} accent="primary" />
         <KpiCard label="Submitted" value={stats.submitted.toString()} icon={Clock} accent="warning" />
@@ -206,10 +209,10 @@ export function UserTasks() {
           {filteredSubmissions.map((submission) => {
             const statusClass =
               submission.status === "approved"
-                ? "border-success/30 bg-success/10 text-success"
+                ? "border-success/30 bg-success/10 text-success-text"
                 : submission.status === "rejected"
-                  ? "border-destructive/30 bg-destructive/10 text-destructive"
-                  : "border-warning/30 bg-warning/10 text-warning";
+                  ? "border-destructive/30 bg-destructive/10 text-destructive-text"
+                  : "border-warning/30 bg-warning/10 text-warning-text";
             const statusLabel =
               submission.status === "flagged"
                 ? "Needs Review"

@@ -25,6 +25,7 @@ import { Separator } from "../../components/ui/separator";
 import { Badge } from "../../components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { PageContainer } from "../../components/ui/page-container";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
@@ -275,7 +276,7 @@ export function AdminSettings() {
               <Shield className="size-6" />
             </div>
             <div>
-              <h2 className="font-semibold">Super Admin Control Center</h2>
+              <h1 className="text-xl font-semibold">Super Admin Control Center</h1>
               <p className="text-sm text-muted-foreground">Critical platform health and credential operations</p>
             </div>
           </div>
@@ -404,17 +405,18 @@ export function AdminSettings() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="managedSecret">Credential</Label>
-                  <select
-                    id="managedSecret"
-                    value={secretName}
-                    onChange={(e) => setSecretName(e.target.value)}
-                    disabled={useCustomSecret}
-                    className="mt-2 flex h-9 w-full rounded-md border border-input bg-input-background px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {(secretRegistry?.definitions ?? []).map((secret) => (
-                      <option key={secret.name} value={secret.name}>{secret.label}</option>
-                    ))}
-                  </select>
+                  <Select value={secretName} onValueChange={setSecretName} disabled={useCustomSecret}>
+                    <SelectTrigger id="managedSecret" aria-label="Managed credential" className="mt-2 w-full">
+                      <SelectValue placeholder="Select credential" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(secretRegistry?.definitions ?? []).map((secret) => (
+                        <SelectItem key={secret.name} value={secret.name}>
+                          {secret.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="flex items-end gap-3 rounded-lg border p-3">
                   <div className="flex-1">
@@ -489,7 +491,7 @@ export function AdminSettings() {
             </div>
           </div>
           {hasChanges && (
-            <span className="text-xs text-warning font-medium px-2 py-1 rounded-full bg-warning/10">
+            <span className="text-xs text-warning-text font-medium px-2 py-1 rounded-full bg-warning/10">
               Unsaved changes
             </span>
           )}

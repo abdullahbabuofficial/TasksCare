@@ -105,6 +105,7 @@ export function UserHome() {
   if (remoteDataEnabled && isDataLoading && tasks.length === 0 && transactions.length === 0) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Dashboard</h1>
         <WalletCardSkeleton />
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -122,6 +123,7 @@ export function UserHome() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Dashboard</h1>
       {/* Hero row: WalletCard is the visual top, no text band */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         <div className="lg:col-span-2">
@@ -320,7 +322,7 @@ export function UserHome() {
                         <div className="flex flex-col items-end gap-0.5">
                           <span
                             className={`text-sm font-semibold tabular-nums ${
-                              positive ? "text-success" : "text-foreground"
+                              positive ? "text-success-text" : "text-foreground"
                             }`}
                           >
                             {positive ? "+" : "-"}
@@ -346,10 +348,19 @@ export function UserHome() {
           {/* Featured Task */}
           {featuredTask && (
             <Card
-              className="cursor-pointer overflow-hidden rounded-2xl border-border/60 p-0 transition-all hover:shadow-md"
+              role="button"
+              tabIndex={0}
+              className="cursor-pointer overflow-hidden rounded-2xl border-border/60 p-0 transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               onClick={() => {
                 setSelectedTaskId(featuredTask.id);
                 setActiveTab("task-details");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedTaskId(featuredTask.id);
+                  setActiveTab("task-details");
+                }
               }}
             >
               <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-accent/15 via-card to-card px-5 py-2.5">
@@ -364,11 +375,11 @@ export function UserHome() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-lg font-semibold tabular-nums text-success">
+                  <p className="text-lg font-semibold tabular-nums text-success-text">
                     {fmt(featuredTask.rewardUSD)}
                   </p>
                 </div>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </div>
             </Card>
           )}
@@ -390,7 +401,7 @@ export function UserHome() {
                 </p>
               </div>
               {levelData.current.bonus !== "+0%" ? (
-                <Badge variant="outline" className="border-success/40 bg-success/10 text-[11px] font-semibold text-success">
+                <Badge variant="outline" className="border-success/40 bg-success/10 text-[11px] font-semibold text-success-text">
                   {levelData.current.bonus}
                 </Badge>
               ) : null}

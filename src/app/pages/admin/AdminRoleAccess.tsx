@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Shield, Save, Lock } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
 import { PageContainer } from "../../components/ui/page-container";
 import { Switch } from "../../components/ui/switch";
 import { toast } from "sonner";
@@ -37,12 +38,21 @@ const permissions = [
   { id: "role_access", label: "Role & Capability Templates", category: "Settings" },
 ];
 
-const defaultRoles = [
-  { name: "Super Admin", color: "bg-destructive", permissions: permissions.map((p) => p.id), locked: true },
-  { name: "Admin", color: "bg-primary", permissions: permissions.map((p) => p.id) },
+const ROLE_ICON_VARIANTS: Icon3DVariant[] = ["destructive", "primary", "success", "accent"];
+
+const defaultRoles: Array<{
+  name: string;
+  color: string;
+  variant: Icon3DVariant;
+  permissions: string[];
+  locked?: boolean;
+}> = [
+  { name: "Super Admin", color: "bg-destructive", variant: "destructive", permissions: permissions.map((p) => p.id), locked: true },
+  { name: "Admin", color: "bg-primary", variant: "primary", permissions: permissions.map((p) => p.id) },
   {
     name: "Agent",
     color: "bg-success",
+    variant: "success",
     permissions: [
       "view_dashboard",
       "pick_tasks",
@@ -58,6 +68,7 @@ const defaultRoles = [
   {
     name: "User",
     color: "bg-accent",
+    variant: "accent",
     permissions: ["view_dashboard", "pick_tasks", "request_withdrawals", "earn_referrals"],
   },
 ];
@@ -123,7 +134,7 @@ export function AdminRoleAccess() {
   return (
     <PageContainer variant="dashboard">
       <Card className="p-5">
-        <h2 className="font-semibold">Role & Capability Templates</h2>
+        <h1 className="text-xl font-semibold">Role & Capability Templates</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Users and agents are the same account family. Agent is an upgraded user with campaign creation, recharge, review, and custom reward capabilities. Individual restrictions are managed from the Users detail page.
         </p>
@@ -139,11 +150,13 @@ export function AdminRoleAccess() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {roles.map((role, idx) => (
-          <Card key={idx} className="p-4">
+          <Card key={role.name} className="p-4">
             <div className="flex items-center gap-3">
-              <div className={`flex size-12 items-center justify-center rounded-lg ${role.color} text-white`}>
-                <Shield className="size-6" />
-              </div>
+              <Icon3D
+                icon={Shield}
+                variant={role.variant ?? ROLE_ICON_VARIANTS[idx] ?? "primary"}
+                size="lg"
+              />
               <div>
                 <p className="font-medium">{role.name}</p>
                 <p className="text-xs tabular-nums text-muted-foreground">

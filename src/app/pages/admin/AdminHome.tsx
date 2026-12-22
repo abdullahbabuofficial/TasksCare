@@ -7,6 +7,8 @@ import { Button } from "../../components/ui/button";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { useApp } from "../../contexts/AppContext";
+import { StatCardSkeleton } from "../../components/LoadingSkeletons";
+import { Skeleton } from "../../components/ui/skeleton";
 import { convertCurrency } from "@/lib/money";
 import { Progress } from "../../components/ui/progress";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
@@ -19,7 +21,7 @@ import {
 } from "@/lib/api/remoteData";
 
 export function AdminHome() {
-  const { currency, setActiveTab, profiles, tasks, transactions, submissions, dailyStats } = useApp();
+  const { currency, setActiveTab, profiles, tasks, transactions, submissions, dailyStats, isDataLoading, remoteDataEnabled } = useApp();
   const [pendingAgentUpgrades, setPendingAgentUpgrades] = useState(0);
   const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
   const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
@@ -45,7 +47,7 @@ export function AdminHome() {
       try {
         const [overview, volume] = await Promise.all([
           fetchAdminOverviewStatsRemote(),
-          fetchAdminDailyVolumeRemote(3650),
+          fetchAdminDailyVolumeRemote(30),
         ]);
         if (cancelled) return;
         if (overview) setOverviewStats(overview);
@@ -62,22 +64,16 @@ export function AdminHome() {
 
   const totalUsers = overviewStats?.totalUsers ?? profiles.filter((profile) => profile.role === "user").length;
   const totalAgents = overviewStats?.totalAgents ?? profiles.filter((profile) => profile.role === "agent").length;
-  const totalDeposits = dailyVolume.length > 0
-    ? dailyVolume.reduce((sum, row) => sum + row.depositVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "deposit" && t.status === "approved")
-      .reduce((sum, t) => sum + t.amountUSD, 0);
-  const totalWithdrawals = dailyVolume.length > 0
-    ? dailyVolume.reduce((sum, row) => sum + row.withdrawalVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "withdrawal" && t.status === "approved")
-      .reduce((sum, t) => sum + t.amountUSD, 0);
+  const totalDeposits = overviewStats?.lifetimeDepositsUsd ?? transactions
+    .filter((t) => t.type === "deposit" && t.status === "approved")
+    .reduce((sum, t) => sum + t.amountUSD, 0);
+  const totalWithdrawals = overviewStats?.lifetimeWithdrawalsUsd ?? transactions
+    .filter((t) => t.type === "withdrawal" && t.status === "approved")
+    .reduce((sum, t) => sum + t.amountUSD, 0);
   const totalTaskVolume = tasks.length;
-  const taskPayouts = dailyVolume.length > 0
-    ? dailyVolume.reduce((sum, row) => sum + row.earningVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "earning" && t.status === "approved")
-      .reduce((sum, t) => sum + t.amountUSD, 0);
+  const taskPayouts = overviewStats?.lifetimeEarningsUsd ?? transactions
+    .filter((t) => t.type === "earning" && t.status === "approved")
+    .reduce((sum, t) => sum + t.amountUSD, 0);
   const systemBalance = overviewStats?.systemBalanceUsd ?? (totalDeposits - totalWithdrawals - taskPayouts);
 
   const pendingDeposits = overviewStats?.pendingDeposits ?? transactions.filter(
@@ -90,7 +86,7 @@ export function AdminHome() {
 
   const pendingSubmissions = submissions.filter((s) => s.status === "pending").length;
   const flaggedSubmissions = submissions.filter((s) => s.status === "flagged").length;
-  const pendingKYC = profiles.filter((profile) => profile.kycStatus === "pending").length;
+  const pendingKYC = overviewStats?.kycPending ?? profiles.filter((profile) => profile.kycStatus === "pending").length;
   const activeUsers = overviewStats?.activeUsers30d ?? profiles.filter((profile) => profile.role === "user" && profile.status === "active").length;
 
   const fmt = (usd: number) =>
@@ -136,6 +132,37 @@ export function AdminHome() {
     revenue: Number(s.revenue_usd.toFixed(2)),
   })));
 
+  if (remoteDataEnabled && isDataLoading && profiles.length === 0 && transactions.length === 0 && !overviewStats) {
+    return (
+      <PageContainer variant="dashboard">
+        <PageHeader
+          eyebrow="Admin"
+          title="Dashboard"
+          description="Action items and recent activity at a glance."
+        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Card className="p-5 space-y-4">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="mx-auto h-14 w-28" />
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </Card>
+          <Card className="p-5 space-y-3 lg:col-span-2">
+            <Skeleton className="h-6 w-44" />
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full rounded-xl" />
+            ))}
+          </Card>
+        </div>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer variant="dashboard">
       <PageHeader
@@ -173,7 +200,7 @@ export function AdminHome() {
           icon={DollarSign}
           label="System Balance"
           value={fmt(systemBalance)}
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
       </div>
@@ -192,9 +219,9 @@ export function AdminHome() {
             </div>
             <Badge
               variant="outline"
-              className={`ml-auto text-xs font-semibold ${healthScore >= 80 ? "text-success border-success/30" :
-                  healthScore >= 60 ? "text-warning border-warning/30" :
-                    "text-destructive border-destructive/30"
+              className={`ml-auto text-xs font-semibold ${healthScore >= 80 ? "text-success-text border-success/30" :
+                  healthScore >= 60 ? "text-warning-text border-warning/30" :
+                    "text-destructive-text border-destructive/30"
                 }`}
             >
               {healthScore >= 80 ? "Healthy" : healthScore >= 60 ? "Fair" : "Warning"}
@@ -219,7 +246,7 @@ export function AdminHome() {
             ].map((item) => (
               <div key={item.label} className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{item.label}</span>
-                <span className={item.ok ? "text-success font-medium" : "text-warning font-medium"}>
+                <span className={item.ok ? "text-success-text font-medium" : "text-warning-text font-medium"}>
                   {item.value}
                 </span>
               </div>
@@ -232,11 +259,11 @@ export function AdminHome() {
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <div className="flex size-9 items-center justify-center rounded-xl bg-warning/10">
-                <Zap className="size-5 text-warning" />
+                <Zap className="size-5 text-warning-text" />
               </div>
               <p className="font-medium">Action Required</p>
             </div>
-            <Badge variant="outline" className="text-xs text-destructive border-destructive/30">
+            <Badge variant="outline" className="text-xs text-destructive-text border-destructive/30">
               {pendingDeposits + pendingWithdrawals + pendingSubmissions + pendingKYC + pendingAgentUpgrades} pending
             </Badge>
           </div>
@@ -246,13 +273,13 @@ export function AdminHome() {
                 icon: DollarSign, label: "Pending Deposits",
                 count: pendingDeposits, tab: "deposits",
                 color: "border-success/40 bg-success/5",
-                iconColor: "text-success bg-success/10",
+                iconColor: "text-success-text bg-success/10",
               },
               {
                 icon: TrendingUp, label: "Withdrawal Requests",
                 count: pendingWithdrawals, tab: "withdrawals",
                 color: "border-warning/40 bg-warning/5",
-                iconColor: "text-warning bg-warning/10",
+                iconColor: "text-warning-text bg-warning/10",
               },
               {
                 icon: FileText, label: "Submissions to Review",
@@ -276,7 +303,7 @@ export function AdminHome() {
                 icon: AlertTriangle, label: "Fraud Flags",
                 count: flaggedSubmissions, tab: "fraud",
                 color: "border-destructive/40 bg-destructive/5",
-                iconColor: "text-destructive bg-destructive/10",
+                iconColor: "text-destructive-text bg-destructive/10",
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -350,8 +377,8 @@ export function AdminHome() {
           <h3 className="mb-4 font-medium">Financial Overview</h3>
           <div className="space-y-4">
             {[
-              { icon: TrendingDown, label: "Total Deposits", value: fmt(totalDeposits), pct: depositPct, iconColor: "text-success" },
-              { icon: TrendingUp, label: "Total Withdrawals", value: fmt(totalWithdrawals), pct: withdrawalPct, iconColor: "text-warning" },
+              { icon: TrendingDown, label: "Total Deposits", value: fmt(totalDeposits), pct: depositPct, iconColor: "text-success-text" },
+              { icon: TrendingUp, label: "Total Withdrawals", value: fmt(totalWithdrawals), pct: withdrawalPct, iconColor: "text-warning-text" },
               { icon: CheckCircle, label: "Task Payouts", value: fmt(taskPayouts), pct: payoutPct, iconColor: "text-primary" },
             ].map((item) => {
               const Icon = item.icon;
@@ -378,8 +405,8 @@ export function AdminHome() {
               const txUser = profiles.find((profile) => profile.id === transaction.userId);
               const getActivityLabel = () => {
                 switch (transaction.type) {
-                  case "earning": return { action: "completed task", color: "text-success" };
-                  case "withdrawal": return { action: "requested withdrawal", color: "text-warning" };
+                  case "earning": return { action: "completed task", color: "text-success-text" };
+                  case "withdrawal": return { action: "requested withdrawal", color: "text-warning-text" };
                   case "deposit": return { action: "made deposit", color: "text-primary" };
                   case "commission": return { action: "earned commission", color: "text-accent-text" };
                   default: return { action: "performed action", color: "text-muted-foreground" };
@@ -398,7 +425,7 @@ export function AdminHome() {
                     </p>
                     <p className="text-xs text-muted-foreground">{transaction.date}</p>
                   </div>
-                  <span className="shrink-0 text-sm font-semibold text-success">
+                  <span className="shrink-0 text-sm font-semibold text-success-text">
                     {fmt(transaction.amountUSD)}
                   </span>
                 </div>
@@ -415,7 +442,7 @@ export function AdminHome() {
           {[
             { icon: Users, label: "Manage Users", tab: "users", bg: "bg-primary/10 text-primary" },
             { icon: Shield, label: "Manage Agents", tab: "agents", bg: "bg-success/10 text-success-text" },
-            { icon: AlertTriangle, label: "Fraud Monitor", tab: "fraud", bg: "bg-destructive/10 text-destructive" },
+            { icon: AlertTriangle, label: "Fraud Monitor", tab: "fraud", bg: "bg-destructive/10 text-destructive-text" },
             { icon: ScanLine, label: "KYC Review", tab: "kyc-review", bg: "bg-info/10 text-info" },
             { icon: LifeBuoy, label: "Support Desk", tab: "support", bg: "bg-accent/15 text-accent-text" },
             { icon: Mail, label: "Mailbox", tab: "mailbox", bg: "bg-primary/10 text-primary" },

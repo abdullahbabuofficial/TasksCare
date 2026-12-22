@@ -104,16 +104,28 @@ export async function uploadSupportAttachment(params: {
 export async function getAttachmentSignedUrl(
   storagePath: string,
   expiresInSeconds = 300,
+  options?: { download?: boolean | string },
 ): Promise<string | null> {
   const sb = getSupabase();
+  const signedOptions =
+    options?.download !== undefined ? { download: options.download } : undefined;
   const { data, error } = await sb.storage
     .from(SUPPORT_ATTACHMENT_BUCKET)
-    .createSignedUrl(storagePath, expiresInSeconds);
+    .createSignedUrl(storagePath, expiresInSeconds, signedOptions);
   if (error) {
     console.warn("[support] signed url failed", error);
     return null;
   }
   return data?.signedUrl ?? null;
+}
+
+export async function deleteSupportAttachment(storagePath: string): Promise<void> {
+  if (!storagePath) return;
+  const sb = getSupabase();
+  const { error } = await sb.storage
+    .from(SUPPORT_ATTACHMENT_BUCKET)
+    .remove([storagePath]);
+  if (error) throw error;
 }
 
 export async function removeSupportMessageAttachment(messageId: string): Promise<void> {

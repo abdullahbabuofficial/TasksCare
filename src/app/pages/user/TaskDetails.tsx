@@ -18,7 +18,7 @@ import { Textarea } from "../../components/ui/textarea";
 import { Label } from "../../components/ui/label";
 import { PageContainer } from "../../components/ui/page-container";
 import { useApp } from "../../contexts/AppContext";
-import { formatCurrency } from "../../components/CurrencyToggle";
+import { formatMoney } from "@/lib/money";
 import { toast } from "sonner";
 import { getTaskSubmitAvailability, useSupabaseRemoteData } from "@/lib/api/remoteData";
 import { submitTaskProofRemote } from "@/lib/api/mutationApi";
@@ -29,9 +29,9 @@ interface TaskDetailsProps {
 }
 
 const DIFFICULTY_TINT: Record<string, string> = {
-  easy: "bg-success/10 text-success",
-  medium: "bg-warning/10 text-warning",
-  hard: "bg-destructive/10 text-destructive",
+  easy: "bg-success/10 text-success-text",
+  medium: "bg-warning/10 text-warning-text",
+  hard: "bg-destructive/10 text-destructive-text",
 };
 
 export function TaskDetails({ onBack }: TaskDetailsProps) {
@@ -75,7 +75,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           <Button variant="ghost" size="icon" onClick={onBack} aria-label="Go back">
             <ArrowLeft className="size-5" />
           </Button>
-          <h2 className="text-lg font-semibold">Task</h2>
+          <h1 className="text-lg font-semibold">Task</h1>
         </div>
         <Card className="p-8 text-center text-muted-foreground">
           {loadingSelected ? (
@@ -150,7 +150,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
             <ArrowLeft className="size-5" />
           </Button>
           <div className="min-w-0">
-            <p className="truncate text-base font-semibold sm:text-lg">{task.title}</p>
+            <h1 className="truncate text-base font-semibold sm:text-lg">{task.title}</h1>
             <p className="truncate text-xs capitalize text-muted-foreground">
               {task.type.replace(/_/g, " ")}
             </p>
@@ -161,9 +161,9 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
         <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
           <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-accent/15 via-card to-card p-5">
             <div className="flex items-baseline gap-2">
-              <Zap className="size-5 fill-accent text-accent-text" />
+              <Zap className="size-5 fill-accent text-accent-text" aria-hidden="true" />
               <span className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
-                {formatCurrency(task.rewardUSD, currency)}
+                {formatMoney(task.rewardUSD, currency)}
               </span>
             </div>
             <StatusBadge status={task.status} />
@@ -172,13 +172,13 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           <div className="grid grid-cols-3 divide-x divide-border/60 border-t border-border/60">
             <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Clock className="size-4" />
+                <Clock className="size-4" aria-hidden="true" />
               </span>
               <p className="truncate text-sm font-semibold">{task.timeLeft}</p>
             </div>
             <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
-                <Users className="size-4" />
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success-text">
+                <Users className="size-4" aria-hidden="true" />
               </span>
               <p className="truncate text-sm font-semibold tabular-nums">
                 {task.slotsAvailable}/{task.totalSlots}
@@ -186,7 +186,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
             </div>
             <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
               <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", DIFFICULTY_TINT[task.difficulty] ?? "bg-muted")}>
-                <Calendar className="size-4" />
+                <Calendar className="size-4" aria-hidden="true" />
               </span>
               <p className="truncate text-sm font-semibold capitalize">{task.difficulty}</p>
             </div>
@@ -221,7 +221,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
 
         {!canSubmitProof && (
           <Card className="rounded-2xl border-warning/30 bg-warning/10 p-4">
-            <p className="text-sm font-medium text-warning">Task unavailable</p>
+            <p className="text-sm font-medium text-warning-text">Task unavailable</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {unavailableReason || "This task is not accepting submissions right now."}
             </p>
@@ -232,9 +232,12 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           <Card className="rounded-2xl border-border/60 p-5 sm:p-6">
             <div className="space-y-4">
               <div>
-                <Label className="text-xs font-medium text-muted-foreground">Screenshot</Label>
+                <Label htmlFor="task-proof-upload" className="text-xs font-medium text-muted-foreground">
+                  Screenshot
+                </Label>
                 <div className="mt-2">
                   <UploadProof
+                    inputId="task-proof-upload"
                     preview={proofPreview}
                     onUpload={(file) => {
                       setProofFile(file);
@@ -247,10 +250,11 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
                 </div>
               </div>
               <div>
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label htmlFor="task-proof-note" className="text-xs font-medium text-muted-foreground">
                   Notes (optional)
                 </Label>
                 <Textarea
+                  id="task-proof-note"
                   placeholder="Optional"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
@@ -262,14 +266,11 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
         )}
 
         {/* Spacer so fixed action bar doesn't cover content */}
-        <div className="h-20 md:h-0" aria-hidden />
+        <div className="h-28 md:h-0" aria-hidden="true" />
       </PageContainer>
 
-      {/* Fixed action bar — sits exactly on top of bottom nav (h-15 + safe-area) */}
-      <div
-        className="fixed inset-x-0 z-30 border-t bg-card/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0"
-        style={{ bottom: "calc(3.75rem + env(safe-area-inset-bottom, 0px))" }}
-      >
+      {/* Fixed action bar — clears the floating BottomNav + safe-area */}
+      <div className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 border-t bg-card/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
         <div className="mx-auto w-full max-w-4xl">
           <Button
             className="h-11 w-full gap-2 shadow-sm"

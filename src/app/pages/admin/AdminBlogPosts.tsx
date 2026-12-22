@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Eye, EyeOff, BookOpen, Save, X, Globe } from "lucide-react";
+import { Plus, Edit, Trash2, Eye, EyeOff, BookOpen, Save, X, Globe, AlertTriangle } from "lucide-react";
 import { Card } from "../../components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -30,6 +31,7 @@ import {
   type BlogPostRow,
   type BlogPostPayload,
 } from "@/lib/api/mutationApi";
+import { isSafeImageUrl } from "@/lib/safeUrl";
 
 function slugify(text: string): string {
   return text
@@ -52,6 +54,7 @@ const emptyForm: BlogPostPayload = {
 export function AdminBlogPosts() {
   const [posts, setPosts] = useState<BlogPostRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -62,10 +65,13 @@ export function AdminBlogPosts() {
 
   const loadPosts = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const rows = await fetchAllBlogPostsRemote();
       setPosts(rows);
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to load blog posts";
+      setLoadError(msg);
       toast.error("Failed to load blog posts");
     } finally {
       setIsLoading(false);
@@ -107,12 +113,17 @@ export function AdminBlogPosts() {
     if (!form.title.trim()) { toast.error("Please enter a title for your blog post"); return; }
     if (!form.slug.trim()) { toast.error("A URL slug is required for the post"); return; }
     if (!form.content.trim()) { toast.error("Post content cannot be empty"); return; }
+    const coverTrimmed = form.cover_image_url?.trim() || "";
+    if (coverTrimmed && !isSafeImageUrl(coverTrimmed)) {
+      toast.error("Cover image URL must be a valid https://, http://, or relative / URL");
+      return;
+    }
 
     setIsSaving(true);
     try {
       const payload: BlogPostPayload = {
         ...form,
-        cover_image_url: form.cover_image_url?.trim() || null,
+        cover_image_url: coverTrimmed || null,
       };
 
       if (editingId) {
@@ -198,7 +209,7 @@ export function AdminBlogPosts() {
           <p className="text-xs text-muted-foreground">Total</p>
         </Card>
         <Card className="p-3 text-center">
-          <p className="text-2xl font-bold tabular-nums text-success">{posts.filter((p) => p.published).length}</p>
+          <p className="text-2xl font-bold tabular-nums text-success-text">{posts.filter((p) => p.published).length}</p>
           <p className="text-xs text-muted-foreground">Published</p>
         </Card>
         <Card className="p-3 text-center">
@@ -218,6 +229,17 @@ export function AdminBlogPosts() {
         <TabsContent value={activeTab} className="mt-4 space-y-3">
           {isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+          ) : loadError ? (
+            <Alert variant="destructive">
+              <AlertTriangle className="size-4" />
+              <AlertTitle>Failed to load blog posts</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                <span>{loadError}</span>
+                <Button size="sm" variant="outline" onClick={() => void loadPosts()}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
           ) : filtered.length === 0 ? (
             <Card className="border-dashed px-4">
               <EmptyState
@@ -232,7 +254,7 @@ export function AdminBlogPosts() {
             filtered.map((post) => (
               <Card key={post.id} className="p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                  {post.cover_image_url && (
+                  {post.cover_image_url && isSafeImageUrl(post.cover_image_url) && (
                     <img
                       src={post.cover_image_url}
                       alt={post.title}
@@ -392,15 +414,17 @@ export function AdminBlogPosts() {
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Preview: {previewPost?.title}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Preview of blog post content and cover image
+            </DialogDescription>
           </DialogHeader>
           {previewPost && (
             <div className="space-y-4">
-              {previewPost.cover_image_url && (
+              {previewPost.cover_image_url && isSafeImageUrl(previewPost.cover_image_url) && (
                 <img
                   src={previewPost.cover_image_url}
                   alt={previewPost.title}
-                  className="w-full rounded-lg object-cover"
-                  style={{ maxHeight: 240 }}
+                  className="max-h-[240px] w-full rounded-lg object-cover"
                 />
               )}
               <div className="flex items-center gap-2">

@@ -126,11 +126,14 @@ export async function updateMailboxMessageRemote(params: {
 export async function getMailboxObjectSignedUrl(
   storagePath: string,
   expiresInSeconds = 300,
+  fileName?: string,
 ): Promise<string | null> {
   const sb = getSupabaseBrowserClient();
   const { data, error } = await sb.storage
     .from(MAILBOX_BUCKET)
-    .createSignedUrl(storagePath, expiresInSeconds);
+    .createSignedUrl(storagePath, expiresInSeconds, {
+      download: fileName || true,
+    });
   if (error) {
     console.warn("[mailbox] signed URL failed", error);
     return null;

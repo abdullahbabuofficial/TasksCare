@@ -22,6 +22,13 @@ function formatSize(bytes?: number | null): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+const RASTER_IMAGE_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+]);
+
 export function AttachmentBlock({
   path,
   name,
@@ -31,14 +38,14 @@ export function AttachmentBlock({
   onRemove,
   removing,
 }: Props) {
-  const isImage = !!mime && mime.startsWith("image/");
+  const isImage = !!mime && RASTER_IMAGE_MIMES.has(mime.toLowerCase());
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    getAttachmentSignedUrl(path)
+    getAttachmentSignedUrl(path, 300, isImage ? undefined : { download: true })
       .then((u) => {
         if (!cancelled) setUrl(u);
       })
@@ -48,12 +55,13 @@ export function AttachmentBlock({
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, isImage]);
 
   const removeBtn =
     onRemove != null ? (
       <button
         type="button"
+        aria-label="Remove attachment"
         title="Remove attachment"
         disabled={removing}
         onClick={(e) => {
@@ -62,15 +70,15 @@ export function AttachmentBlock({
           onRemove();
         }}
         className={cn(
-          "absolute top-1.5 right-1.5 z-10 inline-flex size-7 items-center justify-center rounded-md",
-          "bg-slate-950/80 ring-1 ring-slate-600 text-slate-200 hover:bg-rose-950/90 hover:ring-rose-500/50 hover:text-rose-100",
-          "disabled:opacity-50",
+          "absolute top-1.5 right-1.5 z-10 inline-flex size-8 items-center justify-center rounded-md",
+          "bg-slate-950/85 ring-1 ring-slate-600 text-slate-200 hover:bg-rose-950/90 hover:ring-rose-500/50 hover:text-rose-100",
+          "disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400",
         )}
       >
         {removing ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
         ) : (
-          <Trash2 className="w-3.5 h-3.5" />
+          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
         )}
       </button>
     ) : null;
@@ -79,58 +87,93 @@ export function AttachmentBlock({
     return (
       <div className="relative mt-2 max-w-xs">
         {removeBtn}
-        <a
-          href={url ?? "#"}
-          target="_blank"
-          rel="noreferrer"
-          className="block rounded-lg overflow-hidden ring-1 ring-slate-700/40 bg-slate-900/60"
-        >
-          {loading ? (
-            <div className="flex items-center justify-center w-full h-32 text-slate-500 text-xs">
-              <Loader2 className="w-3.5 h-3.5 animate-spin mr-2" /> Loading image…
-            </div>
-          ) : url ? (
+        {loading ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-center w-full h-32 rounded-lg ring-1 ring-slate-700/40 bg-slate-900/60 text-slate-400 text-xs"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin mr-2" aria-hidden="true" /> Loading
+            image…
+          </div>
+        ) : url ? (
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="block rounded-lg overflow-hidden ring-1 ring-slate-700/40 bg-slate-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          >
             <img
               src={url}
               alt={name}
               className="block w-full h-auto max-h-72 object-contain"
               loading="lazy"
             />
-          ) : (
-            <div className="text-rose-300 text-xs p-3">Image unavailable</div>
-          )}
-        </a>
+          </a>
+        ) : (
+          <div className="rounded-lg ring-1 ring-slate-700/40 bg-slate-900/60 text-rose-300 text-xs p-3">
+            Image unavailable
+          </div>
+        )}
       </div>
     );
   }
 
+  const fileRowClass = cn(
+    "inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 ring-1 transition",
+    onRemove != null && "pr-11",
+    tone === "dark"
+      ? "bg-slate-900/70 ring-slate-700 text-slate-100 hover:bg-slate-800"
+      : "bg-background ring-border hover:bg-muted/50",
+  );
+
   return (
-    <div className="relative mt-2 inline-block max-w-xs">
+    <div className="relative mt-2 inline-block max-w-full sm:max-w-xs">
       {removeBtn}
-      <a
-        href={url ?? "#"}
-        target="_blank"
-        rel="noreferrer"
-        className={cn(
-          "inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 ring-1 transition",
-          tone === "dark"
-            ? "bg-slate-900/70 ring-slate-700 text-slate-100 hover:bg-slate-800"
-            : "bg-background ring-border hover:bg-muted/50",
-        )}
-      >
-      <FileText className="w-4 h-4 shrink-0 opacity-70" />
-      <div className="min-w-0">
-        <div className="text-xs font-medium truncate">{name}</div>
-        <div className={cn("text-[11px]", tone === "dark" ? "text-slate-400" : "text-muted-foreground")}>
-          {mime || "file"} · {formatSize(size)}
-        </div>
-      </div>
-      {loading ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin opacity-70" />
+      {url ? (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          download={name}
+          className={cn(
+            fileRowClass,
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400",
+          )}
+        >
+          <FileText className="w-4 h-4 shrink-0 opacity-70" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="text-xs font-medium truncate">{name}</div>
+            <div
+              className={cn(
+                "text-[11px]",
+                tone === "dark" ? "text-slate-400" : "text-muted-foreground",
+              )}
+            >
+              {mime || "file"} · {formatSize(size)}
+            </div>
+          </div>
+          <Download className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
+        </a>
       ) : (
-        <Download className="w-3.5 h-3.5 opacity-70" />
+        <div className={cn(fileRowClass, "opacity-80")}>
+          <FileText className="w-4 h-4 shrink-0 opacity-70" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="text-xs font-medium truncate">{name}</div>
+            <div
+              className={cn(
+                "text-[11px]",
+                tone === "dark" ? "text-slate-400" : "text-muted-foreground",
+              )}
+            >
+              {loading ? "Preparing download…" : "Attachment unavailable"}
+            </div>
+          </div>
+          {loading && (
+            <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin opacity-70" aria-hidden="true" />
+          )}
+        </div>
       )}
-      </a>
     </div>
   );
 }

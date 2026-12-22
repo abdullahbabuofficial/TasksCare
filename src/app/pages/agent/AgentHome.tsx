@@ -5,12 +5,18 @@ import {
 import { WalletCard } from "../../components/WalletCard";
 import { StatCard } from "../../components/StatCard";
 import { TaskCard } from "../../components/TaskCard";
+import {
+  WalletCardSkeleton,
+  StatCardSkeleton,
+  TaskCardSkeleton,
+} from "../../components/LoadingSkeletons";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Progress } from "../../components/ui/progress";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { PageContainer } from "../../components/ui/page-container";
+import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 
@@ -39,7 +45,16 @@ function isTaskHoldingUnspentBudget(task: {
 }
 
 export function AgentHome() {
-  const { user, currency, setActiveTab, tasks, transactions, submissions } = useApp();
+  const {
+    user,
+    currency,
+    setActiveTab,
+    tasks,
+    transactions,
+    submissions,
+    remoteDataEnabled,
+    isDataLoading,
+  } = useApp();
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
@@ -48,6 +63,12 @@ export function AgentHome() {
   const allAgentTasks = tasks.filter((t) => t.createdBy === user.id);
   const agentTasks = allAgentTasks.slice(0, 3);
   const activeTasks = allAgentTasks.filter((t) => t.status === "available").length;
+  const showInitialLoading =
+    remoteDataEnabled &&
+    isDataLoading &&
+    allAgentTasks.length === 0 &&
+    transactions.length === 0 &&
+    submissions.length === 0;
 
   // Submissions for this agent's tasks
   const agentTaskIds = allAgentTasks.map((t) => t.id);
@@ -90,8 +111,30 @@ export function AgentHome() {
     (t) => t.userId === user.id && t.type === "deposit"
   );
 
+  if (showInitialLoading) {
+    return (
+      <PageContainer variant="dashboard">
+        <h1 className="sr-only">Agent Dashboard</h1>
+        <div className="space-y-6" role="status" aria-label="Loading agent dashboard">
+          <WalletCardSkeleton />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </div>
+          <div className="space-y-3">
+            <TaskCardSkeleton />
+            <TaskCardSkeleton />
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Agent Dashboard</h1>
 
       {/* ── Wallet Card ── */}
       <WalletCard
@@ -123,14 +166,14 @@ export function AgentHome() {
           icon={Users}
           label="Total Workers"
           value={totalUsersWorked.toString()}
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
         <StatCard
           icon={Clock}
           label="Pending Reviews"
           value={pendingSubmissions.length.toString()}
-          iconColor="text-warning"
+          iconColor="text-warning-text"
           iconBgColor="bg-warning/10"
         />
         <StatCard
@@ -145,12 +188,10 @@ export function AgentHome() {
       {/* ── Performance Overview ── */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-primary/5 via-card to-secondary/5 p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
-              <BarChart2 className="size-5 text-primary" />
-            </div>
+          <div className="mb-4 flex items-center gap-2.5">
+            <Icon3D icon={BarChart2} variant="primary" size="md" />
             <div>
-              <p className="font-medium">Campaign Performance</p>
+              <h2 className="font-medium">Campaign Performance</h2>
               <p className="text-xs text-muted-foreground">Real-time analytics from your tasks</p>
             </div>
             <Badge
@@ -227,20 +268,28 @@ export function AgentHome() {
         <Card className="p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-warning" />
-              <h3 className="font-medium">Pending Reviews ({pendingSubmissions.length})</h3>
+              <AlertTriangle className="size-4 text-warning-text" aria-hidden="true" />
+              <h2 className="font-medium">Pending Reviews ({pendingSubmissions.length})</h2>
             </div>
             <Button size="sm" variant="outline" onClick={() => setActiveTab("reviews")}>
               Review All
-              <ArrowRight className="ml-1 size-3.5" />
+              <ArrowRight className="ml-1 size-3.5" aria-hidden="true" />
             </Button>
           </div>
           <div className="space-y-2">
             {pendingSubmissions.slice(0, 3).map((sub) => (
               <div
                 key={sub.id}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted"
+                role="button"
+                tabIndex={0}
+                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 onClick={() => setActiveTab("reviews")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveTab("reviews");
+                  }
+                }}
               >
                 <Avatar className="size-9 shrink-0">
                   <AvatarFallback className="bg-primary/10 text-primary text-sm">
@@ -269,17 +318,17 @@ export function AgentHome() {
       {/* ── Active Tasks ── */}
       <Card className="p-4">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-medium">My Active Tasks</h3>
+          <h2 className="font-medium">My Active Tasks</h2>
           <Button size="sm" variant="ghost" onClick={() => setActiveTab("tasks")}>
-            View All <ArrowRight className="ml-1 size-3.5" />
+            View All <ArrowRight className="ml-1 size-3.5" aria-hidden="true" />
           </Button>
         </div>
         {agentTasks.length === 0 ? (
           <div className="py-8 text-center">
-            <Briefcase className="mx-auto size-10 text-muted-foreground" />
+            <Briefcase className="mx-auto size-10 text-muted-foreground" aria-hidden="true" />
             <p className="mt-3 text-sm text-muted-foreground">No tasks yet. Create your first task!</p>
             <Button className="mt-4 gap-2" onClick={() => setActiveTab("create-task")}>
-              <Plus className="size-4" />Create Task
+              <Plus className="size-4" aria-hidden="true" />Create Task
             </Button>
           </div>
         ) : (
@@ -298,29 +347,38 @@ export function AgentHome() {
 
       {/* ── Quick Actions ── */}
       <Card className="p-4">
-        <h3 className="mb-3 font-medium">Quick Actions</h3>
+        <h2 className="mb-3 font-medium">Quick Actions</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { icon: Plus, label: "Create Task", tab: "create-task", bg: "bg-primary/10 text-primary" },
-            { icon: CheckCircle, label: "Reviews", tab: "reviews", bg: "bg-success/10 text-success" },
-            { icon: DollarSign, label: "Deposit", tab: "deposit", bg: "bg-warning/10 text-warning" },
-            { icon: BarChart2, label: "Reports", tab: "reports", bg: "bg-info/10 text-info" },
-          ].map((action) => {
-            const Icon = action.icon;
-            return (
-              <button
-                key={action.tab}
-                type="button"
-                onClick={() => setActiveTab(action.tab)}
-                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all hover:border-primary/20 hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <div className={`flex size-10 items-center justify-center rounded-xl ${action.bg}`}>
-                  <Icon className="size-5" aria-hidden="true" />
-                </div>
-                <span className="text-xs font-medium">{action.label}</span>
-              </button>
-            );
-          })}
+          {(
+            [
+              { icon: Plus, label: "Create Task", tab: "create-task", variant: "primary" },
+              { icon: CheckCircle, label: "Reviews", tab: "reviews", variant: "success" },
+              { icon: DollarSign, label: "Deposit", tab: "deposit", variant: "warning" },
+              { icon: BarChart2, label: "Reports", tab: "reports", variant: "info" },
+            ] as const satisfies ReadonlyArray<{
+              icon: typeof Plus;
+              label: string;
+              tab: string;
+              variant: Icon3DVariant;
+            }>
+          ).map((action) => (
+            <button
+              key={action.tab}
+              type="button"
+              onClick={() => setActiveTab(action.tab)}
+              className="group flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all hover:border-primary/20 hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <Icon3D
+                icon={action.icon}
+                variant={action.variant}
+                size="md"
+                interactive
+                className="size-10 rounded-xl"
+                iconClassName="size-5"
+              />
+              <span className="text-xs font-medium">{action.label}</span>
+            </button>
+          ))}
         </div>
       </Card>
 
@@ -328,7 +386,7 @@ export function AgentHome() {
       {agentDeposits.length > 0 && (
         <Card className="p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-medium">Recent Deposits</h3>
+            <h2 className="font-medium">Recent Deposits</h2>
             <Button size="sm" variant="ghost" onClick={() => setActiveTab("wallet")}>
               View All
             </Button>

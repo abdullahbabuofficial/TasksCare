@@ -33,15 +33,15 @@ function getTypeStyle(type: AppNotification["type"]) {
     case "task":
       return { icon: Briefcase, iconBg: "bg-primary/10", iconColor: "text-primary" };
     case "earning":
-      return { icon: DollarSign, iconBg: "bg-success/10", iconColor: "text-success" };
+      return { icon: DollarSign, iconBg: "bg-success/10", iconColor: "text-success-text" };
     case "referral":
       return { icon: UserPlus, iconBg: "bg-accent/15", iconColor: "text-accent-text" };
     case "withdrawal":
-      return { icon: ArrowUpRight, iconBg: "bg-warning/10", iconColor: "text-warning" };
+      return { icon: ArrowUpRight, iconBg: "bg-warning/10", iconColor: "text-warning-text" };
     case "announcement":
       return { icon: Megaphone, iconBg: "bg-primary/10", iconColor: "text-primary" };
     case "system":
-      return { icon: AlertTriangle, iconBg: "bg-warning/10", iconColor: "text-warning" };
+      return { icon: AlertTriangle, iconBg: "bg-warning/10", iconColor: "text-warning-text" };
     case "promotion":
       return { icon: Star, iconBg: "bg-accent/15", iconColor: "text-accent-text" };
     default:
@@ -61,9 +61,9 @@ const typeLabel: Record<AppNotification["type"], string> = {
 
 const typeLabelColor: Record<AppNotification["type"], string> = {
   task: "text-primary border-primary/30",
-  earning: "text-success border-success/30",
+  earning: "text-success-text border-success/30",
   referral: "text-accent-text border-accent/30",
-  withdrawal: "text-warning border-warning/30",
+  withdrawal: "text-warning-text border-warning/30",
   announcement: "text-primary border-primary/30",
   system: "text-muted-foreground",
   promotion: "text-accent-text border-accent/30",
@@ -152,7 +152,7 @@ export function UserNotifications() {
                 <span
                   className={cn(
                     "font-semibold tabular-nums",
-                    notif.type === "withdrawal" ? "text-warning" : "text-success",
+                    notif.type === "withdrawal" ? "text-warning-text" : "text-success-text",
                   )}
                 >
                   {notif.type === "withdrawal" ? "-" : "+"}
@@ -181,7 +181,7 @@ export function UserNotifications() {
           )}
           <button
             type="button"
-            className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
+            className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
             onClick={() => setDeleteTarget(notif.id)}
             aria-label="Remove"
           >
@@ -205,6 +205,7 @@ export function UserNotifications() {
   if (remoteDataEnabled && isDataLoading && notifications.length === 0) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Notifications</h1>
         <div className="divide-y divide-border/60 rounded-xl border border-border/60">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex gap-3 px-4 py-3">
@@ -225,7 +226,7 @@ export function UserNotifications() {
       {/* Header + category pills */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Notifications</h2>
+          <h1 className="text-base font-semibold">Notifications</h1>
           {notifications.length > 0 && (
             <div className="flex shrink-0 gap-1.5">
               {unreadCount > 0 && (
@@ -245,7 +246,7 @@ export function UserNotifications() {
                 type="button"
                 size="icon"
                 variant="outline"
-                className="size-11 md:size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="size-11 md:size-9 text-destructive-text hover:bg-destructive/10 hover:text-destructive-text"
                 onClick={() => setClearAllOpen(true)}
                 aria-label="Clear all"
                 title="Clear all"

@@ -32,11 +32,22 @@ function loadEnvFiles() {
 
 loadEnvFiles();
 
-const SUPABASE_URL =
-  process.env.VITE_SUPABASE_URL ?? "https://zrkulovinrubcegrnxwv.supabase.co";
-const ANON_KEY =
-  process.env.VITE_SUPABASE_ANON_KEY ??
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpya3Vsb3ZpbnJ1YmNlZ3JueHd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMzQ5MjYsImV4cCI6MjA5MjgxMDkyNn0.mxIn3fVbCbqj4OrG8RbUT1fvXUmuDm6UxurAqTHs_U0";
+const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+const ANON_KEY = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+const PASSWORD = process.env.SMOKE_TEST_PASSWORD || process.env.SEED_TEST_PASSWORD;
+
+if (!SUPABASE_URL) {
+  console.error("[smoke] SUPABASE_URL or VITE_SUPABASE_URL is required (refusing to default to production).");
+  process.exit(1);
+}
+if (!ANON_KEY) {
+  console.error("[smoke] SUPABASE_ANON_KEY or VITE_SUPABASE_ANON_KEY is required.");
+  process.exit(1);
+}
+if (!PASSWORD) {
+  console.error("[smoke] SMOKE_TEST_PASSWORD or SEED_TEST_PASSWORD is required.");
+  process.exit(1);
+}
 
 const ACCOUNTS = [
   { email: "test@user.com",        expected: "user" },
@@ -50,7 +61,7 @@ console.log(`[smoke] ${SUPABASE_URL}`);
 
 for (const acct of ACCOUNTS) {
   const sb = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
-  const { data, error } = await sb.auth.signInWithPassword({ email: acct.email, password: "Test@1234" });
+  const { data, error } = await sb.auth.signInWithPassword({ email: acct.email, password: PASSWORD });
   if (error) {
     console.log(`  ❌ ${acct.email.padEnd(26)} sign-in failed: ${error.message}`);
     continue;

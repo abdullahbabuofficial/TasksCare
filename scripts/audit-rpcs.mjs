@@ -57,6 +57,17 @@ const rpcs = [
   "increment_announcement_view",
   "increment_announcement_dismissal",
   "admin_set_super_admin_email",
+  // Wave-1 security & integrity RPC additions
+  "request_deposit_atomic",
+  "reject_deposit_atomic",
+  "admin_reject_submission",
+  "admin_flag_submission",
+  "admin_approve_agent_upgrade",
+  "admin_reject_agent_upgrade",
+  "admin_review_kyc",
+  "list_available_tasks_for_worker",
+  "withdrawal_risk_scores",
+  "kyc_risk_scores",
 ];
 
 const found = Object.create(null);

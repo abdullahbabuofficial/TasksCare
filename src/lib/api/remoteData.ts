@@ -17,6 +17,7 @@ import {
   type TaskRow,
   type TransactionRow,
 } from "./mappers";
+import { attachReviewSubmitters, signTaskProofSubmissionRows } from "./mutationApi";
 
 // Local type matching AppNotification shape (avoids circular import with AppContext)
 type AppNotification = {
@@ -190,30 +191,12 @@ export async function listTasksRemote(): Promise<Task[] | null> {
       .map(mapTaskRow);
   }
 
-  // Worker: open tasks not yet submitted by this user.
-  const { data: taken, error: takenError } = await sb
-    .from("task_submissions")
-    .select("task_id")
-    .eq("user_id", userId);
-  if (takenError) {
-    console.warn("[remoteData] taken tasks lookup:", takenError.message);
-  }
-  const takenIds = (taken ?? []).map((row) => row.task_id as string).filter(Boolean);
-
-  let query = sb
-    .from("tasks")
-    .select("*")
-    .eq("status", "available")
-    .gt("slots_available", 0)
-    .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (takenIds.length > 0) {
-    query = query.not("id", "in", `(${takenIds.join(",")})`);
-  }
-  const { data, error } = await query;
+  // Worker: server-side RPC avoids building huge `.not("id", "in", ...)` URLs (HTTP 414).
+  const { data, error } = await sb.rpc("list_available_tasks_for_worker", {
+    p_limit: 300,
+  });
   if (error) {
-    console.warn("[remoteData] tasks fetch (user):", error.message);
+    console.warn("[remoteData] list_available_tasks_for_worker:", error.message);
     return null;
   }
   return ((data as TaskRow[] | null)?.map(mapTaskRow) ?? []).filter(isTaskOpenForSubmission);
@@ -319,7 +302,7 @@ export async function fetchAnnouncementsRemote(): Promise<Announcement[] | null>
   const sb = getSupabaseBrowserClient();
   const { data, error } = await sb
     .from("announcements")
-    .select("id, title, body, type, created_at, data")
+    .select("id, title, body, type, created_at, data, views, dismissals")
     .eq("active", true)
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
     .order("created_at", { ascending: false })
@@ -347,13 +330,22 @@ export async function fetchProfilesRemote(scope: "user" | "agent" | "admin"): Pr
 
   const users = (data as ProfileRow[] | null)?.map(mapProfileToUser) ?? [];
   const byId = new Map(users.map((user) => [user.id, user]));
+  const referralCounts = new Map<string, number>();
+  for (const candidate of users) {
+    if (candidate.referredBy) {
+      referralCounts.set(
+        candidate.referredBy,
+        (referralCounts.get(candidate.referredBy) ?? 0) + 1,
+      );
+    }
+  }
   return users.map((user) => {
     const referrer = user.referredBy ? byId.get(user.referredBy) : undefined;
     return {
       ...user,
       referredByName: referrer?.name,
       referredByEmail: referrer?.email,
-      totalReferrals: users.filter((candidate) => candidate.referredBy === user.id).length,
+      totalReferrals: referralCounts.get(user.id) ?? 0,
     };
   });
 }
@@ -406,10 +398,42 @@ export async function fetchSubmissionsRemote(
       console.warn("[remoteData] submissions:", error.message);
       return null;
     }
-    return (data as SubmissionRow[] | null)?.map(mapSubmissionRow) ?? [];
+    const signedRows = await signTaskProofSubmissionRows(sb, (data as SubmissionRow[] | null) ?? []);
+    return signedRows.map(mapSubmissionRow);
   }
 
-  // Admin / agent scope: full listing with joins
+  // Agent scope: submissions on tasks created by this agent, using the
+  // PII-safe `task_review_submitters` view instead of direct `profiles` join.
+  if (scope === "agent") {
+    if (!userId) return null;
+    const { data, error } = await sb
+      .from("task_submissions")
+      .select(`
+        id,
+        task_id,
+        user_id,
+        proof_url,
+        note,
+        status,
+        reward_usd,
+        submitted_at,
+        rejection_reason,
+        tasks!inner(title, created_by)
+      `)
+      .eq("tasks.created_by", userId)
+      .order("submitted_at", { ascending: false })
+      .limit(250);
+
+    if (error) {
+      console.warn("[remoteData] agent submissions:", error.message);
+      return null;
+    }
+    const withSubmitters = await attachReviewSubmitters(sb, (data as SubmissionRow[] | null) ?? []);
+    const signedRows = await signTaskProofSubmissionRows(sb, withSubmitters);
+    return signedRows.map(mapSubmissionRow);
+  }
+
+  // Admin scope: full listing with joins + batched signed proof URLs
   const { data, error } = await sb
     .from("task_submissions")
     .select(`
@@ -423,7 +447,7 @@ export async function fetchSubmissionsRemote(
       submitted_at,
       rejection_reason,
       task:tasks(title, created_by),
-      user:profiles(full_name, avatar_url)
+      user:profiles!task_submissions_user_id_fkey(full_name, avatar_url)
     `)
     .order("submitted_at", { ascending: false })
     .limit(250);
@@ -433,7 +457,8 @@ export async function fetchSubmissionsRemote(
     return null;
   }
 
-  return (data as SubmissionRow[] | null)?.map(mapSubmissionRow) ?? [];
+  const signedRows = await signTaskProofSubmissionRows(sb, (data as SubmissionRow[] | null) ?? []);
+  return signedRows.map(mapSubmissionRow);
 }
 
 export type DailyStatRow = {
@@ -629,12 +654,12 @@ export async function fetchAdminEventClaimsRemote(): Promise<EventClaim[] | null
   const sb = getSupabaseBrowserClient();
   const { data, error } = await sb
     .from("event_claims")
-    .select("*, events(prize_name, threshold_tasks, prize_image_url), user:profiles(full_name, email)")
+    .select("*, events(prize_name, threshold_tasks, prize_image_url), user:profiles!event_claims_user_id_fkey(full_name, email)")
     .order("claimed_at", { ascending: false })
     .limit(500);
   if (error) {
     console.warn("[remoteData] admin event claims:", error.message);
-    return null;
+    throw new Error(error.message);
   }
   return (data as EventClaimRow[] | null)?.map(mapEventClaimRow) ?? [];
 }
@@ -684,6 +709,9 @@ export type AdminOverviewStats = {
   pendingWithdrawals: number;
   pendingWithdrawalsUsd: number;
   systemBalanceUsd: number;
+  lifetimeDepositsUsd: number;
+  lifetimeWithdrawalsUsd: number;
+  lifetimeEarningsUsd: number;
 };
 
 /** Fetches real admin KPI snapshot (admin only). */
@@ -708,6 +736,9 @@ export async function fetchAdminOverviewStatsRemote(): Promise<AdminOverviewStat
     pendingWithdrawals: Number(r.pending_withdrawals ?? 0),
     pendingWithdrawalsUsd: Number(r.pending_withdrawals_usd ?? 0),
     systemBalanceUsd: Number(r.system_balance_usd ?? 0),
+    lifetimeDepositsUsd: Number(r.lifetime_deposits_usd ?? 0),
+    lifetimeWithdrawalsUsd: Number(r.lifetime_withdrawals_usd ?? 0),
+    lifetimeEarningsUsd: Number(r.lifetime_earnings_usd ?? 0),
   };
 }
 
@@ -721,11 +752,12 @@ export type DailyVolumeRow = {
   taskSubmissions: number;
 };
 
-/** Fetches per-day volume/growth series for the last N days (admin only). */
+/** Fetches per-day volume/growth series for the last N days (clamped to 1..365, admin only). */
 export async function fetchAdminDailyVolumeRemote(daysBack = 30): Promise<DailyVolumeRow[] | null> {
   if (!useSupabaseRemoteData) return null;
+  const clampedDays = Math.min(Math.max(Number.isFinite(daysBack) ? Math.floor(daysBack) : 30, 1), 365);
   const sb = getSupabaseBrowserClient();
-  const { data, error } = await sb.rpc("admin_daily_volume", { days_back: daysBack });
+  const { data, error } = await sb.rpc("admin_daily_volume", { days_back: clampedDays });
   if (error) {
     console.warn("[remoteData] admin_daily_volume:", error.message);
     return null;
@@ -745,7 +777,82 @@ export type RiskScoreResult = {
   scoreLabel: "low" | "medium" | "high";
   scoreNumeric: number;
   signals: Record<string, unknown>;
+  reasons?: string[];
 };
+
+export type RiskScore = RiskScoreResult;
+
+const RISK_BATCH_CHUNK_SIZE = 200;
+
+function normalizeRiskLabel(raw: unknown): "low" | "medium" | "high" {
+  return raw === "high" || raw === "medium" || raw === "low" ? raw : "low";
+}
+
+/** Fetches risk scores for a batch of withdrawal transactions in one RPC per chunk (admin only). */
+export async function fetchWithdrawalRiskScoresBatchRemote(
+  txIds: string[],
+): Promise<Record<string, RiskScore>> {
+  if (!useSupabaseRemoteData) return {};
+  const uniqueIds = Array.from(new Set(txIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return {};
+
+  const sb = getSupabaseBrowserClient();
+  const out: Record<string, RiskScore> = {};
+
+  for (let i = 0; i < uniqueIds.length; i += RISK_BATCH_CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + RISK_BATCH_CHUNK_SIZE);
+    const { data, error } = await sb.rpc("withdrawal_risk_scores", { p_tx_ids: chunk });
+    if (error) {
+      console.warn("[remoteData] withdrawal_risk_scores:", error.message);
+      continue;
+    }
+    for (const r of (data as Array<Record<string, unknown>> | null) ?? []) {
+      const id = String(r.tx_id ?? "");
+      if (!id) continue;
+      const reasons = Array.isArray(r.reasons) ? r.reasons.map(String) : [];
+      out[id] = {
+        scoreLabel: normalizeRiskLabel(r.level),
+        scoreNumeric: Number(r.score ?? 0),
+        reasons,
+        signals: { reasons },
+      };
+    }
+  }
+  return out;
+}
+
+/** Fetches KYC risk scores for a batch of users in one RPC per chunk (admin only). */
+export async function fetchKycRiskScoresBatchRemote(
+  userIds: string[],
+): Promise<Record<string, RiskScore>> {
+  if (!useSupabaseRemoteData) return {};
+  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return {};
+
+  const sb = getSupabaseBrowserClient();
+  const out: Record<string, RiskScore> = {};
+
+  for (let i = 0; i < uniqueIds.length; i += RISK_BATCH_CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + RISK_BATCH_CHUNK_SIZE);
+    const { data, error } = await sb.rpc("kyc_risk_scores", { p_user_ids: chunk });
+    if (error) {
+      console.warn("[remoteData] kyc_risk_scores:", error.message);
+      continue;
+    }
+    for (const r of (data as Array<Record<string, unknown>> | null) ?? []) {
+      const id = String(r.user_id ?? "");
+      if (!id) continue;
+      const reasons = Array.isArray(r.reasons) ? r.reasons.map(String) : [];
+      out[id] = {
+        scoreLabel: normalizeRiskLabel(r.level),
+        scoreNumeric: Number(r.score ?? 0),
+        reasons,
+        signals: { reasons },
+      };
+    }
+  }
+  return out;
+}
 
 /** Fetches the risk score for a withdrawal transaction (admin only). */
 export async function fetchWithdrawalRiskScoreRemote(txId: string): Promise<RiskScoreResult | null> {

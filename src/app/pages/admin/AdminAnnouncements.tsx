@@ -56,8 +56,8 @@ interface Announcement {
 
 const typeConfig: Record<AnnType, { icon: LucideIcon; label: string; color: string; bg: string }> = {
   info: { icon: Info, label: "Info", color: "text-info", bg: "bg-info/10 border-info/30" },
-  warning: { icon: AlertTriangle, label: "Warning", color: "text-warning", bg: "bg-warning/10 border-warning/30" },
-  success: { icon: CheckCircle, label: "Success", color: "text-success", bg: "bg-success/10 border-success/30" },
+  warning: { icon: AlertTriangle, label: "Warning", color: "text-warning-text", bg: "bg-warning/10 border-warning/30" },
+  success: { icon: CheckCircle, label: "Success", color: "text-success-text", bg: "bg-success/10 border-success/30" },
   promotion: { icon: Gift, label: "Promotion", color: "text-primary", bg: "bg-primary/10 border-primary/30" },
 };
 
@@ -412,9 +412,9 @@ export function AdminAnnouncements() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label>Announcement Type</Label>
+                <Label htmlFor="ann-type">Announcement Type</Label>
                 <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v as AnnType })}>
-                  <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="ann-type" aria-label="Announcement type" className="mt-2"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="info">Info</SelectItem>
                     <SelectItem value="warning">Warning</SelectItem>
@@ -424,9 +424,9 @@ export function AdminAnnouncements() {
                 </Select>
               </div>
               <div>
-                <Label>Target Audience</Label>
+                <Label htmlFor="ann-target-role">Target Audience</Label>
                 <Select value={form.targetRole} onValueChange={(v) => setForm({ ...form, targetRole: v as "all" | "user" | "agent" })}>
-                  <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="ann-target-role" aria-label="Target audience" className="mt-2"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Users</SelectItem>
                     <SelectItem value="user">Users Only</SelectItem>
@@ -437,7 +437,7 @@ export function AdminAnnouncements() {
             </div>
 
             <div>
-              <Label htmlFor="ann-title">Title <span className="text-destructive">*</span></Label>
+              <Label htmlFor="ann-title">Title <span className="text-destructive-text">*</span></Label>
               <Input
                 id="ann-title"
                 placeholder="e.g., 🎉 New Bonus Tasks Available!"
@@ -449,7 +449,7 @@ export function AdminAnnouncements() {
             </div>
 
             <div>
-              <Label htmlFor="ann-message">Message <span className="text-destructive">*</span></Label>
+              <Label htmlFor="ann-message">Message <span className="text-destructive-text">*</span></Label>
               <Textarea
                 id="ann-message"
                 placeholder="Detailed announcement message..."
@@ -474,7 +474,7 @@ export function AdminAnnouncements() {
               <div>
                 <Label htmlFor="ann-action-tab">Navigate to Tab (Optional)</Label>
                 <Select value={form.actionTab} onValueChange={(v) => setForm({ ...form, actionTab: v })}>
-                  <SelectTrigger className="mt-2"><SelectValue placeholder="Select tab..." /></SelectTrigger>
+                  <SelectTrigger id="ann-action-tab" aria-label="Navigate to tab" className="mt-2"><SelectValue placeholder="Select tab..." /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="home">Home</SelectItem>
                     <SelectItem value="tasks">Tasks</SelectItem>
@@ -548,7 +548,7 @@ export function AdminAnnouncements() {
                 </div>
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">Status</p>
-                  <Badge variant="outline" className={previewAnn.isActive ? "text-success" : "text-muted-foreground"}>
+                  <Badge variant="outline" className={previewAnn.isActive ? "text-success-text border-success/30" : "text-muted-foreground"}>
                     {previewAnn.isActive ? "Active" : "Inactive"}
                   </Badge>
                 </div>

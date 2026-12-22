@@ -38,7 +38,7 @@ import {
   approveWithdrawalRemote,
   rejectWithdrawalRemote,
 } from "@/lib/api/safeFinancialApi";
-import { fetchWithdrawalRiskScoreRemote } from "@/lib/api/remoteData";
+import { fetchWithdrawalRiskScoresBatchRemote } from "@/lib/api/remoteData";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import type { Transaction } from "@/lib/models";
 
@@ -96,18 +96,18 @@ function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
 }
 
 async function applyWithdrawalRiskScores(rows: Withdrawal[]): Promise<Withdrawal[]> {
-  return Promise.all(rows.map(async (row) => {
-    try {
-      const risk = await fetchWithdrawalRiskScoreRemote(row.id);
-      return {
-        ...row,
-        fraudRisk: risk?.scoreLabel ?? row.fraudRisk,
-        riskScore: risk?.scoreNumeric ?? row.riskScore,
-      };
-    } catch {
-      return row;
-    }
-  }));
+  const pendingIds = rows.filter((r) => r.status === "pending").map((r) => r.id);
+  if (pendingIds.length === 0) return rows;
+  const scores = await fetchWithdrawalRiskScoresBatchRemote(pendingIds);
+  return rows.map((row) => {
+    const risk = scores[row.id];
+    if (!risk) return row;
+    return {
+      ...row,
+      fraudRisk: risk.scoreLabel,
+      riskScore: risk.scoreNumeric,
+    };
+  });
 }
 
 export function AdminWithdrawals() {
@@ -285,6 +285,7 @@ export function AdminWithdrawals() {
               onCheckedChange={(chk) =>
                 setSelected(chk ? [...selected, w.id] : selected.filter((id) => id !== w.id))
               }
+              aria-label={`Select withdrawal for ${w.userName} (${fmt(w.amountUSD)})`}
               className="mt-1"
             />
           )}
@@ -382,9 +383,9 @@ export function AdminWithdrawals() {
         <p className="py-6 text-center text-sm text-muted-foreground">Loading withdrawals…</p>
       )}
       {!isLoading && loadError && (
-        <Card className="p-4">
-          <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <p className="text-sm text-destructive-text">Failed to load withdrawals.</p>
+        <Card role="alert" className="border-destructive/30 bg-destructive/5 p-4">
+          <div className="flex flex-col items-center gap-3 py-2 text-center sm:flex-row sm:justify-between sm:text-left">
+            <p className="text-sm font-medium text-destructive-text">Failed to load withdrawals. Please try again.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
           </div>
         </Card>
@@ -392,10 +393,10 @@ export function AdminWithdrawals() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 tabular-nums">
-        <StatCard icon={Clock} label={`Pending (${pending.length})`} value={fmt(totalPendingUSD)} iconColor="text-warning" iconBgColor="bg-warning/10" />
+        <StatCard icon={Clock} label={`Pending (${pending.length})`} value={fmt(totalPendingUSD)} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
         <StatCard icon={RefreshCw} label={`Processing (${processing.length})`} value={fmt(totalProcessingUSD)} iconColor="text-info" iconBgColor="bg-info/10" />
-        <StatCard icon={CheckCircle} label="Completed" value={fmt(totalCompletedUSD)} iconColor="text-success" iconBgColor="bg-success/10" />
-        <StatCard icon={AlertTriangle} label="High Risk (Pending)" value={highRiskPendingCount.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+        <StatCard icon={CheckCircle} label="Completed" value={fmt(totalCompletedUSD)} iconColor="text-success-text" iconBgColor="bg-success/10" />
+        <StatCard icon={AlertTriangle} label="High Risk (Pending)" value={highRiskPendingCount.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
       </div>
 
       {/* Search */}
@@ -557,14 +558,14 @@ export function AdminWithdrawals() {
               </div>
             ) : (
               <div>
-                <Label>Rejection Reason <span className="text-destructive-text">*</span></Label>
-                <Textarea placeholder="e.g., Suspicious activity detected..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={3} />
+                <Label htmlFor="withdrawal-rejection-reason">Rejection Reason <span className="text-destructive-text">*</span></Label>
+                <Textarea id="withdrawal-rejection-reason" placeholder="e.g., Suspicious activity detected..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={3} />
               </div>
             )}
             {reviewAction === "approve" && (
               <div>
-                <Label>Admin Note (Optional)</Label>
-                <Textarea placeholder="Internal note..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={2} />
+                <Label htmlFor="withdrawal-admin-note">Admin Note (Optional)</Label>
+                <Textarea id="withdrawal-admin-note" placeholder="Internal note..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={2} />
               </div>
             )}
           </div>
