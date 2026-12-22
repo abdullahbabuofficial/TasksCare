@@ -18,15 +18,26 @@ function Tabs({
   );
 }
 
+const tabsListVariantClasses = {
+  default: "w-fit justify-center rounded-xl bg-muted p-[3px]",
+  scrollable:
+    "w-full justify-start overflow-x-auto rounded-xl bg-muted p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+  segmented: "w-fit justify-center rounded-lg border bg-muted/50 p-1",
+} as const;
+
 function TabsList({
   className,
+  variant = "default",
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.List>) {
+}: React.ComponentProps<typeof TabsPrimitive.List> & {
+  variant?: keyof typeof tabsListVariantClasses;
+}) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-xl p-[3px]",
+        "text-muted-foreground inline-flex h-9 items-center",
+        tabsListVariantClasses[variant],
         className,
       )}
       {...props}

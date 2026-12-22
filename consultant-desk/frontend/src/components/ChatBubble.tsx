@@ -53,7 +53,7 @@ export function ChatBubble({
         )}
       >
         {message.internal && (
-          <div className="text-[10px] uppercase tracking-wider font-semibold text-amber-300 mb-1">
+          <div className="text-[11px] uppercase tracking-wider font-semibold text-amber-300 mb-1">
             Internal note
           </div>
         )}
@@ -77,7 +77,7 @@ export function ChatBubble({
         )}
         <div
           className={cn(
-            "mt-1 flex items-center justify-end gap-2 text-[10px]",
+            "mt-1 flex items-center justify-end gap-2 text-[11px]",
             isConsultant && !message.internal ? "text-indigo-200/80" : "text-slate-400",
           )}
           title={fullTime(message.created_at)}

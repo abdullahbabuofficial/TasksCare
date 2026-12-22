@@ -135,7 +135,7 @@ export function SupportAttachmentBlock({
       <FileText className="w-4 h-4 shrink-0 opacity-70" />
       <div className="min-w-0">
         <div className="text-xs font-medium truncate">{name}</div>
-        <div className="text-[10px] opacity-70">
+        <div className="text-[11px] opacity-75">
           {mime || "file"} · {formatSize(size)}
         </div>
       </div>

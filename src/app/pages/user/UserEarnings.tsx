@@ -5,10 +5,10 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { Card } from "../../components/ui/card";
+import { FilterChip, FilterChipGroup } from "../../components/ui/filter-chip";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency, formatMoney } from "@/lib/money";
 import { StatCardSkeleton } from "../../components/LoadingSkeletons";
-import { cn } from "@/lib/utils";
 import {
   AreaChart,
   Area,
@@ -157,7 +157,7 @@ export function UserEarnings() {
 
         <Card className="rounded-xl border-border/60 p-4 sm:p-5">
           <div className="flex items-center gap-2">
-            <Users className="size-4 text-accent-foreground" />
+            <Users className="size-4 text-accent-text" />
             <h2 className="text-sm font-semibold">Tasks vs Referrals</h2>
           </div>
           <div className="mt-4">
@@ -191,25 +191,16 @@ export function UserEarnings() {
 
       {/* Breakdown list */}
       <div className="space-y-3">
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {FILTERS.map((f) => {
-            const isActive = activeFilter === f.id;
-            return (
-              <button
-                key={f.id}
-                onClick={() => setActiveFilter(f.id)}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                  isActive
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40",
-                )}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
+        <FilterChipGroup label="Filter earnings by type">
+          {FILTERS.map((f) => (
+            <FilterChip
+              key={f.id}
+              active={activeFilter === f.id}
+              label={f.label}
+              onClick={() => setActiveFilter(f.id)}
+            />
+          ))}
+        </FilterChipGroup>
 
         {filteredEarnings.length === 0 ? (
           <Card className="p-8 text-center">

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, Plus, Pause, Play, Edit, Trash, Eye, Save, DollarSign, Users, Clock, Filter } from "lucide-react";
+import { Briefcase, Plus, Pause, Play, Edit, Trash, Eye, Save, DollarSign, Users, Clock, Filter, MoreVertical } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -11,7 +11,10 @@ import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { MoreVertical } from "lucide-react";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
@@ -110,15 +113,25 @@ export function AgentTaskList() {
     }
   };
 
+  const statusFilterLabels: Record<string, string> = {
+    all: "All",
+    available: "Active",
+    paused: "Paused",
+    approved: "Completed",
+  };
+  const activeTasks = allAgentTasks.filter((t) => t.status === "available");
+  const pausedTasks = allAgentTasks.filter((t) => t.status === "paused");
+  const completedTasks = allAgentTasks.filter((t) => t.status === "approved");
+
   const TaskRow = ({ task }: { task: Task }) => {
     const completionRate = task.totalSlots > 0 ? ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100 : 0;
     return (
       <Card className="p-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-medium">{task.title}</h3>
-              <Badge variant="outline" className={task.status === "available" ? "bg-success/10 text-success" : task.status === "paused" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-medium break-words">{task.title}</h3>
+              <Badge variant="outline" className={task.status === "available" ? "border-success/20 bg-success/10 text-success-text" : task.status === "paused" ? "bg-muted text-muted-foreground" : "border-primary/20 bg-primary/10 text-primary"}>
                 {task.status}
               </Badge>
             </div>
@@ -126,32 +139,32 @@ export function AgentTaskList() {
             <div className="mt-4 space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Completion</span>
-                <span className="font-medium">{completionRate.toFixed(0)}%</span>
+                <span className="font-medium tabular-nums">{completionRate.toFixed(0)}%</span>
               </div>
               <Progress value={completionRate} />
-              <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-1 text-xs tabular-nums text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
                 <span>{task.totalSlots - task.slotsAvailable} / {task.totalSlots} completed</span>
                 <span>{currency === "USD" ? `$${(task.rewardUSD * task.totalSlots).toFixed(2)}` : `৳${convertCurrency(task.rewardUSD * task.totalSlots, "USD", "BDT").toFixed(0)}`} budget</span>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Badge variant="outline" className="bg-accent/10 text-accent">
+              <Badge variant="outline" className="border-accent/30 bg-accent/10 tabular-nums text-accent-text">
                 {currency === "USD" ? `$${task.rewardUSD.toFixed(2)}` : `৳${convertCurrency(task.rewardUSD, "USD", "BDT").toFixed(0)}`} per task
               </Badge>
               <Badge variant="outline" className="capitalize">{task.difficulty}</Badge>
-              <Badge variant="outline">{task.timeLeft} left</Badge>
+              <Badge variant="outline" className="tabular-nums">{task.timeLeft} left</Badge>
             </div>
           </div>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Task options"><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="shrink-0" aria-label="Task options"><MoreVertical className="size-4" aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {/* ✅ FIX #14: Proper onClick handlers on all dropdown items */}
-              <DropdownMenuItem onClick={() => handleViewDetails(task.id)}><Eye className="mr-2 size-4" />View Details</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleEditTask(task.id)}><Edit className="mr-2 size-4" />Edit Task</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleViewDetails(task.id)}><Eye className="mr-2 size-4" aria-hidden="true" />View Details</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleEditTask(task.id)}><Edit className="mr-2 size-4" aria-hidden="true" />Edit Task</DropdownMenuItem>
               <DropdownMenuItem onClick={() => handlePauseResume(task)}>
-                {task.status === "paused" ? <><Play className="mr-2 size-4" />Resume</> : <><Pause className="mr-2 size-4" />Pause</>}
+                {task.status === "paused" ? <><Play className="mr-2 size-4" aria-hidden="true" />Resume</> : <><Pause className="mr-2 size-4" aria-hidden="true" />Pause</>}
               </DropdownMenuItem>
-              <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(task.id)}><Trash className="mr-2 size-4" />Delete</DropdownMenuItem>
+              <DropdownMenuItem className="text-destructive-text" onClick={() => setDeleteTarget(task.id)}><Trash className="mr-2 size-4" aria-hidden="true" />Delete</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -160,49 +173,101 @@ export function AgentTaskList() {
   };
 
   return (
-    <div className="space-y-4 pb-20 md:pb-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search tasks..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-        </div>
+    <PageContainer variant="dashboard">
+      <PageHeader
+        title="My Tasks"
+        description="Manage, monitor, and edit your campaigns"
+        icon={Briefcase}
+        action={
+          <Button className="w-full gap-2 sm:w-auto" onClick={() => setActiveTab("create-task")}>
+            <Plus className="size-4" aria-hidden="true" />
+            Create Task
+          </Button>
+        }
+      />
+
+      <FilterBar>
+        <SearchInput
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          placeholder="Search tasks..."
+        />
         {/* ✅ FIX #30: Filter button */}
-        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => setShowFilter(true)} aria-label="Filter"><Filter className="size-4" /></Button>
-        <Button className="w-full gap-2 sm:w-auto" onClick={() => setActiveTab("create-task")}><Plus className="size-4" /><span className="hidden sm:inline">Create Task</span><span className="sm:hidden">Create</span></Button>
-      </div>
+        <Button
+          variant="outline"
+          className="w-full gap-2 sm:w-auto"
+          onClick={() => setShowFilter(true)}
+        >
+          <Filter className="size-4" aria-hidden="true" />
+          <span>{statusFilter === "all" ? "Filter" : `Filter: ${statusFilterLabels[statusFilter] ?? statusFilter}`}</span>
+        </Button>
+      </FilterBar>
 
       <Tabs defaultValue="all">
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
-          <TabsTrigger value="all" className="whitespace-nowrap">All ({allAgentTasks.length})</TabsTrigger>
-          <TabsTrigger value="active" className="whitespace-nowrap">Active ({allAgentTasks.filter(t => t.status === "available").length})</TabsTrigger>
-          <TabsTrigger value="paused" className="whitespace-nowrap">Paused ({allAgentTasks.filter(t => t.status === "paused").length})</TabsTrigger>
-          <TabsTrigger value="completed" className="whitespace-nowrap">Completed ({allAgentTasks.filter(t => t.status === "approved").length})</TabsTrigger>
+        <TabsList variant="scrollable">
+          <TabsTrigger value="all">All ({allAgentTasks.length})</TabsTrigger>
+          <TabsTrigger value="active">Active ({activeTasks.length})</TabsTrigger>
+          <TabsTrigger value="paused">Paused ({pausedTasks.length})</TabsTrigger>
+          <TabsTrigger value="completed">Completed ({completedTasks.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-4 space-y-3">
           {agentTasks.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {allAgentTasks.length === 0 ? "You haven't created any tasks yet" : "No tasks match your search"}
-            </p>
+            allAgentTasks.length === 0 ? (
+              <EmptyState
+                icon={Briefcase}
+                title="No tasks yet"
+                description="You haven't created any task campaigns yet."
+                actionLabel="Create Task"
+                onAction={() => setActiveTab("create-task")}
+              />
+            ) : (
+              <EmptyState
+                compact
+                icon={Filter}
+                title="No matching tasks"
+                description="No tasks match your current search or status filter."
+                actionLabel="Clear Filters"
+                onAction={() => {
+                  setSearchQuery("");
+                  setStatusFilter("all");
+                }}
+              />
+            )
           ) : agentTasks.map((task) => <TaskRow key={task.id} task={task} />)}
         </TabsContent>
 
         <TabsContent value="active" className="mt-4 space-y-3">
-          {allAgentTasks.filter(t => t.status === "available").length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No active tasks</p>
-          ) : allAgentTasks.filter(t => t.status === "available").map((task) => <TaskRow key={task.id} task={task} />)}
+          {activeTasks.length === 0 ? (
+            <EmptyState
+              compact
+              icon={Play}
+              title="No active tasks"
+              description="Tasks currently open for workers will appear here."
+            />
+          ) : activeTasks.map((task) => <TaskRow key={task.id} task={task} />)}
         </TabsContent>
 
         <TabsContent value="paused" className="mt-4 space-y-3">
-          {allAgentTasks.filter(t => t.status === "paused").length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No paused tasks</p>
-          ) : allAgentTasks.filter(t => t.status === "paused").map((task) => <TaskRow key={task.id} task={task} />)}
+          {pausedTasks.length === 0 ? (
+            <EmptyState
+              compact
+              icon={Pause}
+              title="No paused tasks"
+              description="Tasks you pause temporarily will appear here."
+            />
+          ) : pausedTasks.map((task) => <TaskRow key={task.id} task={task} />)}
         </TabsContent>
 
         <TabsContent value="completed" className="mt-4 space-y-3">
-          {allAgentTasks.filter(t => t.status === "approved").length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No completed tasks</p>
-          ) : allAgentTasks.filter(t => t.status === "approved").map((task) => <TaskRow key={task.id} task={task} />)}
+          {completedTasks.length === 0 ? (
+            <EmptyState
+              compact
+              icon={Briefcase}
+              title="No completed tasks"
+              description="Completed campaigns will appear here once finished."
+            />
+          ) : completedTasks.map((task) => <TaskRow key={task.id} task={task} />)}
         </TabsContent>
       </Tabs>
 
@@ -225,9 +290,9 @@ export function AgentTaskList() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Task Status</Label>
+              <Label htmlFor="filter-status">Task Status</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="filter-status" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
                   <SelectItem value="available">Active</SelectItem>
@@ -246,7 +311,7 @@ export function AgentTaskList() {
 
       {/* View Dialog */}
       <Dialog open={activeDialog === "view"} onOpenChange={() => setActiveDialog(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Task Details</DialogTitle>
             <DialogDescription>View complete task information and progress</DialogDescription>
@@ -259,16 +324,16 @@ export function AgentTaskList() {
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-lg border p-3">
-                  <div className="flex items-center gap-2 text-muted-foreground"><DollarSign className="size-4" /><p className="text-xs">Reward per completion</p></div>
-                  <p className="mt-1 font-semibold">{currency === "USD" ? `$${selectedTask.rewardUSD.toFixed(2)}` : `৳${convertCurrency(selectedTask.rewardUSD, "USD", "BDT").toFixed(0)}`}</p>
+                  <div className="flex items-center gap-2 text-muted-foreground"><DollarSign className="size-4" aria-hidden="true" /><p className="text-xs">Reward per completion</p></div>
+                  <p className="mt-1 font-semibold tabular-nums">{currency === "USD" ? `$${selectedTask.rewardUSD.toFixed(2)}` : `৳${convertCurrency(selectedTask.rewardUSD, "USD", "BDT").toFixed(0)}`}</p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <div className="flex items-center gap-2 text-muted-foreground"><Users className="size-4" /><p className="text-xs">Slots</p></div>
-                  <p className="mt-1 font-semibold">{selectedTask.totalSlots - selectedTask.slotsAvailable} / {selectedTask.totalSlots} completed</p>
+                  <div className="flex items-center gap-2 text-muted-foreground"><Users className="size-4" aria-hidden="true" /><p className="text-xs">Slots</p></div>
+                  <p className="mt-1 font-semibold tabular-nums">{selectedTask.totalSlots - selectedTask.slotsAvailable} / {selectedTask.totalSlots} completed</p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <div className="flex items-center gap-2 text-muted-foreground"><Clock className="size-4" /><p className="text-xs">Time remaining</p></div>
-                  <p className="mt-1 font-semibold">{selectedTask.timeLeft}</p>
+                  <div className="flex items-center gap-2 text-muted-foreground"><Clock className="size-4" aria-hidden="true" /><p className="text-xs">Time remaining</p></div>
+                  <p className="mt-1 font-semibold tabular-nums">{selectedTask.timeLeft}</p>
                 </div>
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground mb-1">Difficulty</p>
@@ -280,7 +345,7 @@ export function AgentTaskList() {
                 <Label>Progress</Label>
                 <div className="mt-2 space-y-2">
                   <Progress value={selectedTask.totalSlots > 0 ? ((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100 : 0} />
-                  <div className="flex justify-between text-xs text-muted-foreground">
+                  <div className="flex justify-between text-xs tabular-nums text-muted-foreground">
                     <span>{(selectedTask.totalSlots > 0 ? ((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100 : 0).toFixed(0)}% complete</span>
                     <span>Total: {currency === "USD" ? `$${(selectedTask.rewardUSD * selectedTask.totalSlots).toFixed(2)}` : `৳${convertCurrency(selectedTask.rewardUSD * selectedTask.totalSlots, "USD", "BDT").toFixed(0)}`}</span>
                   </div>
@@ -294,7 +359,7 @@ export function AgentTaskList() {
 
       {/* Edit Dialog */}
       <Dialog open={activeDialog === "edit"} onOpenChange={() => setActiveDialog(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Edit Task</DialogTitle>
             <DialogDescription>Update task information and settings</DialogDescription>
@@ -310,18 +375,18 @@ export function AgentTaskList() {
             </div>
             <div>
               <Label htmlFor="edit-reward">Reward (USD)</Label>
-              <Input id="edit-reward" type="number" step="0.01" min="0.10" value={editForm.rewardUSD} onChange={(e) => setEditForm({ ...editForm, rewardUSD: e.target.value })} className="mt-2" />
+              <Input id="edit-reward" type="number" step="0.01" min="0.10" value={editForm.rewardUSD} onChange={(e) => setEditForm({ ...editForm, rewardUSD: e.target.value })} className="mt-2 tabular-nums" />
             </div>
-            <div className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
+            <div className="rounded-lg bg-warning/10 p-3 text-sm text-warning-text">
               Reward edits are blocked once a worker has submitted on this task. Slot count and difficulty cannot be changed after creation.
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setActiveDialog(null)}>Cancel</Button>
-            <Button onClick={handleSaveEdit}><Save className="mr-1 size-3.5" />Save Changes</Button>
+            <Button onClick={handleSaveEdit}><Save className="mr-1 size-3.5" aria-hidden="true" />Save Changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

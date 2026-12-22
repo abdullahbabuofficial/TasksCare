@@ -206,7 +206,7 @@ export function Login({
               />
             </div>
             {emailError && (
-              <p id="login-email-error" role="alert" className="mt-1 text-xs text-destructive">
+              <p id="login-email-error" role="alert" className="mt-1.5 text-xs text-destructive">
                 {emailError}
               </p>
             )}
@@ -221,7 +221,7 @@ export function Login({
                 <Button
                   type="button"
                   variant="link"
-                  className="inline-flex h-auto min-h-10 items-center px-1 text-xs font-medium"
+                  className="inline-flex h-auto min-h-11 items-center px-1 text-xs font-medium md:min-h-9"
                   disabled={isLoading}
                   onClick={() => onNavigateToForgotPassword?.()}
                 >
@@ -252,7 +252,7 @@ export function Login({
               />
             </div>
             {passwordError && (
-              <p id="login-password-error" role="alert" className="mt-1 text-xs text-destructive">
+              <p id="login-password-error" role="alert" className="mt-1.5 text-xs text-destructive">
                 {passwordError}
               </p>
             )}
@@ -306,7 +306,7 @@ export function Login({
             <Button
               type="button"
               variant="link"
-              className="inline-flex h-auto min-h-10 items-center px-1 text-sm font-semibold"
+              className="inline-flex h-auto min-h-11 items-center px-1 text-sm font-semibold md:min-h-9"
               disabled={isLoading}
               onClick={() => onNavigateToRegister?.()}
             >

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Mail, ArrowLeft, Send, CheckCircle2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import { BrandLogo } from "../../components/BrandLogo";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
@@ -94,84 +96,102 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="auth-screen">
-      <Card className="w-full max-w-md p-5 sm:p-8">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to Login
-        </Button>
+    <div className="auth-screen flex-col items-stretch justify-start">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
+      >
+        Skip to main content
+      </a>
 
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-            <Mail className="size-8 text-primary" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-semibold">Forgot Password?</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Enter your email to receive a password reset code
-          </p>
-        </div>
+      <header className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between pb-3 sm:pb-6">
+        <BrandLogo size="sm" />
+        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
+      </header>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleSubmit();
-          }}
-          noValidate
-        >
-          <fieldset disabled={isLoading} className="min-w-0 space-y-4">
-            <div>
-              <Label htmlFor="email">Email Address</Label>
-              <div className="relative mt-2">
-                <Mail
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  ref={emailInputRef}
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="send"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (emailError) setEmailError("");
-                  }}
-                  aria-invalid={Boolean(emailError)}
-                  aria-describedby={emailError ? "forgot-email-error" : undefined}
-                  className={`h-11 pl-10 ${emailError ? "border-destructive" : ""}`}
-                />
-              </div>
-              {emailError && (
-                <p id="forgot-email-error" role="alert" className="mt-1 text-xs text-destructive">
-                  {emailError}
-                </p>
-              )}
+      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
+        <Card className="w-full max-w-md p-5 sm:p-8">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to Login
+          </Button>
+
+          <div className="mb-8 text-center">
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
+              <Mail className="size-8 text-primary" aria-hidden="true" />
             </div>
+            <h1 className="text-2xl font-semibold">Forgot Password?</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Enter your email to receive a password reset code
+            </p>
+          </div>
 
-            <Button
-              type="submit"
-              loading={isLoading}
-              className="h-11 w-full gap-2"
-              size="lg"
-            >
-              {!isLoading && <Send className="size-4" aria-hidden="true" />}
-              {isLoading ? "Sending..." : "Send Reset Code"}
-            </Button>
-          </fieldset>
-        </form>
-      </Card>
-    </main>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSubmit();
+            }}
+            noValidate
+          >
+            <fieldset disabled={isLoading} className="min-w-0 space-y-4">
+              <div>
+                <Label htmlFor="email">Email Address</Label>
+                <div className="relative mt-2">
+                  <Mail
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    ref={emailInputRef}
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="send"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (emailError) setEmailError("");
+                    }}
+                    aria-invalid={Boolean(emailError)}
+                    aria-describedby={emailError ? "forgot-email-error" : undefined}
+                    className={`h-11 pl-10 ${emailError ? "border-destructive" : ""}`}
+                  />
+                </div>
+                {emailError && (
+                  <p id="forgot-email-error" role="alert" className="mt-1.5 text-xs text-destructive">
+                    {emailError}
+                  </p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                loading={isLoading}
+                className="h-11 w-full gap-2"
+                size="lg"
+              >
+                {!isLoading && <Send className="size-4" aria-hidden="true" />}
+                {isLoading ? "Sending..." : "Send Reset Code"}
+              </Button>
+            </fieldset>
+          </form>
+        </Card>
+      </main>
+
+      <footer className="mx-auto w-full max-w-md shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
+        © {new Date().getFullYear()} TasksCare. All rights reserved.
+      </footer>
+    </div>
   );
 }

@@ -9,7 +9,7 @@ import {
   Mail,
   MailOpen,
   Paperclip,
-  RefreshCcw,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldAlert,
@@ -20,6 +20,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import {
   Select,
@@ -249,7 +250,7 @@ export function AdminMailbox() {
   };
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         title="Mailbox"
         description="Inbound company messages, contact form submissions, blog subscriptions, and applications."
@@ -284,8 +285,8 @@ export function AdminMailbox() {
       </div>
 
       <Card className="p-3">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_170px_170px_220px_auto]">
-          <div className="relative">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_170px_170px_220px_auto]">
+          <div className="relative sm:col-span-2 xl:col-span-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
@@ -332,7 +333,7 @@ export function AdminMailbox() {
             </SelectContent>
           </Select>
           <Button variant="outline" onClick={() => void reload()} disabled={refreshing}>
-            <RefreshCcw className={cn("mr-2 size-4", refreshing && "animate-spin")} />
+            <RefreshCw className={cn("mr-2 size-4", refreshing && "animate-spin")} />
             Refresh
           </Button>
         </div>
@@ -367,7 +368,7 @@ export function AdminMailbox() {
                       type="button"
                       onClick={() => setSelectedId(message.id)}
                       className={cn(
-                        "flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-muted/40",
+                        "flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-muted/40 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                         selected && "bg-primary/5",
                       )}
                     >
@@ -517,24 +518,24 @@ export function AdminMailbox() {
               </div>
 
               <div className="border-t p-4">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("new")} disabled={saving}>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("new")} disabled={saving}>
                     <RotateCcw className="mr-1.5 size-3.5" />
                     New
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("read")} disabled={saving}>
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("read")} disabled={saving}>
                     <MailOpen className="mr-1.5 size-3.5" />
                     Read
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("responded")} disabled={saving}>
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("responded")} disabled={saving}>
                     <CheckCircle2 className="mr-1.5 size-3.5" />
                     Responded
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("archived")} disabled={saving}>
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("archived")} disabled={saving}>
                     <Archive className="mr-1.5 size-3.5" />
                     Archive
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("spam")} disabled={saving}>
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("spam")} disabled={saving}>
                     <ShieldAlert className="mr-1.5 size-3.5" />
                     Spam
                   </Button>
@@ -552,6 +553,6 @@ export function AdminMailbox() {
           )}
         </Card>
       </div>
-    </div>
+    </PageContainer>
   );
 }

@@ -121,7 +121,7 @@ export function AttachmentBlock({
       <FileText className="w-4 h-4 shrink-0 opacity-70" />
       <div className="min-w-0">
         <div className="text-xs font-medium truncate">{name}</div>
-        <div className={cn("text-[10px]", tone === "dark" ? "text-slate-400" : "text-muted-foreground")}>
+        <div className={cn("text-[11px]", tone === "dark" ? "text-slate-400" : "text-muted-foreground")}>
           {mime || "file"} · {formatSize(size)}
         </div>
       </div>

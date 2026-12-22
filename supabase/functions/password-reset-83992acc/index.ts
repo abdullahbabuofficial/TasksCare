@@ -83,6 +83,7 @@ function corsHeaders(req: Request): HeadersInit {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Max-Age": "600",
+    "X-Content-Type-Options": "nosniff",
     Vary: "Origin",
   };
 }

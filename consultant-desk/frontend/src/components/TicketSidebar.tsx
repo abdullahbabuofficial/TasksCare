@@ -75,7 +75,7 @@ export function TicketSidebar({ ticket, user, meId, onChanged }: Props) {
     <aside className="w-80 shrink-0 border-l border-slate-800 bg-slate-950 overflow-y-auto">
       {/* Customer block */}
       <div className="p-4 border-b border-slate-800">
-        <div className="text-[10px] uppercase tracking-widest text-slate-500 mb-2">Customer</div>
+        <div className="text-[11px] uppercase tracking-widest text-slate-500 mb-2">Customer</div>
         <div className="flex items-center gap-3">
           <Avatar
             name={user?.full_name}
@@ -88,7 +88,7 @@ export function TicketSidebar({ ticket, user, meId, onChanged }: Props) {
               {user?.full_name || "Unknown user"}
             </div>
             <div className="text-xs text-slate-400 truncate">{user?.email ?? "—"}</div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-500 mt-0.5">
+            <div className="text-[11px] uppercase tracking-wider text-slate-500 mt-0.5">
               {user?.role ?? "—"} · joined {joinedOn(user?.created_at)}
             </div>
           </div>
@@ -97,7 +97,7 @@ export function TicketSidebar({ ticket, user, meId, onChanged }: Props) {
         {/* Account + KYC chips */}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div>
-            <div className="text-[10px] uppercase tracking-widest text-slate-500 mb-1">
+            <div className="text-[11px] uppercase tracking-widest text-slate-500 mb-1">
               Account
             </div>
             <span
@@ -115,7 +115,7 @@ export function TicketSidebar({ ticket, user, meId, onChanged }: Props) {
             </span>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-widest text-slate-500 mb-1">KYC</div>
+            <div className="text-[11px] uppercase tracking-widest text-slate-500 mb-1">KYC</div>
             <span
               className={cn(
                 "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ring-1",
@@ -149,7 +149,7 @@ export function TicketSidebar({ ticket, user, meId, onChanged }: Props) {
       {/* Ticket controls */}
       <div className="p-4 border-b border-slate-800 space-y-3">
         <div>
-          <div className="text-[10px] uppercase tracking-widest text-slate-500 mb-1.5">
+          <div className="text-[11px] uppercase tracking-widest text-slate-500 mb-1.5">
             Status
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -159,7 +159,7 @@ export function TicketSidebar({ ticket, user, meId, onChanged }: Props) {
         </div>
 
         <div>
-          <div className="text-[10px] uppercase tracking-widest text-slate-500 mb-1.5">
+          <div className="text-[11px] uppercase tracking-widest text-slate-500 mb-1.5">
             Change status
           </div>
           <div className="grid grid-cols-2 gap-1.5">
@@ -177,7 +177,7 @@ export function TicketSidebar({ ticket, user, meId, onChanged }: Props) {
         </div>
 
         <div>
-          <div className="text-[10px] uppercase tracking-widest text-slate-500 mb-1.5">
+          <div className="text-[11px] uppercase tracking-widest text-slate-500 mb-1.5">
             Assignment
           </div>
           {isMine ? (

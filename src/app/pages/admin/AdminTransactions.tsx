@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import {
-  Search, BarChart2, DollarSign, ArrowUpRight, ArrowDownRight,
-  Gift, Eye, RefreshCw, Download,
+  BarChart2, DollarSign, ArrowUpRight, ArrowDownRight,
+  Gift, Eye, X, Download,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { IconActionButton } from "../../components/ui/icon-action-button";
+import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
 import {
   Dialog, DialogContent, DialogDescription,
   DialogFooter, DialogHeader, DialogTitle,
@@ -31,7 +34,7 @@ const typeConfig: Record<string, { icon: LucideIcon; label: string; color: strin
   deposit: { icon: ArrowDownRight, label: "Deposit", color: "text-success", bg: "bg-success/10", sign: "+" },
   withdrawal: { icon: ArrowUpRight, label: "Withdrawal", color: "text-warning", bg: "bg-warning/10", sign: "-" },
   earning: { icon: DollarSign, label: "Earning", color: "text-primary", bg: "bg-primary/10", sign: "+" },
-  commission: { icon: Gift, label: "Commission", color: "text-accent-foreground", bg: "bg-accent/10", sign: "+" },
+  commission: { icon: Gift, label: "Commission", color: "text-accent-text", bg: "bg-accent/10", sign: "+" },
 };
 
 const statusConfig: Record<string, { label: string; color: string }> = {
@@ -88,9 +91,6 @@ export function AdminTransactions() {
     });
 
   // Stats
-  const totalVolumeUSD = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd + row.withdrawalVolumeUsd + row.earningVolumeUsd, 0)
-    : transactions.reduce((s, t) => s + t.amountUSD, 0);
   const totalDepositsUSD = dailyVolume.length > 0
     ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd, 0)
     : transactions.filter((t) => t.type === "deposit").reduce((s, t) => s + t.amountUSD, 0);
@@ -101,7 +101,6 @@ export function AdminTransactions() {
     ? dailyVolume.reduce((s, row) => s + row.earningVolumeUsd, 0)
     : transactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
   const totalCommissionsUSD = transactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
-  const pendingCount = transactions.filter((t) => t.status === "pending" || t.status === "processing").length;
 
   const filteredTx = transactions.filter((t) => {
     const matchesSearch = t.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -168,7 +167,7 @@ export function AdminTransactions() {
           </div>
         </td>
         <td className="p-3">
-          <span className={`text-sm font-semibold ${tc.color}`}>
+          <span className={`text-sm font-semibold tabular-nums ${tc.color}`}>
             {tc.sign}{fmt(txData.amountUSD)}
           </span>
         </td>
@@ -177,9 +176,17 @@ export function AdminTransactions() {
         </td>
         <td className="p-3 text-sm text-muted-foreground whitespace-nowrap">{txData.date}</td>
         <td className="p-3">
-          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedTx({ ...txData, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" }); }}>
-            <Eye className="size-3.5" />
-          </Button>
+          <IconActionButton
+            label="View transaction"
+            size="icon-sm"
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedTx({ ...txData, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" });
+            }}
+          >
+            <Eye className="size-4" aria-hidden="true" />
+          </IconActionButton>
         </td>
       </tr>
     );
@@ -210,7 +217,7 @@ export function AdminTransactions() {
                 <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{txData.description}</p>
                 <p className="text-xs text-muted-foreground mt-1">{user?.name ?? "Unknown"} • {txData.date}</p>
               </div>
-              <p className={`font-semibold shrink-0 sm:ml-3 ${tc.color}`}>{tc.sign}{fmt(txData.amountUSD)}</p>
+              <p className={`shrink-0 font-semibold tabular-nums sm:ml-3 ${tc.color}`}>{tc.sign}{fmt(txData.amountUSD)}</p>
             </div>
           </div>
         </div>
@@ -219,51 +226,27 @@ export function AdminTransactions() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <BarChart2 className="size-6" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Transaction Ledger</h2>
-                <p className="text-sm opacity-90">Complete platform transaction history</p>
-              </div>
-            </div>
-            <Button onClick={handleExport} variant="outline" size="sm" className="w-full gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 sm:w-auto">
-              <Download className="size-4" /> Export CSV
-            </Button>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm xl:grid-cols-4">
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-lg font-semibold">{transactions.length}</p>
-              <p className="text-xs opacity-80">Total Tx</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-lg font-semibold">{fmt(totalVolumeUSD)}</p>
-              <p className="text-xs opacity-80">Total Volume</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-lg font-semibold">{pendingCount}</p>
-              <p className="text-xs opacity-80">Pending</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-lg font-semibold">{fmt(totalPayoutsUSD)}</p>
-              <p className="text-xs opacity-80">Task Payouts</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+      <PageHeader
+        variant="hero"
+        icon={BarChart2}
+        eyebrow="Admin"
+        title="Transaction Ledger"
+        description="Complete platform transaction history"
+        action={
+          <Button onClick={handleExport} variant="on-hero" className="w-full gap-2 sm:w-auto">
+            <Download className="size-4" aria-hidden="true" /> Export CSV
+          </Button>
+        }
+      />
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={ArrowDownRight} label="Total Deposits" value={fmt(totalDepositsUSD)} iconColor="text-success" iconBgColor="bg-success/10" />
         <StatCard icon={ArrowUpRight} label="Total Withdrawals" value={fmt(totalWithdrawalsUSD)} iconColor="text-warning" iconBgColor="bg-warning/10" />
         <StatCard icon={DollarSign} label="Task Payouts" value={fmt(totalPayoutsUSD)} iconColor="text-primary" iconBgColor="bg-primary/10" />
-        <StatCard icon={Gift} label="Commissions" value={fmt(totalCommissionsUSD)} iconColor="text-accent-foreground" iconBgColor="bg-accent/10" />
+        <StatCard icon={Gift} label="Commissions" value={fmt(totalCommissionsUSD)} iconColor="text-accent-text" iconBgColor="bg-accent/10" />
       </div>
 
       {/* Volume Chart */}
@@ -273,39 +256,41 @@ export function AdminTransactions() {
           <AreaChart data={volumeChartData}>
             <defs>
               <linearGradient id="tx-dep" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--success))" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="hsl(var(--success))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--success)" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="var(--success)" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="tx-wd" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--warning))" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="hsl(var(--warning))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--warning)" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="var(--warning)" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="tx-earn" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+            <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
+            <YAxis stroke="var(--muted-foreground)" fontSize={11} />
             <Tooltip
-              contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
+              contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }}
               formatter={(value: number) => [`$${value}`, undefined]}
             />
             <Legend />
-            <Area key="area-dep" type="monotone" dataKey="deposits" name="Deposits ($)" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#tx-dep)" />
-            <Area key="area-wd" type="monotone" dataKey="withdrawals" name="Withdrawals ($)" stroke="hsl(var(--warning))" strokeWidth={2} fill="url(#tx-wd)" />
-            <Area key="area-earn" type="monotone" dataKey="earnings" name="Payouts ($)" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#tx-earn)" />
+            <Area key="area-dep" type="monotone" dataKey="deposits" name="Deposits ($)" stroke="var(--success)" strokeWidth={2} fill="url(#tx-dep)" />
+            <Area key="area-wd" type="monotone" dataKey="withdrawals" name="Withdrawals ($)" stroke="var(--warning)" strokeWidth={2} fill="url(#tx-wd)" />
+            <Area key="area-earn" type="monotone" dataKey="earnings" name="Payouts ($)" stroke="var(--primary)" strokeWidth={2} fill="url(#tx-earn)" />
           </AreaChart>
         </ResponsiveContainer>
       </Card>
 
       {/* Filters */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search by user or description..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-        </div>
+      <FilterBar className="sm:flex-wrap">
+        <SearchInput
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          placeholder="Search by user or description..."
+          className="min-w-[200px]"
+        />
         <Select value={typeFilter} onValueChange={setTypeFilter}>
           <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="Type" /></SelectTrigger>
           <SelectContent>
@@ -327,10 +312,15 @@ export function AdminTransactions() {
             <SelectItem value="rejected">Rejected</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => { setSearchQuery(""); setTypeFilter("all"); setStatusFilter("all"); toast.info("Filters cleared"); }}>
-          <RefreshCw className="size-4" />
+        <Button
+          variant="outline"
+          className="w-full gap-2 sm:w-auto"
+          onClick={() => { setSearchQuery(""); setTypeFilter("all"); setStatusFilter("all"); toast.info("Filters cleared"); }}
+        >
+          <X className="size-4" aria-hidden="true" />
+          Clear filters
         </Button>
-      </div>
+      </FilterBar>
 
       {/* Results */}
       <p className="text-sm text-muted-foreground">{filteredTx.length} transactions found</p>
@@ -400,11 +390,11 @@ export function AdminTransactions() {
                 <div className="grid gap-3 text-sm sm:grid-cols-2">
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">Amount (USD)</p>
-                    <p className={`font-semibold ${tc.color}`}>{tc.sign}${selectedTx.amountUSD.toFixed(2)}</p>
+                    <p className={`font-semibold tabular-nums ${tc.color}`}>{tc.sign}${selectedTx.amountUSD.toFixed(2)}</p>
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">Amount (BDT)</p>
-                    <p className="font-semibold">{tc.sign}৳{convertCurrency(selectedTx.amountUSD, "USD", "BDT").toFixed(0)}</p>
+                    <p className="font-semibold tabular-nums">{tc.sign}৳{convertCurrency(selectedTx.amountUSD, "USD", "BDT").toFixed(0)}</p>
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">User</p>
@@ -427,6 +417,6 @@ export function AdminTransactions() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

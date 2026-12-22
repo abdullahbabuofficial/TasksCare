@@ -1,5 +1,14 @@
 import { useState, type MouseEvent } from "react";
-import { Menu, ArrowRight } from "lucide-react";
+import {
+  Menu,
+  ArrowRight,
+  Home,
+  Info,
+  BookOpen,
+  Mail,
+  ChevronRight,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "../ui/button";
 import { BrandLogo } from "../BrandLogo";
 import { ThemeToggleButton } from "../ThemeToggleButton";
@@ -19,13 +28,15 @@ import { buildFullPath } from "@/lib/spaRouteMeta";
 export interface PublicNavItem {
   label: string;
   href: string;
+  description: string;
+  icon: LucideIcon;
 }
 
 const NAV_ITEMS: PublicNavItem[] = [
-  { label: "Home", href: "/" },
-  { label: "About", href: "/about" },
-  { label: "Blog", href: "/blogs" },
-  { label: "Contact", href: "/contact" },
+  { label: "Home", href: "/", description: "Overview & highlights", icon: Home },
+  { label: "About", href: "/about", description: "Mission & escrow", icon: Info },
+  { label: "Blog", href: "/blogs", description: "Guides & updates", icon: BookOpen },
+  { label: "Contact", href: "/contact", description: "Support & inquiries", icon: Mail },
 ];
 
 interface SiteHeaderProps {
@@ -55,26 +66,25 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-card/80 pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-card/85 pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] backdrop-blur-md">
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 lg:gap-4">
           <a
             href={buildFullPath("/")}
             onClick={(e) => handleInternalClick(e, "/")}
             aria-label="TasksCare home"
-            className="flex min-w-0 shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex min-h-11 min-w-0 shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <BrandLogo
               size="sm"
-              loading="eager"
-              className="lg:px-2 lg:py-1"
-              imageClassName="lg:h-9 lg:max-w-[168px]"
+              imageClassName="lg:size-9"
+              wordmarkClassName="lg:text-[21px]"
             />
           </a>
 
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-0.5 md:flex lg:gap-1"
+            className="hidden items-center gap-1 md:flex"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = isNavItemActive(item.href);
@@ -87,8 +97,8 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
                   className={cn(
                     "shrink-0 whitespace-nowrap rounded-lg px-2 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:px-3",
                     isActive
-                      ? "bg-primary/10 font-semibold text-primary underline decoration-primary/70 decoration-2 underline-offset-[6px]"
-                      : "font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                      ? "bg-primary/10 font-semibold text-primary"
+                      : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
                   {item.label}
@@ -123,6 +133,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
             <ThemeToggleButton />
             <SheetTrigger asChild>
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 className="size-11"
@@ -136,19 +147,20 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
 
         <SheetContent
           side="right"
-          className="flex w-[80vw] max-w-sm flex-col gap-0 p-0 pb-0"
+          className="flex w-[min(84vw,20rem)] flex-col gap-0 p-0 pb-0"
         >
-          <SheetHeader className="border-b px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-4">
+          <SheetHeader className="border-b px-5 pr-14 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-4">
             <SheetTitle className="flex items-center text-base">
-              <BrandLogo size="md" loading="eager" />
+              <BrandLogo size="sm" />
             </SheetTitle>
             <SheetDescription className="sr-only">
               Site navigation and account links
             </SheetDescription>
           </SheetHeader>
 
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1 p-3">
+          <nav aria-label="Mobile navigation" className="flex-1 space-y-1 overflow-y-auto p-3">
             {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
               const isActive = isNavItemActive(item.href);
               return (
                 <a
@@ -157,20 +169,48 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
                   onClick={(e) => handleInternalClick(e, item.href)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex min-h-11 items-center rounded-lg border-l-2 px-3 py-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    "flex min-h-14 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                     isActive
-                      ? "border-primary bg-primary/10 font-semibold text-primary"
-                      : "border-transparent font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                      ? "bg-primary/10 text-primary"
+                      : "text-foreground hover:bg-muted",
                   )}
                 >
-                  {item.label}
+                  <span
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                      isActive
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-tight">
+                      {item.label}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      {item.description}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className={cn(
+                      "size-4 shrink-0",
+                      isActive ? "text-primary" : "text-muted-foreground/60",
+                    )}
+                    aria-hidden="true"
+                  />
                 </a>
               );
             })}
           </nav>
 
-          <div className="mt-auto space-y-2 border-t px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
-            <Button asChild variant="outline" className="h-11 w-full">
+          <div className="mt-auto space-y-2.5 border-t bg-muted/20 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+            <div className="flex items-center justify-between rounded-lg border border-border/60 bg-card px-3 py-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Appearance</span>
+              <ThemeToggleButton variant="ghost" className="size-9" />
+            </div>
+            <Button asChild variant="outline" className="h-11 w-full font-medium">
               <a
                 href={buildFullPath("/sign-in")}
                 onClick={() => setMobileOpen(false)}
@@ -178,7 +218,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
                 Sign in
               </a>
             </Button>
-            <Button asChild className="h-11 w-full gap-1.5">
+            <Button asChild className="h-11 w-full gap-1.5 font-semibold shadow-sm">
               <a
                 href={buildFullPath("/sign-up")}
                 onClick={() => setMobileOpen(false)}

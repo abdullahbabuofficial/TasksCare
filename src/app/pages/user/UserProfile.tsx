@@ -17,6 +17,11 @@ import {
   Upload,
   Trash2,
   Pencil,
+  Mail,
+  Phone,
+  MapPin,
+  Globe,
+  Info,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -24,6 +29,7 @@ import { UserAvatar } from "../../components/UserAvatar";
 import { Badge } from "../../components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
+import { Textarea } from "../../components/ui/textarea";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { Progress } from "../../components/ui/progress";
@@ -96,7 +102,11 @@ export function UserProfile() {
   });
   const [saveBusy, setSaveBusy] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"name" | "email" | "phone", string>>>({});
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
 
   // KYC re-submit state
   const [kycResubmit, setKycResubmit] = useState<{
@@ -172,34 +182,47 @@ export function UserProfile() {
       website: user.website ?? "",
       description: user.description ?? "",
     });
+    setFieldErrors({});
     setActiveDialog("edit");
   };
 
   const handleSaveProfile = async () => {
-    if (!editForm.name?.trim() || !editForm.email?.trim()) {
-      toast.error("Name and email are required");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email.trim())) {
-      toast.error("Please enter a valid email address.");
-      return;
-    }
+    const errors: Partial<Record<"name" | "email" | "phone", string>> = {};
+    const nameTrim = editForm.name?.trim() ?? "";
+    const emailTrim = editForm.email?.trim() ?? "";
     const phoneTrim = editForm.phone.trim();
+
+    if (!nameTrim) {
+      errors.name = "Please enter your full name.";
+    }
+    if (!emailTrim) {
+      errors.email = "Please enter your email address.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      errors.email = "Please enter a valid email address.";
+    }
     if (phoneTrim && !/^[+\d][\d\s()-]{5,}$/.test(phoneTrim)) {
-      toast.error("Please enter a valid phone number.");
+      errors.phone = "Please enter a valid phone number.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      if (errors.name) nameInputRef.current?.focus();
+      else if (errors.phone) phoneInputRef.current?.focus();
+      else if (errors.email) emailInputRef.current?.focus();
       return;
     }
+
+    setFieldErrors({});
     setSaveBusy(true);
     try {
       if (useSupabaseRemoteData) {
         await updateProfileRemote({
-          full_name: editForm.name.trim(),
-          phone: editForm.phone.trim() || undefined,
+          full_name: nameTrim,
+          phone: phoneTrim || undefined,
           address: editForm.address.trim() || undefined,
           website: editForm.website.trim() || undefined,
           description: editForm.description.trim() || undefined,
         });
-        const emailTrim = editForm.email.trim();
         if (emailTrim !== user.email) {
           const { error } = await getSupabaseBrowserClient().auth.updateUser({ email: emailTrim });
           if (error) throw error;
@@ -305,7 +328,7 @@ export function UserProfile() {
       {/* Profile hero card is the visual top */}
       <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
         <div className="relative overflow-hidden bg-gradient-to-br from-primary/[0.08] via-card to-secondary/[0.06] p-5 sm:p-6">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,hsl(var(--primary)/0.1),transparent)]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,color-mix(in_srgb,var(--primary)_10%,transparent),transparent)]" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-4">
               <div className="relative shrink-0">
@@ -349,10 +372,10 @@ export function UserProfile() {
                 </div>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={handleEdit}>
-                <Pencil className="size-3.5" />
-                Edit
+            <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:self-auto">
+              <Button variant="outline" size="sm" className="w-full gap-1.5 sm:w-auto" onClick={handleEdit}>
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Edit Profile
               </Button>
             </div>
           </div>
@@ -477,7 +500,7 @@ export function UserProfile() {
                   title={badge.unlocked ? "Unlocked" : "Locked"}
                 >
                   <span className="text-xl">{badge.emoji}</span>
-                  <p className="text-[10px] font-medium leading-tight">{badge.label}</p>
+                  <p className="text-[11px] font-medium leading-tight">{badge.label}</p>
                 </div>
               ))}
             </div>
@@ -485,8 +508,8 @@ export function UserProfile() {
 
           <ListSurface>
             <div className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-foreground">
-                <span className="text-sm font-semibold">{currency === "USD" ? "$" : "৳"}</span>
+              <span className="icon-3d icon-3d-accent flex size-9 shrink-0 items-center justify-center rounded-xl">
+                <span className="text-sm font-bold">{currency === "USD" ? "$" : "৳"}</span>
               </span>
               <p className="min-w-0 flex-1 text-sm font-medium">Currency</p>
               <CurrencyToggle currency={currency} onToggle={toggleCurrency} />
@@ -506,7 +529,7 @@ export function UserProfile() {
             <span>Member since {user.joinedDate}</span>
           </Card>
 
-          <Button variant="destructive" className="w-full gap-2" onClick={handleLogout}>
+          <Button variant="destructive-outline" className="w-full gap-2" onClick={handleLogout}>
             <LogOut className="size-4" />
             Sign Out
           </Button>
@@ -514,141 +537,313 @@ export function UserProfile() {
       </div>
 
       {/* ── Edit Profile Dialog ── */}
-      <Dialog open={activeDialog === "edit"} onOpenChange={() => setActiveDialog(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit Profile</DialogTitle>
-            <DialogDescription>Update your name, email, and public profile photo</DialogDescription>
+      <Dialog
+        open={activeDialog === "edit"}
+        onOpenChange={(open) => {
+          if (!open) {
+            setFieldErrors({});
+            setActiveDialog(null);
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[520px]">
+          <DialogHeader className="shrink-0 border-b border-border/70 px-5 pt-5 pr-14 pb-4 text-left sm:px-6">
+            <DialogTitle className="text-base font-semibold tracking-tight sm:text-lg">
+              Edit Profile
+            </DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm">
+              Update your personal details and public photo
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-5">
-            <div className="flex flex-col items-center gap-3 rounded-xl border bg-muted/30 px-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
-                <UserAvatar name={user.name} avatarUrl={user.avatar} className="size-20 ring-2 ring-background" />
-                <div className="text-center sm:text-left">
-                  <p className="text-sm font-medium">Public photo</p>
-                  <p className="text-xs text-muted-foreground">Shown on your profile and in the header</p>
+          <form
+            noValidate
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveProfile();
+            }}
+          >
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+              {/* Public photo strip */}
+              <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/35 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.08] dark:bg-white/[0.03]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <UserAvatar
+                    name={user.name}
+                    avatarUrl={user.avatar}
+                    className="size-13 shrink-0 ring-2 ring-background shadow-sm sm:size-14"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold leading-tight text-foreground">Public photo</p>
+                    <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                      JPG, PNG, or WebP · max 5 MB
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <input
-                ref={avatarInputRef}
-                type="file"
-                className="hidden"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                onChange={handleAvatarFileChange}
-              />
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="gap-2"
-                  disabled={avatarBusy || !useSupabaseRemoteData}
-                  onClick={handlePickAvatar}
-                >
-                  {avatarBusy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-                  Upload
-                </Button>
-                {user.avatar && useSupabaseRemoteData && (
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  className="hidden"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  onChange={handleAvatarFileChange}
+                />
+                <div className="flex shrink-0 items-center gap-1.5 pl-16 sm:pl-0">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="gap-2 text-destructive hover:bg-destructive/10"
-                    disabled={avatarBusy}
-                    onClick={() => void handleRemoveAvatar()}
+                    className="gap-1.5 bg-card dark:bg-white/[0.05]"
+                    loading={avatarBusy}
+                    disabled={avatarBusy || !useSupabaseRemoteData}
+                    onClick={handlePickAvatar}
                   >
-                    <Trash2 className="size-4" />
-                    Remove
+                    {!avatarBusy && <Upload className="size-3.5" aria-hidden="true" />}
+                    Upload
                   </Button>
-                )}
+                  {user.avatar && useSupabaseRemoteData && (
+                    <Button
+                      type="button"
+                      variant="destructive-ghost"
+                      size="sm"
+                      className="gap-1.5"
+                      disabled={avatarBusy}
+                      onClick={() => void handleRemoveAvatar()}
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Personal info */}
+              <fieldset className="min-w-0 space-y-3.5">
+                <legend className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Personal info
+                </legend>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="name" className="text-xs font-medium text-foreground/90">
+                      Full name <span className="text-destructive-text" aria-hidden="true">*</span>
+                    </Label>
+                    <div className="relative">
+                      <User
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        ref={nameInputRef}
+                        id="name"
+                        name="fullName"
+                        value={editForm.name}
+                        onChange={(e) => {
+                          setEditForm({ ...editForm, name: e.target.value });
+                          if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                        }}
+                        className="pl-9"
+                        autoComplete="name"
+                        enterKeyHint="next"
+                        required
+                        aria-invalid={Boolean(fieldErrors.name)}
+                        aria-describedby={fieldErrors.name ? "name-error" : undefined}
+                      />
+                    </div>
+                    {fieldErrors.name && (
+                      <p id="name-error" role="alert" className="text-xs text-destructive-text">
+                        {fieldErrors.name}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="phone" className="text-xs font-medium text-foreground/90">
+                      Phone
+                    </Label>
+                    <div className="relative">
+                      <Phone
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        ref={phoneInputRef}
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        inputMode="tel"
+                        placeholder="01XXXXXXXXX"
+                        value={editForm.phone}
+                        onChange={(e) => {
+                          setEditForm({ ...editForm, phone: e.target.value });
+                          if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: undefined }));
+                        }}
+                        className="pl-9 tabular-nums"
+                        autoComplete="tel"
+                        enterKeyHint="next"
+                        aria-invalid={Boolean(fieldErrors.phone)}
+                        aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
+                      />
+                    </div>
+                    {fieldErrors.phone && (
+                      <p id="phone-error" role="alert" className="text-xs text-destructive-text">
+                        {fieldErrors.phone}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </fieldset>
+
+              {/* Contact & address */}
+              <div className="border-t border-border/60 pt-4">
+                <fieldset className="min-w-0 space-y-3.5">
+                  <legend className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Contact &amp; address
+                  </legend>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="email" className="text-xs font-medium text-foreground/90">
+                      Email address <span className="text-destructive-text" aria-hidden="true">*</span>
+                    </Label>
+                    <div className="relative">
+                      <Mail
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        ref={emailInputRef}
+                        id="email"
+                        name="email"
+                        type="email"
+                        value={editForm.email}
+                        onChange={(e) => {
+                          setEditForm({ ...editForm, email: e.target.value });
+                          if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+                        }}
+                        className="pl-9"
+                        autoComplete="email"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        enterKeyHint="next"
+                        required
+                        aria-invalid={Boolean(fieldErrors.email)}
+                        aria-describedby={
+                          [fieldErrors.email ? "email-error" : null, useSupabaseRemoteData ? "email-hint" : null]
+                            .filter(Boolean)
+                            .join(" ") || undefined
+                        }
+                      />
+                    </div>
+                    {fieldErrors.email && (
+                      <p id="email-error" role="alert" className="text-xs text-destructive-text">
+                        {fieldErrors.email}
+                      </p>
+                    )}
+                    {useSupabaseRemoteData && (
+                      <p id="email-hint" className="flex items-start gap-1.5 pt-0.5 text-xs leading-snug text-muted-foreground">
+                        <Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                        <span>Changing your email requires confirmation from your inbox.</span>
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="address" className="text-xs font-medium text-foreground/90">
+                      Address
+                    </Label>
+                    <div className="relative">
+                      <MapPin
+                        className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground/70"
+                        aria-hidden="true"
+                      />
+                      <Textarea
+                        id="address"
+                        name="address"
+                        rows={2}
+                        placeholder="Street, city, country"
+                        value={editForm.address}
+                        onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                        className="min-h-[68px] pl-9"
+                        autoComplete="street-address"
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+              </div>
+
+              {/* Profile & links */}
+              <div className="border-t border-border/60 pt-4">
+                <fieldset className="min-w-0 space-y-3.5">
+                  <legend className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Profile &amp; links
+                  </legend>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="website" className="text-xs font-medium text-foreground/90">
+                        Website
+                      </Label>
+                      <span className="text-[11px] text-muted-foreground">Optional</span>
+                    </div>
+                    <div className="relative">
+                      <Globe
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        id="website"
+                        name="website"
+                        type="url"
+                        placeholder="https://example.com"
+                        value={editForm.website}
+                        onChange={(e) => setEditForm({ ...editForm, website: e.target.value })}
+                        className="pl-9"
+                        autoComplete="url"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        enterKeyHint="next"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="description" className="text-xs font-medium text-foreground/90">
+                        About
+                      </Label>
+                      <span className="text-[11px] text-muted-foreground">Optional</span>
+                    </div>
+                    <Textarea
+                      id="description"
+                      name="description"
+                      rows={2}
+                      placeholder="Write a short bio about yourself"
+                      value={editForm.description}
+                      onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                      className="min-h-[68px]"
+                    />
+                  </div>
+                </fieldset>
               </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="name">Full name</Label>
-                <Input
-                  id="name"
-                  value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="mt-2"
-                  autoComplete="name"
-                />
-              </div>
-              <div>
-                <Label htmlFor="phone">Phone</Label>
-                <Input
-                  id="phone"
-                  type="tel"
-                  inputMode="numeric"
-                  placeholder="01XXXXXXXXX"
-                  value={editForm.phone}
-                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                  className="mt-2"
-                  autoComplete="tel"
-                />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="email">Email address</Label>
-              <Input
-                id="email"
-                type="email"
-                value={editForm.email}
-                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                className="mt-2"
-                autoComplete="email"
-              />
-              {useSupabaseRemoteData && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Changing email may require confirmation from your inbox.
-                </p>
-              )}
-            </div>
-            <div>
-              <Label htmlFor="address">Address</Label>
-              <Input
-                id="address"
-                placeholder="Street, City, Country"
-                value={editForm.address}
-                onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
-                className="mt-2"
-                autoComplete="street-address"
-              />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="website">Website (optional)</Label>
-                <Input
-                  id="website"
-                  type="url"
-                  placeholder="https://"
-                  value={editForm.website}
-                  onChange={(e) => setEditForm({ ...editForm, website: e.target.value })}
-                  className="mt-2"
-                  autoComplete="url"
-                />
-              </div>
-              <div>
-                <Label htmlFor="description">About (optional)</Label>
-                <Input
-                  id="description"
-                  placeholder="A short bio"
-                  value={editForm.description}
-                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                  className="mt-2"
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setActiveDialog(null)} disabled={saveBusy}>
-              Cancel
-            </Button>
-            <Button onClick={() => void handleSaveProfile()} disabled={saveBusy}>
-              {saveBusy ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Save className="mr-1 size-3.5" />}
-              Save Changes
-            </Button>
-          </DialogFooter>
+
+            <DialogFooter className="shrink-0 flex-row items-center gap-2.5 border-t border-border/70 bg-muted/25 px-5 py-3.5 sm:justify-end sm:px-6 dark:border-white/[0.08] dark:bg-white/[0.02]">
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0 px-4"
+                onClick={() => {
+                  setFieldErrors({});
+                  setActiveDialog(null);
+                }}
+                disabled={saveBusy}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                loading={saveBusy}
+                className="flex-1 sm:min-w-[144px] sm:flex-none"
+              >
+                {!saveBusy && <Save className="size-4" aria-hidden="true" />}
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -719,7 +914,7 @@ export function UserProfile() {
           }
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Resubmit KYC documents</DialogTitle>
             <DialogDescription>
@@ -767,7 +962,7 @@ export function UserProfile() {
                 />
               </div>
             </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               Once submitted, your KYC status switches to <span className="font-medium">pending</span> until
               an admin reviews. You won&apos;t be able to edit again until the review is complete.
             </p>

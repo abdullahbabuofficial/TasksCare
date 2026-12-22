@@ -6,6 +6,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { Badge } from "../../components/ui/badge";
+import { PageContainer } from "../../components/ui/page-container";
 import { UploadProof } from "../../components/UploadProof";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
@@ -107,7 +108,7 @@ export function AgentDeposit() {
     }));
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="form">
       <Card className="p-6">
         <div className="mb-6">
           <h2 className="font-semibold">Deposit Funds</h2>
@@ -118,9 +119,9 @@ export function AgentDeposit() {
 
         <div className="space-y-6">
           <div>
-            <Label>
+            <Label htmlFor="deposit-amount">
               Amount ({currency}){" "}
-              <span className="ml-1 text-xs text-muted-foreground">
+              <span className="ml-1 text-xs tabular-nums text-muted-foreground">
                 Min:{" "}
                 {currency === "USD"
                   ? `$${MIN_DEPOSIT_USD}`
@@ -128,6 +129,7 @@ export function AgentDeposit() {
               </span>
             </Label>
             <Input
+              id="deposit-amount"
               type="number"
               placeholder={currency === "USD" ? "Enter amount in USD" : "Enter amount in BDT"}
               value={amount}
@@ -136,11 +138,11 @@ export function AgentDeposit() {
                 if (amountError) validateAmount(e.target.value);
               }}
               onBlur={() => validateAmount(amount)}
-              className={`mt-2 ${amountError ? "border-destructive" : ""}`}
+              className={`mt-2 tabular-nums ${amountError ? "border-destructive" : ""}`}
             />
-            {amountError && <p className="mt-1 text-xs text-destructive">{amountError}</p>}
+            {amountError && <p className="mt-1 text-xs text-destructive-text">{amountError}</p>}
             {amount && !amountError && (
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-sm tabular-nums text-muted-foreground">
                 ≈{" "}
                 {currency === "USD"
                   ? `৳${convertedAmount.toFixed(0)}`
@@ -164,17 +166,22 @@ export function AgentDeposit() {
                     key={m.id}
                     htmlFor={`dm-${m.id}`}
                     className={cn(
-                      "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-3 transition-colors",
+                      "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-3 transition-colors focus-within:ring-[3px] focus-within:ring-ring/50",
                       isActive
                         ? "border-primary bg-primary/5 shadow-sm"
                         : "border-border/60 hover:bg-muted/40",
                     )}
                   >
-                    <RadioGroupItem value={m.id} id={`dm-${m.id}`} className="sr-only" />
+                    <RadioGroupItem
+                      value={m.id}
+                      id={`dm-${m.id}`}
+                      aria-label={m.label}
+                      className="sr-only"
+                    />
                     <PaymentMethodIcon method={m} className="size-10" />
                     <p className="text-[11px] font-medium leading-tight text-center">{m.label}</p>
                     {isActive && (
-                      <CheckCircle className="absolute right-1.5 top-1.5 size-3.5 text-primary" />
+                      <CheckCircle className="absolute right-1.5 top-1.5 size-3.5 text-primary" aria-hidden="true" />
                     )}
                   </Label>
                 );
@@ -183,11 +190,12 @@ export function AgentDeposit() {
           </div>
 
           <div>
-            <Label>
+            <Label htmlFor="deposit-txid">
               {isCrypto ? "On-chain transaction hash (TXID)" : "Transaction / Reference ID"}{" "}
-              <span className="text-destructive">*</span>
+              <span className="text-destructive-text">*</span>
             </Label>
             <Input
+              id="deposit-txid"
               type="text"
               placeholder={isCrypto ? "0x… or T…" : "e.g. 8N7A2XB3K1"}
               value={transactionId}
@@ -267,17 +275,17 @@ export function AgentDeposit() {
             recentDeposits.map((deposit, idx) => (
               <div
                 key={`deposit-${idx}-${deposit.date}`}
-                className="flex items-center justify-between rounded-lg border p-3"
+                className="flex items-center justify-between gap-3 rounded-lg border p-3"
               >
-                <div className="flex items-center gap-3">
-                  <PaymentMethodIcon method={deposit.method} className="size-9" />
-                  <div>
-                    <p className="font-medium">
+                <div className="flex min-w-0 items-center gap-3">
+                  <PaymentMethodIcon method={deposit.method} className="size-9 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-medium tabular-nums">
                       {currency === "USD"
                         ? `$${deposit.amountUSD.toFixed(2)}`
                         : `৳${convertCurrency(deposit.amountUSD, "USD", "BDT").toFixed(0)}`}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                       {deposit.method} · {deposit.date}
                     </p>
                   </div>
@@ -286,8 +294,8 @@ export function AgentDeposit() {
                   variant="outline"
                   className={
                     deposit.status === "approved"
-                      ? "bg-success/10 text-success"
-                      : "bg-warning/10 text-warning"
+                      ? "shrink-0 border-success/20 bg-success/10 capitalize text-success-text"
+                      : "shrink-0 border-warning/20 bg-warning/10 capitalize text-warning-text"
                   }
                 >
                   {deposit.status}
@@ -297,6 +305,6 @@ export function AgentDeposit() {
           )}
         </div>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

@@ -1,20 +1,11 @@
 import * as React from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "./utils";
+import { Icon3D } from "./icon-3d";
 
-type ListRowAccent = "primary" | "success" | "warning" | "accent" | "destructive" | "muted" | "info";
+export type ListRowAccent = "primary" | "success" | "warning" | "accent" | "destructive" | "muted" | "info";
 
-const ACCENT_TINT: Record<ListRowAccent, string> = {
-  primary: "bg-primary/10 text-primary",
-  success: "bg-success/10 text-success",
-  warning: "bg-warning/10 text-warning",
-  accent: "bg-accent/15 text-accent-foreground",
-  destructive: "bg-destructive/10 text-destructive",
-  muted: "bg-muted text-muted-foreground",
-  info: "bg-info/10 text-info",
-};
-
-interface ListRowProps {
+export interface ListRowProps {
   icon?: LucideIcon;
   iconNode?: React.ReactNode;
   accent?: ListRowAccent;
@@ -48,20 +39,19 @@ export function ListRow({
       onClick={onClick}
       className={cn(
         "group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl",
-        interactive && "hover:bg-muted/40 focus:outline-none focus-visible:bg-muted/40",
+        interactive &&
+          "cursor-pointer hover:bg-muted/40 focus:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
         className,
       )}
     >
       {iconNode ?? (
         Icon && (
-          <span
-            className={cn(
-              "flex size-9 shrink-0 items-center justify-center rounded-lg",
-              ACCENT_TINT[accent],
-            )}
-          >
-            <Icon className="size-4" strokeWidth={2.25} />
-          </span>
+          <Icon3D
+            icon={Icon}
+            variant={accent}
+            size="md"
+            interactive={interactive}
+          />
         )
       )}
       <div className="min-w-0 flex-1">
@@ -81,7 +71,11 @@ export function ListRow({
           )}
           {trailing}
           {showChevron && (
-            <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight
+              className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
           )}
         </div>
       )}

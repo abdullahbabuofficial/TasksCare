@@ -10,9 +10,16 @@ import {
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import { BrandLogo } from "../../components/BrandLogo";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
 import { Label } from "../../components/ui/label";
 import { PasswordInput } from "../../components/PasswordInput";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from "../../components/ui/input-otp";
 import { toast } from "sonner";
 import { fetchJsonWithTimeout } from "@/lib/siteConfig";
 import { authFetchHeaders, passwordResetAuthUrl } from "@/lib/supabase/config";
@@ -262,127 +269,119 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     }
   };
 
-  if (step === "otp") {
-    return (
-      <main id="main-content" tabIndex={-1} className="auth-screen">
-        <Card className="w-full max-w-md p-5 sm:p-8">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onBack}
-            className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Back
-          </Button>
+  const content =
+    step === "otp" ? (
+      <Card className="w-full max-w-md p-5 sm:p-8">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back
+        </Button>
 
-          <div className="mb-8 text-center">
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-              <KeyRound className="size-8 text-primary" aria-hidden="true" />
-            </div>
-            <h1 className="text-2xl font-semibold">Enter Reset Code</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Enter the 6-digit code sent to{" "}
-              <strong className="break-all text-foreground">{email}</strong>
-            </p>
+        <div className="mb-8 text-center">
+          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
+            <KeyRound className="size-8 text-primary" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-semibold">Enter Reset Code</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Enter the 6-digit code sent to{" "}
+            <strong className="break-all text-foreground">{email}</strong>
+          </p>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleVerifyOtp();
+          }}
+          noValidate
+          className="space-y-6"
+        >
+          <div className="flex justify-center">
+            <InputOTP
+              maxLength={OTP_LENGTH}
+              value={otp}
+              onChange={setOtp}
+              pattern={REGEXP_ONLY_DIGITS}
+              aria-label="6-digit reset verification code"
+              disabled={isVerifying || isResending}
+            >
+              <InputOTPGroup>
+                <InputOTPSlot index={0} />
+                <InputOTPSlot index={1} />
+                <InputOTPSlot index={2} />
+              </InputOTPGroup>
+              <InputOTPSeparator className="text-muted-foreground" />
+              <InputOTPGroup>
+                <InputOTPSlot index={3} />
+                <InputOTPSlot index={4} />
+                <InputOTPSlot index={5} />
+              </InputOTPGroup>
+            </InputOTP>
           </div>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleVerifyOtp();
-            }}
-            noValidate
-            className="space-y-6"
+          <Button
+            type="submit"
+            loading={isVerifying}
+            className="h-11 w-full"
+            size="lg"
+            disabled={isVerifying || isResending || otp.length !== OTP_LENGTH}
           >
-            <div className="flex justify-center">
-              <InputOTP
-                maxLength={OTP_LENGTH}
-                value={otp}
-                onChange={setOtp}
-                pattern={REGEXP_ONLY_DIGITS}
-                aria-label="6-digit reset verification code"
-                disabled={isVerifying || isResending}
-              >
-                <InputOTPGroup>
-                  <InputOTPSlot index={0} />
-                  <InputOTPSlot index={1} />
-                  <InputOTPSlot index={2} />
-                </InputOTPGroup>
-                <div className="mx-0.5 text-2xl text-muted-foreground sm:mx-2" aria-hidden="true">
-                  -
-                </div>
-                <InputOTPGroup>
-                  <InputOTPSlot index={3} />
-                  <InputOTPSlot index={4} />
-                  <InputOTPSlot index={5} />
-                </InputOTPGroup>
-              </InputOTP>
-            </div>
+            {isVerifying ? "Verifying..." : "Verify Code"}
+          </Button>
 
-            <Button
-              type="submit"
-              loading={isVerifying}
-              className="h-11 w-full"
-              size="lg"
-              disabled={isVerifying || isResending || otp.length !== OTP_LENGTH}
+          {otpAttemptsRemaining !== null && otpAttemptsRemaining < 5 && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
             >
-              {isVerifying ? "Verifying..." : "Verify Code"}
-            </Button>
+              <AlertCircle className="size-4 shrink-0 text-warning" aria-hidden="true" />
+              <span>
+                <strong className="tabular-nums">{otpAttemptsRemaining}</strong>{" "}
+                {otpAttemptsRemaining === 1 ? "attempt" : "attempts"} remaining
+              </span>
+            </div>
+          )}
 
-            {otpAttemptsRemaining !== null && otpAttemptsRemaining < 5 && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
-              >
-                <AlertCircle className="size-4 shrink-0 text-warning" aria-hidden="true" />
-                <span>
-                  <strong className="tabular-nums">{otpAttemptsRemaining}</strong>{" "}
-                  {otpAttemptsRemaining === 1 ? "attempt" : "attempts"} remaining
+          <div className="space-y-3">
+            <p className="text-center text-sm text-muted-foreground">Didn't receive the code?</p>
+
+            {resendCooldown > 0 ? (
+              <div className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm">
+                <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
+                <span className="text-muted-foreground">
+                  Resend available in{" "}
+                  <strong className="tabular-nums text-foreground">{resendCooldown}s</strong>
                 </span>
               </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                loading={isResending}
+                className="h-11 w-full"
+                onClick={handleResend}
+                disabled={isResending || isVerifying || resendCooldown > 0}
+              >
+                {isResending ? "Sending..." : "Resend Code"}
+              </Button>
             )}
 
-            <div className="space-y-3">
-              <p className="text-center text-sm text-muted-foreground">Didn't receive the code?</p>
-
-              {resendCooldown > 0 ? (
-                <div className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm">
-                  <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
-                  <span className="text-muted-foreground">
-                    Resend available in{" "}
-                    <strong className="tabular-nums text-foreground">{resendCooldown}s</strong>
-                  </span>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  loading={isResending}
-                  className="h-11 w-full"
-                  onClick={handleResend}
-                  disabled={isResending || isVerifying || resendCooldown > 0}
-                >
-                  {isResending ? "Sending..." : "Resend Code"}
-                </Button>
-              )}
-
-              {resendCooldown === 0 && !isResending && (
-                <p role="status" aria-live="polite" className="text-center text-xs text-success">
-                  <CheckCircle2 className="mr-1 inline size-3" aria-hidden="true" />
-                  Ready to resend
-                </p>
-              )}
-            </div>
-          </form>
-        </Card>
-      </main>
-    );
-  }
-
-  return (
-    <main id="main-content" tabIndex={-1} className="auth-screen">
+            {resendCooldown === 0 && !isResending && (
+              <p role="status" aria-live="polite" className="text-center text-xs text-success">
+                <CheckCircle2 className="mr-1 inline size-3" aria-hidden="true" />
+                Ready to resend
+              </p>
+            )}
+          </div>
+        </form>
+      </Card>
+    ) : (
       <Card className="w-full max-w-md p-5 sm:p-8">
         <Button
           type="button"
@@ -441,7 +440,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                 />
               </div>
               {passwordError && (
-                <p id="new-password-error" role="alert" className="mt-1 text-xs text-destructive">
+                <p id="new-password-error" role="alert" className="mt-1.5 text-xs text-destructive">
                   {passwordError}
                 </p>
               )}
@@ -476,7 +475,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                 />
               </div>
               {confirmPasswordError && (
-                <p id="confirm-password-error" role="alert" className="mt-1 text-xs text-destructive">
+                <p id="confirm-password-error" role="alert" className="mt-1.5 text-xs text-destructive">
                   {confirmPasswordError}
                 </p>
               )}
@@ -494,6 +493,29 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
           </fieldset>
         </form>
       </Card>
-    </main>
+    );
+
+  return (
+    <div className="auth-screen flex-col items-stretch justify-start">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
+      >
+        Skip to main content
+      </a>
+
+      <header className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between pb-3 sm:pb-6">
+        <BrandLogo size="sm" />
+        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
+        {content}
+      </main>
+
+      <footer className="mx-auto w-full max-w-md shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
+        © {new Date().getFullYear()} TasksCare. All rights reserved.
+      </footer>
+    </div>
   );
 }

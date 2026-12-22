@@ -56,7 +56,7 @@ export function AuthLayout({
         {/* ── Hero panel (left on desktop, compact strip on mobile) ────────── */}
         <aside
           className={cn(
-            "relative isolate flex min-h-0 flex-col justify-between overflow-hidden bg-violet-950 text-white",
+            "relative isolate flex min-h-0 flex-col justify-between overflow-hidden bg-[#071229] text-white",
             "lg:min-h-screen lg:supports-[height:100dvh]:min-h-dvh",
             "pb-5 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))]",
             "sm:pb-8 sm:pt-[max(2rem,env(safe-area-inset-top,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))]",
@@ -86,13 +86,13 @@ export function AuthLayout({
             aria-hidden="true"
             className={cn(
               "pointer-events-none absolute inset-0 -z-10",
-              "bg-gradient-to-b from-violet-950/92 via-violet-950/78 to-violet-900/35",
-              "lg:bg-gradient-to-r lg:from-violet-950/92 lg:via-violet-950/78 lg:to-violet-900/35",
+              "bg-gradient-to-b from-[#071229]/95 via-[#0c2357]/88 to-[#0044ad]/65",
+              "lg:bg-gradient-to-r lg:from-[#071229]/95 lg:via-[#0c2357]/82 lg:to-[#0044ad]/35",
             )}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(120%_80%_at_15%_30%,rgba(124,58,237,0.4)_0%,transparent_60%)]"
+            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(120%_80%_at_15%_30%,rgba(37,99,235,0.38)_0%,transparent_60%)]"
           />
 
           {/* Brand */}
@@ -100,13 +100,13 @@ export function AuthLayout({
             initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="flex items-center"
+            className="flex items-center pr-14 lg:pr-0"
           >
             <BrandLogo
               size="md"
-              loading="eager"
-              className="lg:rounded-lg lg:px-2.5 lg:py-1.5"
-              imageClassName="lg:h-11 lg:max-w-[208px]"
+              tone="on-dark"
+              imageClassName="lg:size-11"
+              wordmarkClassName="lg:text-[26px]"
             />
           </motion.div>
 
@@ -159,21 +159,25 @@ export function AuthLayout({
           </motion.ul>
         </aside>
 
+        {/* Theme toggle overlays the mobile hero corner to save vertical height on 320×568 screens */}
+        <div className="pointer-events-none absolute right-[max(1rem,env(safe-area-inset-right,0px))] top-[max(1rem,env(safe-area-inset-top,0px))] z-20 sm:right-[max(1.5rem,env(safe-area-inset-right,0px))] sm:top-[max(1.5rem,env(safe-area-inset-top,0px))] lg:right-6 lg:top-6">
+          <ThemeToggleButton
+            variant="outline"
+            className="pointer-events-auto border-white/25 bg-white/10 text-white backdrop-blur hover:bg-white/20 hover:text-white focus-visible:ring-white/60 dark:border-white/25 dark:bg-white/10 dark:text-white dark:hover:bg-white/20 dark:hover:text-white lg:border-border lg:bg-card/80 lg:text-foreground lg:hover:bg-muted lg:hover:text-foreground lg:focus-visible:ring-ring/50 dark:lg:border-input dark:lg:bg-input/30 dark:lg:text-foreground dark:lg:hover:bg-input/50 dark:lg:hover:text-foreground"
+          />
+        </div>
+
         {/* ── Form panel (right on desktop, bottom on mobile) ──────────────── */}
         <main
           id="main-content"
           tabIndex={-1}
           className={cn(
             "relative flex flex-col justify-center focus:outline-none",
-            "pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-3 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))]",
+            "pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-4 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))]",
             "sm:pb-[max(2rem,env(safe-area-inset-bottom,0px))] sm:pt-6 sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))]",
             "lg:py-14 lg:pl-12 lg:pr-[max(3rem,env(safe-area-inset-right,0px))]",
           )}
         >
-          <div className="mb-3 flex justify-end lg:absolute lg:right-6 lg:top-6 lg:mb-0">
-            <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
-          </div>
-
           <div className="mx-auto w-full max-w-md">
             {children}
           </div>

@@ -1,52 +1,20 @@
-import {
-  Home,
-  Users,
-  Briefcase,
-  DollarSign,
-  Settings,
-  LogOut,
-  Shield,
-  TrendingUp,
-  FileText,
-  AlertTriangle,
-  Globe,
-  ChevronRight,
-  Trophy,
-  HelpCircle,
-  Gift,
-  Megaphone,
-  Wallet,
-  Clock,
-  Send,
-  ScanLine,
-  BarChart2,
-  Activity,
-  BookOpen,
-  LifeBuoy,
-  Mail,
-  User,
-  Sparkles,
-  Rocket,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronRight, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { UserRole } from "./BottomNav";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
+import type { UserRole } from "./BottomNav";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "./ui/sheet";
 import { roleLabel } from "@/lib/roles";
 import { BrandLogo } from "./BrandLogo";
-
-interface NavItem {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  badge?: number;
-}
-
-interface NavSection {
-  title?: string;
-  items: NavItem[];
-}
+import { ThemeToggleButton } from "./ThemeToggleButton";
+import { UserAvatar } from "./UserAvatar";
+import { getNavSectionsForRole, NAV_ICON_TONE_CLASS } from "./navSections";
 
 interface MobileSidebarProps {
   role: UserRole;
@@ -55,87 +23,10 @@ interface MobileSidebarProps {
   onLogout?: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  userName?: string;
+  userEmail?: string;
+  userAvatar?: string;
 }
-
-const adminSections: NavSection[] = [
-  {
-    title: "Overview",
-    items: [
-      { id: "home", label: "Dashboard", icon: Home },
-      { id: "reports", label: "Reports & Analytics", icon: BarChart2 },
-    ],
-  },
-  {
-    title: "Management",
-    items: [
-      { id: "users", label: "Users", icon: Users },
-      { id: "agents", label: "Agents", icon: Shield },
-      { id: "tasks", label: "Tasks", icon: Briefcase },
-      { id: "submissions", label: "Submissions", icon: FileText },
-      { id: "kyc-review", label: "KYC Review", icon: ScanLine },
-      { id: "events", label: "Events", icon: Sparkles },
-      { id: "support", label: "Support Desk", icon: LifeBuoy },
-      { id: "mailbox", label: "Mailbox", icon: Mail },
-    ],
-  },
-  {
-    title: "Finance",
-    items: [
-      { id: "deposits", label: "Deposits", icon: DollarSign },
-      { id: "withdrawals", label: "Withdrawals", icon: TrendingUp },
-      { id: "transactions", label: "Transactions", icon: FileText },
-      { id: "wallet-adjust", label: "Wallet Adjust", icon: Wallet },
-    ],
-  },
-  {
-    title: "System",
-    items: [
-      { id: "referrals", label: "Referrals", icon: Users },
-      { id: "fraud", label: "Fraud Monitor", icon: AlertTriangle },
-      { id: "system-logs", label: "System Logs", icon: Activity },
-      { id: "announcements", label: "Announcements", icon: Megaphone },
-      { id: "broadcast", label: "Broadcast", icon: Send },
-      { id: "post", label: "Blog Posts", icon: BookOpen },
-      { id: "currency", label: "Currency Mgmt", icon: Globe },
-      { id: "role-access", label: "Permissions", icon: Shield },
-      { id: "settings", label: "Settings", icon: Settings },
-    ],
-  },
-];
-
-const agentSections: NavSection[] = [
-  {
-    items: [
-      { id: "home", label: "Dashboard", icon: Home },
-      { id: "tasks", label: "My Tasks", icon: Briefcase },
-      { id: "deposit", label: "Deposit", icon: DollarSign },
-      { id: "reviews", label: "Reviews", icon: FileText },
-      { id: "wallet", label: "Wallet", icon: DollarSign },
-      { id: "reports", label: "Reports", icon: TrendingUp },
-      { id: "settings", label: "Settings", icon: Settings },
-    ],
-  },
-];
-
-const userSections: NavSection[] = [
-  {
-    items: [
-      { id: "home",        label: "Home",        icon: Home },
-      { id: "tasks",       label: "Tasks",       icon: Briefcase },
-      { id: "earnings",    label: "Earnings",    icon: TrendingUp },
-      { id: "wallet",      label: "Wallet",      icon: DollarSign },
-      { id: "events",      label: "Events",      icon: Sparkles },
-      { id: "referral",    label: "Referral",    icon: Gift },
-      { id: "leaderboard", label: "Leaderboard", icon: Trophy },
-      { id: "activity",    label: "Activity",    icon: Clock },
-      { id: "blogs",       label: "Blog",        icon: BookOpen },
-      { id: "agent-upgrade", label: "Become an Agent", icon: Rocket },
-      { id: "help",        label: "Help & FAQ",  icon: HelpCircle },
-      { id: "profile",     label: "Profile",     icon: User },
-      { id: "settings",    label: "Settings",    icon: Settings },
-    ],
-  },
-];
 
 export function MobileSidebar({
   role,
@@ -144,9 +35,11 @@ export function MobileSidebar({
   onLogout,
   open,
   onOpenChange,
+  userName = "User",
+  userEmail = "",
+  userAvatar,
 }: MobileSidebarProps) {
-  const sections =
-    role === "admin" ? adminSections : role === "agent" ? agentSections : userSections;
+  const sections = getNavSectionsForRole(role);
 
   const handleTabChange = (tab: string) => {
     onTabChange(tab);
@@ -155,21 +48,101 @@ export function MobileSidebar({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="flex w-64 flex-col p-0">
-        <SheetHeader className="flex h-16 shrink-0 flex-row items-center border-b p-0 px-4">
-          <div className="min-w-0">
-            <SheetTitle className="leading-none">
-              <BrandLogo size="md" loading="eager" />
-            </SheetTitle>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{roleLabel(role)}</p>
-          </div>
+      <SheetContent
+        side="left"
+        className="flex w-[min(84vw,19rem)] flex-col gap-0 p-0 pt-[env(safe-area-inset-top,0px)] pb-0"
+      >
+        <SheetHeader className="flex h-16 shrink-0 flex-row items-center border-b border-border/80 px-4 pr-14 py-0">
+          <SheetTitle className="flex min-w-0 items-center leading-none">
+            <BrandLogo size="sm" loading="eager" />
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            {roleLabel(role)} navigation menu and account controls
+          </SheetDescription>
         </SheetHeader>
 
-        <nav className="flex-1 overflow-y-auto space-y-6 px-3 py-4">
+        {/* Identity card */}
+        <div className="shrink-0 px-3 pt-3 pb-1">
+          {(() => {
+            const hasProfile = role !== "admin";
+            const Wrapper = hasProfile ? "button" : "div";
+            const roleBadgeClass =
+              role === "admin"
+                ? "border-amber-500/25 bg-amber-400/18 text-amber-800 dark:border-amber-300/30 dark:bg-amber-300/18 dark:text-amber-200"
+                : role === "agent"
+                  ? "border-violet-500/25 bg-violet-500/12 text-violet-700 dark:border-violet-400/30 dark:bg-violet-400/18 dark:text-violet-300"
+                  : "border-primary/25 bg-primary/12 text-primary dark:border-primary/35 dark:bg-primary/20 dark:text-[#60a5ff]";
+
+            return (
+              <Wrapper
+                {...(hasProfile
+                  ? {
+                      type: "button" as const,
+                      onClick: () => handleTabChange("profile"),
+                      "aria-label": `Open profile for ${userName}`,
+                    }
+                  : {})}
+                className={cn(
+                  "group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-primary/[0.08] via-card to-muted/40 p-3 text-left shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.8)] min-[360px]:p-3.5 dark:border-white/[0.1] dark:from-primary/[0.18] dark:via-white/[0.04] dark:to-white/[0.015] dark:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]",
+                  hasProfile &&
+                    "cursor-pointer transition-[border-color,box-shadow,transform] duration-150 hover:border-primary/35 hover:shadow-md active:scale-[0.99] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/45",
+                )}
+              >
+                <div className="relative shrink-0">
+                  <UserAvatar
+                    name={userName}
+                    avatarUrl={userAvatar}
+                    className="size-11 ring-2 ring-primary/25 ring-offset-2 ring-offset-card shadow-sm min-[360px]:size-12"
+                    fallbackClassName="bg-gradient-to-br from-[#2563eb] via-[#0b57d0] to-[#003b9d] text-base font-bold text-white"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0 bottom-0 size-3 rounded-full bg-success ring-2 ring-card"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 min-[360px]:flex-nowrap min-[360px]:gap-x-2">
+                    <p className="truncate font-[family-name:var(--font-display)] text-sm font-bold leading-tight tracking-tight text-foreground">
+                      {userName}
+                    </p>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "h-5 shrink-0 rounded-full px-2 py-0 text-[11px] font-semibold leading-none",
+                        roleBadgeClass,
+                      )}
+                    >
+                      {roleLabel(role)}
+                    </Badge>
+                  </div>
+                  {userEmail && (
+                    <p
+                      className="mt-1 truncate text-xs leading-tight text-muted-foreground"
+                      title={userEmail}
+                    >
+                      {userEmail}
+                    </p>
+                  )}
+                </div>
+                {hasProfile && (
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground/60 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+              </Wrapper>
+            );
+          })()}
+        </div>
+
+        <nav
+          aria-label="Sidebar navigation"
+          className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4"
+        >
           {sections.map((section, idx) => (
-            <div key={idx}>
+            <div key={section.title ?? idx}>
               {section.title && (
-                <p className="px-3 text-xs font-medium text-muted-foreground mb-2">
+                <p className="mb-2 px-2.5 font-[family-name:var(--font-display)] text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/85">
                   {section.title}
                 </p>
               )}
@@ -181,23 +154,47 @@ export function MobileSidebar({
                   return (
                     <button
                       key={item.id}
+                      type="button"
                       onClick={() => handleTabChange(item.id)}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
+                        "group flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/45",
                         isActive
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                          ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_color-mix(in_srgb,var(--primary)_55%,transparent),inset_0_1px_0_rgba(255,255,255,0.22)]"
+                          : "text-foreground/85 hover:bg-muted/75 hover:text-foreground",
                       )}
                     >
-                      <Icon className="size-5" />
-                      <span className="flex-1 text-left">{item.label}</span>
-                      {item.badge && (
-                        <span className="flex size-5 items-center justify-center rounded-full bg-destructive text-xs text-destructive-foreground">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+                          isActive
+                            ? "bg-primary-foreground/15 text-primary-foreground ring-1 ring-primary-foreground/25 dark:bg-black/15 dark:ring-black/20"
+                            : NAV_ICON_TONE_CLASS[item.tone],
+                        )}
+                      >
+                        <Icon
+                          className="size-[18px] shrink-0"
+                          strokeWidth={isActive ? 2.2 : 2}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span
+                        className={cn(
+                          "flex-1 truncate text-left text-sm leading-snug tracking-[-0.01em]",
+                          isActive ? "font-semibold" : "font-medium",
+                        )}
+                      >
+                        {item.label}
+                      </span>
+                      {item.badge ? (
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-semibold text-destructive-foreground tabular-nums">
                           {item.badge}
                         </span>
+                      ) : null}
+                      {isActive && (
+                        <ChevronRight className="size-4 shrink-0 opacity-90" aria-hidden="true" />
                       )}
-                      {isActive && <ChevronRight className="size-4" />}
                     </button>
                   );
                 })}
@@ -206,14 +203,30 @@ export function MobileSidebar({
           ))}
         </nav>
 
-        <div className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+        <div className="shrink-0 space-y-2 border-t border-border/80 bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+          <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/35 px-3 py-1.5">
+            <span className="text-xs font-medium text-muted-foreground">Appearance</span>
+            <ThemeToggleButton variant="ghost" className="size-9" />
+          </div>
           <Button
+            type="button"
             variant="ghost"
-            className="w-full justify-start gap-3 text-muted-foreground"
-            onClick={onLogout}
+            className="group h-11 w-full justify-start gap-3 rounded-xl px-2.5 text-sm font-medium tracking-[-0.01em] text-foreground/80 hover:bg-destructive/10 hover:text-destructive-text"
+            onClick={() => {
+              onOpenChange(false);
+              onLogout?.();
+            }}
           >
-            <LogOut className="size-5" />
-            Logout
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+                NAV_ICON_TONE_CLASS.red,
+              )}
+            >
+              <LogOut className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
+            </span>
+            Log out
           </Button>
         </div>
       </SheetContent>

@@ -24,6 +24,10 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { EmptyState } from "../../components/EmptyState";
+import { IconActionButton } from "../../components/ui/icon-action-button";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { toast } from "sonner";
 import {
@@ -219,10 +223,10 @@ export function AdminAnnouncements() {
             <Icon className={`size-5 ${cfg.color}`} />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-medium truncate">{ann.title}</p>
+                  <p className="font-medium break-words">{ann.title}</p>
                   <Badge variant="outline" className={cfg.color}>{cfg.label}</Badge>
                   {!ann.isActive && (
                     <Badge variant="outline" className="text-muted-foreground">Inactive</Badge>
@@ -238,32 +242,43 @@ export function AdminAnnouncements() {
                   </p>
                 )}
               </div>
-              <div className="flex flex-col gap-2 shrink-0">
-                <Button size="sm" variant="ghost" onClick={() => setPreviewAnn(ann)}>
-                  <Eye className="size-3.5" />
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => openEdit(ann)}>
-                  <Edit className="size-3.5" />
-                </Button>
-                <Button
-                  size="sm"
+              <div className="flex shrink-0 items-center gap-1 sm:flex-col sm:gap-1">
+                <IconActionButton
+                  label="Preview announcement"
                   variant="ghost"
-                  className="text-destructive hover:text-destructive"
+                  size="icon-sm"
+                  onClick={() => setPreviewAnn(ann)}
+                >
+                  <Eye className="size-3.5" aria-hidden="true" />
+                </IconActionButton>
+                <IconActionButton
+                  label="Edit announcement"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => openEdit(ann)}
+                >
+                  <Edit className="size-3.5" aria-hidden="true" />
+                </IconActionButton>
+                <IconActionButton
+                  label="Delete announcement"
+                  tone="destructive"
+                  size="icon-sm"
                   onClick={() => setDeleteTarget(ann.id)}
                 >
-                  <Trash2 className="size-3.5" />
-                </Button>
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </IconActionButton>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between">
-              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span>{ann.date}</span>
-                <span>{ann.views.toLocaleString()} views</span>
-                <span>{ann.dismissals.toLocaleString()} dismissals</span>
+                <span className="tabular-nums">{ann.views.toLocaleString()} views</span>
+                <span className="tabular-nums">{ann.dismissals.toLocaleString()} dismissals</span>
               </div>
               <Switch
                 checked={ann.isActive}
+                aria-label={`Toggle ${ann.title} active status`}
                 onCheckedChange={() => handleToggleActive(ann.id)}
               />
             </div>
@@ -274,41 +289,51 @@ export function AdminAnnouncements() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
+      <PageHeader
+        eyebrow="Admin"
+        title="Announcements"
+        description="Broadcast messages to users and agents."
+        icon={Megaphone}
+        action={(
+          <Button onClick={openCreate} className="gap-2">
+            <Plus className="size-4" />
+            New Announcement
+          </Button>
+        )}
+      />
+
       {isLoading && (
         <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
           Loading announcements…
         </div>
       )}
+
       {/* Header Banner */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
-          <div className="flex items-center justify-between">
+      <Card className="gap-0 overflow-hidden">
+        <div className="bg-gradient-to-br from-primary via-primary to-primary-dark p-5 text-white dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
                 <Megaphone className="size-6" />
               </div>
               <div>
                 <h2 className="font-semibold">Platform Announcements</h2>
-                <p className="text-sm opacity-90">Broadcast messages to users and agents</p>
+                <p className="text-sm opacity-90">Reach users and agents with targeted updates</p>
               </div>
             </div>
-            <Button onClick={openCreate} className="gap-2 bg-white text-primary hover:bg-white/90">
-              <Plus className="size-4" />
-              New Announcement
-            </Button>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
             <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{activeCount}</p>
+              <p className="text-lg font-semibold tabular-nums">{activeCount}</p>
               <p className="text-xs opacity-80">Active</p>
             </div>
             <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{totalViews.toLocaleString()}</p>
+              <p className="text-lg font-semibold tabular-nums">{totalViews.toLocaleString()}</p>
               <p className="text-xs opacity-80">Views</p>
             </div>
             <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{dismissRate}%</p>
+              <p className="text-lg font-semibold tabular-nums">{dismissRate}%</p>
               <p className="text-xs opacity-80">Dismiss Rate</p>
             </div>
           </div>
@@ -326,7 +351,7 @@ export function AdminAnnouncements() {
                 <Icon className={`size-6 ${cfg.color}`} />
                 <div>
                   <p className={`text-xs font-medium ${cfg.color}`}>{cfg.label}</p>
-                  <p className="text-xl font-semibold">{count}</p>
+                  <p className="text-xl font-semibold tabular-nums">{count}</p>
                 </div>
               </div>
             </Card>
@@ -336,7 +361,7 @@ export function AdminAnnouncements() {
 
       {/* Announcements List */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-5">
+        <TabsList variant="scrollable" className="lg:grid lg:grid-cols-5">
           <TabsTrigger value="all" className="whitespace-nowrap">All ({announcements.length})</TabsTrigger>
           <TabsTrigger value="active" className="whitespace-nowrap">Active ({activeCount})</TabsTrigger>
           <TabsTrigger value="inactive" className="whitespace-nowrap">Inactive ({announcements.length - activeCount})</TabsTrigger>
@@ -346,14 +371,14 @@ export function AdminAnnouncements() {
 
         <TabsContent value={activeTab} className="mt-4 space-y-3">
           {filtered.length === 0 ? (
-            <Card className="p-8 text-center">
-              <Megaphone className="mx-auto size-12 text-muted-foreground" />
-              <p className="mt-4 font-medium">No announcements</p>
-              <p className="mt-1 text-sm text-muted-foreground">Create your first announcement</p>
-              <Button className="mt-4 gap-2" onClick={openCreate}>
-                <Plus className="size-4" />
-                Create Announcement
-              </Button>
+            <Card className="px-4">
+              <EmptyState
+                icon={Megaphone}
+                title="No announcements"
+                description="Create your first announcement"
+                actionLabel="Create Announcement"
+                onAction={openCreate}
+              />
             </Card>
           ) : (
             filtered.map((ann) => <AnnCard key={ann.id} ann={ann} />)
@@ -363,7 +388,7 @@ export function AdminAnnouncements() {
 
       {/* Create/Edit Dialog */}
       <Dialog open={showForm} onOpenChange={(o) => { if (!o) setShowForm(false); }}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit Announcement" : "Create New Announcement"}</DialogTitle>
             <DialogDescription>
@@ -512,9 +537,9 @@ export function AdminAnnouncements() {
                     </Button>
                   )}
                 </div>
-                <button className="opacity-60">
+                <span className="opacity-60" aria-hidden="true">
                   <X className="size-4" />
-                </button>
+                </span>
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-lg border p-3">
@@ -548,6 +573,6 @@ export function AdminAnnouncements() {
         confirmLabel="Delete Announcement"
         onConfirm={handleConfirmDelete}
       />
-    </div>
+    </PageContainer>
   );
 }

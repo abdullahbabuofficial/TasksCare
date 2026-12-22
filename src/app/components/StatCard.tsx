@@ -17,6 +17,14 @@ interface StatCardProps {
   presentation?: "standard" | "kpi";
 }
 
+const iconTextColorMap: Record<string, string> = {
+  "text-success": "text-success-text",
+  "text-warning": "text-warning-text",
+  "text-destructive": "text-destructive-text",
+  "text-accent": "text-accent-text",
+  "text-accent-foreground": "text-accent-text",
+};
+
 export const StatCard = React.memo(function StatCard({
   icon: Icon,
   label,
@@ -26,13 +34,15 @@ export const StatCard = React.memo(function StatCard({
   iconBgColor = "bg-primary/10",
   presentation = "standard",
 }: StatCardProps) {
+  const resolvedIconColor = iconTextColorMap[iconColor] ?? iconColor;
+
   const trendEl =
     trend && (
       <p
         className={cn(
           "mt-1 text-xs font-medium",
           presentation === "kpi" && "text-center",
-          trend.positive ? "text-success" : "text-destructive"
+          trend.positive ? "text-success-text" : "text-destructive-text"
         )}
       >
         {trend.positive ? "+" : ""}
@@ -50,9 +60,9 @@ export const StatCard = React.memo(function StatCard({
               iconBgColor
             )}
           >
-            <Icon className={cn("size-4 sm:size-5", iconColor)} strokeWidth={2} />
+            <Icon className={cn("size-4 sm:size-5", resolvedIconColor)} strokeWidth={2} aria-hidden="true" />
           </div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {label}
           </p>
           <p className="mt-1 text-lg font-bold tabular-nums tracking-tight text-foreground sm:text-xl">{value}</p>
@@ -64,14 +74,14 @@ export const StatCard = React.memo(function StatCard({
 
   return (
     <Card className="p-4">
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
           {trendEl}
         </div>
-        <div className={cn("rounded-lg p-2", iconBgColor)}>
-          <Icon className={cn("size-5", iconColor)} />
+        <div className={cn("shrink-0 rounded-lg p-2", iconBgColor)}>
+          <Icon className={cn("size-5", resolvedIconColor)} strokeWidth={2} aria-hidden="true" />
         </div>
       </div>
     </Card>

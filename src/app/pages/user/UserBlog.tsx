@@ -143,7 +143,7 @@ export function UserBlog() {
 
       {/* Post reader dialog */}
       <Dialog open={!!openPost} onOpenChange={(open) => { if (!open) setOpenPost(null); }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold tracking-tight">
               {openPost?.title}
@@ -173,7 +173,7 @@ export function UserBlog() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1 px-2 text-xs"
+                  className="h-10 gap-1 px-2 text-xs md:h-8"
                   onClick={() => handleShare(openPost)}
                 >
                   <Share2 className="size-3" />

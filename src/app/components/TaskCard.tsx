@@ -74,9 +74,9 @@ const taskTypeIcons: Record<TaskType, { icon: LucideIcon; label: string }> = {
 };
 
 const difficultyColors = {
-  easy: "bg-success/10 text-success",
-  medium: "bg-warning/10 text-warning",
-  hard: "bg-destructive/10 text-destructive",
+  easy: "bg-success/10 text-success-text",
+  medium: "bg-warning/10 text-warning-text",
+  hard: "bg-destructive/10 text-destructive-text",
 };
 
 export const TaskCard = React.memo(function TaskCard({
@@ -96,26 +96,39 @@ export const TaskCard = React.memo(function TaskCard({
   return (
     <Card
       className={cn(
-        "group cursor-pointer overflow-hidden transition-all hover:shadow-md",
-        onClick && "active:scale-[0.98]"
+        "group overflow-hidden transition-all",
+        onClick &&
+          "cursor-pointer hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       )}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
     >
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 flex-1">
-            <div className="rounded-lg bg-primary/10 p-2 text-primary">
-              <Icon className="size-5" />
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
+              <Icon className="size-5" aria-hidden="true" />
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-0 flex-1">
               <h3 className="font-medium line-clamp-1">{title}</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">{typeLabel}</p>
             </div>
           </div>
-          <div className="text-right">
-            <div className="flex items-center gap-1">
-              <Zap className="size-3.5 fill-accent text-accent" />
-              <span className="font-semibold text-accent">
+          <div className="shrink-0 text-right">
+            <div className="flex shrink-0 items-center gap-1">
+              <Zap className="size-3.5 shrink-0 fill-accent text-accent-text" aria-hidden="true" />
+              <span className="shrink-0 font-semibold tabular-nums text-accent-text">
                 {formatCurrency(reward, currency)}
               </span>
             </div>
@@ -129,12 +142,12 @@ export const TaskCard = React.memo(function TaskCard({
           </Badge>
           {timeLeft && (
             <Badge variant="outline" className="gap-1">
-              <Clock className="size-3" />
+              <Clock className="size-3" aria-hidden="true" />
               {timeLeft}
             </Badge>
           )}
           {slotsAvailable !== undefined && totalSlots && (
-            <Badge variant="outline" className="gap-1">
+            <Badge variant="outline" className="gap-1 tabular-nums">
               {slotsAvailable}/{totalSlots} slots
             </Badge>
           )}

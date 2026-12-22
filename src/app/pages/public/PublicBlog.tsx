@@ -184,7 +184,10 @@ function PostCard({
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
           <div className="flex flex-wrap items-center gap-2">
             {formattedDate && (
-              <Badge variant="secondary" className="gap-1 whitespace-nowrap text-xs tabular-nums">
+              <Badge
+                variant="outline"
+                className="gap-1 whitespace-nowrap border-border/60 bg-muted text-xs tabular-nums text-muted-foreground"
+              >
                 <Calendar className="size-3 shrink-0" aria-hidden="true" />
                 <time dateTime={post.created_at}>{formattedDate}</time>
               </Badge>
@@ -274,19 +277,15 @@ function NewsletterSignup() {
           </Button>
         </div>
       ) : (
-        <form
-          className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]"
-          onSubmit={handleSubmit}
-          noValidate
-        >
-          <div className="min-w-0">
-            <label
-              htmlFor="blog-news-email"
-              className="mb-1.5 flex items-center gap-2 text-sm font-medium leading-5"
-            >
-              <Mail className="size-4 text-primary" aria-hidden="true" />
-              Blog news
-            </label>
+        <form onSubmit={handleSubmit} noValidate>
+          <label
+            htmlFor="blog-news-email"
+            className="mb-1.5 flex items-center gap-2 text-sm font-medium leading-5"
+          >
+            <Mail className="size-4 text-primary" aria-hidden="true" />
+            Blog news
+          </label>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <Input
               id="blog-news-email"
               type="email"
@@ -305,22 +304,18 @@ function NewsletterSignup() {
                 setEmail(event.target.value);
                 if (error) setError("");
               }}
-              className={error ? "border-destructive" : undefined}
+              className={error ? "min-w-0 flex-1 border-destructive" : "min-w-0 flex-1"}
             />
-            {error && (
-              <p id="blog-news-email-error" role="alert" className="mt-1 text-xs text-destructive">
-                {error}
-              </p>
-            )}
+            <Button type="submit" loading={submitting} className="shrink-0">
+              {!submitting && <Mail className="size-4" aria-hidden="true" />}
+              {submitting ? "Subscribing…" : "Subscribe"}
+            </Button>
           </div>
-          <Button
-            type="submit"
-            loading={submitting}
-            className="h-11 md:mt-[26px] md:h-10 md:self-start"
-          >
-            {!submitting && <Mail className="size-4" aria-hidden="true" />}
-            {submitting ? "Subscribing…" : "Subscribe"}
-          </Button>
+          {error && (
+            <p id="blog-news-email-error" role="alert" className="mt-1.5 text-xs text-destructive">
+              {error}
+            </p>
+          )}
         </form>
       )}
     </Card>
@@ -387,7 +382,7 @@ function ArticleNotFound({ onBrowseAll }: { onBrowseAll: () => void }) {
       <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <BookOpen className="size-7" aria-hidden="true" />
       </div>
-      <h1 className="mt-5 text-2xl font-bold sm:text-3xl">Article not found</h1>
+      <h1 className="mt-5 text-2xl font-semibold sm:text-3xl">Article not found</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         This article may have been removed or the link may be incorrect.
       </p>
@@ -511,7 +506,7 @@ function PostList({
     <div className="space-y-8">
       {/* Hero */}
       <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-bold sm:text-4xl">TasksCare Blog</h1>
+        <h1 className="text-3xl font-semibold sm:text-4xl">TasksCare Blog</h1>
         <p className="mx-auto max-w-lg text-muted-foreground">
           Tips, updates, and guides from the TasksCare team — no account needed.
         </p>
@@ -584,38 +579,18 @@ function PostList({
             />
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed px-4 pb-12">
+          <div className="rounded-xl border border-dashed px-4">
             <EmptyState
               icon={BookOpen}
               title="No blog posts published yet"
               description="Check back soon for earning guides, payout walkthroughs, and platform updates."
+              actionLabel="Go home"
+              onAction={() => onNavigatePath(homeHref)}
+              secondaryAction={{
+                label: "Contact us",
+                onClick: () => onNavigatePath(contactHref),
+              }}
             />
-            <div className="-mt-6 flex flex-wrap justify-center gap-2">
-              <Button asChild size="sm">
-                <a
-                  href={homeHref}
-                  onClick={(event) => {
-                    if (!shouldHandleClientNavigation(event)) return;
-                    event.preventDefault();
-                    onNavigatePath(homeHref);
-                  }}
-                >
-                  Go home
-                </a>
-              </Button>
-              <Button asChild variant="outline" size="sm">
-                <a
-                  href={contactHref}
-                  onClick={(event) => {
-                    if (!shouldHandleClientNavigation(event)) return;
-                    event.preventDefault();
-                    onNavigatePath(contactHref);
-                  }}
-                >
-                  Contact us
-                </a>
-              </Button>
-            </div>
           </div>
         )
       ) : (
@@ -850,7 +825,7 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
       {!reduceMotion && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 z-40 h-0.5 bg-transparent"
+          className="pointer-events-none fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 h-0.5 bg-transparent"
         >
           <div
             className="h-full origin-left bg-primary"
@@ -895,7 +870,7 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
 
         {/* Meta */}
         <div className="space-y-2">
-          <h1 className="break-words text-2xl font-bold leading-snug sm:text-3xl">
+          <h1 className="break-words text-2xl font-semibold leading-snug sm:text-3xl">
             {post.title}
           </h1>
           <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -938,8 +913,8 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
 
         {/* Auto TOC */}
         {tocHeadings.length >= 3 && (
-          <details className="group rounded-xl border bg-muted/30 px-4 py-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <details className="group rounded-xl border bg-muted/30 px-4 py-1.5">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm font-semibold focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
               <span className="flex items-center gap-2">
                 <List className="size-4 text-primary" aria-hidden="true" />
                 In this article
@@ -949,8 +924,8 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
                 aria-hidden="true"
               />
             </summary>
-            <nav aria-label="In this article" className="mt-3">
-              <ul className="space-y-1.5 text-sm">
+            <nav aria-label="In this article" className="pb-2 pt-1">
+              <ul className="space-y-0.5 text-sm">
                 {tocHeadings.map((heading) => (
                   <li key={heading.id}>
                     <a
@@ -964,7 +939,7 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
                         });
                         window.history.replaceState(window.history.state, "", `#${heading.id}`);
                       }}
-                      className="text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+                      className="inline-flex min-h-11 w-full items-center rounded-md px-2 text-muted-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
                       {heading.text}
                     </a>
@@ -1000,7 +975,7 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
         </div>
 
         {/* Back bottom */}
-        <Button asChild variant="outline" className="w-full gap-2">
+        <Button asChild variant="outline" size="sm" className="w-full gap-2">
           <a href={blogsHref} onClick={handleBackClick}>
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to all posts

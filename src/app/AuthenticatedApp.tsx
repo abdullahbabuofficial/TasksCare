@@ -3,7 +3,6 @@ import { MotionConfig } from "motion/react";
 import { Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { AppLoadingScreen } from "./components/AppLoadingScreen";
-import { ThemeToggleButton } from "./components/ThemeToggleButton";
 import { AppProvider, useApp, type AuthStep } from "./contexts/AppContext";
 import { getRuntimePublicOrigin, isAdminSubdomain } from "@/lib/siteUrl";
 import { stripBasePath } from "@/lib/siteConfig";
@@ -1212,13 +1211,23 @@ function AppContent() {
       <SpaRouteSync authStep={authStep} role={role} activeTab={activeTab} />
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
       >
         Skip to main content
       </a>
 
       <DesktopSidebar role={role} activeTab={activeTab} onTabChange={navigateTab} onLogout={handleLogout} />
-      <MobileSidebar role={role} activeTab={activeTab} onTabChange={navigateTab} onLogout={handleLogout} open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
+      <MobileSidebar
+        role={role}
+        activeTab={activeTab}
+        onTabChange={navigateTab}
+        onLogout={handleLogout}
+        open={mobileMenuOpen}
+        onOpenChange={setMobileMenuOpen}
+        userName={user.name}
+        userEmail={user.email}
+        userAvatar={user.avatar}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar
@@ -1230,6 +1239,7 @@ function AppContent() {
           userAvatar={user.avatar}
           showMenu={true}
           onMenuClick={() => setMobileMenuOpen(true)}
+          onLogoClick={() => navigateTab("home")}
           onLogout={handleLogout}
           onNavigateToProfile={handleNavigateToProfile}
           onNavigateToSettings={handleNavigateToSettings}
@@ -1239,7 +1249,7 @@ function AppContent() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="min-w-0 flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 focus:outline-none"
+          className="min-w-0 flex-1 overflow-y-auto pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-0 focus:outline-none"
         >
           {dataLoadError && (
             <div
@@ -1279,28 +1289,10 @@ function AppContent() {
         <BottomNav role={role} activeTab={activeTab} onTabChange={navigateTab} />
         {hasSupportLauncher && (
           <Suspense fallback={null}>
-            <SupportLauncher hideOnTabs={["help"]} />
+            <SupportLauncher hideOnTabs={["help", "task-details"]} />
           </Suspense>
         )}
-        <DarkModeToggle hasSupportLauncher={hasSupportLauncher} />
       </div>
-    </div>
-  );
-}
-
-function DarkModeToggle({ hasSupportLauncher }: { hasSupportLauncher: boolean }) {
-  return (
-    <div
-      className={
-        hasSupportLauncher
-          ? "fixed bottom-[calc(8.25rem+env(safe-area-inset-bottom,0px))] right-4 z-30 md:bottom-[5.5rem] md:right-6"
-          : "fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-30 md:bottom-4 md:right-6"
-      }
-    >
-      <ThemeToggleButton
-        variant="outline"
-        className="size-11 bg-card shadow-lg md:size-10"
-      />
     </div>
   );
 }

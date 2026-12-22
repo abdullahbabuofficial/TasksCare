@@ -1,13 +1,17 @@
 import { useState, useMemo, useEffect } from "react";
 import {
   TrendingUp, TrendingDown, DollarSign, Users, Briefcase, Download,
-  RefreshCw, BarChart2, Activity, ArrowUpRight,
+  BarChart2, Activity, ArrowUpRight,
   ArrowDownRight, Target, Globe,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { StatCard } from "../../components/StatCard";
+import { EmptyState } from "../../components/EmptyState";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { useIsMobile } from "../../components/ui/use-mobile";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import {
@@ -27,17 +31,17 @@ import {
 } from "@/lib/api/remoteData";
 
 const CHART_COLORS = [
-  "hsl(var(--primary))",
-  "hsl(var(--secondary))",
-  "hsl(var(--success))",
-  "hsl(var(--warning))",
-  "hsl(var(--info))",
+  "var(--primary)",
+  "var(--chart-4)",
+  "var(--success)",
+  "var(--warning)",
+  "var(--info)",
 ];
 
 const tooltipStyle = {
   contentStyle: {
-    backgroundColor: "hsl(var(--card))",
-    border: "1px solid hsl(var(--border))",
+    backgroundColor: "var(--card)",
+    border: "1px solid var(--border)",
     borderRadius: "8px",
     fontSize: "12px",
   },
@@ -47,6 +51,7 @@ const tooltipStyle = {
 
 export function AdminReports() {
   const { currency, profiles, tasks, transactions, dailyStats, submissions } = useApp();
+  const isMobile = useIsMobile();
   const [dateRange, setDateRange] = useState("7d");
   const [reportTab, setReportTab] = useState("overview");
   const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
@@ -192,12 +197,26 @@ export function AdminReports() {
     const didTask = approvedSubmissions;
     const withdrew = transactions.filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed")).length;
     return [
-      { stage: "Registered", value: registered, fill: "hsl(var(--primary))" },
-      { stage: "KYC Verified", value: kycOk, fill: "hsl(var(--secondary))" },
-      { stage: "Task Completed", value: didTask, fill: "hsl(var(--success))" },
-      { stage: "Withdrew", value: withdrew, fill: "hsl(var(--warning))" },
+      { stage: "Registered", value: registered, fill: "var(--primary)" },
+      { stage: "KYC Verified", value: kycOk, fill: "var(--chart-4)" },
+      { stage: "Task Completed", value: didTask, fill: "var(--success)" },
+      { stage: "Withdrew", value: withdrew, fill: "var(--warning)" },
     ].filter((s) => s.value > 0);
   }, [profiles, transactions, kycVerified, approvedSubmissions]);
+
+  const { topEarners, earningsMap } = useMemo(() => {
+    const map = new Map<string, number>();
+    transactions.forEach((t) => {
+      if ((t.type === "earning" || t.type === "commission") && t.status === "approved") {
+        map.set(t.userId, (map.get(t.userId) ?? 0) + t.amountUSD);
+      }
+    });
+    const list = profiles
+      .filter((profile) => profile.role === "user")
+      .sort((a, b) => (map.get(b.id) ?? 0) - (map.get(a.id) ?? 0))
+      .slice(0, 5);
+    return { topEarners: list, earningsMap: map };
+  }, [profiles, transactions]);
 
   const fmt = (val: number) =>
     currency === "USD" ? `$${val.toFixed(2)}` : `৳${convertCurrency(val, "USD", "BDT").toFixed(0)}`;
@@ -247,56 +266,31 @@ export function AdminReports() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary via-primary-dark to-secondary p-5 text-white">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <BarChart2 className="size-6" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Platform Analytics & Reports</h2>
-                <p className="text-sm opacity-90">Comprehensive performance insights and metrics</p>
-              </div>
-            </div>
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <Select value={dateRange} onValueChange={setDateRange}>
-                <SelectTrigger className="w-full border-white/20 bg-white/10 text-xs text-white sm:w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="7d">Last 7 Days</SelectItem>
-                  <SelectItem value="30d">Last 30 Days</SelectItem>
-                  <SelectItem value="90d">Last 90 Days</SelectItem>
-                  <SelectItem value="ytd">Year to Date</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Quick summary strip */}
-          <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-4 backdrop-blur-sm xl:grid-cols-4">
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-xl font-semibold">{fmt(totalDepositsUSD)}</p>
-              <p className="text-xs opacity-80">Total Deposits</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-xl font-semibold">{fmt(netRevenue > 0 ? netRevenue : 0)}</p>
-              <p className="text-xs opacity-80">Net Revenue</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-xl font-semibold">{totalUsers + totalAgents}</p>
-              <p className="text-xs opacity-80">Total Members</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-                <p className="text-xl font-semibold">{tasks.length}</p>
-              <p className="text-xs opacity-80">Active Tasks</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+      <PageHeader
+        variant="hero"
+        icon={BarChart2}
+        eyebrow="Admin"
+        title="Platform Analytics & Reports"
+        description="Comprehensive performance insights and metrics"
+        action={
+          <Select value={dateRange} onValueChange={setDateRange}>
+            <SelectTrigger
+              aria-label="Date range"
+              className="w-full border-primary-foreground/25 bg-primary-foreground/15 text-xs text-primary-foreground hover:bg-primary-foreground/25 focus-visible:border-primary-foreground/50 focus-visible:ring-primary-foreground/40 dark:bg-primary-foreground/15 dark:hover:bg-primary-foreground/25 sm:w-40 [&_svg:not([class*='text-'])]:text-primary-foreground/90"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7d">Last 7 Days</SelectItem>
+              <SelectItem value="30d">Last 30 Days</SelectItem>
+              <SelectItem value="90d">Last 90 Days</SelectItem>
+              <SelectItem value="ytd">Year to Date</SelectItem>
+            </SelectContent>
+          </Select>
+        }
+      />
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -325,23 +319,23 @@ export function AdminReports() {
           icon={Target}
           label="Completion Rate"
           value={`${completionRate}%`}
-          iconColor="text-secondary"
-          iconBgColor="bg-secondary/10"
+          iconColor="text-success-text"
+          iconBgColor="bg-success/10"
         />
       </div>
 
       {/* Tab-based report sections */}
       <Tabs value={reportTab} onValueChange={setReportTab}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-5">
+          <TabsList variant="scrollable" className="min-w-0 flex-1 lg:grid lg:max-w-xl lg:grid-cols-5">
             <TabsTrigger value="overview" className="whitespace-nowrap">Overview</TabsTrigger>
             <TabsTrigger value="finance" className="whitespace-nowrap">Finance</TabsTrigger>
             <TabsTrigger value="tasks" className="whitespace-nowrap">Tasks</TabsTrigger>
             <TabsTrigger value="agents" className="whitespace-nowrap">Agents</TabsTrigger>
             <TabsTrigger value="retention" className="whitespace-nowrap">Retention</TabsTrigger>
           </TabsList>
-          <Button variant="outline" size="sm" className="w-full gap-2 sm:w-auto" onClick={() => handleExport("Full")}>
-            <Download className="size-4" />Export
+          <Button variant="outline" size="sm" className="w-full shrink-0 gap-2 sm:w-auto" onClick={() => handleExport("Full")}>
+            <Download className="size-4" aria-hidden="true" />Export
           </Button>
         </div>
 
@@ -357,26 +351,26 @@ export function AdminReports() {
               <AreaChart data={dailyData}>
                 <defs>
                   <linearGradient id="rp-users" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="rp-revenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--success))" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="hsl(var(--success))" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--success)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="var(--success)" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="rp-submissions" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--warning))" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="hsl(var(--warning))" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--warning)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="var(--warning)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
                 <Tooltip {...tooltipStyle} />
                 <Legend />
-                <Area key="rp-a-users" type="monotone" dataKey="users" name="New Users" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#rp-users)" />
-                <Area key="rp-a-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#rp-revenue)" />
-                <Area key="rp-a-submissions" type="monotone" dataKey="submissions" name="Submissions" stroke="hsl(var(--warning))" strokeWidth={2} fill="url(#rp-submissions)" />
+                <Area key="rp-a-users" type="monotone" dataKey="users" name="New Users" stroke="var(--primary)" strokeWidth={2} fill="url(#rp-users)" />
+                <Area key="rp-a-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="var(--success)" strokeWidth={2} fill="url(#rp-revenue)" />
+                <Area key="rp-a-submissions" type="monotone" dataKey="submissions" name="Submissions" stroke="var(--warning)" strokeWidth={2} fill="url(#rp-submissions)" />
               </AreaChart>
             </ResponsiveContainer>
           </Card>
@@ -395,8 +389,8 @@ export function AdminReports() {
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground">{stage.stage}</span>
                         <div className="flex items-center gap-3">
-                          <span className="font-medium">{stage.value.toLocaleString()}</span>
-                          <Badge variant="outline" className="text-xs w-14 justify-center">{pct}%</Badge>
+                          <span className="font-medium tabular-nums">{stage.value.toLocaleString()}</span>
+                          <Badge variant="outline" className="w-14 justify-center text-xs tabular-nums">{pct}%</Badge>
                         </div>
                       </div>
                       <div className="relative h-6 overflow-hidden rounded-lg bg-muted">
@@ -420,7 +414,7 @@ export function AdminReports() {
               { label: "Total Deposits", val: totalDepositsUSD, icon: ArrowDownRight, color: "text-success", bg: "bg-success/10" },
               { label: "Total Withdrawals", val: totalWithdrawalsUSD, icon: ArrowUpRight, color: "text-warning", bg: "bg-warning/10" },
               { label: "Task Payouts", val: taskPayoutsUSD, icon: TrendingUp, color: "text-primary", bg: "bg-primary/10" },
-              { label: "Net Revenue", val: Math.max(0, netRevenue), icon: Activity, color: "text-secondary", bg: "bg-secondary/10" },
+              { label: "Net Revenue", val: Math.max(0, netRevenue), icon: Activity, color: "text-success-text", bg: "bg-success/10" },
             ].map((item, i) => {
               const Icon = item.icon;
               return (
@@ -428,7 +422,7 @@ export function AdminReports() {
                   <div className={`flex size-10 items-center justify-center rounded-xl ${item.bg}`}>
                     <Icon className={`size-5 ${item.color}`} />
                   </div>
-                  <p className="mt-3 font-semibold">{fmt(item.val)}</p>
+                  <p className="mt-3 font-semibold tabular-nums">{fmt(item.val)}</p>
                   <p className="text-xs text-muted-foreground">{item.label}</p>
                 </Card>
               );
@@ -440,7 +434,7 @@ export function AdminReports() {
             <div className="mb-4 flex items-center justify-between">
               <h3 className="font-medium">Monthly Financial Flow</h3>
               <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => handleExport("Finance")}>
-                <Download className="size-3.5" />CSV
+                <Download className="size-3.5" aria-hidden="true" />CSV
               </Button>
             </div>
             {revenueData.length === 0 ? (
@@ -448,14 +442,14 @@ export function AdminReports() {
             ) : (
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={revenueData} barGap={4}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
                 <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
                 <Legend />
-                <Bar key="rp-bar-withdrawals" dataKey="withdrawals" name="Withdrawals" fill="hsl(var(--warning))" radius={[4, 4, 0, 0]} />
-                <Bar key="rp-bar-payouts" dataKey="taskPayouts" name="Task Payouts" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                <Bar key="rp-bar-net" dataKey="netRevenue" name="Net Revenue" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} />
+                <Bar key="rp-bar-withdrawals" dataKey="withdrawals" name="Withdrawals" fill="var(--warning)" radius={[4, 4, 0, 0]} />
+                <Bar key="rp-bar-payouts" dataKey="taskPayouts" name="Task Payouts" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                <Bar key="rp-bar-net" dataKey="netRevenue" name="Net Revenue" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
             )}
@@ -463,7 +457,7 @@ export function AdminReports() {
 
           {/* Finance summary table */}
           <Card className="overflow-hidden">
-            <div className="p-4 border-b">
+            <div className="border-b p-4">
               <h3 className="font-medium">Monthly Summary</h3>
             </div>
             {revenueData.length === 0 ? (
@@ -480,11 +474,11 @@ export function AdminReports() {
                 </thead>
                 <tbody>
                   {revenueData.map((row, i) => (
-                    <tr key={`fin-row-${i}`} className="border-t hover:bg-muted/30 transition-colors">
+                    <tr key={`fin-row-${i}`} className="border-t transition-colors hover:bg-muted/30">
                       <td className="p-3 font-medium">{row.month}</td>
-                      <td className="p-3 text-warning">${row.withdrawals.toLocaleString()}</td>
-                      <td className="p-3 text-primary">${row.taskPayouts.toLocaleString()}</td>
-                      <td className="p-3 font-semibold">${row.netRevenue.toLocaleString()}</td>
+                      <td className="p-3 tabular-nums text-warning-text">${row.withdrawals.toLocaleString()}</td>
+                      <td className="p-3 tabular-nums text-primary">${row.taskPayouts.toLocaleString()}</td>
+                      <td className="p-3 font-semibold tabular-nums">${row.netRevenue.toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -502,9 +496,9 @@ export function AdminReports() {
               <h3 className="mb-4 font-medium">Tasks by Type</h3>
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={taskTypeData} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                  <YAxis dataKey="name" type="category" width={90} stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis type="number" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis dataKey="name" type="category" width={90} stroke="var(--muted-foreground)" fontSize={11} />
                   <Tooltip {...tooltipStyle} />
                   <Bar key="rp-bar-count" dataKey="count" name="Tasks" radius={[0, 4, 4, 0]}>
                     {taskTypeData.map((entry, index) => (
@@ -518,7 +512,7 @@ export function AdminReports() {
             {/* Revenue per task type */}
             <Card className="p-4">
               <h3 className="mb-4 font-medium">Revenue by Task Type</h3>
-              <ResponsiveContainer width="100%" height={180}>
+              <ResponsiveContainer width="100%" height={220}>
                 <RechartsPieChart>
                   <Pie
                     data={taskTypeData}
@@ -527,7 +521,7 @@ export function AdminReports() {
                     outerRadius={72}
                     dataKey="revenue"
                     nameKey="name"
-                    label={({ name, value }) => `${name}: $${value}`}
+                    label={isMobile ? false : ({ name, value }) => `${name}: $${value}`}
                     labelLine={false}
                   >
                     {taskTypeData.map((entry, index) => (
@@ -541,8 +535,8 @@ export function AdminReports() {
                 {taskTypeData.map((item, i) => (
                   <div key={`tt-lg-${i}`} className="flex items-center gap-1.5 text-xs">
                     <div className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="text-muted-foreground truncate">{item.name}</span>
-                    <span className="ml-auto font-medium">${item.revenue}</span>
+                    <span className="truncate text-muted-foreground">{item.name}</span>
+                    <span className="ml-auto font-medium tabular-nums">${item.revenue}</span>
                   </div>
                 ))}
               </div>
@@ -554,7 +548,7 @@ export function AdminReports() {
             {[
               { label: "Total Tasks", value: tasks.length.toString(), sub: "All time", icon: Briefcase, color: "text-primary", bg: "bg-primary/10" },
               { label: "Avg Reward", value: `$${avgReward.toFixed(2)}`, sub: "Per task", icon: DollarSign, color: "text-success", bg: "bg-success/10" },
-              { label: "Completion Rate", value: `${completionRate}%`, sub: "Approved submissions", icon: Activity, color: "text-secondary", bg: "bg-secondary/10" },
+              { label: "Completion Rate", value: `${completionRate}%`, sub: "Approved submissions", icon: Activity, color: "text-success-text", bg: "bg-success/10" },
             ].map((item, i) => {
               const Icon = item.icon;
               return (
@@ -562,7 +556,7 @@ export function AdminReports() {
                   <div className={`flex size-10 items-center justify-center rounded-xl ${item.bg}`}>
                     <Icon className={`size-5 ${item.color}`} />
                   </div>
-                  <p className="mt-3 font-semibold">{item.value}</p>
+                  <p className="mt-3 font-semibold tabular-nums">{item.value}</p>
                   <p className="text-xs text-muted-foreground">{item.label}</p>
                   <p className="text-xs text-muted-foreground">{item.sub}</p>
                 </Card>
@@ -572,7 +566,7 @@ export function AdminReports() {
 
           {/* Task list performance */}
           <Card className="overflow-hidden">
-            <div className="p-4 border-b">
+            <div className="border-b p-4">
               <h3 className="font-medium">Top Performing Tasks</h3>
             </div>
             <div className="divide-y">
@@ -581,20 +575,20 @@ export function AdminReports() {
                 return (
                   <div key={`task-perf-${i}`} className="flex items-start gap-4 p-4 transition-colors hover:bg-muted/30 sm:items-center">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                      <span className="text-sm font-semibold text-primary">#{i + 1}</span>
+                      <span className="text-sm font-semibold tabular-nums text-primary">#{i + 1}</span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{task.title}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{task.title}</p>
                       <div className="mt-1.5 flex items-center gap-3">
-                        <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                           <div className="h-full rounded-full bg-primary" style={{ width: `${fillPct}%` }} />
                         </div>
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">{fillPct}% filled</span>
+                        <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{fillPct}% filled</span>
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-semibold">${task.rewardUSD.toFixed(2)}</p>
-                      <p className="text-xs text-muted-foreground">{task.totalSlots - task.slotsAvailable} completed</p>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-semibold tabular-nums">${task.rewardUSD.toFixed(2)}</p>
+                      <p className="text-xs tabular-nums text-muted-foreground">{task.totalSlots - task.slotsAvailable} completed</p>
                     </div>
                   </div>
                 );
@@ -610,13 +604,13 @@ export function AdminReports() {
             <h3 className="mb-4 font-medium">Agent Performance Comparison</h3>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={agentPerformance} barGap={6}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
                 <Tooltip {...tooltipStyle} />
                 <Legend />
-                <Bar key="rp-agent-tasks" dataKey="tasksCreated" name="Tasks Created" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                <Bar key="rp-agent-completions" dataKey="completions" name="Completions" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} />
+                <Bar key="rp-agent-tasks" dataKey="tasksCreated" name="Tasks Created" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                <Bar key="rp-agent-completions" dataKey="completions" name="Completions" fill="var(--success)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </Card>
@@ -628,13 +622,13 @@ export function AdminReports() {
               return (
                 <Card key={`agent-lb-${i}`} className="p-4">
                   <div className="flex items-start gap-4 sm:items-center">
-                    <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-white font-semibold text-sm ${i === 0 ? "bg-yellow-500" : i === 1 ? "bg-gray-400" : "bg-amber-700"}`}>
+                    <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${i === 0 ? "bg-warning text-warning-foreground" : i === 1 ? "bg-muted text-foreground" : "bg-warning/15 text-warning-text"}`}>
                       #{i + 1}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="font-medium">{agent.name}</p>
-                        {i === 0 && <Badge className="bg-yellow-500 text-white border-0 text-xs">Top Agent</Badge>}
+                        {i === 0 && <Badge className="border-0 bg-warning text-xs text-warning-foreground">Top Agent</Badge>}
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
                         {[
@@ -643,8 +637,8 @@ export function AdminReports() {
                           { label: "Budget", val: `$${agent.budget.toLocaleString()}` },
                           { label: "ROI", val: `${roi}%` },
                         ].map((m, j) => (
-                          <div key={`agent-m-${j}`} className="text-center rounded-lg bg-muted/50 py-1.5">
-                            <p className="text-sm font-semibold">{m.val}</p>
+                          <div key={`agent-m-${j}`} className="rounded-lg bg-muted/50 py-1.5 text-center">
+                            <p className="text-sm font-semibold tabular-nums">{m.val}</p>
                             <p className="text-xs text-muted-foreground">{m.label}</p>
                           </div>
                         ))}
@@ -661,13 +655,13 @@ export function AdminReports() {
             <h3 className="mb-4 font-medium">Budget Utilization vs Earned</h3>
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={agentPerformance}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
                 <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
                 <Legend />
-                <Bar key="rp-budget" dataKey="budget" name="Total Budget" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} opacity={0.4} />
-                <Bar key="rp-earned" dataKey="earned" name="Earned" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} />
+                <Bar key="rp-budget" dataKey="budget" name="Total Budget" fill="var(--muted-foreground)" radius={[4, 4, 0, 0]} opacity={0.4} />
+                <Bar key="rp-earned" dataKey="earned" name="Earned" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </Card>
@@ -687,7 +681,7 @@ export function AdminReports() {
                   <div className={`flex size-10 items-center justify-center rounded-xl ${item.bg}`}>
                     <Icon className={`size-5 ${item.color}`} />
                   </div>
-                  <p className="mt-3 font-semibold">{item.value}</p>
+                  <p className="mt-3 font-semibold tabular-nums">{item.value}</p>
                   <p className="text-xs text-muted-foreground">{item.label}</p>
                 </Card>
               );
@@ -702,13 +696,13 @@ export function AdminReports() {
             ) : (
               <ResponsiveContainer width="100%" height={240}>
                 <LineChart data={dailyData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
                   <Tooltip {...tooltipStyle} />
                   <Legend />
-                  <Line key="rp-new-users" type="monotone" dataKey="users" name="New Users" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ fill: "hsl(var(--primary))", r: 4 }} />
-                  <Line key="rp-submissions" type="monotone" dataKey="submissions" name="Submissions" stroke="hsl(var(--success))" strokeWidth={2} dot={{ fill: "hsl(var(--success))", r: 3 }} strokeDasharray="5 5" />
+                  <Line key="rp-new-users" type="monotone" dataKey="users" name="New Users" stroke="var(--primary)" strokeWidth={2.5} dot={{ fill: "var(--primary)", r: 4 }} />
+                  <Line key="rp-submissions" type="monotone" dataKey="submissions" name="Submissions" stroke="var(--success)" strokeWidth={2} dot={{ fill: "var(--success)", r: 3 }} strokeDasharray="5 5" />
                 </LineChart>
               </ResponsiveContainer>
             )}
@@ -719,44 +713,39 @@ export function AdminReports() {
             <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="font-medium">Top Earners (All Time)</h3>
               <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => handleExport("Leaderboard")}>
-                <Download className="size-3.5" />Export
+                <Download className="size-3.5" aria-hidden="true" />Export
               </Button>
             </div>
-            <div className="divide-y">
-              {(() => {
-                // Pre-compute earned amount per user for O(n) sort
-                const earningsMap = new Map<string, number>();
-                transactions.forEach((t) => {
-                  if ((t.type === "earning" || t.type === "commission") && t.status === "approved") {
-                    earningsMap.set(t.userId, (earningsMap.get(t.userId) ?? 0) + t.amountUSD);
-                  }
-                });
-                return profiles
-                  .filter((profile) => profile.role === "user")
-                  .sort((a, b) => (earningsMap.get(b.id) ?? 0) - (earningsMap.get(a.id) ?? 0))
-                  .slice(0, 5)
-                  .map((u, i) => {
-                    const earned = earningsMap.get(u.id) ?? 0;
-                    return (
-                      <div key={`earner-${i}`} className="flex items-center gap-3 p-4 hover:bg-muted/30 transition-colors">
-                        <div className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${i === 0 ? "bg-yellow-100 text-yellow-700" : i === 1 ? "bg-gray-100 text-gray-600" : "bg-orange-50 text-orange-600"}`}>
-                          {i + 1}
-                        </div>
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
-                          {u.name.charAt(0)}
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium">{u.name}</p>
-                          <p className="text-xs text-muted-foreground">Level {u.level ?? 1}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-semibold text-success">{fmt(earned)}</p>
-                        </div>
+            {topEarners.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="No earners yet"
+                description="Top user earnings will appear here once approved task payouts or commissions are recorded."
+              />
+            ) : (
+              <div className="divide-y">
+                {topEarners.map((u, i) => {
+                  const earned = earningsMap.get(u.id) ?? 0;
+                  return (
+                    <div key={`earner-${u.id}`} className="flex items-center gap-3 p-4 transition-colors hover:bg-muted/30">
+                      <div className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${i === 0 ? "bg-warning/15 text-warning-text" : i === 1 ? "bg-muted text-foreground" : "bg-warning/10 text-warning-text"}`}>
+                        {i + 1}
                       </div>
-                    );
-                  });
-              })()}
-            </div>
+                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                        {u.name.charAt(0)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{u.name}</p>
+                        <p className="text-xs text-muted-foreground">Level {u.level ?? 1}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-semibold tabular-nums text-success-text">{fmt(earned)}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </Card>
         </TabsContent>
       </Tabs>
@@ -771,15 +760,15 @@ export function AdminReports() {
           <div className="flex flex-wrap gap-2">
             {["Users Report", "Finance Report", "Tasks Report", "Agent Report"].map((r) => (
               <Button key={r} variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => handleExport(r)}>
-                <Download className="size-3.5" />{r}
+                <Download className="size-3.5" aria-hidden="true" />{r}
               </Button>
             ))}
-            <Button size="sm" className="gap-1.5 text-xs" onClick={() => handleExport("Full Platform")}>
-              <RefreshCw className="size-3.5" />Full Export
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => handleExport("Full Platform")}>
+              <Download className="size-3.5" aria-hidden="true" />Full Export
             </Button>
           </div>
         </div>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

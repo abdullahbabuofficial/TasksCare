@@ -4,6 +4,7 @@ import { StatCard } from "../../components/StatCard";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
@@ -95,10 +96,10 @@ export function AdminHome() {
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
-  function computeTrend(values: number[], days = 7): { value: string; positive: boolean } {
+  function computeTrend(values: number[], days = 7): { value: string; positive: boolean } | undefined {
     const recent = values.slice(-days).reduce((s, v) => s + v, 0);
     const prev = values.slice(-days * 2, -days).reduce((s, v) => s + v, 0);
-    if (prev === 0) return { value: "N/A", positive: true };
+    if (prev === 0) return undefined;
     const pct = Math.round(((recent - prev) / prev) * 100);
     return { value: `${Math.abs(pct)}%`, positive: pct >= 0 };
   }
@@ -136,7 +137,7 @@ export function AdminHome() {
   })));
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
         title="Dashboard"
@@ -158,8 +159,8 @@ export function AdminHome() {
           label="Total Agents"
           value={totalAgents.toString()}
           trend={agentTrend}
-          iconColor="text-secondary"
-          iconBgColor="bg-secondary/10"
+          iconColor="text-success-text"
+          iconBgColor="bg-success/10"
         />
         <StatCard
           icon={Briefcase}
@@ -269,7 +270,7 @@ export function AdminHome() {
                 icon: UserPlus, label: "Agent Upgrade Requests",
                 count: pendingAgentUpgrades, tab: "agents",
                 color: "border-accent/40 bg-accent/[0.06]",
-                iconColor: "text-accent-foreground bg-accent/15",
+                iconColor: "text-accent-text bg-accent/15",
               },
               {
                 icon: AlertTriangle, label: "Fraud Flags",
@@ -280,20 +281,21 @@ export function AdminHome() {
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div
+                <button
                   key={item.tab}
+                  type="button"
                   onClick={() => setActiveTab(item.tab)}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-all hover:shadow-sm ${item.color}`}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${item.color}`}
                 >
                   <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.iconColor}`}>
-                    <Icon className="size-4" />
+                    <Icon className="size-4" aria-hidden="true" />
                   </div>
-                  <p className="flex-1 text-sm font-medium">{item.label}</p>
+                  <span className="flex-1 text-sm font-medium">{item.label}</span>
                   <Badge variant="outline" className="font-semibold">
                     {item.count}
                   </Badge>
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </div>
+                  <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                </button>
               );
             })}
           </div>
@@ -312,32 +314,32 @@ export function AdminHome() {
           <AreaChart data={platformGrowth}>
             <defs>
               <linearGradient id="ah-colorUsers" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="ah-colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--success))" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="hsl(var(--success))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--success)" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="var(--success)" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="ah-colorTasks" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--accent))" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="hsl(var(--accent))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+            <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
+            <YAxis stroke="var(--muted-foreground)" fontSize={12} />
             <Tooltip
               contentStyle={{
-                backgroundColor: "hsl(var(--card))",
-                border: "1px solid hsl(var(--border))",
+                backgroundColor: "var(--card)",
+                border: "1px solid var(--border)",
                 borderRadius: "8px",
               }}
             />
             <Legend />
-            <Area key="area-users" type="monotone" dataKey="users" name="Users" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#ah-colorUsers)" />
-            <Area key="area-tasks" type="monotone" dataKey="tasks" name="Tasks" stroke="hsl(var(--accent))" strokeWidth={2} fill="url(#ah-colorTasks)" />
-            <Area key="area-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#ah-colorRevenue)" />
+            <Area key="area-users" type="monotone" dataKey="users" name="Users" stroke="var(--primary)" strokeWidth={2} fill="url(#ah-colorUsers)" />
+            <Area key="area-tasks" type="monotone" dataKey="tasks" name="Tasks" stroke="var(--accent)" strokeWidth={2} fill="url(#ah-colorTasks)" />
+            <Area key="area-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="var(--success)" strokeWidth={2} fill="url(#ah-colorRevenue)" />
           </AreaChart>
         </ResponsiveContainer>
       </Card>
@@ -379,7 +381,7 @@ export function AdminHome() {
                   case "earning": return { action: "completed task", color: "text-success" };
                   case "withdrawal": return { action: "requested withdrawal", color: "text-warning" };
                   case "deposit": return { action: "made deposit", color: "text-primary" };
-                  case "commission": return { action: "earned commission", color: "text-accent-foreground" };
+                  case "commission": return { action: "earned commission", color: "text-accent-text" };
                   default: return { action: "performed action", color: "text-muted-foreground" };
                 }
               };
@@ -409,24 +411,25 @@ export function AdminHome() {
       {/* ── Quick Admin Actions ── */}
       <Card className="p-4">
         <h3 className="mb-3 font-medium">Quick Admin Actions</h3>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[
             { icon: Users, label: "Manage Users", tab: "users", bg: "bg-primary/10 text-primary" },
-            { icon: Shield, label: "Manage Agents", tab: "agents", bg: "bg-secondary/10 text-secondary" },
+            { icon: Shield, label: "Manage Agents", tab: "agents", bg: "bg-success/10 text-success-text" },
             { icon: AlertTriangle, label: "Fraud Monitor", tab: "fraud", bg: "bg-destructive/10 text-destructive" },
             { icon: ScanLine, label: "KYC Review", tab: "kyc-review", bg: "bg-info/10 text-info" },
-            { icon: LifeBuoy, label: "Support Desk", tab: "support", bg: "bg-accent/15 text-accent-foreground" },
+            { icon: LifeBuoy, label: "Support Desk", tab: "support", bg: "bg-accent/15 text-accent-text" },
             { icon: Mail, label: "Mailbox", tab: "mailbox", bg: "bg-primary/10 text-primary" },
           ].map((action) => {
             const Icon = action.icon;
             return (
               <button
                 key={action.tab}
+                type="button"
                 onClick={() => setActiveTab(action.tab)}
-                className="flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all hover:shadow-sm hover:border-primary/20 sm:p-4"
+                className="flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all hover:border-primary/20 hover:shadow-sm sm:p-4"
               >
                 <div className={`flex size-10 items-center justify-center rounded-xl ${action.bg}`}>
-                  <Icon className="size-5" />
+                  <Icon className="size-5" aria-hidden="true" />
                 </div>
                 <span className="text-xs font-medium">{action.label}</span>
               </button>
@@ -434,6 +437,6 @@ export function AdminHome() {
           })}
         </div>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

@@ -9,6 +9,8 @@ import { UserAvatar } from "../../components/UserAvatar";
 import { Separator } from "../../components/ui/separator";
 import { Switch } from "../../components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
+import { IconActionButton } from "../../components/ui/icon-action-button";
+import { PageContainer } from "../../components/ui/page-container";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 import { updateProfileRemote, uploadAvatarAndUpdateProfile } from "@/lib/api/mutationApi";
@@ -215,7 +217,7 @@ export function AgentSettings() {
   const hasBankAccount = Boolean(user.paymentMethods?.bank);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="feed">
       <Card className="p-6">
         <div className="mb-6">
           <h2 className="font-semibold">Agent Profile</h2>
@@ -411,23 +413,24 @@ export function AgentSettings() {
           </DialogHeader>
           <div className="space-y-4">
             {avatarPreview ? (
-              <div className="relative">
+              <div className="relative mx-auto size-40">
                 <img
                   src={avatarPreview}
                   alt="Avatar preview"
-                  className="mx-auto size-40 rounded-full object-cover"
+                  className="size-40 rounded-full object-cover"
                 />
-                <Button
-                  size="icon"
-                  variant="destructive"
-                  className="absolute -right-1 -top-1"
+                <IconActionButton
+                  label="Remove avatar"
+                  tone="destructive"
+                  size="icon-sm"
+                  className="absolute -right-1 -top-1 rounded-full border border-destructive/30 bg-background/95 shadow-sm"
                   onClick={() => {
                     setAvatarFile(null);
                     setAvatarPreview(null);
                   }}
                 >
-                  <X className="size-4" />
-                </Button>
+                  <X className="size-4" aria-hidden="true" />
+                </IconActionButton>
               </div>
             ) : (
               <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary">
@@ -554,12 +557,12 @@ export function AgentSettings() {
               Cancel
             </Button>
             <Button onClick={handleSaveBank}>
-              <Save className="mr-1 size-3.5" />
+              <Save className="mr-1 size-3.5" aria-hidden="true" />
               Add Account
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

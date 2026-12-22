@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
-import { Search, CheckCircle, XCircle, Eye, AlertTriangle } from "lucide-react";
+import { CheckCircle, XCircle, Eye, AlertTriangle } from "lucide-react";
 import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
@@ -11,7 +10,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
+import { BulkActionBar } from "../../components/ui/bulk-action-bar";
+import { SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
 import {
@@ -169,18 +172,18 @@ export function AdminSubmissions() {
             }}
           />
         )}
-        <Avatar><AvatarFallback>{submission.userAvatar}</AvatarFallback></Avatar>
-        <div className="flex-1">
+        <Avatar className="shrink-0"><AvatarFallback>{submission.userAvatar}</AvatarFallback></Avatar>
+        <div className="min-w-0 flex-1">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="font-medium">{submission.userName}</p>
               <p className="text-sm text-muted-foreground">{submission.taskTitle}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Agent: {submission.agentName} • {submission.submittedAt}</p>
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">Agent: {submission.agentName} • {submission.submittedAt}</p>
             </div>
-            <div className="text-right">
-              <p className="font-semibold text-success">${submission.rewardUSD.toFixed(2)}</p>
+            <div className="shrink-0 text-left sm:text-right">
+              <p className="font-semibold tabular-nums text-success-text">${submission.rewardUSD.toFixed(2)}</p>
               {submission.fraudRisk !== "low" && (
-                <Badge variant="outline" className="mt-1 bg-warning/10 text-warning">
+                <Badge variant="outline" className="mt-1 bg-warning/10 text-warning-text border-warning/30">
                   <AlertTriangle className="mr-1 size-3" />{submission.fraudRisk} risk
                 </Badge>
               )}
@@ -189,18 +192,18 @@ export function AdminSubmissions() {
           {submission.note && <p className="mt-2 text-sm italic text-muted-foreground">"{submission.note}"</p>}
           {submission.rejectionReason && (
             <div className="mt-2 rounded bg-destructive/5 border border-destructive/20 p-2">
-              <p className="text-xs text-destructive">{submission.rejectionReason}</p>
+              <p className="text-xs text-destructive-text">{submission.rejectionReason}</p>
             </div>
           )}
           {(submission.status === "pending" || submission.status === "flagged") && (
-            <div className="mt-3 flex gap-2">
-              <Button size="sm" variant="outline" className="gap-2" onClick={() => setSelectedSubmission(submission)}>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setSelectedSubmission(submission)}>
                 <Eye className="size-3.5" />Review
               </Button>
-              <Button size="sm" className="gap-2" onClick={() => { setSelectedSubmission(submission); setReviewAction("approve"); }}>
+              <Button size="sm" variant="success" onClick={() => { setSelectedSubmission(submission); setReviewAction("approve"); }}>
                 <CheckCircle className="size-3.5" />Approve
               </Button>
-              <Button size="sm" variant="destructive" className="gap-2" onClick={() => { setSelectedSubmission(submission); setReviewAction("reject"); }}>
+              <Button size="sm" variant="destructive" onClick={() => { setSelectedSubmission(submission); setReviewAction("reject"); }}>
                 <XCircle className="size-3.5" />Reject
               </Button>
             </div>
@@ -211,16 +214,17 @@ export function AdminSubmissions() {
   );
 
   return (
-    <div className="space-y-4 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
         title="Submissions"
         description="Approve user task proofs, manage flagged work, and reject with reusable reason templates."
       />
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input placeholder="Search by user or task..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-      </div>
+      <SearchInput
+        placeholder="Search by user or task..."
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+      />
 
       {isLoading && (
         <p className="py-6 text-center text-sm text-muted-foreground">Loading submissions…</p>
@@ -228,35 +232,42 @@ export function AdminSubmissions() {
       {!isLoading && loadError && (
         <Card className="p-4">
           <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <p className="text-sm text-destructive">Failed to load submissions.</p>
+            <p className="text-sm text-destructive-text">Failed to load submissions.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
           </div>
         </Card>
       )}
 
-      {selectedSubmissions.length > 0 && (
-        <Card className="p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-sm font-medium">{selectedSubmissions.length} submissions selected</span>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={handleBulkApprove}><CheckCircle className="mr-1 size-3.5" />Approve All</Button>
-              <Button size="sm" variant="destructive" onClick={() => setShowBulkRejectConfirm(true)}><XCircle className="mr-1 size-3.5" />Reject All</Button>
-            </div>
-          </div>
-        </Card>
-      )}
+      <BulkActionBar
+        count={selectedSubmissions.length}
+        itemLabel={selectedSubmissions.length === 1 ? "submission selected" : "submissions selected"}
+        onClear={() => setSelectedSubmissions([])}
+      >
+        <Button size="sm" variant="success" onClick={handleBulkApprove}>
+          <CheckCircle className="size-3.5" />Approve All
+        </Button>
+        <Button size="sm" variant="destructive" onClick={() => setShowBulkRejectConfirm(true)}>
+          <XCircle className="size-3.5" />Reject All
+        </Button>
+      </BulkActionBar>
 
       <Tabs defaultValue="pending">
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
-          <TabsTrigger value="pending" className="whitespace-nowrap">Pending ({pendingList.length})</TabsTrigger>
-          <TabsTrigger value="approved" className="whitespace-nowrap">Approved ({approvedList.length})</TabsTrigger>
-          <TabsTrigger value="rejected" className="whitespace-nowrap">Rejected ({rejectedList.length})</TabsTrigger>
-          <TabsTrigger value="flagged" className="whitespace-nowrap">Flagged ({flaggedList.length})</TabsTrigger>
+        <TabsList variant="scrollable">
+          <TabsTrigger value="pending">Pending ({pendingList.length})</TabsTrigger>
+          <TabsTrigger value="approved">Approved ({approvedList.length})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejected ({rejectedList.length})</TabsTrigger>
+          <TabsTrigger value="flagged">Flagged ({flaggedList.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pending" className="mt-4 space-y-3">
           {pendingList.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No pending submissions</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="No pending submissions"
+                description="Submitted task proofs awaiting review will appear here."
+              />
+            </Card>
           ) : (
             pendingList.map((s) => <SubmissionCard key={s.id} submission={s} showCheckbox />)
           )}
@@ -264,22 +275,28 @@ export function AdminSubmissions() {
 
         <TabsContent value="approved" className="mt-4 space-y-3">
           {approvedList.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No approved submissions</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="No approved submissions"
+                description="Approved task proofs will appear here."
+              />
+            </Card>
           ) : (
             approvedList.map((s) => (
               <Card key={s.id} className="p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <Avatar><AvatarFallback>{s.userAvatar}</AvatarFallback></Avatar>
-                    <div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar className="shrink-0"><AvatarFallback>{s.userAvatar}</AvatarFallback></Avatar>
+                    <div className="min-w-0">
                       <p className="font-medium">{s.userName}</p>
                       <p className="text-sm text-muted-foreground">{s.taskTitle}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Agent: {s.agentName} • {s.submittedAt}</p>
+                      <p className="mt-1 text-xs tabular-nums text-muted-foreground">Agent: {s.agentName} • {s.submittedAt}</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-success">${s.rewardUSD.toFixed(2)}</p>
-                    <Badge variant="outline" className="mt-1 bg-success/10 text-success">Approved</Badge>
+                  <div className="shrink-0 text-left sm:text-right">
+                    <p className="font-semibold tabular-nums text-success-text">${s.rewardUSD.toFixed(2)}</p>
+                    <Badge variant="outline" className="mt-1 bg-success/10 text-success-text border-success/30">Approved</Badge>
                   </div>
                 </div>
               </Card>
@@ -289,7 +306,13 @@ export function AdminSubmissions() {
 
         <TabsContent value="rejected" className="mt-4 space-y-3">
           {rejectedList.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No rejected submissions</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={XCircle}
+                title="No rejected submissions"
+                description="Rejected task proofs will appear here."
+              />
+            </Card>
           ) : (
             rejectedList.map((s) => <SubmissionCard key={s.id} submission={s} />)
           )}
@@ -297,7 +320,13 @@ export function AdminSubmissions() {
 
         <TabsContent value="flagged" className="mt-4 space-y-3">
           {flaggedList.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No flagged submissions</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={AlertTriangle}
+                title="No flagged submissions"
+                description="Flagged task proofs requiring extra review will appear here."
+              />
+            </Card>
           ) : (
             flaggedList.map((s) => <SubmissionCard key={s.id} submission={s} showCheckbox />)
           )}
@@ -329,7 +358,7 @@ export function AdminSubmissions() {
 
       {/* View Proof Dialog */}
       <Dialog open={selectedSubmission !== null && reviewAction === null} onOpenChange={() => setSelectedSubmission(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Review Submission</DialogTitle>
             <DialogDescription>View submitted proof and user notes</DialogDescription>
@@ -358,7 +387,7 @@ export function AdminSubmissions() {
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setSelectedSubmission(null)}>Close</Button>
             <Button variant="destructive" onClick={() => setReviewAction("reject")}>Reject</Button>
-            <Button onClick={() => setReviewAction("approve")}>Approve</Button>
+            <Button variant="success" onClick={() => setReviewAction("approve")}>Approve</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -392,12 +421,12 @@ export function AdminSubmissions() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setReviewAction(null); setNote(""); }}>Cancel</Button>
-            <Button variant={reviewAction === "approve" ? "default" : "destructive"} onClick={handleReview} disabled={isProcessing}>
+            <Button variant={reviewAction === "approve" ? "success" : "destructive"} onClick={handleReview} disabled={isProcessing}>
               {isProcessing ? "Processing…" : "Confirm"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

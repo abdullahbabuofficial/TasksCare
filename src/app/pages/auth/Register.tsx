@@ -319,7 +319,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
               />
             </div>
             {errors.name && (
-              <p id="register-name-error" role="alert" className="mt-1 text-xs text-destructive">
+              <p id="register-name-error" role="alert" className="mt-1.5 text-xs text-destructive">
                 {errors.name}
               </p>
             )}
@@ -360,7 +360,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
               />
             </div>
             {errors.email && (
-              <p id="register-email-error" role="alert" className="mt-1 text-xs text-destructive">
+              <p id="register-email-error" role="alert" className="mt-1.5 text-xs text-destructive">
                 {errors.email}
               </p>
             )}
@@ -434,7 +434,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                 <p
                   id="register-password-error"
                   role="alert"
-                  className="mt-1 text-xs text-destructive"
+                  className="mt-1.5 text-xs text-destructive"
                 >
                   {errors.password}
                 </p>
@@ -487,7 +487,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                 <p
                   id="register-confirm-password-error"
                   role="alert"
-                  className="mt-1 text-xs text-destructive"
+                  className="mt-1.5 text-xs text-destructive"
                 >
                   {errors.confirmPassword}
                 </p>
@@ -495,7 +495,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
               {formData.confirmPassword &&
                 !errors.confirmPassword &&
                 formData.confirmPassword === formData.password && (
-                  <p className="mt-1 flex items-center gap-1 text-xs text-success">
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-success">
                     <CheckCircle className="size-3" aria-hidden="true" /> Passwords match
                   </p>
                 )}
@@ -530,7 +530,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                   />
                 ))}
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 At least 8 characters with one uppercase, one lowercase, and one number.
               </p>
             </div>
@@ -561,7 +561,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                     href={buildFullPath("/terms")}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-10 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9"
                   >
                     Read Terms of Service
                     <span className="sr-only"> (opens in a new tab)</span>
@@ -570,7 +570,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                     href={buildFullPath("/privacy")}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-10 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9"
                   >
                     Read Privacy Policy
                     <span className="sr-only"> (opens in a new tab)</span>
@@ -579,7 +579,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
               </div>
             </div>
             {errors.agreeTerms && (
-              <p id="register-terms-error" role="alert" className="mt-1 text-xs text-destructive">
+              <p id="register-terms-error" role="alert" className="mt-1.5 text-xs text-destructive">
                 {errors.agreeTerms}
               </p>
             )}
@@ -612,7 +612,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
           <Button
             type="button"
             variant="link"
-            className="inline-flex h-auto min-h-10 items-center px-1 text-sm font-semibold"
+            className="inline-flex h-auto min-h-11 items-center px-1 text-sm font-semibold md:min-h-9"
             disabled={isSubmitting}
             onClick={() => onNavigateToLogin?.()}
           >

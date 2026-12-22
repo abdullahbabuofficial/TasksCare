@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Building2 } from "lucide-react";
+import { Landmark } from "lucide-react";
 import {
   resolvePaymentMethod,
+  type PaymentMethodId,
   type PaymentMethodMeta,
 } from "@/lib/paymentMethods";
 import { cn } from "@/lib/utils";
@@ -15,15 +16,26 @@ interface PaymentMethodIconProps {
   hideBadge?: boolean;
 }
 
+const BRAND_3D_CLASS: Record<PaymentMethodId, string> = {
+  bkash: "pay-logo-bkash",
+  nagad: "pay-logo-nagad",
+  rocket: "pay-logo-rocket",
+  upay: "pay-logo-upay",
+  bank: "pay-logo-bank-3d",
+  usdt_trc20: "pay-logo-usdt_trc20",
+  usdt_erc20: "pay-logo-usdt_erc20",
+};
+
 /**
- * Branded badge for a payment method.
+ * Glossy 3D ceramic/jewel badge for a payment method.
  *
- * - When the method has an `iconUrl` (real brand logo PNG/JPG/WebP shipped
- *   under `/public/methods/`), render the image inside a clean white card.
- * - Crypto methods overlay the network badge (TRC20/ERC20) so the same
- *   Tether mark visually disambiguates the chain.
- * - When no logo is available (e.g. generic Bank), or the image fails to
- *   load, fall back to the brand-coloured monogram square.
+ * - Brand logos sit on a sculpted pearl-white 3D tile with a tinted extruded
+ *   bottom lip, specular glass sheen, and brand-colored ambient shadow (so
+ *   logos remain 100% sharp and accurate in both light and dark modes).
+ * - Bank Transfer renders as a glossy 3D sapphire jewel tile matching the
+ *   rest of the app's `<Icon3D>` family.
+ * - Crypto network pills (TRC20/ERC20) sit cleanly below the tile instead of
+ *   overlapping the Tether mark. Zero inline styles (CSP-safe).
  */
 export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMethodIconProps) {
   const meta = typeof method === "string" || method == null ? resolvePaymentMethod(method) : method;
@@ -39,80 +51,86 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
         role="img"
         aria-label="Payment method"
         className={cn(
-          "inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground",
+          "icon-3d icon-3d-muted inline-flex size-9 shrink-0 items-center justify-center rounded-xl",
           className,
         )}
       >
-        <Building2 className="size-4" aria-hidden="true" />
+        <Landmark className="size-[50%] icon-3d-glyph" strokeWidth={2} aria-hidden="true" />
       </span>
     );
   }
 
-  const fg = meta.brandText ?? "#FFFFFF";
+  const showCryptoPill = meta.kind === "crypto" && !hideBadge && Boolean(meta.badge);
 
-  // Render the real brand logo whenever we have one and it loads.
+  // Real brand logo on a sculpted 3D enamel ceramic tile.
   if (meta.iconUrl && !imgFailed) {
-    return (
+    const iconBox = (
       <span
         className={cn(
-          "relative inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-border/60",
+          "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-xl p-1",
+          BRAND_3D_CLASS[meta.id],
           className,
         )}
       >
-        <span className="inline-flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit]">
-          <img
-            src={meta.iconUrl}
-            alt={meta.label}
-            width={48}
-            height={48}
-            loading="lazy"
-            decoding="async"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-contain p-1"
-          />
+        <img
+          src={meta.iconUrl}
+          alt={meta.label}
+          width={48}
+          height={48}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full rounded-[6px] object-contain"
+        />
+      </span>
+    );
+
+    if (!showCryptoPill) return iconBox;
+
+    return (
+      <span className="inline-flex shrink-0 flex-col items-center gap-1.5">
+        {iconBox}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "whitespace-nowrap rounded-full px-1.5 py-px text-[11px] font-semibold leading-tight tracking-wide",
+            meta.chipClass ?? "bg-muted text-foreground",
+          )}
+        >
+          {meta.badge}
         </span>
-        {meta.kind === "crypto" && !hideBadge && meta.badge && (
-          <span
-            aria-hidden="true"
-            className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded px-1 py-px text-[10px] font-bold leading-tight text-white shadow"
-            style={{ backgroundColor: "#0B0F19" }}
-          >
-            {meta.badge}
-          </span>
-        )}
       </span>
     );
   }
 
-  // Bank → generic building icon over a brand-coloured tile.
+  // Bank Transfer → glossy 3D sapphire jewel tile.
   if (meta.kind === "bank") {
     return (
       <span
         role="img"
         aria-label={meta.label}
         className={cn(
-          "inline-flex size-9 shrink-0 items-center justify-center rounded-lg",
+          "icon-3d icon-3d-primary pay-logo-bank-3d inline-flex size-9 shrink-0 items-center justify-center rounded-xl",
           className,
         )}
-        style={{ backgroundColor: meta.brandColor }}
       >
-        <Building2 className="size-5" style={{ color: fg }} aria-hidden="true" />
+        <Landmark className="size-[52%] icon-3d-glyph" strokeWidth={2.1} aria-hidden="true" />
       </span>
     );
   }
 
-  // Fallback monogram for any method without an iconUrl (or after a load error).
+  // Fallback monogram on a 3D pearl tile (zero inline styles).
   return (
     <span
       role="img"
       aria-label={meta.label}
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg font-bold tracking-tight",
+        "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-xl font-bold tracking-tight text-foreground",
+        BRAND_3D_CLASS[meta.id],
         className,
       )}
-      style={{ backgroundColor: meta.brandColor, color: fg }}
     >
-      <span className="text-[13px] leading-none" aria-hidden="true">
+      <span className="relative z-[1] text-xs leading-none" aria-hidden="true">
         {meta.badge ?? meta.label.charAt(0)}
       </span>
     </span>

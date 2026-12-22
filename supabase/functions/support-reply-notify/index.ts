@@ -23,6 +23,7 @@ const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-task-push-secret",
+  "X-Content-Type-Options": "nosniff",
 };
 
 function chunk<T>(arr: T[], size: number): T[][] {

@@ -143,8 +143,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
 
   return (
     <>
-      {/* Slimmer container to leave room for fixed action bar on mobile */}
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 sm:px-6 md:space-y-6">
+      <PageContainer variant="feed">
         {/* Back row */}
         <div className="flex items-center gap-3 pt-1">
           <Button variant="ghost" size="icon" onClick={onBack} aria-label="Go back">
@@ -162,7 +161,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
         <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
           <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-accent/15 via-card to-card p-5">
             <div className="flex items-baseline gap-2">
-              <Zap className="size-5 fill-accent text-accent" />
+              <Zap className="size-5 fill-accent text-accent-text" />
               <span className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
                 {formatCurrency(task.rewardUSD, currency)}
               </span>
@@ -264,14 +263,14 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
 
         {/* Spacer so fixed action bar doesn't cover content */}
         <div className="h-20 md:h-0" aria-hidden />
-      </div>
+      </PageContainer>
 
-      {/* Fixed action bar — sits exactly on top of bottom nav (h-14 + safe-area) */}
+      {/* Fixed action bar — sits exactly on top of bottom nav (h-15 + safe-area) */}
       <div
         className="fixed inset-x-0 z-30 border-t bg-card/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0"
-        style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom))" }}
+        style={{ bottom: "calc(3.75rem + env(safe-area-inset-bottom, 0px))" }}
       >
-        <div className="mx-auto w-full max-w-3xl">
+        <div className="mx-auto w-full max-w-4xl">
           <Button
             className="h-11 w-full gap-2 shadow-sm"
             size="lg"

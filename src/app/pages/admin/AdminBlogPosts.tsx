@@ -16,6 +16,10 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { EmptyState } from "../../components/EmptyState";
+import { IconActionButton } from "../../components/ui/icon-action-button";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { toast } from "sonner";
 import {
@@ -159,15 +163,14 @@ export function AdminBlogPosts() {
       : posts;
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <BookOpen className="size-6 text-primary" />
-            Blog Posts
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <PageHeader
+        eyebrow="Admin"
+        title="Blog Posts"
+        icon={BookOpen}
+        description={(
+          <>
             Manage public blog content at{" "}
             <a
               href="https://taskscare.com/blogs"
@@ -175,29 +178,31 @@ export function AdminBlogPosts() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
             >
-              <Globe className="size-3" />
+              <Globe className="size-3" aria-hidden="true" />
               taskscare.com/blogs
             </a>
-          </p>
-        </div>
-        <Button onClick={openCreate} className="gap-2">
-          <Plus className="size-4" />
-          New Post
-        </Button>
-      </div>
+          </>
+        )}
+        action={(
+          <Button onClick={openCreate} className="gap-2">
+            <Plus className="size-4" />
+            New Post
+          </Button>
+        )}
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3">
         <Card className="p-3 text-center">
-          <p className="text-2xl font-bold">{posts.length}</p>
+          <p className="text-2xl font-bold tabular-nums">{posts.length}</p>
           <p className="text-xs text-muted-foreground">Total</p>
         </Card>
         <Card className="p-3 text-center">
-          <p className="text-2xl font-bold text-success">{posts.filter((p) => p.published).length}</p>
+          <p className="text-2xl font-bold tabular-nums text-success">{posts.filter((p) => p.published).length}</p>
           <p className="text-xs text-muted-foreground">Published</p>
         </Card>
         <Card className="p-3 text-center">
-          <p className="text-2xl font-bold text-muted-foreground">{posts.filter((p) => !p.published).length}</p>
+          <p className="text-2xl font-bold tabular-nums text-muted-foreground">{posts.filter((p) => !p.published).length}</p>
           <p className="text-xs text-muted-foreground">Drafts</p>
         </Card>
       </div>
@@ -214,14 +219,15 @@ export function AdminBlogPosts() {
           {isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
           ) : filtered.length === 0 ? (
-            <div className="rounded-lg border border-dashed py-12 text-center">
-              <BookOpen className="mx-auto mb-3 size-8 text-muted-foreground/50" />
-              <p className="text-sm text-muted-foreground">No blog posts yet</p>
-              <Button variant="outline" size="sm" className="mt-3 gap-2" onClick={openCreate}>
-                <Plus className="size-3" />
-                Create your first post
-              </Button>
-            </div>
+            <Card className="border-dashed px-4">
+              <EmptyState
+                icon={BookOpen}
+                title="No blog posts yet"
+                description="Publish articles and platform updates to the public blog."
+                actionLabel="Create your first post"
+                onAction={openCreate}
+              />
+            </Card>
           ) : (
             filtered.map((post) => (
               <Card key={post.id} className="p-4">
@@ -235,7 +241,7 @@ export function AdminBlogPosts() {
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-start gap-2">
-                      <h3 className="font-semibold leading-snug">{post.title}</h3>
+                      <h2 className="font-semibold leading-snug">{post.title}</h2>
                       <Badge variant={post.published ? "default" : "secondary"}>
                         {post.published ? "Published" : "Draft"}
                       </Badge>
@@ -247,30 +253,39 @@ export function AdminBlogPosts() {
                       {new Date(post.created_at).toLocaleDateString()}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <IconActionButton
                       variant="ghost"
                       size="icon"
-                      title={post.published ? "Unpublish" : "Publish"}
+                      label={post.published ? "Unpublish post" : "Publish post"}
                       onClick={() => handleTogglePublished(post)}
                     >
-                      {post.published ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                    </Button>
-                    <Button variant="ghost" size="icon" title="Preview" onClick={() => setPreviewPost(post)}>
-                      <BookOpen className="size-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" title="Edit" onClick={() => openEdit(post)}>
-                      <Edit className="size-4" />
-                    </Button>
-                    <Button
+                      {post.published ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                    </IconActionButton>
+                    <IconActionButton
                       variant="ghost"
                       size="icon"
-                      title="Delete"
-                      className="text-destructive hover:text-destructive"
+                      label="Preview post"
+                      onClick={() => setPreviewPost(post)}
+                    >
+                      <BookOpen className="size-4" aria-hidden="true" />
+                    </IconActionButton>
+                    <IconActionButton
+                      variant="ghost"
+                      size="icon"
+                      label="Edit post"
+                      onClick={() => openEdit(post)}
+                    >
+                      <Edit className="size-4" aria-hidden="true" />
+                    </IconActionButton>
+                    <IconActionButton
+                      tone="destructive"
+                      size="icon"
+                      label="Delete post"
                       onClick={() => setDeleteTarget(post.id)}
                     >
-                      <Trash2 className="size-4" />
-                    </Button>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </IconActionButton>
                   </div>
                 </div>
               </Card>
@@ -281,7 +296,7 @@ export function AdminBlogPosts() {
 
       {/* Create / Edit Dialog */}
       <Dialog open={showForm} onOpenChange={(open) => { if (!open) setShowForm(false); }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit Blog Post" : "New Blog Post"}</DialogTitle>
             <DialogDescription>
@@ -374,7 +389,7 @@ export function AdminBlogPosts() {
 
       {/* Preview Dialog */}
       <Dialog open={!!previewPost} onOpenChange={(open) => { if (!open) setPreviewPost(null); }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Preview: {previewPost?.title}</DialogTitle>
           </DialogHeader>
@@ -417,6 +432,6 @@ export function AdminBlogPosts() {
         onConfirm={handleDelete}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
       />
-    </div>
+    </PageContainer>
   );
 }

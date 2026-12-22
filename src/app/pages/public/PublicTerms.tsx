@@ -1,8 +1,13 @@
-import type { ReactNode } from "react";
+import { useMemo, type MouseEvent, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
-import { SUPPORT_EMAIL } from "@/lib/siteConfig";
+import { SUPPORT_EMAIL, shouldHandleClientNavigation } from "@/lib/siteConfig";
 import { buildFullPath } from "@/lib/spaRouteMeta";
+
+interface PublicTermsProps {
+  onNavigate?: (path: string) => void;
+}
 
 const FOCUS_LINK_CLASS =
   "rounded-sm font-medium text-primary underline underline-offset-2 outline-none hover:text-primary/80 focus-visible:ring-[3px] focus-visible:ring-ring/50";
@@ -13,7 +18,10 @@ interface LegalSection {
   body: ReactNode[];
 }
 
-const SECTIONS: LegalSection[] = [
+function buildSections(
+  onInternalClick: (e: MouseEvent<HTMLAnchorElement>, path: string) => void,
+): LegalSection[] {
+  return [
   {
     id: "acceptance-of-terms",
     title: "1. Acceptance of terms",
@@ -122,20 +130,52 @@ const SECTIONS: LegalSection[] = [
           {SUPPORT_EMAIL}
         </a>{" "}
         or use the form on the{" "}
-        <a href={buildFullPath("/contact")} className={FOCUS_LINK_CLASS}>
+        <a
+          href={buildFullPath("/contact")}
+          onClick={(e) => onInternalClick(e, "/contact")}
+          className={FOCUS_LINK_CLASS}
+        >
           Contact page
         </a>
         .
       </>,
     ],
   },
-];
+  ];
+}
 
-export function PublicTerms() {
+function TocList({ sections }: { sections: LegalSection[] }) {
+  return (
+    <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
+      {sections.map((s) => (
+        <li key={s.id}>
+          <a
+            href={`#${s.id}`}
+            className="inline-flex min-h-11 w-full items-center rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8 lg:py-1"
+          >
+            {s.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function PublicTerms({ onNavigate }: PublicTermsProps) {
+  const sections = useMemo(
+    () =>
+      buildSections((e, path) => {
+        if (!onNavigate || !shouldHandleClientNavigation(e)) return;
+        e.preventDefault();
+        onNavigate(path);
+      }),
+    [onNavigate],
+  );
+
   return (
     <div>
       <section className="border-b border-border/60 bg-card/50">
-        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
           <Badge
             variant="outline"
             className="border-primary/30 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary"
@@ -151,32 +191,36 @@ export function PublicTerms() {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          <details className="group rounded-2xl border border-border/60 bg-card print:hidden lg:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <span>On this page</span>
+              <ChevronDown
+                className="size-4 shrink-0 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <nav aria-label="On this page" className="border-t border-border/60 px-3 py-3">
+              <TocList sections={sections} />
+            </nav>
+          </details>
+
           <nav
             aria-label="On this page"
-            className="rounded-2xl border border-border/60 bg-card p-5 print:hidden lg:sticky lg:top-20 lg:col-span-4"
+            className="hidden rounded-2xl border border-border/60 bg-card p-5 print:hidden lg:sticky lg:top-20 lg:col-span-4 lg:block"
           >
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               On this page
             </p>
-            <ul className="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
-              {SECTIONS.map((s) => (
-                <li key={s.id}>
-                  <a
-                    href={`#${s.id}`}
-                    className="inline-flex min-h-9 w-full items-center rounded-md px-2 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  >
-                    {s.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-3">
+              <TocList sections={sections} />
+            </div>
           </nav>
 
           <Card className="rounded-2xl border-border/60 p-6 sm:p-8 lg:col-span-8">
             <div className="space-y-8">
-              {SECTIONS.map((s) => (
+              {sections.map((s) => (
                 <div key={s.id}>
                   <h2
                     id={s.id}

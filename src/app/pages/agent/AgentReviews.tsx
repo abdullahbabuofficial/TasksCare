@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { CheckCircle, XCircle, Eye, Loader2 } from "lucide-react";
+import { CheckCircle, XCircle, Eye, Loader2, Clock } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -15,6 +15,8 @@ import {
 } from "../../components/ui/dialog";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+import { PageContainer } from "../../components/ui/page-container";
+import { EmptyState } from "../../components/EmptyState";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
 import {
@@ -97,11 +99,11 @@ export function AgentReviews() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       {loadError && (
         <Card className="border-warning/40 bg-warning/10 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-warning">{loadError}</p>
+            <p className="text-sm text-warning-text">{loadError}</p>
             <Button size="sm" variant="outline" onClick={() => void loadSubmissions()} disabled={isLoading}>
               Retry
             </Button>
@@ -112,7 +114,7 @@ export function AgentReviews() {
       <Card className="p-4">
         {isLoading ? (
           <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
-            <Loader2 className="mr-2 size-4 animate-spin" />
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
             Loading submissions…
           </div>
         ) : loadError && localSubmissions.length === 0 ? (
@@ -131,19 +133,26 @@ export function AgentReviews() {
             </TabsList>
 
             <TabsContent value="pending" className="mt-4 space-y-3">
-              {pendingList.map((submission) => (
+              {pendingList.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={Clock}
+                  title="No pending submissions"
+                  description="Worker submissions awaiting your review will appear here."
+                />
+              ) : pendingList.map((submission) => (
                 <Card key={submission.id} className="p-4">
                   <div className="flex items-start gap-3">
-                    <Avatar>
+                    <Avatar className="shrink-0">
                       <AvatarFallback>{submission.userAvatar}</AvatarFallback>
                     </Avatar>
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <p className="font-medium">{submission.userName}</p>
-                          <p className="text-sm text-muted-foreground">{submission.taskTitle}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{submission.userName}</p>
+                          <p className="truncate text-sm text-muted-foreground">{submission.taskTitle}</p>
                         </div>
-                        <Badge variant="outline" className="bg-warning/10 text-warning">
+                        <Badge variant="outline" className="shrink-0 border-warning/20 bg-warning/10 text-warning-text">
                           Pending
                         </Badge>
                       </div>
@@ -155,25 +164,26 @@ export function AgentReviews() {
                           "{submission.note}"
                         </p>
                       )}
-                      <div className="mt-3 flex gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           variant="outline"
                           className="gap-2"
                           onClick={() => setSelectedSubmission(submission)}
                         >
-                          <Eye className="size-3.5" />
+                          <Eye className="size-3.5" aria-hidden="true" />
                           Review
                         </Button>
                         <Button
                           size="sm"
+                          variant="success"
                           className="gap-2"
                           onClick={() => {
                             setSelectedSubmission(submission);
                             setReviewAction("approve");
                           }}
                         >
-                          <CheckCircle className="size-3.5" />
+                          <CheckCircle className="size-3.5" aria-hidden="true" />
                           Approve
                         </Button>
                         <Button
@@ -185,7 +195,7 @@ export function AgentReviews() {
                             setReviewAction("reject");
                           }}
                         >
-                          <XCircle className="size-3.5" />
+                          <XCircle className="size-3.5" aria-hidden="true" />
                           Reject
                         </Button>
                       </div>
@@ -196,19 +206,26 @@ export function AgentReviews() {
             </TabsContent>
 
             <TabsContent value="approved" className="mt-4 space-y-3">
-              {approvedList.map((submission) => (
+              {approvedList.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={CheckCircle}
+                  title="No approved submissions"
+                  description="Submissions you approve will be listed here."
+                />
+              ) : approvedList.map((submission) => (
                 <Card key={submission.id} className="p-4">
                   <div className="flex items-start gap-3">
-                    <Avatar>
+                    <Avatar className="shrink-0">
                       <AvatarFallback>{submission.userAvatar}</AvatarFallback>
                     </Avatar>
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <p className="font-medium">{submission.userName}</p>
-                          <p className="text-sm text-muted-foreground">{submission.taskTitle}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{submission.userName}</p>
+                          <p className="truncate text-sm text-muted-foreground">{submission.taskTitle}</p>
                         </div>
-                        <Badge variant="outline" className="bg-success/10 text-success">
+                        <Badge variant="outline" className="shrink-0 border-success/20 bg-success/10 text-success-text">
                           Approved
                         </Badge>
                       </div>
@@ -227,19 +244,26 @@ export function AgentReviews() {
             </TabsContent>
 
             <TabsContent value="rejected" className="mt-4 space-y-3">
-              {rejectedList.map((submission) => (
+              {rejectedList.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={XCircle}
+                  title="No rejected submissions"
+                  description="Submissions you reject will be listed here."
+                />
+              ) : rejectedList.map((submission) => (
                 <Card key={submission.id} className="p-4">
                   <div className="flex items-start gap-3">
-                    <Avatar>
+                    <Avatar className="shrink-0">
                       <AvatarFallback>{submission.userAvatar}</AvatarFallback>
                     </Avatar>
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <p className="font-medium">{submission.userName}</p>
-                          <p className="text-sm text-muted-foreground">{submission.taskTitle}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{submission.userName}</p>
+                          <p className="truncate text-sm text-muted-foreground">{submission.taskTitle}</p>
                         </div>
-                        <Badge variant="outline" className="bg-destructive/10 text-destructive">
+                        <Badge variant="outline" className="shrink-0 border-destructive/20 bg-destructive/10 text-destructive-text">
                           Rejected
                         </Badge>
                       </div>
@@ -248,7 +272,7 @@ export function AgentReviews() {
                       </p>
                       {submission.rejectionReason && (
                         <div className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 p-3">
-                          <p className="text-xs font-medium text-destructive">Rejection Reason:</p>
+                          <p className="text-xs font-medium text-destructive-text">Rejection Reason:</p>
                           <p className="mt-1 text-sm text-muted-foreground">{submission.rejectionReason}</p>
                         </div>
                       )}
@@ -265,7 +289,7 @@ export function AgentReviews() {
         open={selectedSubmission !== null && reviewAction === null}
         onOpenChange={() => setSelectedSubmission(null)}
       >
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Review Submission</DialogTitle>
             <DialogDescription>View submitted proof and user notes</DialogDescription>
@@ -306,11 +330,11 @@ export function AgentReviews() {
               className="gap-2"
               onClick={() => setReviewAction("reject")}
             >
-              <XCircle className="size-4" />
+              <XCircle className="size-4" aria-hidden="true" />
               Reject
             </Button>
-            <Button className="gap-2" onClick={() => setReviewAction("approve")}>
-              <CheckCircle className="size-4" />
+            <Button variant="success" className="gap-2" onClick={() => setReviewAction("approve")}>
+              <CheckCircle className="size-4" aria-hidden="true" />
               Approve
             </Button>
           </DialogFooter>
@@ -365,7 +389,7 @@ export function AgentReviews() {
               Cancel
             </Button>
             <Button
-              variant={reviewAction === "approve" ? "default" : "destructive"}
+              variant={reviewAction === "approve" ? "success" : "destructive"}
               onClick={handleReview}
               disabled={isReviewing}
             >
@@ -374,6 +398,6 @@ export function AgentReviews() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

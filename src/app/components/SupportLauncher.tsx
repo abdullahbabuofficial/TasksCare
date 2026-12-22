@@ -48,25 +48,27 @@ export function SupportLauncher({ hideOnTabs }: SupportLauncherProps = {}) {
         }
         onClick={() => setOpen(true)}
         className={cn(
-          "fixed z-40 right-4 md:right-6",
-          "bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-6",
+          "group fixed z-30 right-4 md:right-6",
+          "bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] md:bottom-6",
           "flex items-center justify-center",
-          "size-12 md:size-13 rounded-full",
-          "bg-primary text-primary-foreground",
-          "shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40",
-          "ring-1 ring-primary/30 hover:ring-primary/60",
-          "transition-all hover:-translate-y-0.5",
+          "size-12 md:size-13 rounded-full cursor-pointer",
+          "transition-[transform,filter] duration-150 hover:-translate-y-0.5 hover:scale-[1.04] active:scale-[0.96]",
           "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40",
         )}
       >
-        <MessageCircle className="size-5" strokeWidth={2.25} />
+        <span
+          aria-hidden="true"
+          className="icon-3d icon-3d-primary flex size-full items-center justify-center rounded-full"
+        >
+          <MessageCircle className="size-5 icon-3d-glyph" strokeWidth={2.25} aria-hidden="true" />
+        </span>
         {unread > 0 && (
           <span
             className={cn(
               "absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1.5",
               "inline-flex items-center justify-center",
-              "rounded-full text-[10px] font-bold",
-              "bg-destructive text-destructive-foreground",
+              "rounded-full text-[11px] font-bold tabular-nums",
+              "bg-destructive text-destructive-foreground shadow-md shadow-destructive/40",
               "ring-2 ring-background",
             )}
           >

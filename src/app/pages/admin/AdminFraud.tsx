@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { fetchFlaggedSubmissions, banUserRemote } from "@/lib/api/mutationApi";
@@ -94,16 +95,16 @@ export function AdminFraud() {
 
   const AlertCard = ({ alert, showActions }: { alert: FraudAlert; showActions?: boolean }) => (
     <Card className={`border-l-4 p-4 ${alert.severity === "high" ? "border-l-destructive" : alert.severity === "medium" ? "border-l-warning" : "border-l-info"}`}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge className={getSeverityColor(alert.severity)}>{alert.severity} risk</Badge>
             <span className="text-xs text-muted-foreground">{alert.date}</span>
           </div>
-          <p className="mt-2 font-medium">{alert.details}</p>
+          <p className="mt-2 font-medium break-words">{alert.details}</p>
           <div className="mt-3 space-y-2">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Users className="size-4" /><span>Users: {alert.users.join(", ")}</span>
+              <Users className="size-4 shrink-0" /><span>Users: {alert.users.join(", ")}</span>
             </div>
             {alert.resolution && (
               <div className="mt-2 rounded bg-success/5 border border-success/20 p-2">
@@ -113,7 +114,7 @@ export function AdminFraud() {
           </div>
         </div>
         {showActions && alert.status === "active" && (
-          <div className="flex flex-col gap-2">
+          <div className="flex shrink-0 flex-col gap-2">
             <Button size="sm" variant="destructive" className="gap-2" onClick={() => setBanTarget({ names: alert.users, ids: alert.userIds })}>
               <Ban className="size-3.5" />Ban Users
             </Button>
@@ -124,7 +125,7 @@ export function AdminFraud() {
   );
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
         title="Fraud monitor"
@@ -134,19 +135,19 @@ export function AdminFraud() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="border-destructive/50 bg-destructive/5 p-4">
           <div className="flex items-center justify-between">
-            <div><p className="text-sm text-muted-foreground">High Risk</p><p className="mt-1 text-2xl font-semibold text-destructive">{highRiskCount}</p></div>
+            <div><p className="text-sm text-muted-foreground">High Risk</p><p className="mt-1 text-2xl font-semibold tabular-nums text-destructive">{highRiskCount}</p></div>
             <AlertTriangle className="size-8 text-destructive" />
           </div>
         </Card>
         <Card className="border-warning/50 bg-warning/5 p-4">
           <div className="flex items-center justify-between">
-            <div><p className="text-sm text-muted-foreground">Medium Risk</p><p className="mt-1 text-2xl font-semibold text-warning">{mediumRiskCount}</p></div>
+            <div><p className="text-sm text-muted-foreground">Medium Risk</p><p className="mt-1 text-2xl font-semibold tabular-nums text-warning">{mediumRiskCount}</p></div>
             <AlertTriangle className="size-8 text-warning" />
           </div>
         </Card>
         <Card className="border-success/50 bg-success/5 p-4">
           <div className="flex items-center justify-between">
-            <div><p className="text-sm text-muted-foreground">Resolved</p><p className="mt-1 text-2xl font-semibold text-success">{resolvedAlerts.length}</p></div>
+            <div><p className="text-sm text-muted-foreground">Resolved</p><p className="mt-1 text-2xl font-semibold tabular-nums text-success">{resolvedAlerts.length}</p></div>
             <CheckCircle className="size-8 text-success" />
           </div>
         </Card>
@@ -199,6 +200,6 @@ export function AdminFraud() {
         confirmLabel="Ban All Users"
         onConfirm={handleConfirmBan}
       />
-    </div>
+    </PageContainer>
   );
 }

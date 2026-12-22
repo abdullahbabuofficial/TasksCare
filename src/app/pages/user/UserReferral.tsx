@@ -23,7 +23,7 @@ import { getRuntimePublicOrigin } from "@/lib/siteUrl";
 
 const TIER_CONFIG = [
   { level: 1, label: "Direct referrals", accentBg: "bg-primary/10", accentFg: "text-primary", avatarBg: "bg-primary/10 text-primary" },
-  { level: 2, label: "Their referrals", accentBg: "bg-secondary/10", accentFg: "text-secondary", avatarBg: "bg-secondary/10 text-secondary" },
+  { level: 2, label: "Their referrals", accentBg: "bg-success/10", accentFg: "text-success-text", avatarBg: "bg-success/10 text-success-text" },
   { level: 3, label: "Extended network", accentBg: "bg-warning/10", accentFg: "text-warning", avatarBg: "bg-warning/10 text-warning" },
 ] as const;
 
@@ -165,11 +165,11 @@ export function UserReferral() {
                 key={tier.label}
                 className="rounded-xl border border-white/15 bg-white/10 p-3 text-center backdrop-blur"
               >
-                <p className="text-[10px] font-semibold uppercase tracking-wider opacity-80">
+                <p className="text-[11px] font-semibold uppercase tracking-wider opacity-80">
                   {tier.label}
                 </p>
                 <p className="mt-1 text-2xl font-bold tabular-nums">{tier.pct}%</p>
-                <p className="text-[10px] opacity-80 tabular-nums">
+                <p className="text-[11px] opacity-80 tabular-nums">
                   {settingsLoading ? "..." : tier.count}
                 </p>
               </div>
@@ -228,10 +228,12 @@ export function UserReferral() {
       </Card>
 
       {/* KPI strip */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <KpiCard label="Referrals" value={totalReferrals.toString()} icon={Users} accent="primary" />
         <KpiCard label="Network" value={fmt(totalNetworkEarnings)} icon={Network} accent="success" />
-        <KpiCard label="Commission" value={fmt(totalCommission)} icon={TrendingUp} accent="accent" />
+        <div className="col-span-2 sm:col-span-1">
+          <KpiCard label="Commission" value={fmt(totalCommission)} icon={TrendingUp} accent="accent" />
+        </div>
       </div>
 
       <Tabs defaultValue="network">

@@ -13,6 +13,8 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { Badge } from "../../components/ui/badge";
+import { IconActionButton } from "../../components/ui/icon-action-button";
+import { PageContainer } from "../../components/ui/page-container";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
@@ -248,7 +250,7 @@ export function CreateTask() {
       : `≈ $${totalBudget.toFixed(2)}`;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="form">
       <Card className="p-6">
         <div className="mb-4 flex items-center gap-3">
           <div className="rounded-lg bg-primary/10 p-2 text-primary">
@@ -301,7 +303,7 @@ export function CreateTask() {
               Task Type <span className="text-destructive">*</span>
             </Label>
             <Select value={formData.type} onValueChange={handleTypeChange}>
-              <SelectTrigger className="mt-2">
+              <SelectTrigger id="type" className="mt-2">
                 <SelectValue placeholder="Select task type" />
               </SelectTrigger>
               <SelectContent>
@@ -351,10 +353,10 @@ export function CreateTask() {
                 placeholder="0.50"
                 value={formData.rewardUSD}
                 onChange={(e) => setFormData({ ...formData, rewardUSD: e.target.value })}
-                className="mt-2"
+                className="mt-2 tabular-nums"
               />
               {formData.rewardUSD && currency === "BDT" && (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                   ≈ ৳{convertCurrency(parseFloat(formData.rewardUSD), "USD", "BDT").toFixed(0)} in BDT
                 </p>
               )}
@@ -384,7 +386,7 @@ export function CreateTask() {
                 value={formData.difficulty}
                 onValueChange={(val) => setFormData({ ...formData, difficulty: val })}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger id="difficulty" className="mt-2">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -412,13 +414,13 @@ export function CreateTask() {
 
           {totalBudget > 0 && (
             <Card className="border-primary/20 bg-primary/5 p-4">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <p className="text-sm text-muted-foreground">Total Budget</p>
-                  <p className="mt-1 text-2xl font-semibold text-primary">{budgetDisplay}</p>
-                  <p className="text-xs text-muted-foreground">{budgetSubDisplay}</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums text-primary">{budgetDisplay}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">{budgetSubDisplay}</p>
                 </div>
-                <div className="text-right text-sm text-muted-foreground">
+                <div className="shrink-0 text-right text-sm tabular-nums text-muted-foreground">
                   <p>{formData.totalSlots} users</p>
                   <p>× ${formData.rewardUSD} each</p>
                 </div>
@@ -429,14 +431,14 @@ export function CreateTask() {
       </Card>
 
       <Card className="p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="min-w-0">
             <h3 className="font-medium">Task Requirements</h3>
             <p className="text-sm text-muted-foreground mt-0.5">
               Step-by-step instructions for workers to follow
             </p>
           </div>
-          <Badge variant="outline">{requirements.filter(r => r.trim()).length} / {requirements.length}</Badge>
+          <Badge variant="outline" className="shrink-0 tabular-nums">{requirements.filter(r => r.trim()).length} / {requirements.length}</Badge>
         </div>
 
         {formData.type && (
@@ -449,25 +451,24 @@ export function CreateTask() {
 
         <div className="space-y-3">
           {requirements.map((req, idx) => (
-            <div key={`req-${idx}-${req.substring(0, 30)}`} className="flex items-start gap-2">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 mt-2">
-                <span className="text-xs font-semibold text-primary">{idx + 1}</span>
+            <div key={`req-${idx}-${req.substring(0, 30)}`} className="flex items-center gap-2">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                <span className="text-xs font-semibold tabular-nums text-primary">{idx + 1}</span>
               </div>
               <Input
                 placeholder={`Requirement ${idx + 1}...`}
                 value={req}
                 onChange={(e) => updateRequirement(idx, e.target.value)}
-                className="flex-1"
+                className="min-w-0 flex-1"
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="mt-0.5 shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+              <IconActionButton
+                label="Remove requirement"
+                tone="destructive"
+                className="shrink-0"
                 onClick={() => removeRequirement(idx)}
               >
-                <Trash2 className="size-4" />
-              </Button>
+                <Trash2 className="size-4" aria-hidden="true" />
+              </IconActionButton>
             </div>
           ))}
         </div>
@@ -522,6 +523,6 @@ export function CreateTask() {
         onOpenChange={setTemplatePickerOpen}
         onApply={handleTemplateApply}
       />
-    </div>
+    </PageContainer>
   );
 }

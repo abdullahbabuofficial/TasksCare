@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import {
-  CheckCircle, XCircle, Eye, Search, Download, Filter,
+  CheckCircle, XCircle, Eye, Download, Filter,
   Clock, Banknote, TrendingUp,
 } from "lucide-react";
 import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
@@ -8,12 +8,16 @@ import { paymentMethodLabel, PAYMENT_METHODS } from "@/lib/paymentMethods";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Checkbox } from "../../components/ui/checkbox";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { BulkActionBar } from "../../components/ui/bulk-action-bar";
+import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import {
   Dialog, DialogContent, DialogDescription,
   DialogHeader, DialogTitle, DialogFooter,
@@ -253,29 +257,29 @@ export function AdminDeposits() {
           <AvatarFallback className="bg-primary/10 text-primary">{deposit.agentAvatar}</AvatarFallback>
         </Avatar>
         <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex-1">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-medium">{deposit.agentName}</p>
                 <Badge variant="outline" className="text-xs">{deposit.method}</Badge>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">{deposit.agentEmail}</p>
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">{deposit.agentEmail}</p>
               <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                 <PaymentMethodIcon method={deposit.method} className="size-5 rounded-md" hideBadge />
                 <span>{deposit.method}</span>
-                <span>{deposit.accountNumber}</span>
-                <span className="font-mono">Ref: {deposit.transactionRef}</span>
+                <span className="tabular-nums">{deposit.accountNumber}</span>
+                <span className="font-mono break-all">Ref: {deposit.transactionRef}</span>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">{deposit.submittedAt}</p>
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">{deposit.submittedAt}</p>
               {deposit.adminNote && (
-                <div className={`mt-2 rounded-lg px-3 py-2 text-xs ${deposit.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive" : "bg-success/5 border border-success/20 text-success"}`}>
+                <div className={`mt-2 rounded-lg px-3 py-2 text-xs ${deposit.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive-text" : "bg-success/5 border border-success/20 text-success-text"}`}>
                   {deposit.adminNote}
                 </div>
               )}
             </div>
-            <div className="text-right shrink-0">
-              <p className="text-lg font-semibold text-success">{fmt(deposit.amountUSD)}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
+            <div className="shrink-0 text-left sm:text-right">
+              <p className="text-lg font-semibold tabular-nums text-success-text">{fmt(deposit.amountUSD)}</p>
+              <p className="text-xs tabular-nums text-muted-foreground mt-0.5">
                 {currency === "USD" ? `≈ ৳${convertCurrency(deposit.amountUSD, "USD", "BDT").toFixed(0)}` : `≈ $${deposit.amountUSD.toFixed(2)}`}
               </p>
             </div>
@@ -283,19 +287,19 @@ export function AdminDeposits() {
 
           {deposit.status === "pending" && (
             <div className="mt-3 flex gap-2 flex-wrap">
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setSelectedDeposit(deposit)}>
+              <Button size="sm" variant="outline" onClick={() => setSelectedDeposit(deposit)}>
                 <Eye className="size-3.5" /> View Proof
               </Button>
-              <Button size="sm" className="gap-1.5 bg-success hover:bg-success/90" onClick={() => { setSelectedDeposit(deposit); setReviewAction("approve"); }}>
+              <Button size="sm" variant="success" onClick={() => { setSelectedDeposit(deposit); setReviewAction("approve"); }}>
                 <CheckCircle className="size-3.5" /> Approve
               </Button>
-              <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => { setSelectedDeposit(deposit); setReviewAction("reject"); }}>
+              <Button size="sm" variant="destructive" onClick={() => { setSelectedDeposit(deposit); setReviewAction("reject"); }}>
                 <XCircle className="size-3.5" /> Reject
               </Button>
             </div>
           )}
           {deposit.status !== "pending" && deposit.processedAt && (
-            <p className="mt-2 text-xs text-muted-foreground">Processed: {deposit.processedAt}</p>
+            <p className="mt-2 text-xs tabular-nums text-muted-foreground">Processed: {deposit.processedAt}</p>
           )}
         </div>
       </div>
@@ -303,40 +307,19 @@ export function AdminDeposits() {
   );
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-success to-primary p-5 text-white">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <Banknote className="size-6" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Deposit Management</h2>
-                <p className="text-sm opacity-90">Review and approve agent deposits</p>
-              </div>
-            </div>
-            <Button onClick={handleExport} variant="outline" size="sm" className="gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20">
-              <Download className="size-4" /> Export
-            </Button>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:gap-3">
-            <div className="text-center">
-              <p className="text-lg font-semibold">{pending.length}</p>
-              <p className="text-xs opacity-80">Pending</p>
-            </div>
-            <div className="text-center border-x border-white/20">
-              <p className="text-lg font-semibold">{fmt(totalPending)}</p>
-              <p className="text-xs opacity-80">Pending Volume</p>
-            </div>
-            <div className="text-center">
-              <p className="text-lg font-semibold">{fmt(totalVolume)}</p>
-              <p className="text-xs opacity-80">Total Volume</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+    <PageContainer variant="dashboard">
+      <PageHeader
+        eyebrow="Admin"
+        icon={Banknote}
+        title="Deposit Management"
+        description="Review and approve agent deposits"
+        action={(
+          <Button onClick={handleExport} variant="outline" size="sm">
+            <Download className="size-4" />
+            Export
+          </Button>
+        )}
+      />
 
       {isLoading && (
         <p className="py-6 text-center text-sm text-muted-foreground">Loading deposits…</p>
@@ -344,28 +327,30 @@ export function AdminDeposits() {
       {!isLoading && loadError && (
         <Card className="p-4">
           <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <p className="text-sm text-destructive">Failed to load deposits.</p>
+            <p className="text-sm text-destructive-text">Failed to load deposits.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
           </div>
         </Card>
       )}
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
         <StatCard icon={Clock} label="Pending Deposits" value={pending.length.toString()} trend={{ value: fmt(totalPending), positive: true }} iconColor="text-warning" iconBgColor="bg-warning/10" />
         <StatCard icon={CheckCircle} label="Approved Total" value={fmt(totalApproved)} trend={{ value: `${approved.length} deposits`, positive: true }} iconColor="text-success" iconBgColor="bg-success/10" />
         <StatCard icon={TrendingUp} label="All Time Volume" value={fmt(totalVolume)} iconColor="text-primary" iconBgColor="bg-primary/10" />
       </div>
 
       {/* Search & Filter */}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search by agent or transaction ref..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-        </div>
+      <FilterBar>
+        <SearchInput
+          placeholder="Search by agent or transaction ref..."
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
         <Select value={methodFilter} onValueChange={setMethodFilter}>
-          <SelectTrigger className="w-36">
-            <Filter className="mr-2 size-4" /><SelectValue />
+          <SelectTrigger className="w-full sm:w-44" aria-label="Filter by payment method">
+            <Filter className="size-4 shrink-0" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Methods</SelectItem>
@@ -376,29 +361,25 @@ export function AdminDeposits() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FilterBar>
 
       {/* Bulk actions */}
-      {selected.length > 0 && (
-        <Card className="p-3 border-primary/30 bg-primary/5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium">{selected.length} deposit(s) selected</p>
-            <div className="flex gap-2">
-              <Button size="sm" className="gap-1.5 bg-success hover:bg-success/90" onClick={() => setBulkAction("approve")}>
-                <CheckCircle className="size-3.5" /> Approve All
-              </Button>
-              <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => setBulkAction("reject")}>
-                <XCircle className="size-3.5" /> Reject All
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear</Button>
-            </div>
-          </div>
-        </Card>
-      )}
+      <BulkActionBar
+        count={selected.length}
+        itemLabel={selected.length === 1 ? "deposit selected" : "deposits selected"}
+        onClear={() => setSelected([])}
+      >
+        <Button size="sm" variant="success" onClick={() => setBulkAction("approve")}>
+          <CheckCircle className="size-3.5" /> Approve All
+        </Button>
+        <Button size="sm" variant="destructive" onClick={() => setBulkAction("reject")}>
+          <XCircle className="size-3.5" /> Reject All
+        </Button>
+      </BulkActionBar>
 
       {/* Tabs */}
       <Tabs defaultValue="pending">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList variant="scrollable">
           <TabsTrigger value="pending">Pending ({pending.length})</TabsTrigger>
           <TabsTrigger value="approved">Approved ({approved.length})</TabsTrigger>
           <TabsTrigger value="rejected">Rejected ({rejected.length})</TabsTrigger>
@@ -406,10 +387,12 @@ export function AdminDeposits() {
 
         <TabsContent value="pending" className="mt-4 space-y-3">
           {pending.length === 0 ? (
-            <Card className="p-10 text-center">
-              <CheckCircle className="mx-auto size-12 text-success" />
-              <p className="mt-4 font-medium text-success">All clear!</p>
-              <p className="mt-1 text-sm text-muted-foreground">No pending deposits to review</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="All clear!"
+                description="No pending deposits to review."
+              />
             </Card>
           ) : (
             pending.map((d) => <DepositCard key={d.id} deposit={d} showCheckbox />)
@@ -417,12 +400,28 @@ export function AdminDeposits() {
         </TabsContent>
 
         <TabsContent value="approved" className="mt-4 space-y-3">
-          {approved.map((d) => <DepositCard key={d.id} deposit={d} />)}
+          {approved.length === 0 ? (
+            <Card className="p-4">
+              <EmptyState
+                icon={Banknote}
+                title="No approved deposits"
+                description="Approved agent deposits will appear here."
+              />
+            </Card>
+          ) : (
+            approved.map((d) => <DepositCard key={d.id} deposit={d} />)
+          )}
         </TabsContent>
 
         <TabsContent value="rejected" className="mt-4 space-y-3">
           {rejected.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No rejected deposits</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={XCircle}
+                title="No rejected deposits"
+                description="Rejected deposit requests will appear here."
+              />
+            </Card>
           ) : (
             rejected.map((d) => <DepositCard key={d.id} deposit={d} />)
           )}
@@ -431,21 +430,21 @@ export function AdminDeposits() {
 
       {/* View Proof Dialog */}
       <Dialog open={selectedDeposit !== null && reviewAction === null} onOpenChange={() => setSelectedDeposit(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Deposit Proof</DialogTitle>
             <DialogDescription>Verify payment details before approving</DialogDescription>
           </DialogHeader>
           {selectedDeposit && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">Agent</p>
                   <p className="font-medium">{selectedDeposit.agentName}</p>
                 </div>
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">Amount</p>
-                  <p className="font-semibold text-success">{fmt(selectedDeposit.amountUSD)}</p>
+                  <p className="font-semibold tabular-nums text-success-text">{fmt(selectedDeposit.amountUSD)}</p>
                 </div>
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">Method</p>
@@ -453,19 +452,23 @@ export function AdminDeposits() {
                 </div>
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">Reference</p>
-                  <p className="font-mono text-sm">{selectedDeposit.transactionRef}</p>
+                  <p className="font-mono text-sm break-all">{selectedDeposit.transactionRef}</p>
                 </div>
               </div>
               <div>
                 <Label>Payment Screenshot</Label>
-                <img src={selectedDeposit.proof} alt="Payment proof" className="mt-2 w-full rounded-lg border" />
+                {selectedDeposit.proof ? (
+                  <img src={selectedDeposit.proof} alt="Payment proof" className="mt-2 w-full rounded-lg border" />
+                ) : (
+                  <p className="mt-2 rounded-lg border p-3 text-sm text-muted-foreground">No screenshot attached.</p>
+                )}
               </div>
             </div>
           )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setSelectedDeposit(null)}>Close</Button>
-            <Button variant="destructive" className="gap-2" onClick={() => setReviewAction("reject")}><XCircle className="size-4" />Reject</Button>
-            <Button className="gap-2 bg-success hover:bg-success/90" onClick={() => setReviewAction("approve")}><CheckCircle className="size-4" />Approve</Button>
+            <Button variant="destructive" onClick={() => setReviewAction("reject")}><XCircle className="size-4" />Reject</Button>
+            <Button variant="success" onClick={() => setReviewAction("approve")}><CheckCircle className="size-4" />Approve</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -485,13 +488,13 @@ export function AdminDeposits() {
             {reviewAction === "approve" ? (
               <div className="rounded-xl border border-success/30 bg-success/5 p-4 space-y-2 text-sm">
                 <div className="flex justify-between"><span className="text-muted-foreground">Agent</span><span className="font-medium">{selectedDeposit?.agentName}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold text-success">{fmt(selectedDeposit?.amountUSD ?? 0)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold tabular-nums text-success-text">{fmt(selectedDeposit?.amountUSD ?? 0)}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Method</span><span>{selectedDeposit?.method}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Ref</span><span className="font-mono text-xs">{selectedDeposit?.transactionRef}</span></div>
               </div>
             ) : (
               <div>
-                <Label htmlFor="admin-note">Rejection Reason <span className="text-destructive">*</span></Label>
+                <Label htmlFor="admin-note">Rejection Reason <span className="text-destructive-text">*</span></Label>
                 <Textarea
                   id="admin-note"
                   placeholder="e.g., Transaction reference not found in records..."
@@ -502,9 +505,9 @@ export function AdminDeposits() {
                 />
               </div>
             )}
-            <div>
-              <Label htmlFor="admin-note-optional">Admin Note {reviewAction === "approve" && "(Optional)"}</Label>
-              {reviewAction === "approve" && (
+            {reviewAction === "approve" && (
+              <div>
+                <Label htmlFor="admin-note-optional">Admin Note (Optional)</Label>
                 <Textarea
                   id="admin-note-optional"
                   placeholder="Internal note (optional)..."
@@ -513,14 +516,13 @@ export function AdminDeposits() {
                   className="mt-2"
                   rows={2}
                 />
-              )}
-            </div>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setReviewAction(null); setAdminNote(""); }}>Cancel</Button>
             <Button
-              variant={reviewAction === "approve" ? "default" : "destructive"}
-              className={reviewAction === "approve" ? "bg-success hover:bg-success/90" : ""}
+              variant={reviewAction === "approve" ? "success" : "destructive"}
               onClick={handleReview}
               disabled={isProcessing}
             >
@@ -548,6 +550,6 @@ export function AdminDeposits() {
         variant="destructive"
         onConfirm={handleBulkReject}
       />
-    </div>
+    </PageContainer>
   );
 }

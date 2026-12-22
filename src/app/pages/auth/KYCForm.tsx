@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { User, Phone, MapPin, Calendar, FileText } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import { BrandLogo } from "../../components/BrandLogo";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
@@ -267,8 +269,21 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="auth-screen">
-      <Card className="w-full max-w-2xl p-5 sm:p-8">
+    <div className="auth-screen flex-col items-stretch justify-start">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
+      >
+        Skip to main content
+      </a>
+
+      <header className="mx-auto flex w-full max-w-2xl shrink-0 items-center justify-between pb-3 sm:pb-6">
+        <BrandLogo size="sm" />
+        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
+        <Card className="w-full max-w-2xl p-5 sm:p-8">
         <div className="mb-8">
           <h1 className="text-2xl font-semibold">Complete Your Profile</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -385,7 +400,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                       setFormData({ ...formData, dateOfBirth: e.target.value });
                       clearFieldError("dateOfBirth");
                     }}
-                    className="min-h-11 pl-10"
+                    className="h-11 pl-10 md:h-10"
                   />
                 </div>
                 {errors.dateOfBirth && (
@@ -523,6 +538,9 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
               </p>
               <UploadProof
                 inputId="kyc-nid-front"
+                title="Upload ID Document"
+                dropLabel="Drag & drop a clear front photo or click to browse"
+                description="PNG, JPG, or WebP up to 10MB"
                 previewAlt="Uploaded ID document preview"
                 preview={documentPhoto}
                 onUpload={(file) => {
@@ -554,6 +572,9 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
               </p>
               <UploadProof
                 inputId="kyc-selfie"
+                title="Upload Selfie with ID"
+                dropLabel="Drag & drop a clear selfie holding your ID or click to browse"
+                description="PNG, JPG, or WebP up to 10MB"
                 previewAlt="Uploaded selfie preview"
                 preview={selfiePhoto}
                 onUpload={(file) => {
@@ -593,7 +614,12 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
             </div>
           </fieldset>
         </form>
-      </Card>
-    </main>
+        </Card>
+      </main>
+
+      <footer className="mx-auto w-full max-w-2xl shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
+        © {new Date().getFullYear()} TasksCare. All rights reserved.
+      </footer>
+    </div>
   );
 }

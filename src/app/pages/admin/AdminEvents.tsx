@@ -15,6 +15,7 @@ import {
 } from "../../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { fetchAdminEventClaimsRemote, fetchEventsRemote } from "@/lib/api/remoteData";
@@ -260,7 +261,7 @@ export function AdminEvents() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-4 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
         title="Events"
@@ -303,46 +304,48 @@ export function AdminEvents() {
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {events.map((event) => (
-                <Card key={event.id} className="flex gap-3 p-3">
-                  <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-muted">
-                    {event.prizeImageUrl ? (
-                      <img src={event.prizeImageUrl} alt={event.prizeName} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                        <Gift className="size-6" />
+                <Card key={event.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
+                  <div className="flex flex-1 min-w-0 items-start gap-3">
+                    <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {event.prizeImageUrl ? (
+                        <img src={event.prizeImageUrl} alt={event.prizeName} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                          <Gift className="size-6" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium break-words">{event.prizeName}</p>
+                        <Badge variant="outline" className={event.active ? "bg-success/10 text-success border-success/30" : "bg-muted text-muted-foreground"}>
+                          {event.active ? "Active" : "Hidden"}
+                        </Badge>
+                        <Badge variant="outline" className="tabular-nums">{event.thresholdTasks.toLocaleString()} tasks</Badge>
                       </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">{event.prizeName}</p>
-                      <Badge variant="outline" className={event.active ? "bg-success/10 text-success border-success/30" : "bg-muted text-muted-foreground"}>
-                        {event.active ? "Active" : "Hidden"}
-                      </Badge>
-                      <Badge variant="outline">{event.thresholdTasks.toLocaleString()} tasks</Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{event.title}</p>
-                    {event.description && (
-                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{event.description}</p>
-                    )}
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(event)}>
-                        <Pencil className="size-3.5" />
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void handleToggleActive(event)}>
-                        <Eye className="size-3.5" />
-                        {event.active ? "Hide" : "Activate"}
-                      </Button>
-                      <Button size="sm" variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => setDeleteTarget(event)}>
-                        <Trash2 className="size-3.5" />
-                        Delete
-                      </Button>
+                      <p className="text-xs text-muted-foreground">{event.title}</p>
+                      {event.description && (
+                        <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{event.description}</p>
+                      )}
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(event)}>
+                          <Pencil className="size-3.5" />
+                          Edit
+                        </Button>
+                        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void handleToggleActive(event)}>
+                          <Eye className="size-3.5" />
+                          {event.active ? "Hide" : "Activate"}
+                        </Button>
+                        <Button size="sm" variant="destructive-ghost" className="gap-1.5" onClick={() => setDeleteTarget(event)}>
+                          <Trash2 className="size-3.5" />
+                          Delete
+                        </Button>
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="flex items-baseline justify-between border-t pt-2 sm:block sm:shrink-0 sm:border-t-0 sm:pt-0 sm:text-right">
                     <p className="text-xs text-muted-foreground">Value</p>
-                    <p className="text-sm font-semibold">${event.prizeValueUsd.toLocaleString()}</p>
+                    <p className="text-sm font-semibold tabular-nums">${event.prizeValueUsd.toLocaleString()}</p>
                   </div>
                 </Card>
               ))}
@@ -389,7 +392,7 @@ export function AdminEvents() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">{claim.prizeName ?? "Prize"}</p>
                     <Badge variant="outline" className={cn(CLAIM_STATUS_BADGE[claim.status])}>{claim.status}</Badge>
-                    <span className="text-xs text-muted-foreground">{claim.thresholdTasks?.toLocaleString()} tasks</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{claim.thresholdTasks?.toLocaleString()} tasks</span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {claim.workerName} ({claim.workerEmail}) · submitted {new Date(claim.claimedAt).toLocaleString()}
@@ -410,7 +413,7 @@ export function AdminEvents() {
                   )}
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {(claim.status === "pending" || claim.status === "rejected") && (
-                      <Button size="sm" className="gap-1.5" onClick={() => { setReviewClaim(claim); setReviewAction("approve"); setReviewTracking(claim.trackingId ?? ""); }}>
+                      <Button size="sm" variant="success" className="gap-1.5" onClick={() => { setReviewClaim(claim); setReviewAction("approve"); setReviewTracking(claim.trackingId ?? ""); }}>
                         <CheckCircle2 className="size-3.5" />
                         Approve
                       </Button>
@@ -437,7 +440,7 @@ export function AdminEvents() {
 
       {/* ── Event form dialog ── */}
       <Dialog open={showForm} onOpenChange={(open) => { if (!open) closeForm(); }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit Event" : "New Event"}</DialogTitle>
             <DialogDescription>
@@ -567,7 +570,13 @@ export function AdminEvents() {
               Cancel
             </Button>
             <Button
-              variant={reviewAction === "reject" ? "destructive" : "default"}
+              variant={
+                reviewAction === "reject"
+                  ? "destructive"
+                  : reviewAction === "approve"
+                    ? "success"
+                    : "default"
+              }
               disabled={reviewSubmitting}
               onClick={() => void submitReview()}
             >
@@ -579,6 +588,6 @@ export function AdminEvents() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

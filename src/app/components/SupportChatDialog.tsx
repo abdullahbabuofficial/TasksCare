@@ -93,9 +93,9 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_TONE: Record<string, string> = {
   open: "bg-primary/10 text-primary",
-  pending_user: "bg-warning/15 text-warning",
-  pending_staff: "bg-accent/15 text-accent-foreground",
-  resolved: "bg-success/10 text-success",
+  pending_user: "bg-warning/15 text-warning-text",
+  pending_staff: "bg-accent/15 text-accent-text",
+  resolved: "bg-success/10 text-success-text",
   closed: "bg-muted text-muted-foreground",
 };
 
@@ -304,8 +304,8 @@ function TicketsList({
         <p className="text-xs font-medium text-muted-foreground">
           {tickets.length === 0 ? "No conversations yet" : "Your conversations"}
         </p>
-        <Button size="sm" onClick={onNew} className="h-7 text-xs">
-          <Plus className="size-3.5" /> New
+        <Button size="sm" onClick={onNew} className="min-h-10 text-xs md:min-h-8">
+          <Plus className="size-3.5" aria-hidden="true" /> New
         </Button>
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto">
@@ -352,14 +352,14 @@ function TicketsList({
                     <div className="mt-1.5 flex items-center gap-2">
                       <span
                         className={cn(
-                          "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                          "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
                           STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
                         )}
                       >
                         {STATUS_LABEL[t.status] ?? t.status}
                       </span>
                       {t.assignee_id && (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground">
                           Consultant assigned
                         </span>
                       )}
@@ -728,7 +728,7 @@ function ChatThread({
           <p className="text-sm font-medium truncate">{ticket.subject}</p>
           <span
             className={cn(
-              "mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+              "mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
               STATUS_TONE[ticket.status] ?? "bg-muted text-muted-foreground",
             )}
           >
@@ -740,9 +740,9 @@ function ChatThread({
             variant="ghost"
             size="sm"
             onClick={() => void markResolved()}
-            className="h-7 text-xs"
+            className="min-h-10 text-xs md:min-h-8"
           >
-            <CheckCircle2 className="size-3.5" /> Resolve
+            <CheckCircle2 className="size-3.5" aria-hidden="true" /> Resolve
           </Button>
         )}
       </div>
@@ -756,7 +756,7 @@ function ChatThread({
               <div key={g.dayKey} className="space-y-2">
                 <div className="flex items-center justify-center my-2">
                   <div className="h-px flex-1 bg-border" />
-                  <span className="px-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                  <span className="px-2 text-[11px] uppercase tracking-widest text-muted-foreground">
                     {dayLabel(g.dayKey)}
                   </span>
                   <div className="h-px flex-1 bg-border" />
@@ -782,7 +782,7 @@ function ChatThread({
             className={cn(
               "text-xs rounded-md px-2.5 py-1.5 ring-1 flex items-center gap-2",
               fileError
-                ? "bg-destructive/10 ring-destructive/40 text-destructive"
+                ? "bg-destructive/10 ring-destructive/40 text-destructive-text"
                 : "bg-muted ring-border text-foreground",
             )}
           >
@@ -891,7 +891,7 @@ function Bubble({
         )}
       >
         {!mine && (
-          <div className="text-[10px] uppercase tracking-wider font-semibold mb-0.5 opacity-70">
+          <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider opacity-70">
             Consultant
           </div>
         )}
@@ -911,8 +911,8 @@ function Bubble({
         )}
         <div
           className={cn(
-            "mt-1 text-[10px] text-right",
-            mine ? "text-primary-foreground/70" : "text-muted-foreground",
+            "mt-1 text-[11px] text-right tabular-nums",
+            mine ? "text-primary-foreground/80" : "text-muted-foreground",
           )}
         >
           {timeOnly(message.created_at)}

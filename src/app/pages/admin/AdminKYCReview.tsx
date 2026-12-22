@@ -1,16 +1,19 @@
 import { useState, useEffect } from "react";
 import {
   Shield, CheckCircle, XCircle, Eye, Clock, User,
-  FileText, Camera, CreditCard, Search,
+  FileText, Camera, CreditCard,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import {
   Dialog, DialogContent, DialogDescription,
   DialogHeader, DialogTitle, DialogFooter,
@@ -190,19 +193,19 @@ export function AdminKYCReview() {
   const KYCCard = ({ app }: { app: KYCApplication }) => (
     <Card className={`p-4 border-l-4 ${app.status === "pending" ? "border-l-warning" : app.status === "approved" ? "border-l-success" : "border-l-destructive"}`}>
       <div className="flex items-start gap-3">
-        <Avatar className="size-12">
-          <AvatarFallback className={`text-lg ${app.role === "agent" ? "bg-secondary/20 text-secondary" : "bg-primary/10 text-primary"}`}>{app.avatar}</AvatarFallback>
+        <Avatar className="size-12 shrink-0">
+          <AvatarFallback className={`text-lg ${app.role === "agent" ? "bg-success text-success-foreground" : "bg-primary/10 text-primary"}`}>{app.avatar}</AvatarFallback>
         </Avatar>
         <div className="flex-1 min-w-0">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex-1">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-medium">{app.name}</p>
-                <Badge variant="outline" className={`capitalize text-xs ${app.role === "agent" ? "border-secondary/30 text-secondary" : ""}`}>{app.role}</Badge>
+                <Badge variant="outline" className="capitalize text-xs">{app.role}</Badge>
               </div>
-              <p className="text-xs text-muted-foreground">{app.email}</p>
+              <p className="truncate text-xs text-muted-foreground">{app.email}</p>
               {(app.nidNumber || app.dob) && (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                   {app.nidNumber ? `NID: ${app.nidNumber}` : ""}
                   {app.nidNumber && app.dob ? " • " : ""}
                   {app.dob ? `DOB: ${app.dob}` : ""}
@@ -212,36 +215,34 @@ export function AdminKYCReview() {
               {app.businessName && (
                 <p className="mt-1 text-xs text-muted-foreground">Business: {app.businessName} ({app.businessType})</p>
               )}
-              <p className="mt-1 text-xs text-muted-foreground">Submitted: {app.submittedAt}</p>
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">Submitted: {app.submittedAt}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                KYC risk: <span className="font-medium capitalize">{app.riskLabel}</span>{app.riskScore > 0 ? ` (${app.riskScore})` : ""}
+                KYC risk: <span className="font-medium capitalize tabular-nums">{app.riskLabel}{app.riskScore > 0 ? ` (${app.riskScore})` : ""}</span>
               </p>
               {app.reviewNote && (
-                <div className={`mt-2 rounded px-3 py-1.5 text-xs ${app.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive" : "bg-success/5 border border-success/20 text-success"}`}>
+                <div className={`mt-2 rounded px-3 py-1.5 text-xs ${app.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive-text" : "bg-success/5 border border-success/20 text-success-text"}`}>
                   {app.reviewNote}
                 </div>
               )}
             </div>
-            <div className="flex flex-col gap-2 sm:items-end">
-            </div>
           </div>
 
-          <div className="mt-3 flex gap-2 flex-wrap">
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setSelectedApp(app)}>
+          <div className="mt-3 flex gap-2 flex-wrap items-center">
+            <Button size="sm" variant="outline" onClick={() => setSelectedApp(app)}>
               <Eye className="size-3.5" /> Review
             </Button>
             {app.status === "pending" && (
               <>
-                <Button size="sm" className="gap-1.5 bg-success hover:bg-success/90" onClick={() => { setSelectedApp(app); setReviewAction("approve"); }}>
+                <Button size="sm" variant="success" onClick={() => { setSelectedApp(app); setReviewAction("approve"); }}>
                   <CheckCircle className="size-3.5" /> Approve
                 </Button>
-                <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => { setSelectedApp(app); setReviewAction("reject"); }}>
+                <Button size="sm" variant="destructive" onClick={() => { setSelectedApp(app); setReviewAction("reject"); }}>
                   <XCircle className="size-3.5" /> Reject
                 </Button>
               </>
             )}
             {app.reviewedAt && (
-              <span className="ml-auto text-xs text-muted-foreground">Reviewed: {app.reviewedAt}</span>
+              <span className="ml-auto text-xs tabular-nums text-muted-foreground">Reviewed: {app.reviewedAt}</span>
             )}
           </div>
         </div>
@@ -250,58 +251,39 @@ export function AdminKYCReview() {
   );
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-secondary to-primary p-5 text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-              <Shield className="size-6" />
-            </div>
-            <div>
-              <h2 className="font-semibold">KYC Review Center</h2>
-              <p className="text-sm opacity-90">Verify identity documents and approve accounts</p>
-            </div>
-          </div>
-          <div className="mt-4 grid gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{pending.length}</p>
-              <p className="text-xs opacity-80">Pending</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{approved.length}</p>
-              <p className="text-xs opacity-80">Approved</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{rejected.length}</p>
-              <p className="text-xs opacity-80">Rejected</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+    <PageContainer variant="dashboard">
+      <PageHeader
+        eyebrow="Admin"
+        icon={Shield}
+        title="KYC Review Center"
+        description="Verify identity documents and approve accounts"
+      />
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
         <StatCard icon={Clock} label="Pending Review" value={pending.length.toString()} trend={{ value: "~24h SLA", positive: true }} iconColor="text-warning" iconBgColor="bg-warning/10" />
         <StatCard icon={CheckCircle} label="Approved" value={approved.length.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
-        <StatCard icon={XCircle} label="Rejected" value={rejected.length.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard icon={XCircle} label="Rejected" value={rejected.length.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+        </div>
       </div>
 
       {/* Search & Filter */}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search by name or NID..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-        </div>
+      <FilterBar>
+        <SearchInput
+          placeholder="Search by name or NID..."
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
         <Select value={roleFilter} onValueChange={setRoleFilter}>
-          <SelectTrigger className="w-full sm:w-32"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-36" aria-label="Filter by role"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
             <SelectItem value="user">Users</SelectItem>
             <SelectItem value="agent">Agents</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </FilterBar>
 
       {isLoading && (
         <p className="py-6 text-center text-sm text-muted-foreground">Loading KYC applications…</p>
@@ -309,7 +291,7 @@ export function AdminKYCReview() {
       {!isLoading && loadError && (
         <Card className="p-4">
           <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <p className="text-sm text-destructive">Failed to load KYC applications.</p>
+            <p className="text-sm text-destructive-text">Failed to load KYC applications.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
           </div>
         </Card>
@@ -317,18 +299,20 @@ export function AdminKYCReview() {
 
       {/* Tabs */}
       <Tabs defaultValue="pending">
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 md:grid md:grid-cols-3">
-          <TabsTrigger value="pending" className="whitespace-nowrap">Pending ({pending.length})</TabsTrigger>
-          <TabsTrigger value="approved" className="whitespace-nowrap">Approved ({approved.length})</TabsTrigger>
-          <TabsTrigger value="rejected" className="whitespace-nowrap">Rejected ({rejected.length})</TabsTrigger>
+        <TabsList variant="scrollable">
+          <TabsTrigger value="pending">Pending ({pending.length})</TabsTrigger>
+          <TabsTrigger value="approved">Approved ({approved.length})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejected ({rejected.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pending" className="mt-4 space-y-3">
           {pending.length === 0 ? (
-            <Card className="p-10 text-center">
-              <CheckCircle className="mx-auto size-12 text-success" />
-              <p className="mt-4 font-medium">All KYC applications reviewed!</p>
-              <p className="mt-1 text-sm text-muted-foreground">New applications will appear here</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="All KYC applications reviewed!"
+                description="New applications will appear here."
+              />
             </Card>
           ) : (
             pending.map((a) => <KYCCard key={a.id} app={a} />)
@@ -336,12 +320,28 @@ export function AdminKYCReview() {
         </TabsContent>
 
         <TabsContent value="approved" className="mt-4 space-y-3">
-          {approved.map((a) => <KYCCard key={a.id} app={a} />)}
+          {approved.length === 0 ? (
+            <Card className="p-4">
+              <EmptyState
+                icon={Shield}
+                title="No approved KYC applications"
+                description="Verified user and agent accounts will appear here."
+              />
+            </Card>
+          ) : (
+            approved.map((a) => <KYCCard key={a.id} app={a} />)
+          )}
         </TabsContent>
 
         <TabsContent value="rejected" className="mt-4 space-y-3">
           {rejected.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No rejected applications</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={XCircle}
+                title="No rejected applications"
+                description="Rejected KYC submissions will appear here."
+              />
+            </Card>
           ) : (
             rejected.map((a) => <KYCCard key={a.id} app={a} />)
           )}
@@ -350,7 +350,7 @@ export function AdminKYCReview() {
 
       {/* Document Review Dialog */}
       <Dialog open={selectedApp !== null && reviewAction === null} onOpenChange={() => setSelectedApp(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>KYC Document Review</DialogTitle>
             <DialogDescription>Verify all submitted identity documents carefully</DialogDescription>
@@ -365,16 +365,16 @@ export function AdminKYCReview() {
                 </div>
                 <div className="grid gap-3 text-sm sm:grid-cols-2">
                   <div><p className="text-xs text-muted-foreground">Full Name</p><p className="font-medium">{selectedApp.name}</p></div>
-                  <div><p className="text-xs text-muted-foreground">Email</p><p className="font-medium">{selectedApp.email}</p></div>
-                  {selectedApp.nidNumber && <div><p className="text-xs text-muted-foreground">NID Number</p><p className="font-mono">{selectedApp.nidNumber}</p></div>}
-                  {selectedApp.dob && <div><p className="text-xs text-muted-foreground">Date of Birth</p><p className="font-medium">{selectedApp.dob}</p></div>}
-                  {selectedApp.phone && <div><p className="text-xs text-muted-foreground">Phone</p><p className="font-medium">{selectedApp.phone}</p></div>}
+                  <div><p className="text-xs text-muted-foreground">Email</p><p className="font-medium break-all">{selectedApp.email}</p></div>
+                  {selectedApp.nidNumber && <div><p className="text-xs text-muted-foreground">NID Number</p><p className="font-mono tabular-nums">{selectedApp.nidNumber}</p></div>}
+                  {selectedApp.dob && <div><p className="text-xs text-muted-foreground">Date of Birth</p><p className="font-medium tabular-nums">{selectedApp.dob}</p></div>}
+                  {selectedApp.phone && <div><p className="text-xs text-muted-foreground">Phone</p><p className="font-medium tabular-nums">{selectedApp.phone}</p></div>}
                   <div><p className="text-xs text-muted-foreground">Role</p><p className="capitalize font-medium">{selectedApp.role}</p></div>
-                  <div><p className="text-xs text-muted-foreground">KYC Risk</p><p className="capitalize font-medium">{selectedApp.riskLabel} {selectedApp.riskScore > 0 ? `(${selectedApp.riskScore})` : ""}</p></div>
-                  {selectedApp.address && <div className="col-span-2"><p className="text-xs text-muted-foreground">Address</p><p className="font-medium">{selectedApp.address}</p></div>}
+                  <div><p className="text-xs text-muted-foreground">KYC Risk</p><p className="capitalize font-medium tabular-nums">{selectedApp.riskLabel} {selectedApp.riskScore > 0 ? `(${selectedApp.riskScore})` : ""}</p></div>
+                  {selectedApp.address && <div className="sm:col-span-2"><p className="text-xs text-muted-foreground">Address</p><p className="font-medium">{selectedApp.address}</p></div>}
                 </div>
                 {selectedApp.businessName && (
-                  <div className="mt-3 rounded-lg border border-secondary/20 bg-secondary/5 p-3">
+                  <div className="mt-3 rounded-lg border border-border bg-muted/50 p-3">
                     <p className="text-xs text-muted-foreground">Business Name</p>
                     <p className="font-medium">{selectedApp.businessName}</p>
                     <p className="text-xs text-muted-foreground mt-1">Type: {selectedApp.businessType}</p>
@@ -385,26 +385,27 @@ export function AdminKYCReview() {
               {/* Documents */}
               <div>
                 <h3 className="mb-3 font-medium flex items-center gap-2"><CreditCard className="size-4" />Identity Documents</h3>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <p className="mb-2 text-sm font-medium flex items-center gap-2"><FileText className="size-4" />NID Front</p>
                     <button
+                      type="button"
                       onClick={() => { setProofImage(selectedApp.nidFront); setProofLabel("NID Front"); }}
-                      className="w-full overflow-hidden rounded-lg border hover:opacity-90 transition-opacity"
+                      className="block w-full overflow-hidden rounded-lg border bg-muted/30 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
-                      <img src={selectedApp.nidFront} alt="NID Front" className="w-full" />
+                      <img src={selectedApp.nidFront} alt="NID Front" className="aspect-[4/3] w-full object-contain" />
                     </button>
                   </div>
-                </div>
-                <div className="mt-3">
-                  <p className="mb-2 text-sm font-medium flex items-center gap-2"><Camera className="size-4" />Selfie with NID</p>
-                  <button
-                    onClick={() => { setProofImage(selectedApp.selfie); setProofLabel("Selfie Photo"); }}
-                    className="mx-auto block overflow-hidden rounded-lg border hover:opacity-90 transition-opacity"
-                    style={{ maxWidth: "240px" }}
-                  >
-                    <img src={selectedApp.selfie} alt="Selfie" className="w-full" />
-                  </button>
+                  <div>
+                    <p className="mb-2 text-sm font-medium flex items-center gap-2"><Camera className="size-4" />Selfie with NID</p>
+                    <button
+                      type="button"
+                      onClick={() => { setProofImage(selectedApp.selfie); setProofLabel("Selfie Photo"); }}
+                      className="block w-full overflow-hidden rounded-lg border bg-muted/30 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                      <img src={selectedApp.selfie} alt="Selfie" className="aspect-[4/3] w-full object-contain" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -420,10 +421,10 @@ export function AdminKYCReview() {
             <Button variant="outline" onClick={() => setSelectedApp(null)}>Close</Button>
             {selectedApp?.status === "pending" && (
               <>
-                <Button variant="destructive" className="gap-2" onClick={() => setReviewAction("reject")}>
+                <Button variant="destructive" onClick={() => setReviewAction("reject")}>
                   <XCircle className="size-4" />Reject
                 </Button>
-                <Button className="gap-2 bg-success hover:bg-success/90" onClick={() => setReviewAction("approve")}>
+                <Button variant="success" onClick={() => setReviewAction("approve")}>
                   <CheckCircle className="size-4" />Approve KYC
                 </Button>
               </>
@@ -434,7 +435,7 @@ export function AdminKYCReview() {
 
       {/* Proof Image Zoom */}
       <Dialog open={proofImage !== null} onOpenChange={() => setProofImage(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{proofLabel}</DialogTitle>
           </DialogHeader>
@@ -478,8 +479,7 @@ export function AdminKYCReview() {
           <DialogFooter>
             <Button variant="outline" onClick={() => { setReviewAction(null); setReviewNote(""); }}>Cancel</Button>
             <Button
-              variant={reviewAction === "approve" ? "default" : "destructive"}
-              className={reviewAction === "approve" ? "bg-success hover:bg-success/90" : ""}
+              variant={reviewAction === "approve" ? "success" : "destructive"}
               onClick={handleReview}
               disabled={isProcessing}
             >
@@ -488,6 +488,6 @@ export function AdminKYCReview() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

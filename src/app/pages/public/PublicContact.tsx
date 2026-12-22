@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   Mail,
   MapPin,
@@ -18,7 +18,12 @@ import { Textarea } from "../../components/ui/textarea";
 import { Badge } from "../../components/ui/badge";
 import { toast } from "sonner";
 import { submitContactMessageRemote } from "@/lib/api/contactApi";
-import { SUPPORT_EMAIL, WHATSAPP_NUMBER, WHATSAPP_URL } from "@/lib/siteConfig";
+import {
+  SUPPORT_EMAIL,
+  WHATSAPP_NUMBER,
+  WHATSAPP_URL,
+  shouldHandleClientNavigation,
+} from "@/lib/siteConfig";
 import { buildFullPath } from "@/lib/spaRouteMeta";
 import { isValidEmail } from "@/lib/validators";
 import { cn } from "@/lib/utils";
@@ -39,7 +44,19 @@ function formatWhatsappDisplay(digits: string): string {
   return `+${digits}`;
 }
 
-export function PublicContact() {
+interface PublicContactProps {
+  onNavigate?: (path: string) => void;
+}
+
+export function PublicContact({ onNavigate }: PublicContactProps) {
+  const handleInternalClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    path: string,
+  ) => {
+    if (!onNavigate || !shouldHandleClientNavigation(e)) return;
+    e.preventDefault();
+    onNavigate(path);
+  };
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -352,6 +369,7 @@ export function PublicContact() {
                     By submitting, you agree to our{" "}
                     <a
                       href={buildFullPath("/terms")}
+                      onClick={(e) => handleInternalClick(e, "/terms")}
                       className={cn(
                         "font-medium text-primary underline underline-offset-2 hover:text-primary/80",
                         FOCUS_LINK_CLASS,
@@ -362,6 +380,7 @@ export function PublicContact() {
                     and{" "}
                     <a
                       href={buildFullPath("/privacy")}
+                      onClick={(e) => handleInternalClick(e, "/privacy")}
                       className={cn(
                         "font-medium text-primary underline underline-offset-2 hover:text-primary/80",
                         FOCUS_LINK_CLASS,

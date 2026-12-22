@@ -30,7 +30,7 @@ export function PublicNotFound({ onNavigate }: PublicNotFoundProps) {
       <p className="text-xs font-semibold uppercase tracking-widest text-primary">
         Error 404
       </p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
         Page not found
       </h1>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">

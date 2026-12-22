@@ -1,12 +1,12 @@
 /** Shared level-progression constants and helpers. */
 
 const TIERS = [
-  { level: 1, minTasks: 0, maxTasks: 10, label: "Newcomer", color: "bg-muted text-muted-foreground", bonus: "+0%" },
-  { level: 2, minTasks: 11, maxTasks: 20, label: "Starter", color: "bg-info/10 text-info", bonus: "+2%" },
-  { level: 3, minTasks: 21, maxTasks: 35, label: "Earner", color: "bg-secondary/10 text-secondary", bonus: "+5%" },
-  { level: 4, minTasks: 36, maxTasks: 60, label: "Pro Earner", color: "bg-primary/10 text-primary", bonus: "+8%" },
-  { level: 5, minTasks: 61, maxTasks: 100, label: "Elite", color: "bg-warning/10 text-warning", bonus: "+12%" },
-  { level: 6, minTasks: 101, maxTasks: 999, label: "Champion", color: "bg-accent/10 text-accent-foreground", bonus: "+15%" },
+  { level: 1, minTasks: 0, maxTasks: 10, label: "Newcomer", color: "icon-3d icon-3d-muted", bonus: "+0%" },
+  { level: 2, minTasks: 11, maxTasks: 20, label: "Starter", color: "icon-3d icon-3d-info", bonus: "+2%" },
+  { level: 3, minTasks: 21, maxTasks: 35, label: "Earner", color: "icon-3d icon-3d-success", bonus: "+5%" },
+  { level: 4, minTasks: 36, maxTasks: 60, label: "Pro Earner", color: "icon-3d icon-3d-primary", bonus: "+8%" },
+  { level: 5, minTasks: 61, maxTasks: 100, label: "Elite", color: "icon-3d icon-3d-warning", bonus: "+12%" },
+  { level: 6, minTasks: 101, maxTasks: 999, label: "Champion", color: "icon-3d icon-3d-accent", bonus: "+15%" },
 ];
 
 const TIERS_REVERSED = [...TIERS].reverse();

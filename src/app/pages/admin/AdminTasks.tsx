@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Filter, CheckCircle, XCircle, Eye, Pause, DollarSign, Users } from "lucide-react";
+import { Filter, CheckCircle, XCircle, Eye, Pause, DollarSign, Users, Clock, Search } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
@@ -7,7 +7,11 @@ import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Progress } from "../../components/ui/progress";
 import { Checkbox } from "../../components/ui/checkbox";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
+import { BulkActionBar } from "../../components/ui/bulk-action-bar";
+import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
@@ -241,27 +245,36 @@ export function AdminTasks() {
     return (
       <Card key={task.id} className="p-4">
         <div className="flex items-start gap-3">
-          <Checkbox checked={selectedTasks.includes(task.id)} onCheckedChange={(checked) => handleSelectTask(task.id, checked as boolean)} />
-          <div className="flex-1">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
+          <Checkbox
+            checked={selectedTasks.includes(task.id)}
+            onCheckedChange={(checked) => handleSelectTask(task.id, checked as boolean)}
+            aria-label={`Select ${task.title}`}
+            className="mt-1"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-medium">{task.title}</h3>
-                  <Badge variant="outline" className={task.status === "available" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}>{task.status}</Badge>
+                  <Badge variant="outline" className={task.status === "available" ? "bg-success/10 text-success-text border-success/30" : "bg-warning/10 text-warning-text border-warning/30"}>{task.status}</Badge>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">By: {getCreatorName(task.createdBy)} • {task.createdAt}</p>
+                <p className="mt-1 text-sm tabular-nums text-muted-foreground">By: {getCreatorName(task.createdBy)} • {task.createdAt}</p>
               </div>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label="Task actions" className="shrink-0">
+                    <MoreVertical className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => handleViewTask(task.id)}><Eye className="mr-2 size-4" />View Details</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleApproveTask(task.id)}><CheckCircle className="mr-2 size-4" />Approve</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handlePauseTask(task.id)}><Pause className="mr-2 size-4" />Pause</DropdownMenuItem>
-                  <DropdownMenuItem className="text-destructive" onClick={() => setRejectTarget(task.id)}><XCircle className="mr-2 size-4" />Reject/Delete</DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive-text" onClick={() => setRejectTarget(task.id)}><XCircle className="mr-2 size-4" />Reject/Delete</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            <div className="mt-4 space-y-2">
+            <div className="mt-4 space-y-2 tabular-nums">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Progress</span>
                 <span className="font-medium">{completionRate.toFixed(0)}%</span>
@@ -279,54 +292,67 @@ export function AdminTasks() {
   };
 
   return (
-    <div className="space-y-4 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
         title="Tasks"
         description="Approve agent submissions, moderate live campaigns, and review the entire task queue."
       />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search tasks..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-        </div>
-        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => setShowFilter(true)} aria-label="Filter tasks"><Filter className="size-4" /></Button>
-      </div>
+      <FilterBar>
+        <SearchInput
+          placeholder="Search tasks..."
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
+        <Button variant="outline" className="shrink-0" onClick={() => setShowFilter(true)}>
+          <Filter className="size-4" />
+          Filter
+        </Button>
+      </FilterBar>
 
-      {selectedTasks.length > 0 && (
-        <Card className="p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-sm font-medium">{selectedTasks.length} tasks selected</span>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" disabled={actionLoading} onClick={() => handleBulkAction("Approved")}><CheckCircle className="mr-1 size-3.5" />Approve All</Button>
-              <Button size="sm" variant="outline" disabled={actionLoading} onClick={() => handleBulkAction("Paused")}><Pause className="mr-1 size-3.5" />Pause All</Button>
-              <Button size="sm" variant="destructive" disabled={actionLoading} onClick={() => handleBulkAction("Rejected")}><XCircle className="mr-1 size-3.5" />Reject All</Button>
-            </div>
-          </div>
-        </Card>
-      )}
+      <BulkActionBar
+        count={selectedTasks.length}
+        itemLabel={selectedTasks.length === 1 ? "task selected" : "tasks selected"}
+        onClear={() => setSelectedTasks([])}
+      >
+        <Button size="sm" variant="outline" disabled={actionLoading} onClick={() => handleBulkAction("Approved")}>
+          <CheckCircle className="size-3.5" />Approve All
+        </Button>
+        <Button size="sm" variant="outline" disabled={actionLoading} onClick={() => handleBulkAction("Paused")}>
+          <Pause className="size-3.5" />Pause All
+        </Button>
+        <Button size="sm" variant="destructive" disabled={actionLoading} onClick={() => handleBulkAction("Rejected")}>
+          <XCircle className="size-3.5" />Reject All
+        </Button>
+      </BulkActionBar>
 
       <Tabs defaultValue={pendingReviewTasks.length > 0 ? "pending" : "all"}>
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-5">
-          <TabsTrigger value="all" className="whitespace-nowrap">All ({filteredTasks.length})</TabsTrigger>
-          <TabsTrigger value="pending" className="whitespace-nowrap">
+        <TabsList variant="scrollable">
+          <TabsTrigger value="all">All ({filteredTasks.length})</TabsTrigger>
+          <TabsTrigger value="pending">
             Pending Review ({pendingReviewTasks.length})
-            {pendingReviewTasks.length > 0 && <Badge variant="outline" className="ml-2 border-warning/40 text-warning">!</Badge>}
+            {pendingReviewTasks.length > 0 && <Badge variant="outline" className="ml-2 border-warning/40 text-warning-text">!</Badge>}
           </TabsTrigger>
-          <TabsTrigger value="active" className="whitespace-nowrap">Active ({activeTasks.length})</TabsTrigger>
-          <TabsTrigger value="paused" className="whitespace-nowrap">Paused ({pausedTasks.length})</TabsTrigger>
-          <TabsTrigger value="expired" className="whitespace-nowrap">Expired ({expiredTasks.length})</TabsTrigger>
+          <TabsTrigger value="active">Active ({activeTasks.length})</TabsTrigger>
+          <TabsTrigger value="paused">Paused ({pausedTasks.length})</TabsTrigger>
+          <TabsTrigger value="expired">Expired ({expiredTasks.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-4 space-y-3">
           {filteredTasks.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/50 p-3">
-              <Checkbox checked={selectedTasks.length === filteredTasks.length && filteredTasks.length > 0} onCheckedChange={handleSelectAll} />
-              <span className="text-sm font-medium">Select All ({filteredTasks.length})</span>
+              <Checkbox checked={selectedTasks.length === filteredTasks.length && filteredTasks.length > 0} onCheckedChange={handleSelectAll} aria-label="Select all tasks" />
+              <span className="text-sm font-medium tabular-nums">Select All ({filteredTasks.length})</span>
             </div>
           )}
           {filteredTasks.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No tasks match your search</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={Search}
+                title="No tasks match your search"
+                description="Try adjusting your search or filter criteria."
+              />
+            </Card>
           ) : (
             filteredTasks.map((task) => <TaskCardItem key={task.id} task={task} />)
           )}
@@ -334,7 +360,13 @@ export function AdminTasks() {
 
         <TabsContent value="pending" className="mt-4 space-y-3">
           {pendingReviewTasks.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No tasks waiting for admin approval</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="No tasks waiting for approval"
+                description="Agent task submissions awaiting admin review will appear here."
+              />
+            </Card>
           ) : (
             pendingReviewTasks.map((task) => (
               <Card key={task.id} className="p-4 border-l-4 border-l-warning">
@@ -342,25 +374,25 @@ export function AdminTasks() {
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{task.title}</h3>
-                      <Badge variant="outline" className="bg-warning/10 text-warning capitalize">{task.type.replace(/_/g, " ")}</Badge>
+                      <Badge variant="outline" className="bg-warning/10 text-warning-text border-warning/30 capitalize">{task.type.replace(/_/g, " ")}</Badge>
                       <Badge variant="outline" className="capitalize">{task.difficulty}</Badge>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">Submitted by: {getCreatorName(task.createdBy)} · {task.createdAt}</p>
+                    <p className="mt-1 text-sm tabular-nums text-muted-foreground">Submitted by: {getCreatorName(task.createdBy)} · {task.createdAt}</p>
                     <p className="mt-2 text-sm line-clamp-2 text-muted-foreground">{task.description}</p>
-                    <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                    <div className="mt-2 flex flex-wrap gap-2 text-xs tabular-nums">
                       <span className="rounded-md bg-muted px-2 py-0.5">{formatCurrency(task.rewardUSD, currency)} per slot</span>
                       <span className="rounded-md bg-muted px-2 py-0.5">{task.totalSlots} slots</span>
                       <span className="rounded-md bg-muted px-2 py-0.5">Budget {formatCurrency(task.rewardUSD * task.totalSlots, currency)}</span>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" className="gap-1.5" onClick={() => handleViewTask(task.id)}>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => handleViewTask(task.id)}>
                       <Eye className="size-3.5" />Review
                     </Button>
-                    <Button size="sm" className="gap-1.5" disabled={actionLoading} onClick={() => handleApprovePublish(task.id)}>
+                    <Button size="sm" variant="success" disabled={actionLoading} onClick={() => handleApprovePublish(task.id)}>
                       <CheckCircle className="size-3.5" />Approve
                     </Button>
-                    <Button size="sm" variant="destructive" className="gap-1.5" disabled={actionLoading} onClick={() => { setReviewRejectTarget(task.id); setReviewRejectReason(""); }}>
+                    <Button size="sm" variant="destructive" disabled={actionLoading} onClick={() => { setReviewRejectTarget(task.id); setReviewRejectReason(""); }}>
                       <XCircle className="size-3.5" />Reject
                     </Button>
                   </div>
@@ -372,22 +404,28 @@ export function AdminTasks() {
 
         <TabsContent value="active" className="mt-4 space-y-3">
           {activeTasks.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No active tasks</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="No active tasks"
+                description="Live campaigns currently open to workers will appear here."
+              />
+            </Card>
           ) : (
             activeTasks.map((task) => {
               const completionRate = task.totalSlots > 0 ? ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100 : 0;
               return (
                 <Card key={task.id} className="p-4">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1">
                       <h3 className="font-medium">{task.title}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">By: {getCreatorName(task.createdBy)}</p>
-                      <div className="mt-3 space-y-2">
+                      <div className="mt-3 space-y-2 tabular-nums">
                         <Progress value={completionRate} />
                         <p className="text-xs text-muted-foreground">{task.totalSlots - task.slotsAvailable} / {task.totalSlots} completed</p>
                       </div>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => handlePauseTask(task.id)}><Pause className="mr-1 size-3.5" />Pause</Button>
+                    <Button variant="outline" size="sm" onClick={() => handlePauseTask(task.id)}><Pause className="size-3.5" />Pause</Button>
                   </div>
                 </Card>
               );
@@ -397,7 +435,13 @@ export function AdminTasks() {
 
         <TabsContent value="paused" className="mt-4 space-y-3">
           {pausedTasks.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No paused tasks</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={Pause}
+                title="No paused tasks"
+                description="Paused campaigns will appear here."
+              />
+            </Card>
           ) : (
             pausedTasks.map((task) => <TaskCardItem key={task.id} task={task} />)
           )}
@@ -405,7 +449,13 @@ export function AdminTasks() {
 
         <TabsContent value="expired" className="mt-4 space-y-3">
           {expiredTasks.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No expired tasks</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={Clock}
+                title="No expired tasks"
+                description="Expired campaigns will appear here."
+              />
+            </Card>
           ) : (
             expiredTasks.map((task) => <TaskCardItem key={task.id} task={task} />)
           )}
@@ -524,7 +574,7 @@ export function AdminTasks() {
 
       {/* Task Detail Dialog */}
       <Dialog open={selectedTask !== null} onOpenChange={() => setSelectedTask(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Task Details</DialogTitle>
             <DialogDescription>View complete task information and progress</DialogDescription>
@@ -535,7 +585,7 @@ export function AdminTasks() {
                 <h3 className="font-semibold">{selectedTask.title}</h3>
                 <p className="text-sm text-muted-foreground capitalize">{selectedTask.type.replace("_", " ")}</p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3 tabular-nums">
                 <div className="rounded-lg border p-3">
                   <div className="flex items-center gap-2 text-muted-foreground"><DollarSign className="size-4" /><p className="text-xs">Reward</p></div>
                   <p className="mt-1 font-semibold">{formatCurrency(currency === "USD" ? selectedTask.rewardUSD : convertCurrency(selectedTask.rewardUSD, "USD", "BDT"), currency)}</p>
@@ -556,7 +606,7 @@ export function AdminTasks() {
               </div>
               <div>
                 <Label>Progress</Label>
-                <div className="mt-2 space-y-2">
+                <div className="mt-2 space-y-2 tabular-nums">
                   <Progress value={selectedTask.totalSlots > 0 ? ((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100 : 0} />
                   <p className="text-xs text-muted-foreground">{(selectedTask.totalSlots > 0 ? ((selectedTask.totalSlots - selectedTask.slotsAvailable) / selectedTask.totalSlots) * 100 : 0).toFixed(0)}% complete</p>
                 </div>
@@ -582,7 +632,7 @@ export function AdminTasks() {
 
       {/* Edit Task Dialog */}
       <Dialog open={editTarget !== null} onOpenChange={(o) => { if (!o && !editBusy) setEditTarget(null); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Edit task</DialogTitle>
             <DialogDescription>
@@ -644,6 +694,6 @@ export function AdminTasks() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

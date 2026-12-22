@@ -3,7 +3,14 @@ import { Shield, ArrowLeft, Clock, CheckCircle2, AlertCircle } from "lucide-reac
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp";
+import { BrandLogo } from "../../components/BrandLogo";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from "../../components/ui/input-otp";
 import { toast } from "sonner";
 import { fetchJsonWithTimeout } from "@/lib/siteConfig";
 import { buildFullPath } from "@/lib/spaRouteMeta";
@@ -255,24 +262,37 @@ export function OTPVerification({
   const isBusy = isSendingInitial || isVerifying || isResending;
 
   return (
-    <main id="main-content" tabIndex={-1} className="auth-screen">
-      <Card className="w-full max-w-md p-5 sm:p-8">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Back
-        </Button>
+    <div className="auth-screen flex-col items-stretch justify-start">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
+      >
+        Skip to main content
+      </a>
 
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark">
-            <Shield className="size-8 text-white" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-semibold">Verify Your Account</h1>
+      <header className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between pb-3 sm:pb-6">
+        <BrandLogo size="sm" />
+        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
+        <Card className="w-full max-w-md p-5 sm:p-8">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back
+          </Button>
+
+          <div className="mb-8 text-center">
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
+              <Shield className="size-8 text-primary" aria-hidden="true" />
+            </div>
+            <h1 className="text-2xl font-semibold">Verify Your Account</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {hasEmail ? (
               <>
@@ -316,9 +336,7 @@ export function OTPVerification({
                 <InputOTPSlot index={1} />
                 <InputOTPSlot index={2} />
               </InputOTPGroup>
-              <div className="mx-0.5 text-2xl text-muted-foreground sm:mx-2" aria-hidden="true">
-                -
-              </div>
+              <InputOTPSeparator className="text-muted-foreground" />
               <InputOTPGroup>
                 <InputOTPSlot index={3} />
                 <InputOTPSlot index={4} />
@@ -398,7 +416,12 @@ export function OTPVerification({
             </div>
           )}
         </form>
-      </Card>
-    </main>
+        </Card>
+      </main>
+
+      <footer className="mx-auto w-full max-w-md shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
+        © {new Date().getFullYear()} TasksCare. All rights reserved.
+      </footer>
+    </div>
   );
 }

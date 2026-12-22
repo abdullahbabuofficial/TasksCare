@@ -220,7 +220,7 @@ export function TicketPage({ ticketId }: Props) {
               <StatusBadge status={ticket.status} />
               <PriorityBadge priority={ticket.priority} />
               {ticket.category && (
-                <span className="text-[10px] uppercase tracking-wider text-slate-400">
+                <span className="text-[11px] uppercase tracking-wider text-slate-400">
                   {ticket.category}
                 </span>
               )}

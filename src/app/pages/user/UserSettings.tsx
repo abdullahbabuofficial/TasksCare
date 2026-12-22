@@ -567,7 +567,7 @@ export function UserSettings() {
       {/* ── Identity hero ─────────────────────────────────────────────── */}
       <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
         <div className="relative bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06] p-5 sm:p-6">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,hsl(var(--primary)/0.10),transparent)]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,color-mix(in_srgb,var(--primary)_10%,transparent),transparent)]" />
           <div className="relative flex items-center gap-4">
             <UserAvatar
               name={user.name}
@@ -584,7 +584,7 @@ export function UserSettings() {
                 <Badge
                   variant="outline"
                   className={cn(
-                    "text-[10px] capitalize",
+                    "text-[11px] capitalize",
                     user.kycStatus === "approved" && "bg-success/10 text-success",
                     user.kycStatus === "pending" && "bg-warning/10 text-warning",
                     user.kycStatus === "rejected" && "bg-destructive/10 text-destructive",
@@ -626,9 +626,10 @@ export function UserSettings() {
                   <button
                     key={opt.value}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => setTheme(opt.value)}
                     className={cn(
-                      "flex flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-all",
+                      "flex flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                       isActive
                         ? "border-primary bg-primary/10 text-primary shadow-sm"
                         : "border-border/60 text-muted-foreground hover:bg-muted/40",
@@ -643,7 +644,7 @@ export function UserSettings() {
           </Card>
           <ListSurface>
             <div className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-foreground">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-text">
                 <span className="text-sm font-semibold">{currency === "USD" ? "$" : "৳"}</span>
               </span>
               <div className="min-w-0 flex-1">
@@ -824,7 +825,7 @@ export function UserSettings() {
             Add the accounts you want withdrawals sent to. Each one is saved separately and used by
             the Withdraw page.
           </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {PAYMENT_METHODS.map((m) => {
               const saved = methodValue(m.id);
               return (
@@ -1038,7 +1039,7 @@ export function UserSettings() {
         open={activeDialog !== null && typeof activeDialog === "object"}
         onOpenChange={(o) => !o && close()}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           {activeMethodMeta && activeMethodId && (
             <>
               <DialogHeader>
@@ -1128,7 +1129,7 @@ export function UserSettings() {
                     <p className="mt-1 text-xs text-destructive">{methodForm.accountError}</p>
                   )}
                   {activeMethodMeta.kind === "crypto" && (
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                       Make sure the address is on the {activeMethodMeta.badge} network — funds sent on the
                       wrong network can&apos;t be recovered.
                     </p>
@@ -1171,7 +1172,7 @@ export function UserSettings() {
 
       {/* Active sessions */}
       <Dialog open={activeDialog === "sessions"} onOpenChange={(o) => !o && close()}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Active sessions</DialogTitle>
             <DialogDescription>
@@ -1215,7 +1216,7 @@ export function UserSettings() {
                       </p>
                     </div>
                     {isCurrent ? (
-                      <Badge variant="outline" className="bg-success/10 text-[10px] text-success">
+                      <Badge variant="outline" className="bg-success/10 text-[11px] text-success">
                         This device
                       </Badge>
                     ) : (
@@ -1386,7 +1387,7 @@ function SectionTitle({
     success: "bg-success/10 text-success",
     warning: "bg-warning/10 text-warning",
     info: "bg-info/10 text-info",
-    accent: "bg-accent/15 text-accent-foreground",
+    accent: "bg-accent/15 text-accent-text",
     destructive: "bg-destructive/10 text-destructive",
     muted: "bg-muted text-muted-foreground",
   };
@@ -1418,7 +1419,7 @@ function ToggleRow({
     success: "bg-success/10 text-success",
     warning: "bg-warning/10 text-warning",
     info: "bg-info/10 text-info",
-    accent: "bg-accent/15 text-accent-foreground",
+    accent: "bg-accent/15 text-accent-text",
     destructive: "bg-destructive/10 text-destructive",
     muted: "bg-muted text-muted-foreground",
   };

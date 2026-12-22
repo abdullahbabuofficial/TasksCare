@@ -73,7 +73,7 @@ function LeaderRow({
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
           <span className="truncate">{name}</span>
           {isCurrentUser && (
-            <Badge variant="outline" className="border-primary/40 py-0 text-[10px] text-primary">
+            <Badge variant="outline" className="border-primary/40 py-0 text-[11px] text-primary">
               You
             </Badge>
           )}
@@ -98,7 +98,7 @@ export function UserLeaderboard() {
   return (
     <PageContainer variant="dashboard">
       {/* Your rank KPIs are the visual top */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <KpiCard
           label="Earner"
           value={myEarnerRank > 0 ? `#${myEarnerRank}` : "—"}
@@ -111,17 +111,19 @@ export function UserLeaderboard() {
           icon={Users}
           accent="primary"
         />
-        <KpiCard
-          label="Tasks"
-          value={myCompleterRank > 0 ? `#${myCompleterRank}` : "—"}
-          icon={Briefcase}
-          accent="accent"
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <KpiCard
+            label="Tasks"
+            value={myCompleterRank > 0 ? `#${myCompleterRank}` : "—"}
+            icon={Briefcase}
+            accent="accent"
+          />
+        </div>
       </div>
 
       {/* Leaderboard Tabs */}
       <Tabs defaultValue="earners">
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 md:grid md:grid-cols-3">
+        <TabsList variant="scrollable" className="gap-1 md:grid md:grid-cols-3">
           <TabsTrigger value="earners" className="gap-2 whitespace-nowrap">
             <TrendingUp className="size-4" />
             Earners
@@ -200,11 +202,11 @@ export function UserLeaderboard() {
           <div key={tier.level} className="flex items-center gap-3 px-4 py-3">
             <div
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                "flex size-9 shrink-0 items-center justify-center rounded-xl",
                 tier.color,
               )}
             >
-              <span className="text-xs font-bold">L{tier.level}</span>
+              <span className="text-xs font-bold tabular-nums">L{tier.level}</span>
             </div>
             <p className="min-w-0 flex-1 text-sm font-medium tabular-nums text-muted-foreground">
               {tier.maxTasks >= 999 ? `${tier.minTasks}+` : `${tier.minTasks}–${tier.maxTasks}`}

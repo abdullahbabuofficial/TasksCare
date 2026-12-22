@@ -54,7 +54,7 @@ const COLUMNS: FooterColumn[] = [
       { label: "About us", href: "/about" },
       { label: "Blog", href: "/blogs" },
       { label: "Contact", href: "/contact" },
-      { label: "Careers", href: `mailto:${SUPPORT_EMAIL}`, external: true },
+      { label: "Careers", href: `mailto:${SUPPORT_EMAIL}?subject=Careers%20at%20TasksCare`, external: true },
     ],
   },
   {
@@ -71,6 +71,8 @@ const COLUMNS: FooterColumn[] = [
     links: [
       { label: "Terms of service", href: "/terms" },
       { label: "Privacy policy", href: "/privacy" },
+      { label: "Escrow policy", href: "/blogs/why-escrow-funded" },
+      { label: "Support", href: "/contact" },
     ],
   },
 ];
@@ -108,76 +110,78 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
   };
 
   return (
-    <footer className="mt-16 border-t border-border/60 bg-card pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
+    <footer className="mt-0 border-t border-border/60 bg-card pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
       <div className="mx-auto max-w-6xl px-4 pt-12 pb-[max(2rem,env(safe-area-inset-bottom,0px))] sm:px-6">
         <div className="grid gap-10 lg:grid-cols-12">
           {/* Brand block */}
-          <div className="lg:col-span-4">
-            <a
-              href={buildFullPath("/")}
-              onClick={(e) => handleInternalClick(e, "/")}
-              className={cn(
-                "inline-flex items-center rounded-lg",
-                FOCUS_RING_CLASS,
-              )}
-              aria-label="TasksCare home"
-            >
-              <BrandLogo size="xl" loading="lazy" />
-            </a>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Work smart. Earn more. Grow without limits. Real microtasks from trusted brands,
-              paid into your wallet within minutes.
-            </p>
-            <div className="mt-5 space-y-1 text-xs text-muted-foreground">
-              <p className="flex items-center gap-2">
-                <Mail className="size-3.5 shrink-0" aria-hidden="true" />
-                <a
-                  className={cn(
-                    "inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground md:min-h-8",
-                    FOCUS_RING_CLASS,
-                  )}
-                  href={`mailto:${SUPPORT_EMAIL}`}
-                >
-                  {SUPPORT_EMAIL}
-                </a>
+          <div className="grid gap-8 sm:grid-cols-2 sm:items-start lg:col-span-4 lg:grid-cols-1 lg:gap-6">
+            <div>
+              <a
+                href={buildFullPath("/")}
+                onClick={(e) => handleInternalClick(e, "/")}
+                className={cn(
+                  "inline-flex items-center rounded-lg",
+                  FOCUS_RING_CLASS,
+                )}
+                aria-label="TasksCare home"
+              >
+                <BrandLogo size="xl" />
+              </a>
+              <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
+                Work smart. Earn more. Grow without limits. Real microtasks from trusted brands,
+                paid into your wallet within minutes.
               </p>
-              <p className="flex items-center gap-2">
-                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-                Dhaka, Bangladesh
-              </p>
-            </div>
-
-            {SOCIAL_LINKS.length > 0 && (
-              <div className="mt-5 flex flex-wrap items-center gap-2">
-                {SOCIAL_LINKS.map(({ id, href, label }) => {
-                  const Icon = SOCIAL_ICONS[id];
-                  return (
-                    <a
-                      key={id}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${label} (opens in new tab)`}
-                      className={cn(
-                        "flex size-11 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors md:size-9",
-                        "hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
-                        FOCUS_RING_CLASS,
-                      )}
-                    >
-                      <Icon className="size-4" aria-hidden="true" />
-                    </a>
-                  );
-                })}
+              <div className="mt-5 space-y-1 text-xs text-muted-foreground">
+                <p className="flex items-center gap-2">
+                  <Mail className="size-3.5 shrink-0" aria-hidden="true" />
+                  <a
+                    className={cn(
+                      "inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground md:min-h-8",
+                      FOCUS_RING_CLASS,
+                    )}
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>
+                </p>
+                <p className="flex min-h-11 items-center gap-2 md:min-h-8">
+                  <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>Dhaka, Bangladesh</span>
+                </p>
               </div>
-            )}
+
+              {SOCIAL_LINKS.length > 0 && (
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  {SOCIAL_LINKS.map(({ id, href, label }) => {
+                    const Icon = SOCIAL_ICONS[id];
+                    return (
+                      <a
+                        key={id}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${label} (opens in new tab)`}
+                        className={cn(
+                          "flex size-11 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors md:size-9",
+                          "hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
+                          FOCUS_RING_CLASS,
+                        )}
+                      >
+                        <Icon className="size-4" aria-hidden="true" />
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             <a
               href={TRUSTPILOT_REVIEW_URL}
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                "mt-6 flex max-w-xs items-center gap-3 rounded-lg border border-[#00b67a]/35 bg-[#00b67a]/10 p-3 text-left transition-colors",
-                "hover:border-[#00b67a]/70 hover:bg-[#00b67a]/15",
+                "flex w-full max-w-xs items-start gap-3 rounded-lg border border-[#00b67a]/50 bg-[#00b67a]/10 p-3 text-left transition-colors sm:justify-self-end lg:justify-self-start",
+                "hover:border-[#00b67a]/75 hover:bg-[#00b67a]/15",
                 FOCUS_RING_CLASS,
               )}
             >
@@ -188,9 +192,9 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 <Star className="size-5 fill-current" aria-hidden="true" />
               </span>
               <span className="min-w-0">
-                <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  Review us on Trustpilot
-                  <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="flex items-start gap-1.5 text-sm font-semibold leading-snug text-foreground">
+                  <span>Review us on Trustpilot</span>
+                  <ExternalLink className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   <span className="sr-only"> (opens in new tab)</span>
                 </span>
                 <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">

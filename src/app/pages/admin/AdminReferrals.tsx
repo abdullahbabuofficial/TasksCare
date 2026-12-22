@@ -14,6 +14,7 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { Progress } from "../../components/ui/progress";
 import { Switch } from "../../components/ui/switch";
@@ -210,7 +211,7 @@ export function AdminReferrals() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
         title="Referrals"
@@ -254,7 +255,7 @@ export function AdminReferrals() {
               <p className="text-xs text-muted-foreground">Commission Paid</p>
               <p className="mt-2 text-2xl font-semibold tabular-nums">{usd(overview.totalCommissionUsd)}</p>
             </div>
-            <DollarSign className="size-8 text-accent" />
+            <DollarSign className="size-8 text-accent-text" />
           </div>
         </Card>
         <Card className="p-4">
@@ -457,7 +458,7 @@ export function AdminReferrals() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold text-success">{usd(referrer.commissionUsd)}</p>
+                      <p className="text-sm font-semibold tabular-nums text-success">{usd(referrer.commissionUsd)}</p>
                       <p className="text-xs text-muted-foreground">paid</p>
                     </div>
                   </div>
@@ -477,7 +478,7 @@ export function AdminReferrals() {
         onConfirm={handleConfirmReset}
       />
 
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <Button variant="outline" className="flex-1" onClick={() => setShowResetConfirm(true)} disabled={isSaving}>
           Reset to Default
         </Button>
@@ -486,6 +487,6 @@ export function AdminReferrals() {
           {isSaving ? "Saving..." : "Save Settings"}
         </Button>
       </div>
-    </div>
+    </PageContainer>
   );
 }

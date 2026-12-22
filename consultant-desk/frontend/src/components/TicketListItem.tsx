@@ -55,7 +55,7 @@ export function TicketListItem({ ticket, user, active, unread, onClick }: Props)
           <StatusBadge status={ticket.status} />
           <PriorityBadge priority={ticket.priority} />
           {ticket.assignee_id == null && (
-            <span className="text-[10px] uppercase tracking-wider text-amber-400/80 font-semibold">
+            <span className="text-[11px] uppercase tracking-wider text-amber-400/80 font-semibold">
               Unassigned
             </span>
           )}

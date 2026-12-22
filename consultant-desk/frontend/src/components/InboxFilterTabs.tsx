@@ -34,7 +34,7 @@ export function InboxFilterTabs({
             {tab.label}
             <span
               className={cn(
-                "min-w-[20px] text-center text-[10px] px-1.5 rounded-full",
+                "min-w-[20px] text-center text-[11px] px-1.5 rounded-full",
                 active ? "bg-indigo-500/30 text-indigo-100" : "bg-slate-800 text-slate-400",
               )}
             >

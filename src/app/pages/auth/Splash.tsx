@@ -42,7 +42,7 @@ export function Splash({ onComplete }: SplashProps) {
   return (
     <main
       id="main-content"
-      className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-[#0044ad] via-[#0057d9] to-[#047857] px-6 py-10 text-white supports-[min-height:100dvh]:min-h-dvh"
+      className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-primary-dark via-primary to-success px-6 py-10 text-white dark:from-[#0f172a] dark:via-[#1e40af] dark:to-[#065f46] supports-[min-height:100dvh]:min-h-dvh"
     >
       <h1 className="sr-only">TasksCare</h1>
       <motion.div
@@ -57,7 +57,7 @@ export function Splash({ onComplete }: SplashProps) {
           transition={reducedMotion ? { duration: 0 } : { duration: 0.5, delay: 0.25 }}
           className="flex justify-center"
         >
-          <BrandLogo size="xl" className="shadow-xl ring-white/20" loading="eager" />
+          <BrandLogo size="xl" tone="on-dark" className="drop-shadow-lg" />
         </motion.div>
         <motion.p
           initial={reducedMotion ? false : { y: 16, opacity: 0 }}

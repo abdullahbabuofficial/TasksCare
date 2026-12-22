@@ -1,4 +1,3 @@
-import { DollarSign } from "lucide-react";
 import { Button } from "./ui/button";
 
 export type Currency = "USD" | "BDT";
@@ -9,14 +8,21 @@ interface CurrencyToggleProps {
 }
 
 export function CurrencyToggle({ currency, onToggle }: CurrencyToggleProps) {
+  const nextCurrency: Currency = currency === "USD" ? "BDT" : "USD";
+  const symbol = currency === "USD" ? "$" : "৳";
+
   return (
     <Button
       variant="outline"
       size="sm"
       onClick={onToggle}
-      className="gap-1.5 rounded-full px-3"
+      aria-label={`Switch currency to ${nextCurrency} (currently ${currency})`}
+      aria-pressed={currency === "BDT"}
+      className="min-h-10 gap-1.5 rounded-full px-3 tabular-nums md:min-h-8"
     >
-      <DollarSign className="size-3.5" />
+      <span className="text-sm font-semibold leading-none" aria-hidden="true">
+        {symbol}
+      </span>
       <span>{currency}</span>
     </Button>
   );

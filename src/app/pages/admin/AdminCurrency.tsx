@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
@@ -149,7 +150,7 @@ export function AdminCurrency() {
   })();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="feed">
       <PageHeader
         eyebrow="Admin"
         title="Currency"
@@ -282,17 +283,17 @@ export function AdminCurrency() {
         ) : (
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={rateHistory}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis domain={rateDomain} stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
+              <YAxis domain={rateDomain} stroke="var(--muted-foreground)" fontSize={12} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "hsl(var(--card))",
-                  border: "1px solid hsl(var(--border))",
+                  backgroundColor: "var(--card)",
+                  border: "1px solid var(--border)",
                   borderRadius: "8px",
                 }}
               />
-              <Line type="monotone" dataKey="rate" stroke="hsl(var(--primary))" strokeWidth={2} dot />
+              <Line type="monotone" dataKey="rate" stroke="var(--primary)" strokeWidth={2} dot />
             </LineChart>
           </ResponsiveContainer>
         )}
@@ -342,6 +343,6 @@ export function AdminCurrency() {
           {isSaving ? "Saving..." : "Save Settings"}
         </Button>
       </div>
-    </div>
+    </PageContainer>
   );
 }

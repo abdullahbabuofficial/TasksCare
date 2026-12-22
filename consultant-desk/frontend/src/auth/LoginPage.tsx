@@ -32,7 +32,7 @@ export function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 px-4">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
-          <BrandLogo size="lg" loading="eager" />
+          <BrandLogo size="lg" />
           <div className="text-lg font-semibold text-slate-100">Consultant Desk</div>
         </div>
 

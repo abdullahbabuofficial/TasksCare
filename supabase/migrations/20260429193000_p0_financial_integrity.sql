@@ -216,11 +216,26 @@ begin
 end;
 $$;
 
-alter table profiles
-  add constraint if not exists profiles_wallet_usd_non_negative check (wallet_usd >= 0);
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'profiles_wallet_usd_non_negative'
+  ) then
+    alter table profiles
+      add constraint profiles_wallet_usd_non_negative check (wallet_usd >= 0);
+  end if;
 
-alter table transactions
-  add constraint if not exists transactions_amount_usd_positive check (amount_usd > 0);
+  if not exists (
+    select 1 from pg_constraint where conname = 'transactions_amount_usd_positive'
+  ) then
+    alter table transactions
+      add constraint transactions_amount_usd_positive check (amount_usd > 0);
+  end if;
 
-alter table task_submissions
-  add constraint if not exists task_submissions_reward_usd_positive check (reward_usd > 0);
+  if not exists (
+    select 1 from pg_constraint where conname = 'task_submissions_reward_usd_positive'
+  ) then
+    alter table task_submissions
+      add constraint task_submissions_reward_usd_positive check (reward_usd > 0);
+  end if;
+end $$;

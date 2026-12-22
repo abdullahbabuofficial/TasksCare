@@ -11,7 +11,6 @@ import {
   AlertDialogTitle,
 } from "./ui/alert-dialog";
 import { buttonVariants } from "./ui/button";
-import { cn } from "./ui/utils";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -110,7 +109,11 @@ export function ConfirmDialog({
             onClick={handleConfirm}
             disabled={isBusy}
             aria-busy={isBusy || undefined}
-            className={cn(buttonVariants({ variant }))}
+            className={
+              variant === "destructive"
+                ? buttonVariants({ variant: "destructive" })
+                : undefined
+            }
           >
             {isBusy && (
               <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />

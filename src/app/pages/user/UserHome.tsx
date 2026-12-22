@@ -21,6 +21,7 @@ import { Card } from "../../components/ui/card";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface, ListRow } from "../../components/ui/list-row";
+import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
 import { useApp } from "../../contexts/AppContext";
 import { WalletCardSkeleton, StatCardSkeleton, TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { convertCurrency, formatMoney } from "@/lib/money";
@@ -139,17 +140,25 @@ export function UserHome() {
           />
         </div>
 
-        <Card className="flex flex-col justify-between rounded-2xl border-border/60 p-5">
+        <Card className="flex flex-col justify-between gap-0 rounded-2xl border-border/60 p-5">
           <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <Icon3D
+                icon={Target}
+                variant={dailyGoalDone ? "success" : "primary"}
+                size="lg"
+                className="size-11 rounded-[14px]"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold leading-tight">Daily Goal</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Tasks today</p>
+              </div>
+            </div>
             <span
-              className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${
-                dailyGoalDone ? "bg-success/15 text-success" : "bg-primary/10 text-primary"
-              }`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/10 px-2.5 py-1 text-warning-text ring-1 ring-warning/20"
+              title={`${userStreak} day streak`}
             >
-              <Target className="size-5" strokeWidth={2.25} />
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-2.5 py-1 text-warning">
-              <Flame className="size-3.5" />
+              <Flame className="size-3.5" aria-hidden="true" />
               <span className="text-xs font-semibold tabular-nums">{userStreak}</span>
             </span>
           </div>
@@ -169,15 +178,15 @@ export function UserHome() {
             className="mt-4 w-full"
             onClick={() => setActiveTab("tasks")}
           >
-            <Briefcase className="size-3.5" />
-            Tasks
-            <ArrowRight className="ml-auto size-3.5" />
+            <Briefcase className="size-3.5" aria-hidden="true" />
+            Browse Tasks
+            <ArrowRight className="ml-auto size-3.5" aria-hidden="true" />
           </Button>
         </Card>
       </div>
 
       {/* KPI strip — pure visual, no headline */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
         <KpiCard
           label="Today"
           value={fmt(todayEarningsUSD)}
@@ -213,19 +222,19 @@ export function UserHome() {
           {/* Available Tasks */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Briefcase className="size-4 text-primary" />
+              <Icon3D icon={Briefcase} variant="primary" size="xs" />
               <h2 className="text-base font-semibold">Tasks</h2>
-              <Badge variant="outline" className="border-border/60 px-1.5 py-0 text-[10px] tabular-nums">
+              <Badge variant="outline" className="border-border/60 px-1.5 py-0 text-[11px] tabular-nums">
                 {availableTasks.length}
               </Badge>
               <Button
                 variant="ghost"
                 size="sm"
-                className="ml-auto h-8 gap-1 px-2 text-xs"
+                className="ml-auto h-8 gap-1 rounded-full px-3 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
                 onClick={() => setActiveTab("tasks")}
               >
                 All
-                <ArrowRight className="size-3.5" />
+                <ArrowRight className="size-3.5" aria-hidden="true" />
               </Button>
             </div>
             {recentAvailableTasks.length > 0 ? (
@@ -235,9 +244,12 @@ export function UserHome() {
                     key={task.id}
                     accent="primary"
                     iconNode={
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                        <Briefcase className="size-4" strokeWidth={2.25} />
-                      </span>
+                      <Icon3D
+                        icon={Briefcase}
+                        variant="primary"
+                        size="md"
+                        interactive
+                      />
                     }
                     title={task.title}
                     subtitle={
@@ -246,8 +258,8 @@ export function UserHome() {
                       </span>
                     }
                     trailing={
-                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-foreground">
-                        <Zap className="size-3 fill-accent text-accent" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-text">
+                        <Zap className="size-3 fill-accent text-accent-text" />
                         {fmt(task.rewardUSD)}
                       </span>
                     }
@@ -269,16 +281,16 @@ export function UserHome() {
           {/* Recent Activity */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="size-4 text-accent-foreground" />
+              <Icon3D icon={Sparkles} variant="accent" size="xs" />
               <h2 className="text-base font-semibold">Activity</h2>
               <Button
                 variant="ghost"
                 size="sm"
-                className="ml-auto h-8 gap-1 px-2 text-xs"
+                className="ml-auto h-8 gap-1 rounded-full px-3 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
                 onClick={() => setActiveTab("wallet")}
               >
                 All
-                <ArrowRight className="size-3.5" />
+                <ArrowRight className="size-3.5" aria-hidden="true" />
               </Button>
             </div>
             {recentTransactions.length > 0 ? (
@@ -341,9 +353,7 @@ export function UserHome() {
               }}
             >
               <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-accent/15 via-card to-card px-5 py-2.5">
-                <span className="flex size-7 items-center justify-center rounded-lg bg-accent/20 text-accent-foreground">
-                  <Zap className="size-3.5 fill-accent text-accent" />
-                </span>
+                <Icon3D icon={Zap} variant="accent" size="xs" iconClassName="fill-current" />
                 <p className="text-xs font-semibold uppercase tracking-wider">Top Reward</p>
               </div>
               <div className="flex items-center gap-4 px-5 py-4">
@@ -366,8 +376,8 @@ export function UserHome() {
           {/* Level Progress */}
           <Card className="space-y-4 rounded-2xl border-border/60 p-5">
             <div className="flex items-center gap-3">
-              <div className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${levelData.current.color}`}>
-                <Crown className="size-5" strokeWidth={2} />
+              <div className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${levelData.current.color}`}>
+                <Crown className="size-5 icon-3d-glyph" strokeWidth={2.15} aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">
@@ -395,18 +405,18 @@ export function UserHome() {
                 return (
                   <div
                     key={tier.level}
-                    className={`flex min-w-[3.5rem] shrink-0 flex-col items-center gap-1 rounded-lg border px-2 py-2 text-center transition-all ${
+                    className={`flex min-w-[4.75rem] shrink-0 flex-col items-center gap-1.5 rounded-xl border px-2.5 py-2.5 text-center transition-[border-color,background-color,box-shadow] ${
                       isCurrent
-                        ? "border-primary/50 bg-primary/5 shadow-sm"
+                        ? "border-primary/60 bg-primary/10 shadow-[0_0_0_1px_color-mix(in_srgb,var(--primary)_20%,transparent)]"
                         : isUnlocked
                           ? "border-border/70 bg-card"
-                          : "border-border/50 bg-muted/30 opacity-50"
+                          : "border-border/60 bg-muted/25 opacity-75 dark:border-white/[0.07] dark:bg-white/[0.02]"
                     }`}
                   >
-                    <div className={`flex size-7 items-center justify-center rounded-md ${tier.color}`}>
-                      <span className="text-[10px] font-bold">L{tier.level}</span>
+                    <div className={`flex size-8 items-center justify-center rounded-[10px] ${tier.color}`}>
+                      <span className="text-[11px] font-bold tabular-nums">L{tier.level}</span>
                     </div>
-                    <span className="max-w-full truncate text-[10px] font-medium leading-tight text-muted-foreground">
+                    <span className="max-w-full truncate text-[11px] font-medium leading-tight text-foreground/85">
                       {tier.label}
                     </span>
                   </div>
@@ -416,25 +426,71 @@ export function UserHome() {
           </Card>
 
           {/* Quick Actions */}
-          <Card className="rounded-2xl border-border/60 p-5">
+          <Card className="gap-3 rounded-2xl border-border/60 p-4 sm:p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Quick Actions
+            </p>
             <div className="grid grid-cols-2 gap-2.5">
-              {[
-                { label: "Tasks", icon: Briefcase, tab: "tasks", accent: "bg-primary/10 text-primary" },
-                { label: "Earnings", icon: TrendingUp, tab: "earnings", accent: "bg-success/10 text-success" },
-                { label: "Refer", icon: Users, tab: "referral", accent: "bg-warning/10 text-warning" },
-                { label: "Ranks", icon: Trophy, tab: "leaderboard", accent: "bg-accent/15 text-accent-foreground" },
-              ].map((action) => {
-                const Icon = action.icon;
+              {([
+                {
+                  label: "Tasks",
+                  hint: "Open jobs",
+                  icon: Briefcase,
+                  tab: "tasks",
+                  variant: "primary" as Icon3DVariant,
+                  hover: "hover:border-primary/40",
+                },
+                {
+                  label: "Earnings",
+                  hint: "Payouts",
+                  icon: TrendingUp,
+                  tab: "earnings",
+                  variant: "success" as Icon3DVariant,
+                  hover: "hover:border-success/40",
+                },
+                {
+                  label: "Refer",
+                  hint: "Bonuses",
+                  icon: Users,
+                  tab: "referral",
+                  variant: "warning" as Icon3DVariant,
+                  hover: "hover:border-warning/40",
+                },
+                {
+                  label: "Ranks",
+                  hint: "Top list",
+                  icon: Trophy,
+                  tab: "leaderboard",
+                  variant: "accent" as Icon3DVariant,
+                  hover: "hover:border-accent/40",
+                },
+              ]).map((action) => {
                 return (
                   <button
                     key={action.tab}
+                    type="button"
                     onClick={() => setActiveTab(action.tab)}
-                    className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-3 py-3 text-left transition-all hover:border-primary/30 hover:shadow-sm"
+                    className={`group flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border/80 bg-gradient-to-b from-card to-muted/40 p-2.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[transform,border-color,background-color,box-shadow] duration-150 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:gap-2.5 sm:p-3 dark:border-white/[0.09] dark:from-white/[0.06] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:hover:from-white/[0.09] dark:hover:to-white/[0.03] ${action.hover}`}
                   >
-                    <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${action.accent}`}>
-                      <Icon className="size-4" strokeWidth={2.25} />
+                    <Icon3D
+                      icon={action.icon}
+                      variant={action.variant}
+                      size="sm"
+                      interactive
+                      className="sm:size-9 sm:rounded-xl"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold leading-tight text-foreground">
+                        {action.label}
+                      </span>
+                      <span className="mt-0.5 hidden truncate text-[11px] leading-tight text-muted-foreground sm:block">
+                        {action.hint}
+                      </span>
                     </span>
-                    <span className="text-sm font-medium">{action.label}</span>
+                    <ChevronRight
+                      className="hidden size-3.5 shrink-0 text-muted-foreground/50 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground min-[360px]:block"
+                      aria-hidden="true"
+                    />
                   </button>
                 );
               })}

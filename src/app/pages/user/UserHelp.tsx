@@ -75,7 +75,7 @@ const faqs = [
   {
     category: "Referral Program",
     icon: Users,
-    color: "bg-accent/15 text-accent-foreground",
+    color: "bg-accent/15 text-accent-text",
     items: [
       {
         q: "How does the referral commission work?",
@@ -98,7 +98,7 @@ const faqs = [
   {
     category: "Account & Security",
     icon: Shield,
-    color: "bg-secondary/10 text-secondary",
+    color: "bg-success/10 text-success-text",
     items: [
       {
         q: "How do I change my password?",

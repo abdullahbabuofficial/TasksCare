@@ -153,7 +153,7 @@ export function CannedResponsesMenu({
                       {it.title}
                     </span>
                     {it.owner_id === null && (
-                      <span className="inline-flex items-center gap-0.5 text-[9px] uppercase tracking-wider px-1 py-0.5 rounded bg-slate-700/80 text-slate-300">
+                      <span className="inline-flex items-center gap-0.5 text-[11px] uppercase tracking-wider px-1 py-0.5 rounded bg-slate-700/80 text-slate-300">
                         <Users className="w-2.5 h-2.5" /> Team
                       </span>
                     )}

@@ -212,7 +212,7 @@ export function InboxPage({
           <Inbox className="w-4 h-4 text-indigo-300" />
           <span className="text-sm font-medium">Inbox</span>
           {unreadCount > 0 && (
-            <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[10px] font-semibold rounded-full bg-rose-500/20 ring-1 ring-rose-400/40 text-rose-200 px-1.5">
+            <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[11px] font-semibold rounded-full bg-rose-500/20 ring-1 ring-rose-400/40 text-rose-200 px-1.5">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}

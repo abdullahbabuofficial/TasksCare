@@ -10,7 +10,7 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="h-14 px-4 sm:px-6 border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-40 flex items-center justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          <BrandLogo size="sm" loading="eager" />
+          <BrandLogo size="sm" />
           <div className="leading-tight">
             <div className="text-sm font-semibold text-slate-100">Consultant Desk</div>
           </div>

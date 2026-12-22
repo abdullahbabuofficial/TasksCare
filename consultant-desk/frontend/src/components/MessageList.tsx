@@ -29,7 +29,7 @@ export function MessageList({
         <div key={group.dayKey} className="space-y-2">
           <div className="flex items-center justify-center my-3">
             <div className="h-px flex-1 bg-slate-800/80" />
-            <span className="px-2 text-[10px] uppercase tracking-widest text-slate-500">
+            <span className="px-2 text-[11px] uppercase tracking-widest text-slate-500">
               {dayLabel(group.dayKey)}
             </span>
             <div className="h-px flex-1 bg-slate-800/80" />

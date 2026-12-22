@@ -9,6 +9,12 @@ const app = new Hono();
 // Enable logger
 app.use('*', logger(console.log));
 
+// Prevent MIME-type sniffing on all Edge responses
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+});
+
 // CORS: production = www + apex taskscare.com (and other product domains as needed), e.g.
 // CORS_ALLOWED_ORIGINS="https://www.taskscare.com,https://taskscare.com,http://localhost:5180,http://localhost:5181,http://localhost:5182"
 // Omit for dev (*); in production list every web origin that calls this Edge function.

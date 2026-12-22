@@ -19,6 +19,8 @@ import {
 } from "../../components/ui/select";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { EmptyState } from "../../components/EmptyState";
+import { PageContainer } from "../../components/ui/page-container";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Separator } from "../../components/ui/separator";
 import { convertCurrency } from "@/lib/money";
@@ -132,7 +134,7 @@ export function AdminWalletAdjust() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       {/* Header */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-warning/80 to-primary p-5 text-white">
@@ -190,7 +192,7 @@ export function AdminWalletAdjust() {
           {/* Step 1: Select User */}
           <Card className="p-5">
             <div className="mb-4 flex items-center gap-2">
-              <div className="flex size-7 items-center justify-center rounded-full bg-primary text-xs text-white font-semibold">1</div>
+              <div className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">1</div>
               <h3 className="font-medium">Select User / Agent</h3>
             </div>
 
@@ -215,7 +217,7 @@ export function AdminWalletAdjust() {
                   <div>
                     <p className="font-medium">{selectedUser.name}</p>
                     <p className="text-xs text-muted-foreground">{selectedUser.email}</p>
-                    <p className="text-xs font-medium text-success">
+                    <p className="text-xs font-medium tabular-nums text-success">
                       Balance: {fmt(selectedUser.walletUSD)}
                     </p>
                   </div>
@@ -232,8 +234,9 @@ export function AdminWalletAdjust() {
                   filteredUsers.slice(0, 8).map((u) => (
                     <button
                       key={u.id}
+                      type="button"
                       onClick={() => { setSelectedUser(u); setSearchQuery(u.name); }}
-                      className="flex w-full items-center gap-3 border-b p-3 text-left last:border-b-0 hover:bg-muted/50 transition-colors"
+                      className="flex w-full items-center gap-3 border-b p-3 text-left outline-none last:border-b-0 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring transition-colors"
                     >
                       <Avatar className="size-9">
                         <AvatarFallback>{u.name.charAt(0)}</AvatarFallback>
@@ -243,7 +246,7 @@ export function AdminWalletAdjust() {
                         <p className="text-xs text-muted-foreground">{u.email}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-semibold">{fmt(u.walletUSD)}</p>
+                        <p className="text-sm font-semibold tabular-nums">{fmt(u.walletUSD)}</p>
                         <Badge variant="outline" className="mt-0.5 py-0 text-xs capitalize">{u.role}</Badge>
                       </div>
                     </button>
@@ -256,7 +259,7 @@ export function AdminWalletAdjust() {
           {/* Step 2: Adjustment Details */}
           <Card className="p-5">
             <div className="mb-4 flex items-center gap-2">
-              <div className="flex size-7 items-center justify-center rounded-full bg-primary text-xs text-white font-semibold">2</div>
+              <div className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">2</div>
               <h3 className="font-medium">Adjustment Details</h3>
             </div>
 
@@ -363,18 +366,18 @@ export function AdminWalletAdjust() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Current Balance</span>
-                  <span>{fmt(selectedUser.walletUSD)}</span>
+                  <span className="tabular-nums">{fmt(selectedUser.walletUSD)}</span>
                 </div>
                 <Separator />
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Adjustment</span>
-                  <span className={`font-semibold ${adjustType === "credit" ? "text-success" : "text-destructive"}`}>
+                  <span className={`font-semibold tabular-nums ${adjustType === "credit" ? "text-success" : "text-destructive"}`}>
                     {adjustType === "credit" ? "+" : "-"}{fmt(parseFloat(amount))}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">New Balance</span>
-                  <span className="font-semibold">
+                  <span className="font-semibold tabular-nums">
                     {fmt(Math.max(0, selectedUser.walletUSD + (adjustType === "credit" ? 1 : -1) * parseFloat(amount)))}
                   </span>
                 </div>
@@ -387,7 +390,8 @@ export function AdminWalletAdjust() {
           )}
 
           <Button
-            className={`w-full gap-2 ${adjustType === "debit" ? "bg-destructive hover:bg-destructive/90" : ""}`}
+            variant={adjustType === "debit" ? "destructive" : "default"}
+            className="w-full gap-2"
             onClick={handleProceed}
             disabled={!selectedUser || !amount || !reason}
           >
@@ -411,19 +415,28 @@ export function AdminWalletAdjust() {
               }}>Retry</Button>
             </div>
           )}
+          {!historyLoading && !historyError && adjustments.length === 0 && (
+            <Card className="px-4">
+              <EmptyState
+                icon={History}
+                title="No adjustments yet"
+                description="Manual wallet credits and debits will appear here once recorded."
+              />
+            </Card>
+          )}
           {!historyLoading && !historyError && adjustments.map((adj) => (
             <Card key={adj.id} className={`border-l-4 p-4 ${adj.type === "credit" ? "border-l-success" : "border-l-destructive"}`}>
               <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className={`flex size-10 items-center justify-center rounded-lg ${adj.type === "credit" ? "bg-success/10" : "bg-destructive/10"}`}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${adj.type === "credit" ? "bg-success/10" : "bg-destructive/10"}`}>
                     {adj.type === "credit" ? (
                       <Plus className="size-5 text-success" />
                     ) : (
                       <Minus className="size-5 text-destructive" />
                     )}
                   </div>
-                  <div>
-                    <p className="font-medium">{profiles.find((p) => p.id === adj.userId)?.name ?? adj.userId}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{profiles.find((p) => p.id === adj.userId)?.name ?? adj.userId}</p>
                     <p className="text-xs text-muted-foreground">
                       {reasons.find((r) => r.value === adj.reason)?.label ?? adj.reason}
                     </p>
@@ -431,8 +444,8 @@ export function AdminWalletAdjust() {
                     <p className="mt-1 text-xs text-muted-foreground">{new Date(adj.createdAt).toLocaleString()}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className={`text-lg font-semibold ${adj.type === "credit" ? "text-success" : "text-destructive"}`}>
+                <div className="shrink-0 text-right">
+                  <p className={`text-lg font-semibold tabular-nums ${adj.type === "credit" ? "text-success" : "text-destructive"}`}>
                     {adj.type === "credit" ? "+" : "-"}{fmt(adj.amountUsd)}
                   </p>
                   <Badge variant="outline" className={`mt-1 ${adj.type === "credit" ? "text-success" : "text-destructive"}`}>
@@ -455,6 +468,6 @@ export function AdminWalletAdjust() {
         variant={adjustType === "debit" ? "destructive" : "default"}
         onConfirm={handleConfirm}
       />
-    </div>
+    </PageContainer>
   );
 }

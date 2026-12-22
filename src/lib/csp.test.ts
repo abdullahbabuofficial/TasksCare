@@ -1,0 +1,102 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const ROOT = path.resolve(__dirname, "../..");
+
+function extractCspFromHeadersFile(relPath: string): string {
+  const raw = fs.readFileSync(path.join(ROOT, relPath), "utf8");
+  const match = raw.match(/^\s*Content-Security-Policy:\s*(.+)$/m);
+  if (!match) {
+    throw new Error(`Missing Content-Security-Policy header in ${relPath}`);
+  }
+  return match[1].trim();
+}
+
+function extractCspFromVercel(): string {
+  const parsed = JSON.parse(fs.readFileSync(path.join(ROOT, "vercel.json"), "utf8")) as {
+    headers: Array<{ headers: Array<{ key: string; value: string }> }>;
+  };
+  const header = parsed.headers
+    .flatMap((rule) => rule.headers)
+    .find((h) => h.key.toLowerCase() === "content-security-policy");
+  if (!header) {
+    throw new Error("Missing Content-Security-Policy header in vercel.json");
+  }
+  return header.value.trim();
+}
+
+function extractCspFromNetlify(): string {
+  const raw = fs.readFileSync(path.join(ROOT, "netlify.toml"), "utf8");
+  const match = raw.match(/^\s*Content-Security-Policy\s*=\s*"([^"]+)"/m);
+  if (!match) {
+    throw new Error("Missing Content-Security-Policy header in netlify.toml");
+  }
+  return match[1].trim();
+}
+
+function computeSonnerStyleHash(): string {
+  const sonner = fs.readFileSync(
+    path.join(ROOT, "node_modules/sonner/dist/index.mjs"),
+    "utf8",
+  );
+  const match = sonner.match(/__insertCSS\("([\s\S]*?)"\)/);
+  if (!match) {
+    throw new Error("Could not locate __insertCSS payload in sonner/dist/index.mjs");
+  }
+  const css = JSON.parse(`"${match[1]}"`) as string;
+  const digest = crypto.createHash("sha256").update(css).digest("base64");
+  return `'sha256-${digest}'`;
+}
+
+describe("Content-Security-Policy hardening", () => {
+  const policies: Array<[string, string]> = [
+    ["public/_headers", extractCspFromHeadersFile("public/_headers")],
+    [
+      "consultant-desk/frontend/public/_headers",
+      extractCspFromHeadersFile("consultant-desk/frontend/public/_headers"),
+    ],
+    ["vercel.json", extractCspFromVercel()],
+    ["netlify.toml", extractCspFromNetlify()],
+  ];
+
+  const sonnerHash = computeSonnerStyleHash();
+
+  it.each(policies)("%s forbids unsafe-inline and unsafe-eval", (_file, csp) => {
+    expect(csp).not.toMatch(/unsafe-inline/i);
+    expect(csp).not.toMatch(/unsafe-eval/i);
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("script-src-attr 'none'");
+    expect(csp).toContain("style-src-attr 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain(sonnerHash);
+  });
+
+  it("keeps index.html free of inline style attributes", () => {
+    const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    expect(html).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it("sets Cross-Origin-Opener-Policy: same-origin across all hosting configs", () => {
+    expect(fs.readFileSync(path.join(ROOT, "public/_headers"), "utf8")).toMatch(
+      /^\s*Cross-Origin-Opener-Policy:\s*same-origin$/m,
+    );
+    expect(
+      fs.readFileSync(path.join(ROOT, "consultant-desk/frontend/public/_headers"), "utf8"),
+    ).toMatch(/^\s*Cross-Origin-Opener-Policy:\s*same-origin$/m);
+    const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, "vercel.json"), "utf8")) as {
+      headers: Array<{ headers: Array<{ key: string; value: string }> }>;
+    };
+    expect(
+      vercel.headers
+        .flatMap((rule) => rule.headers)
+        .find((h) => h.key === "Cross-Origin-Opener-Policy")?.value,
+    ).toBe("same-origin");
+    expect(fs.readFileSync(path.join(ROOT, "netlify.toml"), "utf8")).toMatch(
+      /^\s*Cross-Origin-Opener-Policy\s*=\s*"same-origin"$/m,
+    );
+  });
+});

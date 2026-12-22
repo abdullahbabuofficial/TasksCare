@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { User, Briefcase, ArrowRight, Loader2 } from "lucide-react";
 import { motion } from "motion/react";
 import { buttonVariants } from "../../components/ui/button";
+import { BrandLogo } from "../../components/BrandLogo";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
 import { cn } from "../../components/ui/utils";
 
 interface RoleSelectionProps {
@@ -22,8 +24,21 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
   const isLocked = selectedRole !== null;
 
   return (
-    <main id="main-content" tabIndex={-1} className="auth-screen">
-      <div className="w-full max-w-4xl">
+    <div className="auth-screen flex-col items-stretch justify-start">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
+      >
+        Skip to main content
+      </a>
+
+      <header className="mx-auto flex w-full max-w-4xl shrink-0 items-center justify-between pb-3 sm:pb-6">
+        <BrandLogo size="sm" />
+        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
+        <div className="w-full max-w-4xl">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-semibold">Choose Your Role</h1>
           <p className="mt-2 text-muted-foreground">
@@ -91,7 +106,13 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
                 </span>
               </span>
 
-              <span className="mt-auto block w-full p-5 pt-0 sm:p-6 sm:pt-0">
+              <span className="mt-auto flex w-full flex-col p-5 pt-0 sm:p-6 sm:pt-0">
+                <span
+                  aria-hidden="true"
+                  className="mb-2.5 hidden text-center text-xs md:block"
+                >
+                  &nbsp;
+                </span>
                 <span
                   className={cn(
                     buttonVariants({ size: "lg" }),
@@ -126,11 +147,11 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
               onClick={() => handleSelect("agent")}
               className={cn(
                 "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
-                selectedRole === "agent" && "border-secondary ring-2 ring-secondary/40",
+                selectedRole === "agent" && "border-success ring-2 ring-success/40",
               )}
             >
-              <span className="block w-full bg-gradient-to-br from-secondary/10 to-secondary/5 p-5 sm:p-8">
-                <span className="mx-auto mb-4 flex size-20 items-center justify-center rounded-2xl bg-secondary/10 text-secondary transition-all group-hover:bg-secondary group-hover:text-secondary-foreground group-focus-visible:bg-secondary group-focus-visible:text-secondary-foreground">
+              <span className="block w-full bg-gradient-to-br from-success/10 to-success/5 p-5 sm:p-8">
+                <span className="mx-auto mb-4 flex size-20 items-center justify-center rounded-2xl bg-success/10 text-success-text transition-all group-hover:bg-success group-hover:text-success-foreground group-focus-visible:bg-success group-focus-visible:text-success-foreground">
                   <Briefcase className="size-10" aria-hidden="true" />
                 </span>
                 <span className="block text-center text-2xl font-semibold">
@@ -173,7 +194,10 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
                 </span>
               </span>
 
-              <span className="mt-auto block w-full p-5 pt-0 sm:p-6 sm:pt-0">
+              <span className="mt-auto flex w-full flex-col p-5 pt-0 sm:p-6 sm:pt-0">
+                <span className="mb-2.5 block text-center text-xs text-muted-foreground">
+                  Requires admin approval
+                </span>
                 <span
                   className={cn(
                     buttonVariants({ size: "lg", variant: "outline" }),
@@ -192,14 +216,16 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
                     </>
                   )}
                 </span>
-                <span className="mt-3 block text-center text-xs text-muted-foreground">
-                  Requires admin approval
-                </span>
               </span>
             </button>
           </motion.div>
         </div>
-      </div>
-    </main>
+        </div>
+      </main>
+
+      <footer className="mx-auto w-full max-w-4xl shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
+        © {new Date().getFullYear()} TasksCare. All rights reserved.
+      </footer>
+    </div>
   );
 }

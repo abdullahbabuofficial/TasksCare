@@ -39,7 +39,7 @@ const VALUES = [
   },
   {
     icon: Sparkles,
-    accent: "bg-warning/10 text-warning",
+    accent: "bg-warning/10 text-warning-text",
     title: "Earned, not gamified",
     body: "No fake points, no surveys-for-pennies. Real money for real work, with verified escrow-funded payouts once approved.",
   },
@@ -171,18 +171,22 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
           </h2>
         </div>
 
-        <ol className="mt-10 space-y-5 border-l-2 border-primary/20 pl-6">
-          {MILESTONES.map((m) => (
-            <li key={m.year} className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -left-[33px] top-1 flex size-4 items-center justify-center rounded-full border-2 border-primary bg-card"
-              />
-              <p className="text-[11px] font-semibold uppercase tracking-wider tabular-nums text-primary">
-                {m.year}
-              </p>
-              <h3 className="mt-0.5 text-base font-semibold tracking-tight">{m.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.body}</p>
+        <ol className="mt-10 space-y-0">
+          {MILESTONES.map((m, idx) => (
+            <li key={m.year} className="flex gap-4">
+              <div className="flex w-5 shrink-0 flex-col items-center" aria-hidden="true">
+                <span className="mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-card" />
+                {idx < MILESTONES.length - 1 && (
+                  <span className="w-0.5 flex-1 bg-primary/20" />
+                )}
+              </div>
+              <div className={idx < MILESTONES.length - 1 ? "min-w-0 flex-1 pb-6" : "min-w-0 flex-1"}>
+                <p className="text-[11px] font-semibold uppercase tracking-wider tabular-nums text-primary">
+                  {m.year}
+                </p>
+                <h3 className="mt-0.5 text-base font-semibold tracking-tight">{m.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.body}</p>
+              </div>
             </li>
           ))}
         </ol>

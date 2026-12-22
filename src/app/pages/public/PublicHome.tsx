@@ -148,7 +148,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               <br />
               Earn More.
               <br />
-              <span className="bg-gradient-to-br from-primary via-primary-dark to-[var(--secondary)] bg-clip-text text-transparent dark:via-primary-light dark:to-[var(--secondary)]">
+              <span className="bg-gradient-to-br from-primary via-primary-dark to-[var(--success)] bg-clip-text text-transparent dark:via-primary-light dark:to-[var(--success)]">
                 Grow Without Limits.
               </span>
             </h1>
@@ -218,7 +218,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               <div className="absolute inset-0 bg-gradient-to-t from-card/85 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 rounded-2xl border border-white/30 bg-card/90 p-3.5 shadow-lg backdrop-blur-md dark:border-white/15">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Sample dashboard preview
                   </span>
                 </div>
@@ -278,7 +278,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
             What is TasksCare
           </p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
             A microtask marketplace built for real income — not a points game.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
@@ -316,12 +316,12 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               How it works
             </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
               From sign-up to first payout — simple and transparent.
             </h2>
           </div>
 
-          <ol className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+          <ol className="mt-10 grid gap-6 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-7 lg:grid-cols-4 lg:gap-4">
             {STEPS.map((step, i) => {
               const Icon = step.icon;
               return (
@@ -349,13 +349,13 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
 
       {/* ────────────── Payment methods strip ───────────── */}
       <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <div className="rounded-3xl border border-border/60 bg-card p-6 sm:p-10">
+        <div className="rounded-3xl border border-border/60 bg-card p-4 sm:p-10">
           <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-4">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
                 Withdraw your way
               </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
                 Seven methods. One wallet.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -365,14 +365,14 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               </p>
             </div>
             <div className="lg:col-span-8">
-              <div className="flex flex-wrap justify-center gap-3">
+              <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
                 {PAYMENT_METHODS.map((m) => (
                   <div
                     key={m.id}
-                    className="flex w-[calc(50%-0.375rem)] flex-col items-center gap-2 rounded-xl border border-border/60 bg-card p-4 sm:w-[152px]"
+                    className="flex w-[calc(50%-0.3125rem)] flex-col items-center gap-2 rounded-xl border border-border/60 bg-card px-2 py-3 sm:w-[152px] sm:p-4"
                   >
-                    <PaymentMethodIcon method={m} className="size-12" />
-                    <p className="text-center text-xs font-medium leading-tight">{m.label}</p>
+                    <PaymentMethodIcon method={m} className="size-11 sm:size-12" />
+                    <p className="text-center text-[11px] font-medium leading-tight sm:text-xs">{m.label}</p>
                   </div>
                 ))}
               </div>
@@ -388,11 +388,11 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             <div className="lg:col-span-7">
               <Badge
                 variant="outline"
-                className="border-white/30 bg-white/10 text-[10px] font-semibold uppercase tracking-wider text-white"
+                className="border-white/30 bg-white/10 text-[11px] font-semibold uppercase tracking-wider text-white"
               >
                 Bonus rewards
               </Badge>
-              <h2 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl lg:text-4xl">
                 Unlock real-world prizes as you complete tasks.
               </h2>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/95">
@@ -444,7 +444,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               Why TasksCare
             </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
               Trust built into every layer.
             </h2>
           </div>
@@ -496,7 +496,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
             Frequently asked
           </p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
             Common questions, answered honestly.
           </h2>
         </div>
@@ -533,7 +533,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
       {/* ────────────────── Final CTA band ───────────────── */}
       <section className="border-t border-border/60 bg-gradient-to-br from-primary/[0.06] via-card to-secondary/[0.05]">
         <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
             Ready to turn your time into real income?
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">

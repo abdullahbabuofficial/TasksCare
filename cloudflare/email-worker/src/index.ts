@@ -353,7 +353,10 @@ async function forwardCopies(message: ForwardableEmailMessage, forwardTo: string
 
 export default {
   async fetch(): Promise<Response> {
-    return Response.json({ ok: true, service: "taskscare-mailbox-email" });
+    return Response.json(
+      { ok: true, service: "taskscare-mailbox-email" },
+      { headers: { "X-Content-Type-Options": "nosniff" } },
+    );
   },
 
   async email(message, env): Promise<void> {

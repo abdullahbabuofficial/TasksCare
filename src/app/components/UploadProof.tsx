@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
-import { Upload, X } from "lucide-react";
+import { ImageOff, Upload, X } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
+import { Icon3D } from "./ui/icon-3d";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -15,6 +16,10 @@ interface UploadProofProps {
   preview?: string;
   inputId?: string;
   previewAlt?: string;
+  title?: string;
+  description?: string;
+  dropLabel?: string;
+  objectFit?: "cover" | "contain";
 }
 
 export function UploadProof({
@@ -23,10 +28,16 @@ export function UploadProof({
   preview,
   inputId,
   previewAlt,
+  title = "Upload Screenshot",
+  description = "PNG, JPG, or WebP up to 10MB",
+  dropLabel = "Drag & drop or click to browse",
+  objectFit = "contain",
 }: UploadProofProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [failedPreview, setFailedPreview] = useState<string | null>(null);
   const generatedId = useId();
   const resolvedInputId = inputId ?? generatedId;
+  const previewError = preview != null && failedPreview === preview;
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -78,21 +89,38 @@ export function UploadProof({
 
   if (preview) {
     return (
-      <Card className="relative overflow-hidden">
-        <img
-          src={preview}
-          alt={previewAlt ?? "Uploaded image preview"}
-          className="h-64 w-full object-cover"
-          onError={() => {
-            toast.error("Could not preview this image. Please try another file.");
-          }}
-        />
+      <Card className="relative overflow-hidden bg-muted/30">
+        {previewError ? (
+          <div
+            role="alert"
+            className="flex h-64 w-full flex-col items-center justify-center gap-2 px-6 text-center"
+          >
+            <ImageOff className="size-8 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm font-medium text-foreground">Preview unavailable</p>
+            <p className="text-xs text-muted-foreground">
+              Could not display this image. Remove it and try another file.
+            </p>
+          </div>
+        ) : (
+          <img
+            src={preview}
+            alt={previewAlt ?? "Uploaded image preview"}
+            className={cn(
+              "h-64 w-full",
+              objectFit === "cover" ? "object-cover" : "object-contain",
+            )}
+            onError={() => {
+              setFailedPreview(preview);
+              toast.error("Could not preview this image. Please try another file.");
+            }}
+          />
+        )}
         <Button
           type="button"
           variant="destructive"
           size="icon"
           aria-label="Remove uploaded image"
-          className="absolute right-2 top-2 size-11 md:size-9"
+          className="absolute right-2 top-2"
           onClick={onRemove}
         >
           <X className="size-4" aria-hidden="true" />
@@ -104,8 +132,8 @@ export function UploadProof({
   return (
     <Card
       className={cn(
-        "border-2 border-dashed transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
-        isDragging ? "border-primary bg-primary/5" : "border-muted-foreground/25",
+        "group rounded-2xl border-2 border-dashed bg-muted/20 transition-[border-color,background-color,box-shadow] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15 hover:border-primary/45 hover:bg-primary/[0.03] dark:bg-white/[0.02]",
+        isDragging ? "border-primary bg-primary/[0.06]" : "border-border",
       )}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -113,16 +141,21 @@ export function UploadProof({
     >
       <label
         htmlFor={resolvedInputId}
-        className="flex cursor-pointer flex-col items-center justify-center p-8 text-center"
+        className="flex cursor-pointer flex-col items-center justify-center px-5 py-7 text-center sm:p-8"
       >
-        <div className="rounded-full bg-primary/10 p-4">
-          <Upload className="size-8 text-primary" aria-hidden="true" />
-        </div>
-        <p className="mt-4 font-medium">Upload Screenshot</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Drag &amp; drop or click to browse
+        <Icon3D
+          icon={Upload}
+          variant="primary"
+          size="xl"
+          interactive
+          className="size-14 rounded-2xl"
+          iconClassName="size-6"
+        />
+        <p className="mt-4 text-sm font-semibold tracking-tight text-foreground sm:text-base">{title}</p>
+        <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{dropLabel}</p>
+        <p className="mt-2 rounded-full border border-border/70 bg-card px-3 py-0.5 text-[11px] font-medium text-muted-foreground">
+          {description}
         </p>
-        <p className="mt-2 text-xs text-muted-foreground">PNG, JPG, or WebP up to 10MB</p>
         <input
           id={resolvedInputId}
           type="file"

@@ -291,24 +291,31 @@ export function usePublicNavigate(): (target: string) => void {
 function BlogRouteSkeleton() {
   return (
     <div
-      className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10"
+      className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10"
       role="status"
       aria-live="polite"
       aria-busy="true"
     >
       <span className="sr-only">Loading blog…</span>
-      <div className="mb-6 space-y-3" aria-hidden="true">
-        <div className="h-9 w-48 animate-pulse rounded-md bg-muted" />
-        <div className="h-5 w-full max-w-xl animate-pulse rounded-md bg-muted" />
+      <div className="flex flex-col items-center space-y-2 text-center" aria-hidden="true">
+        <div className="h-9 w-56 animate-pulse rounded-md bg-muted sm:h-10" />
+        <div className="h-5 w-full max-w-lg animate-pulse rounded-md bg-muted" />
       </div>
       <div
-        className="mb-6 h-11 w-full max-w-md animate-pulse rounded-md bg-muted"
+        className="mx-auto h-11 w-full max-w-sm animate-pulse rounded-md bg-muted md:h-10"
         aria-hidden="true"
       />
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <BlogCardSkeleton key={index} />
-        ))}
+      <div
+        className="h-36 w-full animate-pulse rounded-xl border border-border/60 bg-muted/60 sm:h-[106px]"
+        aria-hidden="true"
+      />
+      <div className="space-y-4">
+        <div className="min-h-5" aria-hidden="true" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <BlogCardSkeleton key={index} />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -521,9 +528,9 @@ export function PublicSite() {
         <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">
           {routeKey === "home" && <PublicHome onNavigate={navigate} />}
           {routeKey === "about" && <PublicAbout onNavigate={navigate} />}
-          {routeKey === "contact" && <PublicContact />}
-          {routeKey === "terms" && <PublicTerms />}
-          {routeKey === "privacy" && <PublicPrivacy />}
+          {routeKey === "contact" && <PublicContact onNavigate={navigate} />}
+          {routeKey === "terms" && <PublicTerms onNavigate={navigate} />}
+          {routeKey === "privacy" && <PublicPrivacy onNavigate={navigate} />}
           {routeKey === "not-found" && <PublicNotFound onNavigate={navigate} />}
           {routeKey === "blog" && (
             <Suspense fallback={<BlogRouteSkeleton />}>

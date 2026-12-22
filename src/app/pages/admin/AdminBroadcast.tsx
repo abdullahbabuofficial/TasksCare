@@ -23,6 +23,8 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+import { IconActionButton } from "../../components/ui/icon-action-button";
+import { PageContainer } from "../../components/ui/page-container";
 import { StatCard } from "../../components/StatCard";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import {
@@ -56,7 +58,7 @@ const channelConfig: Record<BroadcastChannel, { icon: LucideIcon; label: string;
   push: { icon: Bell, label: "Push Notification", color: "text-primary bg-primary/10" },
   email: { icon: Mail, label: "Email", color: "text-info bg-info/10" },
   sms: { icon: Smartphone, label: "SMS", color: "text-success bg-success/10" },
-  "in-app": { icon: MessageSquare, label: "In-App Banner", color: "text-accent-foreground bg-accent/10" },
+  "in-app": { icon: MessageSquare, label: "In-App Banner", color: "text-accent-text bg-accent/10" },
 };
 
 const initialBroadcasts: BroadcastRecord[] = [];
@@ -214,7 +216,7 @@ export function AdminBroadcast() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-primary to-accent p-5 text-white">
           <div className="flex items-center gap-3">
@@ -228,15 +230,15 @@ export function AdminBroadcast() {
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:gap-3">
             <div className="text-center">
-              <p className="text-lg font-semibold">{broadcasts.filter((b) => b.status === "sent").length}</p>
+              <p className="text-lg font-semibold tabular-nums">{broadcasts.filter((b) => b.status === "sent").length}</p>
               <p className="text-xs opacity-80">Sent</p>
             </div>
             <div className="text-center border-x border-white/20">
-              <p className="text-lg font-semibold">{totalSent}</p>
+              <p className="text-lg font-semibold tabular-nums">{totalSent}</p>
               <p className="text-xs opacity-80">Recipients</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-semibold">{totalDelivered}</p>
+              <p className="text-lg font-semibold tabular-nums">{totalDelivered}</p>
               <p className="text-xs opacity-80">Delivered</p>
             </div>
           </div>
@@ -289,7 +291,7 @@ export function AdminBroadcast() {
           <Card className="space-y-5 p-5">
             <div>
               <Label>Target Audience</Label>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 {(Object.entries(audienceConfig) as [TargetAudience, (typeof audienceConfig)[TargetAudience]][]).map(
                   ([key, cfg]) => {
                     const Icon = cfg.icon;
@@ -297,13 +299,15 @@ export function AdminBroadcast() {
                     return (
                       <button
                         key={key}
+                        type="button"
+                        aria-pressed={isActive}
                         onClick={() => setTarget(key)}
-                        className={`flex items-center gap-2 rounded-lg border p-3 text-left text-sm transition-colors ${isActive ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
+                        className={`flex items-center gap-2 rounded-lg border p-3 text-left text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 ${isActive ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
                       >
                         <Icon className={`size-4 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
                         <div className="min-w-0 flex-1">
                           <p className={`truncate text-sm ${isActive ? "font-medium text-primary" : ""}`}>{cfg.label}</p>
-                          <p className="text-xs text-muted-foreground">{cfg.count} recipients</p>
+                          <p className="text-xs tabular-nums text-muted-foreground">{cfg.count} recipients</p>
                         </div>
                       </button>
                     );
@@ -314,7 +318,7 @@ export function AdminBroadcast() {
 
             <div>
               <Label>Delivery Channels</Label>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {(Object.entries(channelConfig) as [BroadcastChannel, (typeof channelConfig)[BroadcastChannel]][]).map(
                   ([ch, cfg]) => {
                     const Icon = cfg.icon;
@@ -323,8 +327,10 @@ export function AdminBroadcast() {
                     return (
                       <button
                         key={ch}
+                        type="button"
+                        aria-pressed={active}
                         onClick={() => toggleChannel(ch)}
-                        className={`flex items-center gap-3 rounded-lg border p-3 transition-colors ${active ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
+                        className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 ${active ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
                       >
                         <div className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${active ? cfg.color : "bg-muted"}`}>
                           <Icon className="size-4" />
@@ -340,7 +346,7 @@ export function AdminBroadcast() {
                 )}
               </div>
               {unsupportedChannels.length > 0 && (
-                <p className="mt-2 text-xs text-warning">
+                <p className="mt-2 text-xs text-warning-text">
                   Push and SMS are provider-gated. Email and in-app delivery are connected.
                 </p>
               )}
@@ -376,7 +382,7 @@ export function AdminBroadcast() {
             </div>
 
             <div className="rounded-lg border border-warning/40 bg-warning/10 p-4">
-              <p className="text-sm font-medium text-warning">Scheduling is not enabled yet</p>
+              <p className="text-sm font-medium text-warning-text">Scheduling is not enabled yet</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Broadcasts are sent immediately. Use History for delivery visibility.
               </p>
@@ -449,24 +455,25 @@ export function AdminBroadcast() {
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2 text-center">
                       <div className="rounded-lg border p-2">
-                        <p className="text-sm font-semibold">{b.totalSent}</p>
+                        <p className="text-sm font-semibold tabular-nums">{b.totalSent}</p>
                         <p className="text-xs text-muted-foreground">Sent</p>
                       </div>
                       <div className="rounded-lg border p-2">
-                        <p className="text-sm font-semibold text-success">{deliveryRate}%</p>
+                        <p className="text-sm font-semibold tabular-nums text-success">{deliveryRate}%</p>
                         <p className="text-xs text-muted-foreground">Delivered</p>
                       </div>
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">Sent: {b.sentAt}</p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="shrink-0 text-destructive hover:text-destructive"
+                  <IconActionButton
+                    label="Remove broadcast from history"
+                    tone="destructive"
+                    size="icon-sm"
+                    className="shrink-0"
                     onClick={() => setDeleteTarget(b.id)}
                   >
-                    <Trash2 className="size-4" />
-                  </Button>
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </IconActionButton>
                 </div>
               </Card>
             );
@@ -539,6 +546,6 @@ export function AdminBroadcast() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

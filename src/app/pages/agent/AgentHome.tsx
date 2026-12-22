@@ -1,5 +1,5 @@
 import {
-  DollarSign, Briefcase, Users, CheckCircle, ArrowRight,
+  DollarSign, Briefcase, Users, CheckCircle, CheckCircle2, XCircle, ArrowRight,
   Clock, AlertTriangle, Plus, BarChart2
 } from "lucide-react";
 import { WalletCard } from "../../components/WalletCard";
@@ -10,6 +10,7 @@ import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Progress } from "../../components/ui/progress";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { PageContainer } from "../../components/ui/page-container";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 
@@ -90,7 +91,7 @@ export function AgentHome() {
   );
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
 
       {/* ── Wallet Card ── */}
       <WalletCard
@@ -154,7 +155,7 @@ export function AgentHome() {
             </div>
             <Badge
               variant="outline"
-              className="ml-auto border-info/30 text-xs text-info"
+              className="ml-auto shrink-0 border-info/30 text-xs tabular-nums text-info"
             >
               {budgetUtilPct}% used
             </Badge>
@@ -163,12 +164,12 @@ export function AgentHome() {
           <div className="grid gap-3 sm:grid-cols-2">
             {/* Budget Utilization */}
             <div className="rounded-xl border bg-card/70 p-4 backdrop-blur">
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="text-muted-foreground">Approved Payout Utilization</span>
-                <span className="font-medium">{budgetUtilPct}%</span>
+                <span className="shrink-0 font-medium tabular-nums">{budgetUtilPct}%</span>
               </div>
               <Progress value={budgetUtilPct} className="mt-2 h-2" />
-              <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+              <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs tabular-nums text-muted-foreground">
                 <span>Approved: {fmt(approvedPayoutsUSD)}</span>
                 <span>Reserved: {fmt(totalBudgetAllocated)}</span>
               </div>
@@ -176,9 +177,9 @@ export function AgentHome() {
 
             {/* Approval Rate */}
             <div className="rounded-xl border bg-card/70 p-4 backdrop-blur">
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="text-muted-foreground">Approval Rate</span>
-                <span className={`font-medium ${approvalRate >= 70 ? "text-success" : approvalRate >= 50 ? "text-warning" : "text-destructive"}`}>
+                <span className={`shrink-0 font-medium tabular-nums ${approvalRate >= 70 ? "text-success-text" : approvalRate >= 50 ? "text-warning-text" : "text-destructive-text"}`}>
                   {approvalRate}%
                 </span>
               </div>
@@ -186,29 +187,36 @@ export function AgentHome() {
                 value={approvalRate}
                 className={`mt-2 h-2 ${approvalRate >= 70 ? "[&>div]:bg-success" : approvalRate >= 50 ? "[&>div]:bg-warning" : "[&>div]:bg-destructive"}`}
               />
-              <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-                <span>✅ {approvedSubmissions.length} approved</span>
-                <span>❌ {rejectedSubmissions.length} rejected</span>
+              <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs tabular-nums text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="size-3.5 text-success-text" aria-hidden="true" />
+                  {approvedSubmissions.length} approved
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <XCircle className="size-3.5 text-destructive-text" aria-hidden="true" />
+                  {rejectedSubmissions.length} rejected
+                </span>
               </div>
             </div>
           </div>
 
           {/* Submission Status Row */}
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
             {[
-              { label: "Pending", count: pendingSubmissions.length, color: "text-warning", bg: "bg-warning/10" },
-              { label: "Approved", count: approvedSubmissions.length, color: "text-success", bg: "bg-success/10" },
-              { label: "Rejected", count: rejectedSubmissions.length, color: "text-destructive", bg: "bg-destructive/10" },
-              { label: "Flagged", count: flaggedSubmissions.length, color: "text-orange-500", bg: "bg-orange-500/10" },
+              { label: "Pending", count: pendingSubmissions.length, color: "text-info", bg: "border-info/20 bg-info/10" },
+              { label: "Approved", count: approvedSubmissions.length, color: "text-success-text", bg: "border-success/20 bg-success/10" },
+              { label: "Rejected", count: rejectedSubmissions.length, color: "text-destructive-text", bg: "border-destructive/20 bg-destructive/10" },
+              { label: "Flagged", count: flaggedSubmissions.length, color: "text-warning-text", bg: "border-warning/30 bg-warning/10" },
             ].map((item) => (
-              <div
+              <button
                 key={item.label}
-                className={`rounded-xl border ${item.bg} p-3 text-center cursor-pointer hover:opacity-80 transition-opacity`}
+                type="button"
+                className={`cursor-pointer rounded-xl border ${item.bg} p-3 text-center transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`}
                 onClick={() => setActiveTab("reviews")}
               >
-                <p className={`text-lg font-semibold ${item.color}`}>{item.count}</p>
+                <p className={`text-lg font-semibold tabular-nums ${item.color}`}>{item.count}</p>
                 <p className="text-xs text-muted-foreground">{item.label}</p>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -231,7 +239,7 @@ export function AgentHome() {
             {pendingSubmissions.slice(0, 3).map((sub) => (
               <div
                 key={sub.id}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-accent"
+                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted"
                 onClick={() => setActiveTab("reviews")}
               >
                 <Avatar className="size-9 shrink-0">
@@ -244,10 +252,10 @@ export function AgentHome() {
                   <p className="text-xs text-muted-foreground truncate">{sub.taskTitle}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-sm font-semibold text-success">{fmt(sub.rewardUSD)}</p>
+                  <p className="text-sm font-semibold tabular-nums text-success-text">{fmt(sub.rewardUSD)}</p>
                   <Badge
                     variant="outline"
-                    className={`text-xs ${sub.fraudRisk === "high" ? "text-destructive border-destructive/30" : sub.fraudRisk === "medium" ? "text-warning border-warning/30" : "text-success border-success/30"}`}
+                    className={`text-xs ${sub.fraudRisk === "high" ? "border-destructive/30 text-destructive-text" : sub.fraudRisk === "medium" ? "border-warning/30 text-warning-text" : "border-success/30 text-success-text"}`}
                   >
                     {sub.fraudRisk} risk
                   </Badge>
@@ -302,11 +310,12 @@ export function AgentHome() {
             return (
               <button
                 key={action.tab}
+                type="button"
                 onClick={() => setActiveTab(action.tab)}
-                className="flex flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all hover:shadow-sm hover:border-primary/20"
+                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all hover:border-primary/20 hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <div className={`flex size-10 items-center justify-center rounded-xl ${action.bg}`}>
-                  <Icon className="size-5" />
+                  <Icon className="size-5" aria-hidden="true" />
                 </div>
                 <span className="text-xs font-medium">{action.label}</span>
               </button>
@@ -326,17 +335,17 @@ export function AgentHome() {
           </div>
           <div className="space-y-2">
             {agentDeposits.slice(0, 3).map((dep) => (
-              <div key={dep.id} className="flex items-center justify-between rounded-lg border p-3">
-                <div>
-                  <p className="text-sm font-medium">{dep.description}</p>
+              <div key={dep.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{dep.description}</p>
                   <p className="text-xs text-muted-foreground">{dep.date}</p>
                 </div>
-                <div className="text-right">
-                  <p className="font-semibold text-success">{fmt(dep.amountUSD)}</p>
+                <div className="shrink-0 text-right">
+                  <p className="font-semibold tabular-nums text-success-text">{fmt(dep.amountUSD)}</p>
                   <Badge
                     variant="outline"
-                    className={`text-xs capitalize ${dep.status === "approved" ? "text-success border-success/30" :
-                        dep.status === "pending" ? "text-warning border-warning/30" :
+                    className={`text-xs capitalize ${dep.status === "approved" ? "border-success/30 text-success-text" :
+                        dep.status === "pending" ? "border-warning/30 text-warning-text" :
                           "text-muted-foreground"
                       }`}
                   >
@@ -348,6 +357,6 @@ export function AgentHome() {
           </div>
         </Card>
       )}
-    </div>
+    </PageContainer>
   );
 }
