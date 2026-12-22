@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { User, Phone, MapPin, Calendar, FileText } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import { BrandLogo } from "../../components/BrandLogo";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
@@ -41,6 +43,64 @@ interface KYCFormProps {
   onComplete?: (data?: KYCFormSubmission) => Promise<void> | void;
 }
 
+type FieldKey =
+  | "fullName"
+  | "phone"
+  | "dateOfBirth"
+  | "documentType"
+  | "documentPhoto";
+
+type FieldErrors = Partial<Record<FieldKey, string>>;
+
+const FIELD_ORDER: FieldKey[] = [
+  "fullName",
+  "phone",
+  "dateOfBirth",
+  "documentType",
+  "documentPhoto",
+];
+
+const PHONE_CHAR_REGEX = /^[+\d\s\-()]+$/;
+
+function parseIsoDate(
+  value: string,
+): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const candidate = new Date(year, month - 1, day);
+  if (
+    candidate.getFullYear() !== year ||
+    candidate.getMonth() !== month - 1 ||
+    candidate.getDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+function isAtLeast18(
+  dob: { year: number; month: number; day: number },
+  today = new Date(),
+): boolean {
+  let age = today.getFullYear() - dob.year;
+  const monthDiff = today.getMonth() + 1 - dob.month;
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.day)) {
+    age -= 1;
+  }
+  return age >= 18;
+}
+
+function getMaxBirthDate(today = new Date()): string {
+  const year = today.getFullYear() - 18;
+  const month = today.getMonth();
+  const maxDayInMonth = new Date(year, month + 1, 0).getDate();
+  const day = Math.min(today.getDate(), maxDayInMonth);
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
   const [formData, setFormData] = useState({
     fullName: initialFullName?.trim() ?? "",
@@ -54,7 +114,14 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
   });
   const [documentPhoto, setDocumentPhoto] = useState<string | undefined>();
   const [selfiePhoto, setSelfiePhoto] = useState<string | undefined>();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [pendingAction, setPendingAction] = useState<"skip" | "submit" | null>(
+    null,
+  );
+  const inFlightRef = useRef(false);
+
+  const isSubmitting = pendingAction !== null;
+  const maxBirthDate = useMemo(() => getMaxBirthDate(), []);
 
   useEffect(() => {
     if (!initialFullName?.trim()) return;
@@ -64,13 +131,97 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
     });
   }, [initialFullName]);
 
+  const clearFieldError = (field: FieldKey) => {
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const validate = (): FieldErrors => {
+    const nextErrors: FieldErrors = {};
+
+    if (!formData.fullName.trim()) {
+      nextErrors.fullName = "Please enter your full name.";
+    }
+
+    const trimmedPhone = formData.phone.trim();
+    const phoneDigits = trimmedPhone.replace(/\D/g, "");
+    if (!trimmedPhone) {
+      nextErrors.phone = "Please enter your phone number.";
+    } else if (
+      !PHONE_CHAR_REGEX.test(trimmedPhone) ||
+      phoneDigits.length < 7 ||
+      phoneDigits.length > 15
+    ) {
+      nextErrors.phone = "Please enter a valid phone number (at least 7 digits).";
+    }
+
+    if (formData.dateOfBirth) {
+      const parsedDob = parseIsoDate(formData.dateOfBirth);
+      if (!parsedDob || parsedDob.year < 1900) {
+        nextErrors.dateOfBirth = "Please enter a valid date of birth.";
+      } else if (!isAtLeast18(parsedDob)) {
+        nextErrors.dateOfBirth = "You must be at least 18 years old to use TasksCare.";
+      }
+    }
+
+    if (!formData.documentType) {
+      nextErrors.documentType = "Please select a document type.";
+    }
+
+    if (!documentPhoto) {
+      nextErrors.documentPhoto = "Please upload a clear photo of your ID document.";
+    }
+
+    return nextErrors;
+  };
+
+  const focusFirstInvalid = (nextErrors: FieldErrors) => {
+    const firstInvalid = FIELD_ORDER.find((key) => Boolean(nextErrors[key]));
+    if (!firstInvalid) return;
+    const targetId =
+      firstInvalid === "documentPhoto" ? "kyc-nid-front" : firstInvalid;
+    const target = document.getElementById(targetId);
+    target?.scrollIntoView({ block: "center" });
+    target?.focus({ preventScroll: true });
+  };
+
+  const readImageFile = (file: File, onLoaded: (dataUrl: string) => void) => {
+    if (inFlightRef.current) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onLoaded(reader.result);
+      } else {
+        toast.error("Could not read that image file. Please try another.");
+      }
+    };
+    reader.onerror = () => {
+      toast.error("Could not read that image file. Please try another.");
+    };
+    reader.onabort = () => {
+      toast.error("Could not read that image file. Please try another.");
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async () => {
-    if (!formData.fullName.trim() || !formData.phone.trim() || !formData.documentType || !documentPhoto) {
-      toast.error("Please complete the required fields and upload your ID document");
+    if (inFlightRef.current) return;
+
+    const nextErrors = validate();
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      focusFirstInvalid(nextErrors);
+      toast.error("Please fix the highlighted fields before submitting.");
       return;
     }
 
-    setIsSubmitting(true);
+    setErrors({});
+    inFlightRef.current = true;
+    setPendingAction("submit");
     try {
       await onComplete?.({
         ...formData,
@@ -84,14 +235,55 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
         documentPhotoDataUrl: documentPhoto,
         selfiePhotoDataUrl: selfiePhoto,
       });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not submit KYC right now. Please try again.",
+      );
     } finally {
-      setIsSubmitting(false);
+      inFlightRef.current = false;
+      setPendingAction(null);
+    }
+  };
+
+  const handleSkip = async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setPendingAction("skip");
+    try {
+      await onComplete?.();
+      toast.success(
+        "KYC skipped for now. You can submit documents later from your profile.",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not skip KYC right now. Please try again.",
+      );
+    } finally {
+      inFlightRef.current = false;
+      setPendingAction(null);
     }
   };
 
   return (
-    <div className="auth-screen">
-      <Card className="w-full max-w-2xl p-8">
+    <div className="auth-screen flex-col items-stretch justify-start">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
+      >
+        Skip to main content
+      </a>
+
+      <header className="mx-auto flex w-full max-w-2xl shrink-0 items-center justify-between pb-3 sm:pb-6">
+        <BrandLogo size="sm" />
+        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
+        <Card className="w-full max-w-2xl p-5 sm:p-8">
         <div className="mb-8">
           <h1 className="text-2xl font-semibold">Complete Your Profile</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -99,182 +291,335 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
           </p>
         </div>
 
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSubmit();
+          }}
+          noValidate
+        >
+          <fieldset
+            disabled={isSubmitting}
+            className="m-0 min-w-0 space-y-6 border-0 p-0"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="fullName">
+                  Full Name <span className="text-destructive">*</span>
+                </Label>
+                <div className="relative mt-2">
+                  <User
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="fullName"
+                    placeholder="John Doe"
+                    autoComplete="name"
+                    autoCapitalize="words"
+                    enterKeyHint="next"
+                    aria-invalid={Boolean(errors.fullName) || undefined}
+                    aria-describedby={errors.fullName ? "fullName-error" : undefined}
+                    value={formData.fullName}
+                    onChange={(e) => {
+                      setFormData({ ...formData, fullName: e.target.value });
+                      clearFieldError("fullName");
+                    }}
+                    className="pl-10"
+                  />
+                </div>
+                {errors.fullName && (
+                  <p
+                    id="fullName-error"
+                    role="alert"
+                    className="mt-1.5 text-xs text-destructive"
+                  >
+                    {errors.fullName}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="phone">
+                  Phone Number <span className="text-destructive">*</span>
+                </Label>
+                <div className="relative mt-2">
+                  <Phone
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    enterKeyHint="next"
+                    placeholder="01XXXXXXXXX"
+                    aria-invalid={Boolean(errors.phone) || undefined}
+                    aria-describedby={errors.phone ? "phone-error" : undefined}
+                    value={formData.phone}
+                    onChange={(e) => {
+                      setFormData({ ...formData, phone: e.target.value });
+                      clearFieldError("phone");
+                    }}
+                    className="pl-10"
+                  />
+                </div>
+                {errors.phone && (
+                  <p
+                    id="phone-error"
+                    role="alert"
+                    className="mt-1.5 text-xs text-destructive"
+                  >
+                    {errors.phone}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                <div className="relative mt-2">
+                  <Calendar
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="dateOfBirth"
+                    type="date"
+                    autoComplete="bday"
+                    min="1900-01-01"
+                    max={maxBirthDate}
+                    aria-invalid={Boolean(errors.dateOfBirth) || undefined}
+                    aria-describedby={
+                      errors.dateOfBirth ? "dateOfBirth-error" : undefined
+                    }
+                    value={formData.dateOfBirth}
+                    onChange={(e) => {
+                      setFormData({ ...formData, dateOfBirth: e.target.value });
+                      clearFieldError("dateOfBirth");
+                    }}
+                    className="h-9 pl-10"
+                  />
+                </div>
+                {errors.dateOfBirth && (
+                  <p
+                    id="dateOfBirth-error"
+                    role="alert"
+                    className="mt-1.5 text-xs text-destructive"
+                  >
+                    {errors.dateOfBirth}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="gender">Gender</Label>
+                <Select
+                  disabled={isSubmitting}
+                  value={formData.gender}
+                  onValueChange={(val) =>
+                    setFormData({ ...formData, gender: val })
+                  }
+                >
+                  <SelectTrigger id="gender" className="mt-2">
+                    <SelectValue placeholder="Select gender" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             <div>
-              <Label htmlFor="fullName">
-                Full Name <span className="text-destructive">*</span>
+              <Label htmlFor="address">Address</Label>
+              <div className="relative mt-2">
+                <MapPin
+                  className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Textarea
+                  id="address"
+                  autoComplete="street-address"
+                  enterKeyHint="next"
+                  placeholder="Enter your full address"
+                  value={formData.address}
+                  onChange={(e) =>
+                    setFormData({ ...formData, address: e.target.value })
+                  }
+                  className="pl-10"
+                  rows={3}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="city">City</Label>
+                <Input
+                  id="city"
+                  autoComplete="address-level2"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
+                  placeholder="Dhaka"
+                  value={formData.city}
+                  onChange={(e) =>
+                    setFormData({ ...formData, city: e.target.value })
+                  }
+                  className="mt-2"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="country">Country</Label>
+                <Input
+                  id="country"
+                  autoComplete="country-name"
+                  autoCapitalize="words"
+                  enterKeyHint="done"
+                  value={formData.country}
+                  onChange={(e) =>
+                    setFormData({ ...formData, country: e.target.value })
+                  }
+                  className="mt-2"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="documentType">
+                Document Type <span className="text-destructive">*</span>
               </Label>
-              <div className="relative mt-2">
-                <User className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="fullName"
-                  placeholder="John Doe"
-                  value={formData.fullName}
-                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-
-            <div>
-              <Label htmlFor="phone">
-                Phone Number <span className="text-destructive">*</span>
-              </Label>
-              <div className="relative mt-2">
-                <Phone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="phone"
-                  placeholder="01XXXXXXXXX"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="dateOfBirth">Date of Birth</Label>
-              <div className="relative mt-2">
-                <Calendar className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="dateOfBirth"
-                  type="date"
-                  value={formData.dateOfBirth}
-                  onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-
-            <div>
-              <Label htmlFor="gender">Gender</Label>
-              <Select value={formData.gender} onValueChange={(val) => setFormData({ ...formData, gender: val })}>
-                <SelectTrigger className="mt-2">
-                  <SelectValue placeholder="Select gender" />
+              <Select
+                disabled={isSubmitting}
+                value={formData.documentType}
+                onValueChange={(val) => {
+                  setFormData({ ...formData, documentType: val });
+                  clearFieldError("documentType");
+                }}
+              >
+                <SelectTrigger
+                  id="documentType"
+                  aria-invalid={Boolean(errors.documentType) || undefined}
+                  aria-describedby={
+                    errors.documentType ? "documentType-error" : undefined
+                  }
+                  className="mt-2"
+                >
+                  <SelectValue placeholder="Select document type" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="male">Male</SelectItem>
-                  <SelectItem value="female">Female</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
+                  <SelectItem value="nid">National ID (NID)</SelectItem>
+                  <SelectItem value="passport">Passport</SelectItem>
+                  <SelectItem value="driving">Driving License</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-          </div>
-
-          <div>
-            <Label htmlFor="address">Address</Label>
-            <div className="relative mt-2">
-              <MapPin className="absolute left-3 top-3 size-4 text-muted-foreground" />
-              <Textarea
-                id="address"
-                placeholder="Enter your full address"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="pl-10"
-                rows={3}
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="city">City</Label>
-              <Input
-                id="city"
-                placeholder="Dhaka"
-                value={formData.city}
-                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                className="mt-2"
-              />
+              {errors.documentType && (
+                <p
+                  id="documentType-error"
+                  role="alert"
+                  className="mt-1.5 text-xs text-destructive"
+                >
+                  {errors.documentType}
+                </p>
+              )}
             </div>
 
             <div>
-              <Label htmlFor="country">Country</Label>
-              <Input
-                id="country"
-                value={formData.country}
-                onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                className="mt-2"
+              <Label htmlFor="kyc-nid-front">
+                ID Document Photo <span className="text-destructive">*</span>
+              </Label>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Upload a clear photo of your ID document
+              </p>
+              <UploadProof
+                inputId="kyc-nid-front"
+                title="Upload ID Document"
+                dropLabel="Drag & drop a clear front photo or click to browse"
+                description="PNG, JPG, or WebP up to 10MB"
+                previewAlt="Uploaded ID document preview"
+                preview={documentPhoto}
+                onUpload={(file) => {
+                  readImageFile(file, (dataUrl) => {
+                    setDocumentPhoto(dataUrl);
+                    clearFieldError("documentPhoto");
+                  });
+                }}
+                onRemove={() => {
+                  if (inFlightRef.current) return;
+                  setDocumentPhoto(undefined);
+                }}
+              />
+              {errors.documentPhoto && (
+                <p
+                  id="kyc-nid-front-error"
+                  role="alert"
+                  className="mt-1.5 text-xs text-destructive"
+                >
+                  {errors.documentPhoto}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="kyc-selfie">Selfie with ID (Optional)</Label>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Hold your ID next to your face
+              </p>
+              <UploadProof
+                inputId="kyc-selfie"
+                title="Upload Selfie with ID"
+                dropLabel="Drag & drop a clear selfie holding your ID or click to browse"
+                description="PNG, JPG, or WebP up to 10MB"
+                previewAlt="Uploaded selfie preview"
+                preview={selfiePhoto}
+                onUpload={(file) => {
+                  readImageFile(file, (dataUrl) => {
+                    setSelfiePhoto(dataUrl);
+                  });
+                }}
+                onRemove={() => {
+                  if (inFlightRef.current) return;
+                  setSelfiePhoto(undefined);
+                }}
               />
             </div>
-          </div>
 
-          <div>
-            <Label htmlFor="documentType">
-              Document Type <span className="text-destructive">*</span>
-            </Label>
-            <Select value={formData.documentType} onValueChange={(val) => setFormData({ ...formData, documentType: val })}>
-              <SelectTrigger className="mt-2">
-                <SelectValue placeholder="Select document type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="nid">National ID (NID)</SelectItem>
-                <SelectItem value="passport">Passport</SelectItem>
-                <SelectItem value="driving">Driving License</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full sm:flex-1"
+                loading={pendingAction === "skip"}
+                onClick={() => void handleSkip()}
+                disabled={isSubmitting}
+              >
+                {pendingAction === "skip" ? "Skipping..." : "Skip for Now"}
+              </Button>
+              <Button
+                type="submit"
+                className="h-11 w-full gap-2 sm:flex-1"
+                loading={pendingAction === "submit"}
+                disabled={isSubmitting}
+              >
+                {pendingAction !== "submit" && (
+                  <FileText className="size-4" aria-hidden="true" />
+                )}
+                {pendingAction === "submit" ? "Saving..." : "Submit KYC"}
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+        </Card>
+      </main>
 
-          <div>
-            <Label>
-              ID Document Photo <span className="text-destructive">*</span>
-            </Label>
-            <p className="mb-2 text-xs text-muted-foreground">
-              Upload a clear photo of your ID document
-            </p>
-            <UploadProof
-              preview={documentPhoto}
-              onUpload={(file) => {
-                const reader = new FileReader();
-                reader.onloadend = () => {
-                  setDocumentPhoto(reader.result as string);
-                };
-                reader.readAsDataURL(file);
-              }}
-              onRemove={() => setDocumentPhoto(undefined)}
-            />
-          </div>
-
-          <div>
-            <Label>Selfie with ID (Optional)</Label>
-            <p className="mb-2 text-xs text-muted-foreground">
-              Hold your ID next to your face
-            </p>
-            <UploadProof
-              preview={selfiePhoto}
-              onUpload={(file) => {
-                const reader = new FileReader();
-                reader.onloadend = () => {
-                  setSelfiePhoto(reader.result as string);
-                };
-                reader.readAsDataURL(file);
-              }}
-              onRemove={() => setSelfiePhoto(undefined)}
-            />
-          </div>
-
-          <div className="flex gap-3">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={() => {
-                toast.success("KYC skipped for now. You can submit documents later from your profile.");
-                void onComplete?.();
-              }}
-              disabled={isSubmitting}
-            >
-              Skip for Now
-            </Button>
-            <Button className="flex-1 gap-2" onClick={() => void handleSubmit()} disabled={isSubmitting}>
-              <FileText className="size-4" />
-              {isSubmitting ? "Saving..." : "Submit KYC"}
-            </Button>
-          </div>
-        </div>
-      </Card>
+      <footer className="mx-auto w-full max-w-2xl shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
+        © {new Date().getFullYear()} TasksCare. All rights reserved.
+      </footer>
     </div>
   );
 }

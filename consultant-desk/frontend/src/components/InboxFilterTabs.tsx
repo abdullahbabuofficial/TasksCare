@@ -17,15 +17,22 @@ export function InboxFilterTabs({
   onChange: (v: InboxFilter) => void;
 }) {
   return (
-    <div className="flex items-center gap-1 px-3 py-2 border-b border-slate-800 bg-slate-950/80">
+    <div
+      role="tablist"
+      aria-label="Filter tickets"
+      className="flex flex-wrap items-center gap-1 px-4 sm:px-3 py-2 border-b border-slate-800 bg-slate-950/80"
+    >
       {TABS.map((tab) => {
         const active = tab.id === value;
         return (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5",
+              "min-h-10 sm:min-h-8 px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400",
               active
                 ? "bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-400/40"
                 : "text-slate-400 hover:text-slate-200 hover:bg-slate-900",
@@ -34,8 +41,8 @@ export function InboxFilterTabs({
             {tab.label}
             <span
               className={cn(
-                "min-w-[20px] text-center text-[10px] px-1.5 rounded-full",
-                active ? "bg-indigo-500/30 text-indigo-100" : "bg-slate-800 text-slate-400",
+                "min-w-[20px] text-center text-[11px] px-1.5 rounded-full",
+                active ? "bg-indigo-500/30 text-indigo-100" : "bg-slate-800 text-slate-300",
               )}
             >
               {counts[tab.id]}

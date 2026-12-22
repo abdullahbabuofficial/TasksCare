@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, from, select, eq, single, getSession } = vi.hoisted(() => {
+const { rpc, from, single, getSession } = vi.hoisted(() => {
   const single = vi.fn();
   const eq = vi.fn(() => ({ single }));
   const select = vi.fn(() => ({ eq }));
   const from = vi.fn(() => ({ select }));
   const rpc = vi.fn();
   const getSession = vi.fn();
-  return { rpc, from, select, eq, single, getSession };
+  return { rpc, from, single, getSession };
 });
 
 vi.mock("./supabaseClient", () => ({

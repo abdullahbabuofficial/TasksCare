@@ -1,8 +1,15 @@
 import { Component, type ReactNode, type ErrorInfo } from "react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 
-interface Props { children: ReactNode; fallback?: ReactNode; }
-interface State { hasError: boolean; error: Error | null; }
+interface Props {
+  children: ReactNode;
+  fallback?: ReactNode;
+}
+interface State {
+  hasError: boolean;
+  error: Error | null;
+}
 
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false, error: null };
@@ -17,17 +24,34 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      return this.props.fallback ?? (
-        <div className="flex flex-col items-center justify-center min-h-[50vh] p-6 text-center gap-4">
-          <div className="text-4xl">⚠️</div>
-          <h2 className="text-xl font-semibold">Something went wrong</h2>
-          <p className="text-muted-foreground text-sm max-w-md">
-            {this.state.error?.message || "An unexpected error occurred."}
-          </p>
-          <Button onClick={() => this.setState({ hasError: false, error: null })} variant="outline">
-            Try again
-          </Button>
-        </div>
+      const message = import.meta.env.DEV
+        ? this.state.error?.message || "An unexpected error occurred."
+        : "An unexpected error occurred. Please try again, reload the page, or return home.";
+
+      return (
+        this.props.fallback ?? (
+          <div
+            role="alert"
+            className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-6 text-center"
+          >
+            <div className="flex size-14 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertTriangle className="size-7" aria-hidden="true" />
+            </div>
+            <h2 className="text-xl font-semibold">Something went wrong</h2>
+            <p className="max-w-md text-sm text-muted-foreground">{message}</p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button onClick={() => this.setState({ hasError: false, error: null })}>
+                Try again
+              </Button>
+              <Button variant="outline" onClick={() => window.location.reload()}>
+                Reload page
+              </Button>
+              <Button asChild variant="outline">
+                <a href="/">Go to Home</a>
+              </Button>
+            </div>
+          </div>
+        )
       );
     }
     return this.props.children;

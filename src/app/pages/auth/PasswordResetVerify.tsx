@@ -1,20 +1,27 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   KeyRound,
   ArrowLeft,
   Lock,
-  Eye,
-  EyeOff,
   CheckCircle2,
   Clock,
   AlertCircle,
 } from "lucide-react";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
+import { BrandLogo } from "../../components/BrandLogo";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
 import { Label } from "../../components/ui/label";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp";
+import { PasswordInput } from "../../components/PasswordInput";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from "../../components/ui/input-otp";
 import { toast } from "sonner";
+import { fetchJsonWithTimeout } from "@/lib/siteConfig";
 import { authFetchHeaders, passwordResetAuthUrl } from "@/lib/supabase/config";
 
 const PASSWORD_MIN_LENGTH = 8;
@@ -43,15 +50,26 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
+  const inFlightRef = useRef(false);
+  const mountedRef = useRef(true);
+  const newPasswordRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
-    if (resendCooldown > 0) {
-      const timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
   }, [resendCooldown]);
 
   const validatePassword = (value: string) => {
@@ -70,72 +88,106 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
   };
 
   const handleVerifyOtp = async () => {
+    if (inFlightRef.current) return;
+
     if (otp.length !== OTP_LENGTH) {
       toast.error(`Please enter the complete ${OTP_LENGTH}-digit code`);
       return;
     }
 
+    inFlightRef.current = true;
     setIsVerifying(true);
 
     try {
-      const response = await fetch(passwordResetAuthUrl("/auth/verify-otp"), {
-        method: "POST",
-        headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email: normalizedEmail, otp, purpose: "password-reset" }),
-      });
+      const { response, data } = await fetchJsonWithTimeout(
+        passwordResetAuthUrl("/auth/verify-otp"),
+        {
+          method: "POST",
+          headers: { ...authFetchHeaders },
+          body: JSON.stringify({ email: normalizedEmail, otp, purpose: "password-reset" }),
+        },
+      );
 
-      const data = await response.json();
+      if (!mountedRef.current) return;
 
       if (!response.ok) {
-        if (data.attemptsRemaining !== undefined) {
+        const errorMessage =
+          typeof data.error === "string" && data.error.trim()
+            ? data.error
+            : "Invalid verification code";
+        if (
+          typeof data.attemptsRemaining === "number" &&
+          Number.isFinite(data.attemptsRemaining)
+        ) {
           setOtpAttemptsRemaining(data.attemptsRemaining);
-          toast.error(`${data.error}. ${data.attemptsRemaining} attempts remaining.`);
+          toast.error(`${errorMessage}. ${data.attemptsRemaining} attempts remaining.`);
         } else {
-          toast.error(data.error || "Invalid verification code");
+          toast.error(errorMessage);
         }
         return;
       }
 
-      toast.success("Code verified!", { icon: <CheckCircle2 className="size-4" /> });
+      toast.success("Code verified!", {
+        icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
+      });
       setOtpAttemptsRemaining(null);
       setStep("password");
     } catch (error) {
       console.error("Error verifying OTP:", error);
-      toast.error("Failed to verify code. Please try again.");
+      if (!mountedRef.current) return;
+      const message =
+        error instanceof Error && error.message.includes("timed out")
+          ? error.message
+          : "Failed to verify code. Please try again.";
+      toast.error(message);
     } finally {
-      setIsVerifying(false);
+      inFlightRef.current = false;
+      if (mountedRef.current) {
+        setIsVerifying(false);
+      }
     }
   };
 
   const handleResend = async () => {
+    if (inFlightRef.current) return;
+
     if (resendCooldown > 0) {
       toast.error(`Please wait ${resendCooldown} seconds before resending`);
       return;
     }
 
+    inFlightRef.current = true;
     setIsResending(true);
 
     try {
-      const response = await fetch(passwordResetAuthUrl("/auth/resend-otp"), {
-        method: "POST",
-        headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email: normalizedEmail, purpose: "password-reset" }),
-      });
+      const { response, data } = await fetchJsonWithTimeout(
+        passwordResetAuthUrl("/auth/resend-otp"),
+        {
+          method: "POST",
+          headers: { ...authFetchHeaders },
+          body: JSON.stringify({ email: normalizedEmail, purpose: "password-reset" }),
+        },
+      );
 
-      const data = await response.json();
+      if (!mountedRef.current) return;
 
       if (!response.ok) {
-        if (data.waitTime) {
-          toast.error(`Please wait ${data.waitTime} seconds before resending`);
-          setResendCooldown(data.waitTime);
+        if (typeof data.waitTime === "number" && data.waitTime > 0) {
+          const waitSeconds = Math.ceil(data.waitTime);
+          toast.error(`Please wait ${waitSeconds} seconds before resending`);
+          setResendCooldown(waitSeconds);
         } else {
-          toast.error(data.error || "Failed to resend code");
+          const errorMessage =
+            typeof data.error === "string" && data.error.trim()
+              ? data.error
+              : "Failed to resend code";
+          toast.error(errorMessage);
         }
         return;
       }
 
       toast.success("New reset code sent!", {
-        icon: <CheckCircle2 className="size-4" />,
+        icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
         duration: 4000,
       });
       setOtp("");
@@ -143,13 +195,23 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
       setResendCooldown(INITIAL_RESEND_COOLDOWN);
     } catch (error) {
       console.error("Error resending OTP:", error);
-      toast.error("Failed to resend code. Please try again.");
+      if (!mountedRef.current) return;
+      const message =
+        error instanceof Error && error.message.includes("timed out")
+          ? error.message
+          : "Failed to resend code. Please try again.";
+      toast.error(message);
     } finally {
-      setIsResending(false);
+      inFlightRef.current = false;
+      if (mountedRef.current) {
+        setIsResending(false);
+      }
     }
   };
 
   const handleResetPassword = async () => {
+    if (inFlightRef.current) return;
+
     const nextPasswordError = validatePassword(newPassword);
     const nextConfirmPasswordError = validateConfirmPassword(confirmPassword, newPassword);
 
@@ -157,130 +219,184 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     setConfirmPasswordError(nextConfirmPasswordError);
 
     if (nextPasswordError || nextConfirmPasswordError) {
+      if (nextPasswordError) {
+        newPasswordRef.current?.focus();
+      } else {
+        confirmPasswordRef.current?.focus();
+      }
       toast.error("Please fix the password issues before continuing");
       return;
     }
 
+    inFlightRef.current = true;
     setIsResetting(true);
 
     try {
-      const response = await fetch(passwordResetAuthUrl("/auth/reset-password"), {
-        method: "POST",
-        headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email: normalizedEmail, otp, newPassword }),
-      });
+      const { response, data } = await fetchJsonWithTimeout(
+        passwordResetAuthUrl("/auth/reset-password"),
+        {
+          method: "POST",
+          headers: { ...authFetchHeaders },
+          body: JSON.stringify({ email: normalizedEmail, otp, newPassword }),
+        },
+      );
 
-      const data = await response.json();
+      if (!mountedRef.current) return;
 
       if (!response.ok) {
-        toast.error(data.error || "Failed to reset password");
+        const errorMessage =
+          typeof data.error === "string" && data.error.trim()
+            ? data.error
+            : "Failed to reset password";
+        toast.error(errorMessage);
         return;
       }
 
       onComplete();
     } catch (error) {
       console.error("Error resetting password:", error);
-      toast.error("Failed to reset password. Please try again.");
+      if (!mountedRef.current) return;
+      const message =
+        error instanceof Error && error.message.includes("timed out")
+          ? error.message
+          : "Failed to reset password. Please try again.";
+      toast.error(message);
     } finally {
-      setIsResetting(false);
+      inFlightRef.current = false;
+      if (mountedRef.current) {
+        setIsResetting(false);
+      }
     }
   };
 
-  if (step === "otp") {
-    return (
-      <div className="auth-screen">
-        <Card className="w-full max-w-md p-8">
-          <Button variant="ghost" size="sm" onClick={onBack} className="mb-4 -ml-2 gap-2">
-            <ArrowLeft className="size-4" />
-            Back
-          </Button>
+  const content =
+    step === "otp" ? (
+      <Card className="w-full max-w-md p-5 sm:p-8">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back
+        </Button>
 
-          <div className="mb-8 text-center">
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-              <KeyRound className="size-8 text-primary" />
-            </div>
-            <h1 className="text-2xl font-semibold">Enter Reset Code</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Enter the 6-digit code sent to <strong>{email}</strong>
-            </p>
-          </div>
-
-          <div className="space-y-6">
-            <div className="flex justify-center">
-              <InputOTP maxLength={6} value={otp} onChange={setOtp}>
-                <InputOTPGroup>
-                  <InputOTPSlot index={0} />
-                  <InputOTPSlot index={1} />
-                  <InputOTPSlot index={2} />
-                </InputOTPGroup>
-                <div className="mx-2 text-2xl text-muted-foreground">-</div>
-                <InputOTPGroup>
-                  <InputOTPSlot index={3} />
-                  <InputOTPSlot index={4} />
-                  <InputOTPSlot index={5} />
-                </InputOTPGroup>
-              </InputOTP>
-            </div>
-
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={handleVerifyOtp}
-              disabled={otp.length !== OTP_LENGTH || isVerifying}
-            >
-              {isVerifying ? "Verifying..." : "Verify Code"}
-            </Button>
-
-            {otpAttemptsRemaining !== null && otpAttemptsRemaining < 5 && (
-              <div className="flex items-center gap-2 rounded-lg border border-warning/20 bg-warning/10 p-3 text-sm">
-                <AlertCircle className="size-4 shrink-0 text-warning" />
-                <span className="text-warning">
-                  <strong>{otpAttemptsRemaining}</strong>{" "}
-                  {otpAttemptsRemaining === 1 ? "attempt" : "attempts"} remaining
-                </span>
-              </div>
-            )}
-
-            <div className="space-y-3">
-              <p className="text-center text-sm text-muted-foreground">Didn't receive the code?</p>
-
-              {resendCooldown > 0 ? (
-                <div className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm">
-                  <Clock className="size-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">
-                    Resend available in <strong className="text-foreground">{resendCooldown}s</strong>
-                  </span>
-                </div>
-              ) : (
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  onClick={handleResend}
-                  disabled={isResending}
-                >
-                  {isResending ? "Sending..." : "Resend Code"}
-                </Button>
-              )}
-
-              {resendCooldown === 0 && !isResending && (
-                <p className="text-center text-xs text-success">
-                  <CheckCircle2 className="mr-1 inline size-3" />
-                  Ready to resend
-                </p>
-              )}
-            </div>
-          </div>
-        </Card>
-      </div>
-    );
-  }
-
-  return (
-    <div className="auth-screen">
-      <Card className="w-full max-w-md p-8">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-            <Lock className="size-8 text-primary" />
+            <KeyRound className="size-8 text-primary" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-semibold">Enter Reset Code</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Enter the 6-digit code sent to{" "}
+            <strong className="break-all text-foreground">{email}</strong>
+          </p>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleVerifyOtp();
+          }}
+          noValidate
+          className="space-y-6"
+        >
+          <div className="flex justify-center">
+            <InputOTP
+              maxLength={OTP_LENGTH}
+              value={otp}
+              onChange={setOtp}
+              pattern={REGEXP_ONLY_DIGITS}
+              aria-label="6-digit reset verification code"
+              disabled={isVerifying || isResending}
+            >
+              <InputOTPGroup>
+                <InputOTPSlot index={0} />
+                <InputOTPSlot index={1} />
+                <InputOTPSlot index={2} />
+              </InputOTPGroup>
+              <InputOTPSeparator className="text-muted-foreground" />
+              <InputOTPGroup>
+                <InputOTPSlot index={3} />
+                <InputOTPSlot index={4} />
+                <InputOTPSlot index={5} />
+              </InputOTPGroup>
+            </InputOTP>
+          </div>
+
+          <Button
+            type="submit"
+            loading={isVerifying}
+            className="h-11 w-full"
+            size="lg"
+            disabled={isVerifying || isResending || otp.length !== OTP_LENGTH}
+          >
+            {isVerifying ? "Verifying..." : "Verify Code"}
+          </Button>
+
+          {otpAttemptsRemaining !== null && otpAttemptsRemaining < 5 && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
+            >
+              <AlertCircle className="size-4 shrink-0 text-warning" aria-hidden="true" />
+              <span>
+                <strong className="tabular-nums">{otpAttemptsRemaining}</strong>{" "}
+                {otpAttemptsRemaining === 1 ? "attempt" : "attempts"} remaining
+              </span>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <p className="text-center text-sm text-muted-foreground">Didn't receive the code?</p>
+
+            {resendCooldown > 0 ? (
+              <div className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm">
+                <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
+                <span className="text-muted-foreground">
+                  Resend available in{" "}
+                  <strong className="tabular-nums text-foreground">{resendCooldown}s</strong>
+                </span>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                loading={isResending}
+                className="h-11 w-full"
+                onClick={handleResend}
+                disabled={isResending || isVerifying || resendCooldown > 0}
+              >
+                {isResending ? "Sending..." : "Resend Code"}
+              </Button>
+            )}
+
+            {resendCooldown === 0 && !isResending && (
+              <p role="status" aria-live="polite" className="text-center text-xs text-success">
+                <CheckCircle2 className="mr-1 inline size-3" aria-hidden="true" />
+                Ready to resend
+              </p>
+            )}
+          </div>
+        </form>
+      </Card>
+    ) : (
+      <Card className="w-full max-w-md p-5 sm:p-8">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back
+        </Button>
+
+        <div className="mb-8 text-center">
+          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
+            <Lock className="size-8 text-primary" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-semibold">Set New Password</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -288,83 +404,118 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
           </p>
         </div>
 
-        <div className="space-y-4">
-          <div>
-            <Label htmlFor="new-password">New Password</Label>
-            <div className="relative mt-2">
-              <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="new-password"
-                type={showPassword ? "text" : "password"}
-                placeholder="Create a new password"
-                value={newPassword}
-                onChange={(e) => {
-                  setNewPassword(e.target.value);
-                  if (passwordError) setPasswordError(validatePassword(e.target.value));
-                  if (confirmPasswordError && confirmPassword) {
-                    setConfirmPasswordError(validateConfirmPassword(confirmPassword, e.target.value));
-                  }
-                }}
-                onBlur={() => setPasswordError(validatePassword(newPassword))}
-                className={`pl-10 pr-10 ${passwordError ? "border-destructive" : ""}`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </button>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleResetPassword();
+          }}
+          noValidate
+        >
+          <fieldset disabled={isResetting} className="min-w-0 space-y-4">
+            <div>
+              <Label htmlFor="new-password">New Password</Label>
+              <div className="relative mt-2">
+                <Lock
+                  className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <PasswordInput
+                  ref={newPasswordRef}
+                  id="new-password"
+                  autoComplete="new-password"
+                  enterKeyHint="next"
+                  placeholder="Create a new password"
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (passwordError) setPasswordError(validatePassword(e.target.value));
+                    if (confirmPasswordError && confirmPassword) {
+                      setConfirmPasswordError(validateConfirmPassword(confirmPassword, e.target.value));
+                    }
+                  }}
+                  onBlur={() => setPasswordError(validatePassword(newPassword))}
+                  aria-invalid={Boolean(passwordError)}
+                  aria-describedby={passwordError ? "new-password-error" : undefined}
+                  className={`h-11 pl-10 ${passwordError ? "border-destructive" : ""}`}
+                />
+              </div>
+              {passwordError && (
+                <p id="new-password-error" role="alert" className="mt-1.5 text-xs text-destructive">
+                  {passwordError}
+                </p>
+              )}
             </div>
-            {passwordError && <p className="mt-1 text-xs text-destructive">{passwordError}</p>}
-          </div>
 
-          <div>
-            <Label htmlFor="confirm-password">Confirm New Password</Label>
-            <div className="relative mt-2">
-              <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="confirm-password"
-                type={showConfirmPassword ? "text" : "password"}
-                placeholder="Re-enter your new password"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  if (confirmPasswordError) {
-                    setConfirmPasswordError(validateConfirmPassword(e.target.value, newPassword));
+            <div>
+              <Label htmlFor="confirm-password">Confirm New Password</Label>
+              <div className="relative mt-2">
+                <Lock
+                  className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <PasswordInput
+                  ref={confirmPasswordRef}
+                  id="confirm-password"
+                  autoComplete="new-password"
+                  enterKeyHint="go"
+                  placeholder="Re-enter your new password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (confirmPasswordError) {
+                      setConfirmPasswordError(validateConfirmPassword(e.target.value, newPassword));
+                    }
+                  }}
+                  onBlur={() =>
+                    setConfirmPasswordError(validateConfirmPassword(confirmPassword, newPassword))
                   }
-                }}
-                onBlur={() =>
-                  setConfirmPasswordError(validateConfirmPassword(confirmPassword, newPassword))
-                }
-                className={`pl-10 pr-10 ${confirmPasswordError ? "border-destructive" : ""}`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={showConfirmPassword ? "Hide password confirmation" : "Show password confirmation"}
-              >
-                {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </button>
+                  aria-invalid={Boolean(confirmPasswordError)}
+                  aria-describedby={confirmPasswordError ? "confirm-password-error" : undefined}
+                  className={`h-11 pl-10 ${confirmPasswordError ? "border-destructive" : ""}`}
+                />
+              </div>
+              {confirmPasswordError && (
+                <p id="confirm-password-error" role="alert" className="mt-1.5 text-xs text-destructive">
+                  {confirmPasswordError}
+                </p>
+              )}
             </div>
-            {confirmPasswordError && (
-              <p className="mt-1 text-xs text-destructive">{confirmPasswordError}</p>
-            )}
-          </div>
 
-          <Button
-            className="w-full gap-2"
-            size="lg"
-            onClick={handleResetPassword}
-            disabled={isResetting}
-          >
-            <Lock className="size-4" />
-            {isResetting ? "Updating Password..." : "Reset Password"}
-          </Button>
-        </div>
+            <Button
+              type="submit"
+              loading={isResetting}
+              className="h-11 w-full gap-2"
+              size="lg"
+            >
+              {!isResetting && <Lock className="size-4" aria-hidden="true" />}
+              {isResetting ? "Updating Password..." : "Reset Password"}
+            </Button>
+          </fieldset>
+        </form>
       </Card>
+    );
+
+  return (
+    <div className="auth-screen flex-col items-stretch justify-start">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
+      >
+        Skip to main content
+      </a>
+
+      <header className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between pb-3 sm:pb-6">
+        <BrandLogo size="sm" />
+        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
+        {content}
+      </main>
+
+      <footer className="mx-auto w-full max-w-md shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
+        © {new Date().getFullYear()} TasksCare. All rights reserved.
+      </footer>
     </div>
   );
 }

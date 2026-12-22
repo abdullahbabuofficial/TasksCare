@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import {
-  CheckCircle, XCircle, Eye, Search, Download,
+  CheckCircle, XCircle, Eye, Download,
   Clock, RefreshCw, Banknote,
   AlertTriangle,
 } from "lucide-react";
@@ -8,7 +8,6 @@ import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
 import { paymentMethodLabel } from "@/lib/paymentMethods";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
@@ -16,6 +15,11 @@ import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Progress } from "../../components/ui/progress";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { BulkActionBar } from "../../components/ui/bulk-action-bar";
+import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import {
   Dialog, DialogContent, DialogDescription,
@@ -34,7 +38,7 @@ import {
   approveWithdrawalRemote,
   rejectWithdrawalRemote,
 } from "@/lib/api/safeFinancialApi";
-import { fetchWithdrawalRiskScoreRemote } from "@/lib/api/remoteData";
+import { fetchWithdrawalRiskScoresBatchRemote } from "@/lib/api/remoteData";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import type { Transaction } from "@/lib/models";
 
@@ -92,18 +96,18 @@ function mapTransactionToWithdrawal(t: Transaction): Withdrawal {
 }
 
 async function applyWithdrawalRiskScores(rows: Withdrawal[]): Promise<Withdrawal[]> {
-  return Promise.all(rows.map(async (row) => {
-    try {
-      const risk = await fetchWithdrawalRiskScoreRemote(row.id);
-      return {
-        ...row,
-        fraudRisk: risk?.scoreLabel ?? row.fraudRisk,
-        riskScore: risk?.scoreNumeric ?? row.riskScore,
-      };
-    } catch {
-      return row;
-    }
-  }));
+  const pendingIds = rows.filter((r) => r.status === "pending").map((r) => r.id);
+  if (pendingIds.length === 0) return rows;
+  const scores = await fetchWithdrawalRiskScoresBatchRemote(pendingIds);
+  return rows.map((row) => {
+    const risk = scores[row.id];
+    if (!risk) return row;
+    return {
+      ...row,
+      fraudRisk: risk.scoreLabel,
+      riskScore: risk.scoreNumeric,
+    };
+  });
 }
 
 export function AdminWithdrawals() {
@@ -268,7 +272,10 @@ export function AdminWithdrawals() {
   };
 
   const WithdrawalCard = ({ w, showCheckbox = false }: { w: Withdrawal; showCheckbox?: boolean }) => {
-    const pct = Math.min(100, (w.amountUSD / w.walletBalance) * 100);
+    const hasBalance = w.walletBalance > 0 && Number.isFinite(w.amountUSD);
+    const pct = hasBalance
+      ? Math.min(100, Math.max(0, (w.amountUSD / w.walletBalance) * 100))
+      : 0;
     return (
       <Card className="p-4 border-l-4 border-l-border">
         <div className="flex items-start gap-3">
@@ -278,6 +285,7 @@ export function AdminWithdrawals() {
               onCheckedChange={(chk) =>
                 setSelected(chk ? [...selected, w.id] : selected.filter((id) => id !== w.id))
               }
+              aria-label={`Select withdrawal for ${w.userName} (${fmt(w.amountUSD)})`}
               className="mt-1"
             />
           )}
@@ -292,41 +300,43 @@ export function AdminWithdrawals() {
                   <Badge
                     variant="outline"
                     className={w.fraudRisk === "high"
-                      ? "border-destructive/30 bg-destructive/10 text-destructive"
+                      ? "border-destructive/30 bg-destructive/10 text-destructive-text"
                       : w.fraudRisk === "medium"
-                        ? "border-warning/30 bg-warning/10 text-warning"
-                        : "border-success/30 bg-success/10 text-success"}
+                        ? "border-warning/30 bg-warning/10 text-warning-text"
+                        : "border-success/30 bg-success/10 text-success-text"}
                   >
                     <AlertTriangle className="mr-1 size-3" />
-                    {w.fraudRisk} risk {w.riskScore > 0 ? `(${w.riskScore})` : ""}
+                    <span className="tabular-nums">{w.fraudRisk} risk {w.riskScore > 0 ? `(${w.riskScore})` : ""}</span>
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">{w.userEmail}</p>
+                <p className="text-xs text-muted-foreground truncate">{w.userEmail}</p>
                 <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                   <PaymentMethodIcon method={w.method} className="size-5 rounded-md" hideBadge />
                   <span>{w.method}</span>
-                  <span>{w.accountNumber}</span>
+                  <span className="tabular-nums">{w.accountNumber}</span>
                 </div>
                 {w.completedTasksCount !== undefined && (
-                  <p className="mt-1 text-xs text-muted-foreground">{w.completedTasksCount} tasks completed</p>
+                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">{w.completedTasksCount} tasks completed</p>
                 )}
-                <div className="mt-2">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
-                    <span>Withdrawing {Math.round(pct)}% of balance</span>
-                    <span>Bal: {fmt(w.walletBalance)}</span>
+                {hasBalance && (
+                  <div className="mt-2">
+                    <div className="flex items-center justify-between text-xs tabular-nums text-muted-foreground mb-1">
+                      <span>Withdrawing {Math.round(pct)}% of balance</span>
+                      <span>Bal: {fmt(w.walletBalance)}</span>
+                    </div>
+                    <Progress value={pct} className="h-1.5" />
                   </div>
-                  <Progress value={pct} className="h-1.5" />
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">{w.submittedAt}</p>
+                )}
+                <p className="mt-2 text-xs tabular-nums text-muted-foreground">{w.submittedAt}</p>
                 {w.adminNote && (
-                  <div className={`mt-2 rounded-lg px-3 py-1.5 text-xs ${w.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive" : "bg-info/5 border border-info/20 text-info"}`}>
+                  <div className={`mt-2 rounded-lg px-3 py-1.5 text-xs ${w.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive-text" : "bg-info/5 border border-info/20 text-info"}`}>
                     {w.adminNote}
                   </div>
                 )}
               </div>
               <div className="shrink-0 text-left sm:text-right">
-                <p className="text-lg font-semibold">{fmt(w.amountUSD)}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-lg font-semibold tabular-nums">{fmt(w.amountUSD)}</p>
+                <p className="text-xs tabular-nums text-muted-foreground mt-0.5">
                   {currency === "USD" ? `≈ ৳${convertCurrency(w.amountUSD, "USD", "BDT").toFixed(0)}` : `≈ $${w.amountUSD.toFixed(2)}`}
                 </p>
               </div>
@@ -334,19 +344,19 @@ export function AdminWithdrawals() {
 
             {w.status === "pending" && (
               <div className="mt-3 flex gap-2 flex-wrap">
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setSelectedW(w)}>
+                <Button size="sm" variant="outline" onClick={() => setSelectedW(w)}>
                   <Eye className="size-3.5" /> Details
                 </Button>
-                <Button size="sm" className="gap-1.5 bg-success hover:bg-success/90" onClick={() => { setSelectedW(w); setReviewAction("approve"); }}>
+                <Button size="sm" variant="success" onClick={() => { setSelectedW(w); setReviewAction("approve"); }}>
                   <CheckCircle className="size-3.5" /> Approve
                 </Button>
-                <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => { setSelectedW(w); setReviewAction("reject"); }}>
+                <Button size="sm" variant="destructive" onClick={() => { setSelectedW(w); setReviewAction("reject"); }}>
                   <XCircle className="size-3.5" /> Reject
                 </Button>
               </div>
             )}
             {w.processedAt && w.status !== "pending" && (
-              <p className="mt-2 text-xs text-muted-foreground capitalize">{w.status === "completed" ? "Completed" : w.status === "processing" ? "Processing since" : "Rejected"}: {w.processedAt}</p>
+              <p className="mt-2 text-xs tabular-nums text-muted-foreground capitalize">{w.status === "completed" ? "Completed" : w.status === "processing" ? "Processing since" : "Rejected"}: {w.processedAt}</p>
             )}
           </div>
         </div>
@@ -355,70 +365,49 @@ export function AdminWithdrawals() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary to-secondary p-5 text-white">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <Banknote className="size-6" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Withdrawal Management</h2>
-                <p className="text-sm opacity-90">Process user withdrawal requests</p>
-              </div>
-            </div>
-            <Button onClick={handleExport} variant="outline" size="sm" className="w-full gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 sm:w-auto">
-              <Download className="size-4" /> Export
-            </Button>
-          </div>
-
-          <div className="mt-4 grid gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{pending.length}</p>
-              <p className="text-xs opacity-80">Pending</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{fmt(totalPendingUSD)}</p>
-              <p className="text-xs opacity-80">Pending Value</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold">{fmt(totalCompletedUSD)}</p>
-              <p className="text-xs opacity-80">Paid Out</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+    <PageContainer variant="dashboard">
+      <PageHeader
+        eyebrow="Admin"
+        icon={Banknote}
+        title="Withdrawal Management"
+        description="Process user withdrawal requests"
+        action={(
+          <Button onClick={handleExport} variant="outline" size="sm">
+            <Download className="size-4" />
+            Export
+          </Button>
+        )}
+      />
 
       {isLoading && (
         <p className="py-6 text-center text-sm text-muted-foreground">Loading withdrawals…</p>
       )}
       {!isLoading && loadError && (
-        <Card className="p-4">
-          <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <p className="text-sm text-destructive">Failed to load withdrawals.</p>
+        <Card role="alert" className="border-destructive/30 bg-destructive/5 p-4">
+          <div className="flex flex-col items-center gap-3 py-2 text-center sm:flex-row sm:justify-between sm:text-left">
+            <p className="text-sm font-medium text-destructive-text">Failed to load withdrawals. Please try again.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
           </div>
         </Card>
       )}
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Clock} label="Pending" value={`${pending.length} (${fmt(totalPendingUSD)})`} iconColor="text-warning" iconBgColor="bg-warning/10" />
-        <StatCard icon={RefreshCw} label="Processing" value={`${processing.length} (${fmt(totalProcessingUSD)})`} iconColor="text-info" iconBgColor="bg-info/10" />
-        <StatCard icon={CheckCircle} label="Completed" value={fmt(totalCompletedUSD)} iconColor="text-success" iconBgColor="bg-success/10" />
-        <StatCard icon={AlertTriangle} label="High Risk (Pending)" value={highRiskPendingCount.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 tabular-nums">
+        <StatCard icon={Clock} label={`Pending (${pending.length})`} value={fmt(totalPendingUSD)} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={RefreshCw} label={`Processing (${processing.length})`} value={fmt(totalProcessingUSD)} iconColor="text-info" iconBgColor="bg-info/10" />
+        <StatCard icon={CheckCircle} label="Completed" value={fmt(totalCompletedUSD)} iconColor="text-success-text" iconBgColor="bg-success/10" />
+        <StatCard icon={AlertTriangle} label="High Risk (Pending)" value={highRiskPendingCount.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
       </div>
 
       {/* Search */}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search by user or account..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-        </div>
+      <FilterBar>
+        <SearchInput
+          placeholder="Search by user or account..."
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
         <Select value={riskFilter} onValueChange={(value) => setRiskFilter(value as "all" | "high" | "medium" | "low")}>
-          <SelectTrigger className="w-full sm:w-44">
+          <SelectTrigger className="w-full sm:w-44" aria-label="Filter by risk level">
             <SelectValue placeholder="Risk" />
           </SelectTrigger>
           <SelectContent>
@@ -428,41 +417,39 @@ export function AdminWithdrawals() {
             <SelectItem value="low">Low Risk</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </FilterBar>
 
       {/* Bulk actions */}
-      {selected.length > 0 && (
-        <Card className="p-3 border-primary/30 bg-primary/5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-medium">{selected.length} withdrawal(s) selected</p>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" className="gap-1.5 bg-success hover:bg-success/90" onClick={() => setBulkAction("approve")}>
-                <CheckCircle className="size-3.5" /> Approve
-              </Button>
-              <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => setBulkAction("reject")}>
-                <XCircle className="size-3.5" /> Reject
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear</Button>
-            </div>
-          </div>
-        </Card>
-      )}
+      <BulkActionBar
+        count={selected.length}
+        itemLabel={selected.length === 1 ? "withdrawal selected" : "withdrawals selected"}
+        onClear={() => setSelected([])}
+      >
+        <Button size="sm" variant="success" onClick={() => setBulkAction("approve")}>
+          <CheckCircle className="size-3.5" /> Approve
+        </Button>
+        <Button size="sm" variant="destructive" onClick={() => setBulkAction("reject")}>
+          <XCircle className="size-3.5" /> Reject
+        </Button>
+      </BulkActionBar>
 
       {/* Tabs */}
       <Tabs defaultValue="pending">
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:grid lg:grid-cols-4">
-          <TabsTrigger value="pending" className="whitespace-nowrap">Pending ({pending.length})</TabsTrigger>
-          <TabsTrigger value="processing" className="whitespace-nowrap">Processing ({processing.length})</TabsTrigger>
-          <TabsTrigger value="completed" className="whitespace-nowrap">Completed ({completed.length})</TabsTrigger>
-          <TabsTrigger value="rejected" className="whitespace-nowrap">Rejected ({rejected.length})</TabsTrigger>
+        <TabsList variant="scrollable">
+          <TabsTrigger value="pending">Pending ({pending.length})</TabsTrigger>
+          <TabsTrigger value="processing">Processing ({processing.length})</TabsTrigger>
+          <TabsTrigger value="completed">Completed ({completed.length})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejected ({rejected.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pending" className="mt-4 space-y-3">
           {pending.length === 0 ? (
-            <Card className="p-10 text-center">
-              <CheckCircle className="mx-auto size-12 text-success" />
-              <p className="mt-4 font-medium">All caught up!</p>
-              <p className="mt-1 text-sm text-muted-foreground">No pending withdrawals</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="All caught up!"
+                description="No pending withdrawals to process."
+              />
             </Card>
           ) : (
             pending.map((w) => <WithdrawalCard key={w.id} w={w} showCheckbox />)
@@ -471,19 +458,41 @@ export function AdminWithdrawals() {
 
         <TabsContent value="processing" className="mt-4 space-y-3">
           {processing.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No withdrawals in processing</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={RefreshCw}
+                title="No withdrawals in processing"
+                description="Approved withdrawals awaiting payout will appear here."
+              />
+            </Card>
           ) : (
             processing.map((w) => <WithdrawalCard key={w.id} w={w} />)
           )}
         </TabsContent>
 
         <TabsContent value="completed" className="mt-4 space-y-3">
-          {completed.map((w) => <WithdrawalCard key={w.id} w={w} />)}
+          {completed.length === 0 ? (
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="No completed withdrawals"
+                description="Paid out withdrawals will appear here."
+              />
+            </Card>
+          ) : (
+            completed.map((w) => <WithdrawalCard key={w.id} w={w} />)
+          )}
         </TabsContent>
 
         <TabsContent value="rejected" className="mt-4 space-y-3">
           {rejected.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No rejected withdrawals</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={XCircle}
+                title="No rejected withdrawals"
+                description="Rejected withdrawal requests will appear here."
+              />
+            </Card>
           ) : (
             rejected.map((w) => <WithdrawalCard key={w.id} w={w} />)
           )}
@@ -501,30 +510,30 @@ export function AdminWithdrawals() {
             <div className="space-y-4">
               <div className="flex items-center gap-3">
                 <Avatar className="size-12"><AvatarFallback className="text-lg">{selectedW.userAvatar}</AvatarFallback></Avatar>
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold">{selectedW.userName}</p>
-                  <p className="text-sm text-muted-foreground">{selectedW.userEmail}</p>
+                  <p className="truncate text-sm text-muted-foreground">{selectedW.userEmail}</p>
                 </div>
               </div>
-              <div className="grid gap-3 text-sm sm:grid-cols-2">
+              <div className="grid gap-3 text-sm sm:grid-cols-2 tabular-nums">
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Amount</p><p className="font-semibold">{fmt(selectedW.amountUSD)}</p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wallet Balance</p><p className="font-semibold">{fmt(selectedW.walletBalance)}</p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Method</p><p className="font-medium flex items-center gap-2"><PaymentMethodIcon method={selectedW.method} className="size-5 rounded-md" hideBadge />{selectedW.method}</p></div>
-                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Account</p><p className="font-mono text-sm">{selectedW.accountNumber}</p></div>
-                <div className="rounded-lg border p-3">
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Account</p><p className="font-mono text-sm break-all">{selectedW.accountNumber}</p></div>
+                <div className="rounded-lg border p-3 sm:col-span-2">
                   <p className="text-xs text-muted-foreground">Fraud Risk</p>
                   <p className="font-medium capitalize">{selectedW.fraudRisk} {selectedW.riskScore > 0 ? `(${selectedW.riskScore})` : ""}</p>
                 </div>
               </div>
               {selectedW.completedTasksCount !== undefined && (
-                <div className="rounded-lg border p-3 text-sm"><p className="text-xs text-muted-foreground">Tasks Completed</p><p className="font-medium">{selectedW.completedTasksCount} tasks</p></div>
+                <div className="rounded-lg border p-3 text-sm"><p className="text-xs text-muted-foreground">Tasks Completed</p><p className="font-medium tabular-nums">{selectedW.completedTasksCount} tasks</p></div>
               )}
             </div>
           )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setSelectedW(null)}>Close</Button>
-            <Button variant="destructive" onClick={() => setReviewAction("reject")}><XCircle className="mr-1 size-4" />Reject</Button>
-            <Button className="bg-success hover:bg-success/90" onClick={() => setReviewAction("approve")}><CheckCircle className="mr-1 size-4" />Approve</Button>
+            <Button variant="destructive" onClick={() => setReviewAction("reject")}><XCircle className="size-4" />Reject</Button>
+            <Button variant="success" onClick={() => setReviewAction("approve")}><CheckCircle className="size-4" />Approve</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -543,28 +552,27 @@ export function AdminWithdrawals() {
             {reviewAction === "approve" ? (
               <div className="rounded-xl border border-success/30 bg-success/5 p-4 space-y-2 text-sm">
                 <div className="flex justify-between"><span className="text-muted-foreground">User</span><span className="font-medium">{selectedW?.userName}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold text-success">{fmt(selectedW?.amountUSD ?? 0)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold tabular-nums text-success-text">{fmt(selectedW?.amountUSD ?? 0)}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Method</span><span>{selectedW?.method}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Account</span><span className="font-mono">{selectedW?.accountNumber}</span></div>
               </div>
             ) : (
               <div>
-                <Label>Rejection Reason <span className="text-destructive">*</span></Label>
-                <Textarea placeholder="e.g., Suspicious activity detected..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={3} />
+                <Label htmlFor="withdrawal-rejection-reason">Rejection Reason <span className="text-destructive-text">*</span></Label>
+                <Textarea id="withdrawal-rejection-reason" placeholder="e.g., Suspicious activity detected..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={3} />
               </div>
             )}
             {reviewAction === "approve" && (
               <div>
-                <Label>Admin Note (Optional)</Label>
-                <Textarea placeholder="Internal note..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={2} />
+                <Label htmlFor="withdrawal-admin-note">Admin Note (Optional)</Label>
+                <Textarea id="withdrawal-admin-note" placeholder="Internal note..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="mt-2" rows={2} />
               </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setReviewAction(null); setAdminNote(""); }}>Cancel</Button>
             <Button
-              variant={reviewAction === "approve" ? "default" : "destructive"}
-              className={reviewAction === "approve" ? "bg-success hover:bg-success/90" : ""}
+              variant={reviewAction === "approve" ? "success" : "destructive"}
               onClick={handleReview}
               disabled={isProcessing}
             >
@@ -591,6 +599,6 @@ export function AdminWithdrawals() {
         variant="destructive"
         onConfirm={handleBulkReject}
       />
-    </div>
+    </PageContainer>
   );
 }

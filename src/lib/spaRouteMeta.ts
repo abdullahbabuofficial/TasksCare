@@ -1,5 +1,9 @@
 import type { AuthStep } from "@/app/contexts/AppContext";
 import type { UserRole } from "@/app/components/BottomNav";
+import { stripBasePath } from "./siteConfig";
+
+/** Optional non-`AuthStep` view overrides for page metadata. */
+export type SpaAuthView = "forgot-password" | "not-found";
 
 /** Shown in the browser tab — never include emails, IDs, or tokens */
 export const SITE_BRAND = "TasksCare";
@@ -104,7 +108,24 @@ export function resolveSpaRouteMeta(
   authStep: AuthStep,
   role: UserRole,
   activeTab: string,
+  authView?: SpaAuthView,
 ): { title: string; path: string; description: string } {
+  if (authView === "forgot-password") {
+    return {
+      title: brandTitle("Reset password"),
+      path: "/forgot-password",
+      description: "Reset your TasksCare account password securely.",
+    };
+  }
+
+  if (authView === "not-found") {
+    return {
+      title: brandTitle("Page not found"),
+      path: typeof window !== "undefined" ? stripBasePath(window.location.pathname) : "/404",
+      description: "The requested TasksCare page could not be found.",
+    };
+  }
+
   if (authStep !== "app") {
     const m = AUTH_META[authStep];
     return {

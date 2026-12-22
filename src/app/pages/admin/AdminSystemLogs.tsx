@@ -1,14 +1,16 @@
 import { useState, useMemo } from "react";
 import {
-  Activity, AlertTriangle, CheckCircle, Info, Shield, User, DollarSign,
+  Activity, AlertTriangle, CheckCircle, CheckCircle2, Info, Shield, User, DollarSign,
   Briefcase, Search, Download, RefreshCw, Clock, Lock, Globe,
-  Trash2, ChevronDown, ChevronUp, XCircle,
+  X, ChevronDown, ChevronUp, XCircle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
 import { StatCard } from "../../components/StatCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
@@ -76,28 +78,48 @@ const EMPTY_LOGS: SystemLog[] = [];
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const levelConfig: Record<LogLevel, { icon: LucideIcon; label: string; color: string; bg: string; badgeClass: string }> = {
-  success:  { icon: CheckCircle,   label: "Success",  color: "text-success",     bg: "bg-success/10",     badgeClass: "text-success border-success/30" },
-  info:     { icon: Info,          label: "Info",     color: "text-info",        bg: "bg-info/10",        badgeClass: "text-info border-info/30" },
-  warning:  { icon: AlertTriangle, label: "Warning",  color: "text-warning",     bg: "bg-warning/10",     badgeClass: "text-warning border-warning/30" },
-  error:    { icon: XCircle,       label: "Error",    color: "text-destructive", bg: "bg-destructive/10", badgeClass: "text-destructive border-destructive/30" },
-  security: { icon: Lock,          label: "Security", color: "text-secondary",   bg: "bg-secondary/10",   badgeClass: "text-secondary border-secondary/30" },
+  success:  { icon: CheckCircle,   label: "Success",  color: "text-success-text",     bg: "bg-success/10",     badgeClass: "text-success-text border-success/30" },
+  info:     { icon: Info,          label: "Info",     color: "text-info",             bg: "bg-info/10",        badgeClass: "text-info border-info/30" },
+  warning:  { icon: AlertTriangle, label: "Warning",  color: "text-warning-text",     bg: "bg-warning/10",     badgeClass: "text-warning-text border-warning/30" },
+  error:    { icon: XCircle,       label: "Error",    color: "text-destructive-text", bg: "bg-destructive/10", badgeClass: "text-destructive-text border-destructive/30" },
+  security: { icon: Lock,          label: "Security", color: "text-success-text",     bg: "bg-success/10",     badgeClass: "text-success-text border-success/30" },
 };
 
 const categoryConfig: Record<LogCategory, { icon: LucideIcon; color: string }> = {
   auth:        { icon: Lock,       color: "text-primary" },
-  transaction: { icon: DollarSign, color: "text-success" },
+  transaction: { icon: DollarSign, color: "text-success-text" },
   task:        { icon: Briefcase,  color: "text-info" },
-  user:        { icon: User,       color: "text-warning" },
+  user:        { icon: User,       color: "text-warning-text" },
   system:      { icon: Activity,   color: "text-muted-foreground" },
-  security:    { icon: Shield,     color: "text-destructive" },
+  security:    { icon: Shield,     color: "text-destructive-text" },
 };
 
 const roleColors: Record<string, string> = {
   user:   "bg-primary/10 text-primary",
-  agent:  "bg-secondary/10 text-secondary",
-  admin:  "bg-destructive/10 text-destructive",
+  agent:  "bg-success/10 text-success-text",
+  admin:  "bg-destructive/10 text-destructive-text",
   system: "bg-muted text-muted-foreground",
 };
+
+function getPaginationItems(current: number, total: number): Array<number | "ellipsis"> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages = new Set<number>([1, total]);
+  for (let p = Math.max(1, current - 1); p <= Math.min(total, current + 1); p++) {
+    pages.add(p);
+  }
+  const sorted = Array.from(pages).sort((a, b) => a - b);
+  const items: Array<number | "ellipsis"> = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const p = sorted[i];
+    if (i > 0 && p - sorted[i - 1] > 1) {
+      items.push("ellipsis");
+    }
+    items.push(p);
+  }
+  return items;
+}
 
 // ─── Log Row ──────────────────────────────────────────────────────────────────
 
@@ -109,9 +131,11 @@ function LogRow({ log }: { log: SystemLog }) {
   const CatIcon = catCfg.icon;
 
   return (
-    <div className={`border-b last:border-0 transition-colors hover:bg-muted/30 ${log.level === "error" ? "bg-destructive/5" : log.level === "security" ? "bg-secondary/5" : ""}`}>
+    <div className={`border-b last:border-0 transition-colors hover:bg-muted/30 ${log.level === "error" ? "bg-destructive/5" : log.level === "security" ? "bg-success/5" : ""}`}>
       <button
-        className="flex w-full items-start gap-3 p-4 text-left"
+        type="button"
+        aria-expanded={expanded}
+        className="flex w-full items-start gap-3 p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
         onClick={() => setExpanded(!expanded)}
       >
         <div className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ${cfg.bg}`}>
@@ -124,7 +148,7 @@ function LogRow({ log }: { log: SystemLog }) {
             <Badge variant="outline" className={`text-xs capitalize ${roleColors[log.actorRole]}`}>{log.actorRole}</Badge>
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">{log.details}</p>
-          <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <User className="size-3" />{log.actor}
             </span>
@@ -238,61 +262,40 @@ export function AdminSystemLogs() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
-      {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-slate-800 to-primary p-5 text-white">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <Activity className="size-6" />
-              </div>
-              <div>
-                <h2 className="font-semibold">System Activity Logs</h2>
-                <p className="text-sm opacity-90">Real-time platform audit trail and event history</p>
-              </div>
-            </div>
-            <div className="hidden sm:flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-full bg-success/20 px-3 py-1.5">
-                <div className="size-2 rounded-full bg-success animate-pulse" />
-                <span className="text-xs">Live</span>
-              </div>
-            </div>
+    <PageContainer variant="dashboard">
+      <PageHeader
+        eyebrow="Admin"
+        icon={Activity}
+        title="System Activity Logs"
+        description="Real-time platform audit trail and event history."
+        action={
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs font-medium text-success-text">
+            <span className="size-2 rounded-full bg-success animate-pulse" aria-hidden="true" />
+            Live
           </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-5">
-            {Object.entries(counts).filter(([k]) => k !== "all").map(([level, count]) => {
-              return (
-                <div key={level} className="text-center">
-                  <p className="text-lg font-semibold">{count}</p>
-                  <p className="text-xs opacity-80 capitalize">{level}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </Card>
+        }
+      />
 
       {/* Stats Row */}
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard icon={Activity} label="Total Events" value={counts.all.toString()} iconColor="text-primary" iconBgColor="bg-primary/10" />
-        <StatCard icon={AlertTriangle} label="Warnings" value={counts.warning.toString()} iconColor="text-warning" iconBgColor="bg-warning/10" />
-        <StatCard icon={XCircle} label="Errors" value={counts.error.toString()} iconColor="text-destructive" iconBgColor="bg-destructive/10" />
-        <StatCard icon={Shield} label="Security Events" value={counts.security.toString()} iconColor="text-secondary" iconBgColor="bg-secondary/10" />
+        <StatCard icon={AlertTriangle} label="Warnings" value={counts.warning.toString()} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={XCircle} label="Errors" value={counts.error.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
+        <StatCard icon={Shield} label="Security Events" value={counts.security.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
       </div>
 
       {/* Level Tabs */}
       <Tabs value={levelFilter} onValueChange={(v) => { setLevelFilter(v); setPage(1); }}>
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <TabsList className="flex-wrap">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <TabsList variant="scrollable" className="lg:w-auto">
             <TabsTrigger value="all">All ({counts.all})</TabsTrigger>
-            <TabsTrigger value="security">🔒 Security ({counts.security})</TabsTrigger>
-            <TabsTrigger value="error">❌ Errors ({counts.error})</TabsTrigger>
-            <TabsTrigger value="warning">⚠️ Warnings ({counts.warning})</TabsTrigger>
-            <TabsTrigger value="success">✅ Success ({counts.success})</TabsTrigger>
-            <TabsTrigger value="info">ℹ️ Info ({counts.info})</TabsTrigger>
+            <TabsTrigger value="security"><Lock className="size-3.5" aria-hidden="true" />Security ({counts.security})</TabsTrigger>
+            <TabsTrigger value="error"><XCircle className="size-3.5" aria-hidden="true" />Errors ({counts.error})</TabsTrigger>
+            <TabsTrigger value="warning"><AlertTriangle className="size-3.5" aria-hidden="true" />Warnings ({counts.warning})</TabsTrigger>
+            <TabsTrigger value="success"><CheckCircle2 className="size-3.5" aria-hidden="true" />Success ({counts.success})</TabsTrigger>
+            <TabsTrigger value="info"><Info className="size-3.5" aria-hidden="true" />Info ({counts.info})</TabsTrigger>
           </TabsList>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             <Button variant="outline" size="sm" className="gap-1.5" onClick={handleRefresh}>
               <RefreshCw className="size-3.5" />Refresh
             </Button>
@@ -314,7 +317,7 @@ export function AdminSystemLogs() {
             />
           </div>
           <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1); }}>
-            <SelectTrigger className="w-36"><SelectValue placeholder="Category" /></SelectTrigger>
+            <SelectTrigger aria-label="Filter logs by category" className="w-36"><SelectValue placeholder="Category" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Categories</SelectItem>
               <SelectItem value="auth">Auth</SelectItem>
@@ -326,7 +329,7 @@ export function AdminSystemLogs() {
             </SelectContent>
           </Select>
           <Select value={actorFilter} onValueChange={(v) => { setActorFilter(v); setPage(1); }}>
-            <SelectTrigger className="w-32"><SelectValue placeholder="Actor" /></SelectTrigger>
+            <SelectTrigger aria-label="Filter logs by actor role" className="w-32"><SelectValue placeholder="Actor" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Actors</SelectItem>
               <SelectItem value="admin">Admin</SelectItem>
@@ -337,7 +340,7 @@ export function AdminSystemLogs() {
           </Select>
           {(searchQuery || levelFilter !== "all" || categoryFilter !== "all" || actorFilter !== "all") && (
             <Button variant="ghost" size="sm" className="gap-1.5" onClick={handleClearFilters}>
-              <Trash2 className="size-3.5" />Clear
+              <X className="size-3.5" />Clear
             </Button>
           )}
         </div>
@@ -371,7 +374,7 @@ export function AdminSystemLogs() {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between border-t px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
                 <Button
                   variant="outline"
                   size="sm"
@@ -380,17 +383,30 @@ export function AdminSystemLogs() {
                 >
                   Previous
                 </Button>
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: totalPages }, (_, i) => (
-                    <button
-                      key={`page-${i + 1}`}
-                      onClick={() => setPage(i + 1)}
-                      className={`flex size-8 items-center justify-center rounded-lg text-sm transition-colors ${page === i + 1 ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-                    >
-                      {i + 1}
-                    </button>
-                  ))}
-                </div>
+                <nav aria-label="Pagination" className="flex items-center gap-1">
+                  {getPaginationItems(page, totalPages).map((item, idx) =>
+                    item === "ellipsis" ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        aria-hidden="true"
+                        className="px-1 text-sm text-muted-foreground"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={`page-${item}`}
+                        type="button"
+                        aria-label={`Page ${item}`}
+                        aria-current={page === item ? "page" : undefined}
+                        onClick={() => setPage(item)}
+                        className={`flex size-10 items-center justify-center rounded-lg text-sm tabular-nums transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8 ${page === item ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                      >
+                        {item}
+                      </button>
+                    ),
+                  )}
+                </nav>
                 <Button
                   variant="outline"
                   size="sm"
@@ -407,18 +423,18 @@ export function AdminSystemLogs() {
 
       {/* Live event indicator */}
       <Card className="p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-success/10">
-              <Activity className="size-5 text-success" />
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/10">
+              <Activity className="size-5 text-success-text" />
             </div>
             <div>
               <p className="font-medium">Real-time Monitoring Active</p>
               <p className="text-sm text-muted-foreground">Last sync: {new Date().toLocaleTimeString()}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs text-success">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs text-success-text">
               <div className="size-1.5 rounded-full bg-success animate-pulse" />
               Monitoring
             </div>
@@ -428,6 +444,6 @@ export function AdminSystemLogs() {
           </div>
         </div>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Briefcase, Trash2, Sparkles } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -13,13 +13,21 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { Badge } from "../../components/ui/badge";
+import { IconActionButton } from "../../components/ui/icon-action-button";
+import { PageContainer } from "../../components/ui/page-container";
+import { Icon3D } from "../../components/ui/icon-3d";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
 import { createTaskRemote } from "@/lib/api/safeTaskApi";
 import { TaskTemplatePicker } from "../../components/TaskTemplatePicker";
 
-const defaultRequirements = [""];
+interface RequirementItem {
+  id: string;
+  text: string;
+}
+
+const DEFAULT_REQUIREMENTS = [""];
 
 const TASK_TYPE_HINTS: Record<string, string[]> = {
   app_install: [
@@ -78,7 +86,22 @@ const TASK_TYPE_HINTS: Record<string, string[]> = {
 };
 
 export function CreateTask() {
-  const { currency, user, setActiveTab } = useApp();
+  const { currency, user, setActiveTab, refreshTasks, refreshProfile } = useApp();
+  const reqIdCounterRef = useRef(0);
+
+  const createRequirementItem = (text = ""): RequirementItem => {
+    const id =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `req-${++reqIdCounterRef.current}`;
+    return { id, text };
+  };
+
+  const toRequirementItems = (items: string[]): RequirementItem[] =>
+    (items.length > 0 ? items : DEFAULT_REQUIREMENTS).map((text) =>
+      createRequirementItem(text),
+    );
+
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
@@ -89,13 +112,15 @@ export function CreateTask() {
     difficulty: "easy",
     durationDays: "",
   });
-  const [requirements, setRequirements] = useState<string[]>(defaultRequirements);
+  const [requirements, setRequirements] = useState<RequirementItem[]>(() =>
+    toRequirementItems(DEFAULT_REQUIREMENTS),
+  );
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
 
   const handleTypeChange = (type: string) => {
     setFormData({ ...formData, type });
     const hints = TASK_TYPE_HINTS[type] || TASK_TYPE_HINTS.default;
-    setRequirements(hints);
+    setRequirements(toRequirementItems(hints));
   };
 
   /** Populated by the template picker — fills every field in one shot. */
@@ -118,7 +143,7 @@ export function CreateTask() {
       difficulty: draft.difficulty,
       durationDays: draft.durationDays.toString(),
     });
-    setRequirements(draft.requirements.length > 0 ? draft.requirements : defaultRequirements);
+    setRequirements(toRequirementItems(draft.requirements));
     toast.success("Template applied — review and tweak any fields before publishing");
   };
 
@@ -127,19 +152,21 @@ export function CreateTask() {
       toast.error("Maximum 8 requirements allowed");
       return;
     }
-    setRequirements([...requirements, ""]);
+    setRequirements((prev) => [...prev, createRequirementItem("")]);
   };
 
-  const removeRequirement = (idx: number) => {
+  const removeRequirement = (id: string) => {
     if (requirements.length <= 1) {
       toast.error("At least one requirement is needed");
       return;
     }
-    setRequirements(requirements.filter((_, i) => i !== idx));
+    setRequirements((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const updateRequirement = (idx: number, value: string) => {
-    setRequirements(requirements.map((r, i) => (i === idx ? value : r)));
+  const updateRequirement = (id: string, value: string) => {
+    setRequirements((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, text: value } : item)),
+    );
   };
 
   const handleSubmit = async () => {
@@ -180,7 +207,9 @@ export function CreateTask() {
       }
     }
 
-    const filledReqs = requirements.filter((r) => r.trim());
+    const filledReqs = requirements
+      .map((r) => r.text.trim())
+      .filter(Boolean);
     if (filledReqs.length === 0) {
       toast.error("Please add at least one requirement");
       return;
@@ -223,7 +252,9 @@ export function CreateTask() {
         difficulty: "easy",
         durationDays: "",
       });
-      setRequirements(defaultRequirements);
+      setRequirements(toRequirementItems(DEFAULT_REQUIREMENTS));
+      void refreshTasks();
+      void refreshProfile();
       setActiveTab("tasks");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create task");
@@ -248,14 +279,12 @@ export function CreateTask() {
       : `≈ $${totalBudget.toFixed(2)}`;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="form">
       <Card className="p-6">
         <div className="mb-4 flex items-center gap-3">
-          <div className="rounded-lg bg-primary/10 p-2 text-primary">
-            <Briefcase className="size-6" />
-          </div>
+          <Icon3D icon={Briefcase} variant="primary" size="md" />
           <div className="min-w-0 flex-1">
-            <h2 className="font-semibold">Create New Task</h2>
+            <h1 className="text-xl font-semibold tracking-tight">Create New Task</h1>
             <p className="text-sm text-muted-foreground">Set up a new task campaign</p>
           </div>
         </div>
@@ -285,7 +314,7 @@ export function CreateTask() {
         <div className="space-y-4">
           <div>
             <Label htmlFor="title">
-              Task Title <span className="text-destructive">*</span>
+              Task Title <span className="text-destructive-text">*</span>
             </Label>
             <Input
               id="title"
@@ -298,10 +327,10 @@ export function CreateTask() {
 
           <div>
             <Label htmlFor="type">
-              Task Type <span className="text-destructive">*</span>
+              Task Type <span className="text-destructive-text">*</span>
             </Label>
             <Select value={formData.type} onValueChange={handleTypeChange}>
-              <SelectTrigger className="mt-2">
+              <SelectTrigger id="type" className="mt-2">
                 <SelectValue placeholder="Select task type" />
               </SelectTrigger>
               <SelectContent>
@@ -326,7 +355,7 @@ export function CreateTask() {
 
           <div>
             <Label htmlFor="description">
-              Task Description <span className="text-destructive">*</span>
+              Task Description <span className="text-destructive-text">*</span>
             </Label>
             <Textarea
               id="description"
@@ -341,7 +370,7 @@ export function CreateTask() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="reward">
-                Reward per User (USD) <span className="text-destructive">*</span>
+                Reward per User (USD) <span className="text-destructive-text">*</span>
               </Label>
               <Input
                 id="reward"
@@ -351,10 +380,10 @@ export function CreateTask() {
                 placeholder="0.50"
                 value={formData.rewardUSD}
                 onChange={(e) => setFormData({ ...formData, rewardUSD: e.target.value })}
-                className="mt-2"
+                className="mt-2 tabular-nums"
               />
               {formData.rewardUSD && currency === "BDT" && (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                   ≈ ৳{convertCurrency(parseFloat(formData.rewardUSD), "USD", "BDT").toFixed(0)} in BDT
                 </p>
               )}
@@ -362,7 +391,7 @@ export function CreateTask() {
 
             <div>
               <Label htmlFor="slots">
-                Total Slots <span className="text-destructive">*</span>
+                Total Slots <span className="text-destructive-text">*</span>
               </Label>
               <Input
                 id="slots"
@@ -384,7 +413,7 @@ export function CreateTask() {
                 value={formData.difficulty}
                 onValueChange={(val) => setFormData({ ...formData, difficulty: val })}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger id="difficulty" className="mt-2">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -412,13 +441,13 @@ export function CreateTask() {
 
           {totalBudget > 0 && (
             <Card className="border-primary/20 bg-primary/5 p-4">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <p className="text-sm text-muted-foreground">Total Budget</p>
-                  <p className="mt-1 text-2xl font-semibold text-primary">{budgetDisplay}</p>
-                  <p className="text-xs text-muted-foreground">{budgetSubDisplay}</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums text-primary">{budgetDisplay}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">{budgetSubDisplay}</p>
                 </div>
-                <div className="text-right text-sm text-muted-foreground">
+                <div className="shrink-0 text-right text-sm tabular-nums text-muted-foreground">
                   <p>{formData.totalSlots} users</p>
                   <p>× ${formData.rewardUSD} each</p>
                 </div>
@@ -429,45 +458,50 @@ export function CreateTask() {
       </Card>
 
       <Card className="p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="font-medium">Task Requirements</h3>
-            <p className="text-sm text-muted-foreground mt-0.5">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-medium">Task Requirements</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
               Step-by-step instructions for workers to follow
             </p>
           </div>
-          <Badge variant="outline">{requirements.filter(r => r.trim()).length} / {requirements.length}</Badge>
+          <Badge variant="outline" className="shrink-0 tabular-nums">
+            {requirements.filter((r) => r.text.trim()).length} / {requirements.length}
+          </Badge>
         </div>
 
         {formData.type && (
           <div className="mb-3 rounded-lg border border-info/30 bg-info/5 p-3">
-            <p className="text-xs text-info font-medium">
-              ✨ Pre-filled based on task type — edit as needed
+            <p className="text-xs font-medium text-info">
+              Pre-filled based on task type — edit as needed
             </p>
           </div>
         )}
 
         <div className="space-y-3">
           {requirements.map((req, idx) => (
-            <div key={`req-${idx}-${req.substring(0, 30)}`} className="flex items-start gap-2">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 mt-2">
-                <span className="text-xs font-semibold text-primary">{idx + 1}</span>
+            <div key={req.id} className="flex items-center gap-2">
+              <div
+                aria-hidden="true"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10"
+              >
+                <span className="text-xs font-semibold tabular-nums text-primary">{idx + 1}</span>
               </div>
               <Input
+                aria-label={`Requirement ${idx + 1}`}
                 placeholder={`Requirement ${idx + 1}...`}
-                value={req}
-                onChange={(e) => updateRequirement(idx, e.target.value)}
-                className="flex-1"
+                value={req.text}
+                onChange={(e) => updateRequirement(req.id, e.target.value)}
+                className="min-w-0 flex-1"
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="mt-0.5 shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                onClick={() => removeRequirement(idx)}
+              <IconActionButton
+                label={`Remove requirement ${idx + 1}`}
+                tone="destructive"
+                className="shrink-0"
+                onClick={() => removeRequirement(req.id)}
               >
-                <Trash2 className="size-4" />
-              </Button>
+                <Trash2 className="size-4" aria-hidden="true" />
+              </IconActionButton>
             </div>
           ))}
         </div>
@@ -479,7 +513,7 @@ export function CreateTask() {
           onClick={addRequirement}
           disabled={requirements.length >= 8}
         >
-          <Plus className="size-4" />
+          <Plus className="size-4" aria-hidden="true" />
           Add Requirement
         </Button>
       </Card>
@@ -490,13 +524,13 @@ export function CreateTask() {
           onClick={handleSubmit}
           disabled={isLoading}
         >
-          <Plus className="size-4" />
+          <Plus className="size-4" aria-hidden="true" />
           {isLoading ? "Creating..." : "Publish Task"}
         </Button>
       </div>
 
       <Card className="p-4">
-        <h3 className="mb-3 font-medium">Important Notes</h3>
+        <h2 className="mb-3 font-medium">Important Notes</h2>
         <div className="space-y-2 text-sm text-muted-foreground">
           {user.role === "agent" ? (
             <>
@@ -522,6 +556,6 @@ export function CreateTask() {
         onOpenChange={setTemplatePickerOpen}
         onApply={handleTemplateApply}
       />
-    </div>
+    </PageContainer>
   );
 }

@@ -1,19 +1,23 @@
 name: Production Quality Gate
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: production-quality-gate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   validate:
     name: Validate app
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
@@ -55,11 +59,17 @@ jobs:
           fi
           exit "$missing"
 
+      - name: Install consultant dependencies
+        run: npm run consultant:ci
+
       - name: Consultant typecheck
         run: npm run consultant:typecheck
 
       - name: Consultant build
         run: npm run consultant:build
+
+      - name: Typecheck Email Worker
+        run: npm run typecheck:email-worker
 
       - name: RPC contract audit
         run: node scripts/audit-rpcs.mjs
@@ -67,16 +77,16 @@ jobs:
       - name: Build public bundle
         run: npm run build:public
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://ci-synthetic-test.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_ci_synthetic_test_000000000000' }}
           VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
           VITE_USE_SUPABASE_DATA: "true"
 
       - name: Build admin bundle
         run: npm run build:admin
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://ci-synthetic-test.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_ci_synthetic_test_000000000000' }}
           VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
           VITE_USE_SUPABASE_DATA: "true"
 
@@ -88,15 +98,15 @@ jobs:
         env:
           CI: true
           # Playwright config rebuilds in-process (`npm run build && vite preview`),
-          # so the build sub-step also needs the Supabase env to satisfy
-          # supabase/config.ts in production mode.
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          # so the build sub-step also needs non-placeholder Supabase env to satisfy
+          # supabase/config.ts in production mode (including on fork PRs).
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://ci-synthetic-test.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_ci_synthetic_test_000000000000' }}
           VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
           VITE_USE_SUPABASE_DATA: "true"
 
       - name: Require secure E2E secrets on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -117,10 +127,11 @@ jobs:
           exit "$missing"
 
       - name: Live money/support/withdrawal E2E
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_PUBLIC_SITE_URL: ${{ secrets.VITE_PUBLIC_SITE_URL || 'https://taskscare.com' }}
           VITE_USE_SUPABASE_DATA: "true"
         run: |

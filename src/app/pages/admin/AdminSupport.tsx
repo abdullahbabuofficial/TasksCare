@@ -21,14 +21,16 @@ import {
   CheckCircle2,
   Inbox,
   LifeBuoy,
-  RefreshCcw,
+  RefreshCw,
   Timer,
   TrendingUp,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { StatCard } from "../../components/StatCard";
 import {
@@ -57,17 +59,17 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_TONE: Record<string, string> = {
   open: "bg-primary/10 text-primary",
-  pending_user: "bg-warning/15 text-warning",
-  pending_staff: "bg-accent/15 text-accent-foreground",
-  resolved: "bg-success/10 text-success",
+  pending_user: "bg-warning/15 text-warning-text",
+  pending_staff: "bg-accent/15 text-accent-text",
+  resolved: "bg-success/10 text-success-text",
   closed: "bg-muted text-muted-foreground",
 };
 
 const PRIORITY_TONE: Record<string, string> = {
   low: "bg-muted text-muted-foreground",
   normal: "bg-primary/10 text-primary",
-  high: "bg-warning/15 text-warning",
-  urgent: "bg-destructive/15 text-destructive",
+  high: "bg-warning/15 text-warning-text",
+  urgent: "bg-destructive/15 text-destructive-text",
 };
 
 function fmtDuration(secs: number | null | undefined): string {
@@ -98,10 +100,12 @@ export function AdminSupport() {
   const [consultants, setConsultants] = useState<SupportConsultantRow[]>([]);
   const [openTickets, setOpenTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const reload = useCallback(async () => {
     setRefreshing(true);
+    setLoadError(null);
     try {
       const [s, c, o] = await Promise.all([
         fetchSupportAnalyticsSummary(windowDays),
@@ -112,7 +116,9 @@ export function AdminSupport() {
       setConsultants(c);
       setOpenTickets(o);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load analytics");
+      const msg = err instanceof Error ? err.message : "Failed to load analytics";
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -135,28 +141,44 @@ export function AdminSupport() {
   }, [summary]);
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         title="Support analytics"
         description="Live metrics for the consultant desk. Open tickets, response times, and team load."
       />
 
+      {loadError && !loading && (
+        <Alert variant="destructive">
+          <AlertTriangle className="size-4" />
+          <AlertTitle>Failed to load support analytics</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{loadError}</span>
+            <Button size="sm" variant="outline" onClick={() => void reload()}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Window picker + refresh */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Analytics time window"
+          className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-card p-1"
+        >
           {WINDOWS.map((w) => (
-            <button
+            <Button
               key={w.value}
+              type="button"
+              size="sm"
+              variant={windowDays === w.value ? "default" : "ghost"}
+              aria-pressed={windowDays === w.value}
               onClick={() => setWindowDays(w.value)}
-              className={cn(
-                "px-3 py-1.5 text-xs font-medium rounded-md transition",
-                windowDays === w.value
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+              className="h-10 text-xs md:h-8"
             >
               {w.label}
-            </button>
+            </Button>
           ))}
         </div>
         <Button
@@ -165,7 +187,7 @@ export function AdminSupport() {
           onClick={() => void reload()}
           disabled={refreshing}
         >
-          <RefreshCcw className={cn("size-3.5 mr-1.5", refreshing && "animate-spin")} />
+          <RefreshCw className={cn("size-3.5 mr-1.5", refreshing && "animate-spin")} />
           Refresh
         </Button>
       </div>
@@ -183,7 +205,7 @@ export function AdminSupport() {
           label="Urgent open"
           value={loading ? "…" : (summary?.urgent_open ?? 0)}
           presentation="kpi"
-          iconColor="text-destructive"
+          iconColor="text-destructive-text"
           iconBgColor="bg-destructive/10"
         />
         <StatCard
@@ -191,7 +213,7 @@ export function AdminSupport() {
           label="Unassigned"
           value={loading ? "…" : (summary?.unassigned_open ?? 0)}
           presentation="kpi"
-          iconColor="text-warning"
+          iconColor="text-warning-text"
           iconBgColor="bg-warning/15"
         />
         <StatCard
@@ -199,7 +221,7 @@ export function AdminSupport() {
           label={`Resolved · ${windowDays}d`}
           value={loading ? "…" : (summary?.resolved_window ?? 0)}
           presentation="kpi"
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
       </div>
@@ -213,23 +235,23 @@ export function AdminSupport() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-border/60 p-3">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 Avg first response
               </div>
-              <div className="mt-1 text-lg font-semibold">
+              <div className="mt-1 text-lg font-semibold tabular-nums">
                 {loading ? "…" : fmtDuration(summary?.avg_first_response_secs)}
               </div>
             </div>
             <div className="rounded-lg border border-border/60 p-3">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 Avg resolution
               </div>
-              <div className="mt-1 text-lg font-semibold">
+              <div className="mt-1 text-lg font-semibold tabular-nums">
                 {loading ? "…" : fmtDuration(summary?.avg_resolution_secs)}
               </div>
             </div>
           </div>
-          <p className="mt-3 text-[11px] text-muted-foreground">
+          <p className="mt-3 text-xs text-muted-foreground">
             Window: last {windowDays} days. First response measures time between ticket
             creation and the first non-internal consultant message.
           </p>
@@ -250,7 +272,7 @@ export function AdminSupport() {
                 <li key={key} className="flex items-center justify-between gap-3">
                   <span
                     className={cn(
-                      "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                      "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
                       STATUS_TONE[key] ?? "bg-muted text-muted-foreground",
                     )}
                   >
@@ -272,7 +294,7 @@ export function AdminSupport() {
                   <li key={key} className="flex items-center justify-between gap-3">
                     <span
                       className={cn(
-                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider",
+                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-wider",
                         PRIORITY_TONE[key] ?? "bg-muted text-muted-foreground",
                       )}
                     >
@@ -333,7 +355,7 @@ export function AdminSupport() {
                         className={cn(
                           "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
                           c.resolved_count > 0
-                            ? "bg-success/10 text-success"
+                            ? "bg-success/10 text-success-text"
                             : "bg-muted text-muted-foreground",
                         )}
                       >
@@ -370,7 +392,7 @@ export function AdminSupport() {
                     <span className="text-sm font-medium truncate">{t.subject}</span>
                     <span
                       className={cn(
-                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
                         STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
                       )}
                     >
@@ -378,7 +400,7 @@ export function AdminSupport() {
                     </span>
                     <span
                       className={cn(
-                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider",
+                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-wider",
                         PRIORITY_TONE[t.priority] ?? "bg-muted text-muted-foreground",
                       )}
                     >
@@ -394,6 +416,6 @@ export function AdminSupport() {
           </ul>
         )}
       </Card>
-    </div>
+    </PageContainer>
   );
 }

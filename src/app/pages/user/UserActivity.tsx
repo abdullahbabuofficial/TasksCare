@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   CheckCircle,
+  CheckCircle2,
   DollarSign,
   UserPlus,
   ArrowUpRight,
@@ -14,14 +15,18 @@ import {
   TrendingUp,
   Target,
   Award,
+  Lock,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
+import { Progress } from "../../components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
+import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
+import { EmptyState } from "../../components/EmptyState";
 import { useApp } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
 import { buildCsv, downloadCsv } from "@/lib/csv";
@@ -49,14 +54,13 @@ interface ActivityEntry {
   time: string;
   status: "approved" | "pending" | "completed" | "processing" | "rejected" | "cancelled";
   icon: LucideIcon;
-  iconBg: string;
-  iconColor: string;
+  variant: Icon3DVariant;
 }
 
 const PERIOD_DAYS: Record<PeriodFilter, number | null> = { "7d": 7, "30d": 30, all: null };
 
 export function UserActivity() {
-  const { user, currency, transactions, referrals, isDataLoading, remoteDataEnabled } = useApp();
+  const { user, currency, transactions, referrals, isDataLoading, remoteDataEnabled, setActiveTab } = useApp();
   const [period, setPeriod] = useState<PeriodFilter>("30d");
   const [filterType, setFilterType] = useState<ActivityFilter>("all");
 
@@ -106,22 +110,14 @@ export function UserActivity() {
             : t.type === "withdrawal"
               ? ArrowUpRight
               : DollarSign,
-      iconBg:
+      variant:
         t.type === "earning"
-          ? "bg-success/10"
+          ? "success"
           : t.type === "commission"
-            ? "bg-accent/15"
+            ? "accent"
             : t.type === "withdrawal"
-              ? "bg-warning/10"
-              : "bg-primary/10",
-      iconColor:
-        t.type === "earning"
-          ? "text-success"
-          : t.type === "commission"
-            ? "text-accent-foreground"
-            : t.type === "withdrawal"
-              ? "text-warning"
-              : "text-primary",
+              ? "warning"
+              : "primary",
     }));
 
     const refEntries: ActivityEntry[] = userReferrals.map((r) => ({
@@ -133,8 +129,7 @@ export function UserActivity() {
       time: "",
       status: "completed",
       icon: UserPlus,
-      iconBg: "bg-primary/10",
-      iconColor: "text-primary",
+      variant: "info",
     }));
 
     return [...txEntries, ...refEntries].sort(
@@ -174,6 +169,7 @@ export function UserActivity() {
   const commissionsEarned = userTransactions
     .filter((t) => t.type === "commission" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
+  const withdrawalCount = userTransactions.filter((t) => t.type === "withdrawal").length;
 
   // Period-aware metrics
   const periodTasks = filtered.filter((e) => e.type === "task_completed").length;
@@ -187,15 +183,15 @@ export function UserActivity() {
     switch (status) {
       case "approved":
       case "completed":
-        return "bg-success/10 text-success";
+        return "border-success/30 bg-success/10 text-success-text";
       case "pending":
-        return "bg-warning/10 text-warning";
+        return "border-warning/30 bg-warning/10 text-warning-text";
       case "processing":
-        return "bg-info/10 text-info";
+        return "border-info/30 bg-info/10 text-info";
       case "rejected":
-        return "bg-destructive/10 text-destructive";
+        return "border-destructive/30 bg-destructive/10 text-destructive-text";
       default:
-        return "bg-muted text-muted-foreground";
+        return "border-border/60 bg-muted text-muted-foreground";
     }
   };
 
@@ -229,19 +225,110 @@ export function UserActivity() {
     toast.success("Activity exported successfully");
   };
 
-  const milestones = [
-    { label: "First Task Completed", achieved: tasksDoneCount >= 1, icon: Target },
-    { label: "5 Tasks Completed", achieved: tasksDoneCount >= 5, icon: Star },
-    { label: "First Referral", achieved: userReferrals.length >= 1, icon: UserPlus },
-    { label: "First Withdrawal", achieved: userTransactions.some((t) => t.type === "withdrawal"), icon: ArrowUpRight },
-    { label: "10 Tasks Completed", achieved: tasksDoneCount >= 10, icon: Award },
-    { label: "$10 Total Earned", achieved: totalEarned >= 10, icon: DollarSign },
+  const hasActiveFilters = filterType !== "all" || period !== "30d";
+
+  const milestones: Array<{
+    label: string;
+    category: string;
+    detail: string;
+    progress: number;
+    achieved: boolean;
+    icon: LucideIcon;
+    variant: Icon3DVariant;
+    cardClass: string;
+    chipClass: string;
+    barClass: string;
+  }> = [
+    {
+      label: "First Task Completed",
+      category: "Tasks",
+      detail: `${Math.min(tasksDoneCount, 1)} / 1 task`,
+      progress: Math.min(100, (tasksDoneCount / 1) * 100),
+      achieved: tasksDoneCount >= 1,
+      icon: Target,
+      variant: "primary",
+      cardClass:
+        "border-primary/25 bg-gradient-to-br from-primary/[0.08] via-card to-card hover:border-primary/45 dark:border-primary/30 dark:from-primary/[0.15]",
+      chipClass: "bg-primary/12 text-primary ring-1 ring-primary/20",
+      barClass: "bg-primary/15 [&>div]:bg-primary",
+    },
+    {
+      label: "5 Tasks Completed",
+      category: "Streak",
+      detail: `${Math.min(tasksDoneCount, 5)} / 5 tasks`,
+      progress: Math.min(100, (tasksDoneCount / 5) * 100),
+      achieved: tasksDoneCount >= 5,
+      icon: Star,
+      variant: "violet",
+      cardClass:
+        "border-violet-500/25 bg-gradient-to-br from-violet-500/[0.08] via-card to-card hover:border-violet-500/45 dark:border-violet-400/30 dark:from-violet-500/[0.15]",
+      chipClass:
+        "bg-violet-500/12 text-violet-700 ring-1 ring-violet-500/20 dark:bg-violet-400/20 dark:text-violet-300 dark:ring-violet-400/30",
+      barClass: "bg-violet-500/15 [&>div]:bg-violet-600 dark:[&>div]:bg-violet-400",
+    },
+    {
+      label: "First Referral",
+      category: "Referral",
+      detail: `${Math.min(userReferrals.length, 1)} / 1 friend`,
+      progress: Math.min(100, (userReferrals.length / 1) * 100),
+      achieved: userReferrals.length >= 1,
+      icon: UserPlus,
+      variant: "rose",
+      cardClass:
+        "border-pink-500/25 bg-gradient-to-br from-pink-500/[0.08] via-card to-card hover:border-pink-500/45 dark:border-pink-400/30 dark:from-pink-500/[0.15]",
+      chipClass:
+        "bg-pink-500/12 text-pink-700 ring-1 ring-pink-500/20 dark:bg-pink-400/20 dark:text-pink-300 dark:ring-pink-400/30",
+      barClass: "bg-pink-500/15 [&>div]:bg-pink-600 dark:[&>div]:bg-pink-400",
+    },
+    {
+      label: "First Withdrawal",
+      category: "Payout",
+      detail: `${Math.min(withdrawalCount, 1)} / 1 payout`,
+      progress: Math.min(100, (withdrawalCount / 1) * 100),
+      achieved: withdrawalCount >= 1,
+      icon: ArrowUpRight,
+      variant: "warning",
+      cardClass:
+        "border-orange-500/25 bg-gradient-to-br from-orange-500/[0.08] via-card to-card hover:border-orange-500/45 dark:border-orange-400/30 dark:from-orange-500/[0.15]",
+      chipClass:
+        "bg-orange-500/12 text-orange-700 ring-1 ring-orange-500/20 dark:bg-orange-400/20 dark:text-orange-300 dark:ring-orange-400/30",
+      barClass: "bg-orange-500/15 [&>div]:bg-orange-600 dark:[&>div]:bg-orange-400",
+    },
+    {
+      label: "10 Tasks Completed",
+      category: "Mastery",
+      detail: `${Math.min(tasksDoneCount, 10)} / 10 tasks`,
+      progress: Math.min(100, (tasksDoneCount / 10) * 100),
+      achieved: tasksDoneCount >= 10,
+      icon: Award,
+      variant: "accent",
+      cardClass:
+        "border-amber-500/30 bg-gradient-to-br from-amber-400/[0.12] via-card to-card hover:border-amber-500/50 dark:border-amber-400/30 dark:from-amber-400/[0.14]",
+      chipClass:
+        "bg-amber-400/20 text-amber-800 ring-1 ring-amber-500/25 dark:bg-amber-300/20 dark:text-amber-200 dark:ring-amber-300/30",
+      barClass: "bg-amber-500/18 [&>div]:bg-amber-500 dark:[&>div]:bg-amber-400",
+    },
+    {
+      label: "$10 Total Earned",
+      category: "Earnings",
+      detail: `${fmt(Math.min(totalEarned, 10))} / ${fmt(10)}`,
+      progress: Math.min(100, (totalEarned / 10) * 100),
+      achieved: totalEarned >= 10,
+      icon: DollarSign,
+      variant: "success",
+      cardClass:
+        "border-success/25 bg-gradient-to-br from-success/[0.08] via-card to-card hover:border-success/45 dark:border-emerald-400/30 dark:from-emerald-500/[0.15]",
+      chipClass: "bg-success/12 text-success-text ring-1 ring-success/20",
+      barClass: "bg-success/15 [&>div]:bg-success",
+    },
   ];
+  const unlockedCount = milestones.filter((m) => m.achieved).length;
 
   // Initial-load skeleton only (don't flash during background refreshes).
   if (remoteDataEnabled && isDataLoading && transactions.length === 0 && referrals.length === 0) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Activity</h1>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <StatCardSkeleton key={i} />
@@ -258,6 +345,7 @@ export function UserActivity() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Activity</h1>
       {/* All-time KPI strip is the visual top */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <KpiCard label="Tasks" value={tasksDoneCount.toString()} icon={Briefcase} accent="primary" />
@@ -267,10 +355,10 @@ export function UserActivity() {
       </div>
 
       {/* Filters Row */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Select value={period} onValueChange={(v) => setPeriod(v as PeriodFilter)}>
-          <SelectTrigger className="h-9 w-32 text-xs">
-            <Calendar className="mr-1.5 size-3.5" />
+          <SelectTrigger aria-label="Filter by time period" className="h-9 min-w-[6.5rem] flex-1 text-xs sm:w-32 sm:flex-none">
+            <Calendar className="mr-1.5 size-3.5" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -281,8 +369,8 @@ export function UserActivity() {
         </Select>
 
         <Select value={filterType} onValueChange={(v) => setFilterType(v as ActivityFilter)}>
-          <SelectTrigger className="h-9 w-32 text-xs">
-            <Filter className="mr-1.5 size-3.5" />
+          <SelectTrigger aria-label="Filter by activity type" className="h-9 min-w-[6.5rem] flex-1 text-xs sm:w-32 sm:flex-none">
+            <Filter className="mr-1.5 size-3.5" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -295,18 +383,18 @@ export function UserActivity() {
 
         <Button
           variant="outline"
-          size="icon"
-          className="ml-auto size-9 shrink-0"
+          size="sm"
+          className="ml-auto h-9 shrink-0 gap-1.5 px-3"
           onClick={handleExport}
-          aria-label="Export"
-          title="Export"
+          aria-label="Export activity CSV"
         >
-          <Download className="size-3.5" />
+          <Download className="size-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Export</span>
         </Button>
       </div>
 
       {/* Period-derived insights */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <KpiCard
           label="Period tasks"
           value={periodTasks.toString()}
@@ -319,19 +407,43 @@ export function UserActivity() {
           icon={TrendingUp}
           accent="success"
         />
-        <KpiCard
-          label="Level"
-          value={`Lv ${user.level ?? 1}`}
-          icon={Star}
-          accent="accent"
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <KpiCard
+            label="Level"
+            value={`Lv ${user.level ?? 1}`}
+            icon={Star}
+            accent="accent"
+          />
+        </div>
       </div>
 
       {/* Timeline */}
       {filtered.length === 0 ? (
-        <Card className="p-8 text-center">
-          <Clock className="mx-auto size-12 text-muted-foreground/60" />
-          <p className="mt-4 text-sm font-medium text-muted-foreground">No activity</p>
+        <Card className="rounded-2xl border-border/70 bg-gradient-to-b from-card to-muted/25 p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.08] dark:from-card dark:to-white/[0.015]">
+          <EmptyState
+            icon={Clock}
+            compact
+            title={hasActiveFilters ? "No matching activity" : "No activity yet"}
+            description={
+              hasActiveFilters
+                ? "Try widening your date range or clearing the type filter to see earlier history."
+                : "Completed tasks, referral bonuses, and payouts will appear here in real time."
+            }
+            actionLabel={hasActiveFilters ? "Reset filters" : "Browse tasks"}
+            onAction={() => {
+              if (hasActiveFilters) {
+                setPeriod("all");
+                setFilterType("all");
+              } else {
+                setActiveTab("tasks");
+              }
+            }}
+            secondaryAction={
+              !hasActiveFilters
+                ? { label: "Invite friends", onClick: () => setActiveTab("referral") }
+                : undefined
+            }
+          />
         </Card>
       ) : (
         <div className="space-y-5">
@@ -339,101 +451,140 @@ export function UserActivity() {
             <div key={date}>
               <div className="mb-3 flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />
-                <span className="rounded-full border border-border/60 bg-card px-3 py-0.5 text-xs font-medium text-muted-foreground">
+                <span className="rounded-full border border-border/70 bg-card px-3 py-0.5 text-xs font-medium text-muted-foreground shadow-xs">
                   {formatDate(date)}
                 </span>
                 <div className="h-px flex-1 bg-border" />
               </div>
 
               <div className="space-y-2.5">
-                {groupedByDate[date].map((entry, idx) => {
-                  const Icon = entry.icon;
-                  return (
-                    <Card key={`${entry.id}-${idx}`} className="rounded-xl border-border/60 p-4">
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={cn(
-                            "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                            entry.iconBg,
-                          )}
-                        >
-                          <Icon className={cn("size-4", entry.iconColor)} strokeWidth={2.25} />
-                        </div>
+                {groupedByDate[date].map((entry, idx) => (
+                  <Card
+                    key={`${entry.id}-${idx}`}
+                    className="flex-row items-start gap-3 rounded-xl border-border/70 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-[border-color,box-shadow] hover:border-border hover:shadow-sm"
+                  >
+                    <Icon3D icon={entry.icon} variant={entry.variant} size="md" />
 
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-sm font-medium">{entry.title}</p>
-                                <Badge
-                                  variant="outline"
-                                  className={cn("py-0 text-[10px] capitalize", getStatusColor(entry.status))}
-                                >
-                                  {entry.status}
-                                </Badge>
-                              </div>
-                              <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                                {entry.description}
-                              </p>
-                              {entry.time && (
-                                <p className="mt-1 text-[11px] text-muted-foreground">{entry.time}</p>
-                              )}
-                            </div>
-                            {entry.amount !== undefined && (
-                              <p
-                                className={cn(
-                                  "shrink-0 text-sm font-semibold tabular-nums",
-                                  entry.type === "withdrawal" ? "text-warning" : "text-success",
-                                )}
-                              >
-                                {entry.type === "withdrawal" ? "-" : "+"}
-                                {fmt(entry.amount)}
-                              </p>
-                            )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-semibold">{entry.title}</p>
+                            <Badge
+                              variant="outline"
+                              className={cn("py-0 text-[11px] capitalize", getStatusColor(entry.status))}
+                            >
+                              {entry.status}
+                            </Badge>
                           </div>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                            {entry.description}
+                          </p>
+                          {entry.time && (
+                            <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">{entry.time}</p>
+                          )}
                         </div>
+                        {entry.amount !== undefined && (
+                          <p
+                            className={cn(
+                              "shrink-0 text-sm font-semibold tabular-nums",
+                              entry.type === "withdrawal" ? "text-warning-text" : "text-success-text",
+                            )}
+                          >
+                            {entry.type === "withdrawal" ? "-" : "+"}
+                            {fmt(entry.amount)}
+                          </p>
+                        )}
                       </div>
-                    </Card>
-                  );
-                })}
+                    </div>
+                  </Card>
+                ))}
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Milestones — visual grid only */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {milestones.map((m) => {
-          const Icon = m.icon;
-          return (
+      {/* Milestones */}
+      <section className="space-y-3" aria-labelledby="milestones-heading">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Icon3D icon={Award} variant="accent" size="xs" />
+            <h2 id="milestones-heading" className="text-base font-semibold tracking-tight">
+              Milestones
+            </h2>
+          </div>
+          <Badge
+            variant="outline"
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums",
+              unlockedCount === milestones.length
+                ? "border-success/35 bg-success/10 text-success-text"
+                : "border-border/70 bg-card text-muted-foreground",
+            )}
+          >
+            {unlockedCount} / {milestones.length} unlocked
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {milestones.map((m) => (
             <Card
               key={m.label}
               className={cn(
-                "flex items-center gap-3 rounded-xl border-border/60 p-4 transition-colors",
-                m.achieved ? "border-success/30 bg-success/5" : "opacity-60",
+                "group flex-row items-center gap-3.5 rounded-2xl border p-4 shadow-[0_2px_8px_-3px_rgba(15,23,42,0.06)] transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md",
+                m.cardClass,
               )}
             >
-              <span
-                className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                  m.achieved ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
-                )}
-              >
-                <Icon className="size-4" strokeWidth={2.25} />
-              </span>
-              <p className={cn("flex-1 text-xs font-medium leading-tight", !m.achieved && "text-muted-foreground")}>
-                {m.label}
-              </p>
-              {m.achieved ? (
-                <CheckCircle className="size-4 shrink-0 text-success" />
-              ) : (
-                <Clock className="size-4 shrink-0 text-muted-foreground" />
-              )}
+              <Icon3D
+                icon={m.icon}
+                variant={m.variant}
+                size="lg"
+                interactive
+                className="size-11 rounded-[14px]"
+                iconClassName="size-5"
+              />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span
+                      className={cn(
+                        "inline-flex items-center rounded-full px-2 py-px text-[11px] font-semibold leading-tight",
+                        m.chipClass,
+                      )}
+                    >
+                      {m.category}
+                    </span>
+                    <p className="mt-1 truncate text-sm font-semibold leading-tight text-foreground">
+                      {m.label}
+                    </p>
+                  </div>
+                  {m.achieved ? (
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success-text" aria-label="Unlocked" />
+                  ) : (
+                    <Lock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/70" aria-label="Locked" />
+                  )}
+                </div>
+                <Progress
+                  value={m.progress}
+                  className={cn("h-1.5", m.barClass)}
+                />
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="truncate text-muted-foreground tabular-nums">{m.detail}</span>
+                  <span
+                    className={cn(
+                      "shrink-0 font-semibold tabular-nums",
+                      m.achieved ? "text-success-text" : "text-foreground/75",
+                    )}
+                  >
+                    {m.achieved ? "Done" : `${Math.round(m.progress)}%`}
+                  </span>
+                </div>
+              </div>
             </Card>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      </section>
     </PageContainer>
   );
 }

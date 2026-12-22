@@ -48,6 +48,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { CurrencyToggle } from "../../components/CurrencyToggle";
 import { UserAvatar } from "../../components/UserAvatar";
 import { PaymentMethodIcon } from "../../components/PaymentMethodIcon";
+import { PaymentMethodGrid } from "../../components/PaymentMethodGrid";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -61,7 +62,6 @@ import {
   updateProfileRemote,
 } from "@/lib/api/mutationApi";
 import {
-  PAYMENT_METHODS,
   validateAccountForMethod,
   resolvePaymentMethod,
   type PaymentMethodId,
@@ -81,7 +81,6 @@ type DialogKey =
   | "password"
   | "phone"
   | "language"
-  | "about"
   | "sessions"
   | { kind: "method"; id: PaymentMethodId }
   | null;
@@ -564,10 +563,11 @@ export function UserSettings() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Settings</h1>
       {/* ── Identity hero ─────────────────────────────────────────────── */}
       <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
         <div className="relative bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06] p-5 sm:p-6">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,hsl(var(--primary)/0.10),transparent)]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,color-mix(in_srgb,var(--primary)_10%,transparent),transparent)]" />
           <div className="relative flex items-center gap-4">
             <UserAvatar
               name={user.name}
@@ -584,10 +584,10 @@ export function UserSettings() {
                 <Badge
                   variant="outline"
                   className={cn(
-                    "text-[10px] capitalize",
-                    user.kycStatus === "approved" && "bg-success/10 text-success",
-                    user.kycStatus === "pending" && "bg-warning/10 text-warning",
-                    user.kycStatus === "rejected" && "bg-destructive/10 text-destructive",
+                    "text-[11px] capitalize",
+                    user.kycStatus === "approved" && "bg-success/10 text-success-text",
+                    user.kycStatus === "pending" && "bg-warning/10 text-warning-text",
+                    user.kycStatus === "rejected" && "bg-destructive/10 text-destructive-text",
                   )}
                 >
                   {kycMeta.label}
@@ -626,9 +626,10 @@ export function UserSettings() {
                   <button
                     key={opt.value}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => setTheme(opt.value)}
                     className={cn(
-                      "flex flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-all",
+                      "flex flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                       isActive
                         ? "border-primary bg-primary/10 text-primary shadow-sm"
                         : "border-border/60 text-muted-foreground hover:bg-muted/40",
@@ -643,7 +644,7 @@ export function UserSettings() {
           </Card>
           <ListSurface>
             <div className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-foreground">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-text">
                 <span className="text-sm font-semibold">{currency === "USD" ? "$" : "৳"}</span>
               </span>
               <div className="min-w-0 flex-1">
@@ -751,11 +752,11 @@ export function UserSettings() {
                 emailVerified === null ? (
                   <span className="text-xs text-muted-foreground">…</span>
                 ) : emailVerified ? (
-                  <span className="inline-flex items-center gap-1 text-success">
+                  <span className="inline-flex items-center gap-1 text-success-text">
                     <CheckCircle2 className="size-3" /> Verified
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-warning">
+                  <span className="inline-flex items-center gap-1 text-warning-text">
                     <Loader2 className="size-3" /> Unverified
                   </span>
                 )
@@ -824,31 +825,23 @@ export function UserSettings() {
             Add the accounts you want withdrawals sent to. Each one is saved separately and used by
             the Withdraw page.
           </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {PAYMENT_METHODS.map((m) => {
-              const saved = methodValue(m.id);
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => openMethodDialog(m.id)}
-                  className={cn(
-                    "group flex items-center gap-3 rounded-xl border p-3 text-left transition-all hover:border-primary/40 hover:bg-primary/[0.03]",
-                    saved ? "border-success/30 bg-success/[0.04]" : "border-border/60",
-                  )}
-                >
-                  <PaymentMethodIcon method={m} className="size-10" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{m.label}</p>
-                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                      {saved ? saved : <span className="text-muted-foreground/70">Add</span>}
-                    </p>
-                  </div>
-                  {saved && <CheckCircle2 className="size-4 shrink-0 text-success" />}
-                </button>
+          <PaymentMethodGrid
+            value={activeMethodId ?? ""}
+            onChange={(id) => openMethodDialog(id as PaymentMethodId)}
+            idPrefix="settings-pm"
+            name="savedPaymentMethod"
+            renderStatus={(id) => {
+              const saved = methodValue(id as PaymentMethodId);
+              return saved ? (
+                <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success-text">
+                  <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{saved}</span>
+                </span>
+              ) : (
+                <span className="text-[11px] text-muted-foreground">Tap to add</span>
               );
-            })}
-          </div>
+            }}
+          />
         </section>
 
         {/* ── Privacy & Data ─────────────────────────────────────────── */}
@@ -932,7 +925,7 @@ export function UserSettings() {
       <Card className="rounded-xl border-destructive/30 bg-destructive/[0.04] p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-destructive">Danger zone</p>
+            <p className="text-sm font-semibold text-destructive-text">Danger zone</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Irreversible actions for this account
             </p>
@@ -945,7 +938,7 @@ export function UserSettings() {
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
+              className="gap-1.5 border-destructive/40 text-destructive-text hover:bg-destructive/10"
               onClick={() => setConfirmKey("delete-account")}
             >
               <Trash2 className="size-3.5" />
@@ -1038,7 +1031,7 @@ export function UserSettings() {
         open={activeDialog !== null && typeof activeDialog === "object"}
         onOpenChange={(o) => !o && close()}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           {activeMethodMeta && activeMethodId && (
             <>
               <DialogHeader>
@@ -1055,7 +1048,7 @@ export function UserSettings() {
                 <div className="space-y-3">
                   <div>
                     <Label htmlFor="bank-name">
-                      Bank name <span className="text-destructive">*</span>
+                      Bank name <span className="text-destructive-text">*</span>
                     </Label>
                     <Input
                       id="bank-name"
@@ -1067,7 +1060,7 @@ export function UserSettings() {
                   </div>
                   <div>
                     <Label htmlFor="bank-account">
-                      Account number <span className="text-destructive">*</span>
+                      Account number <span className="text-destructive-text">*</span>
                     </Label>
                     <Input
                       id="bank-account"
@@ -1081,7 +1074,7 @@ export function UserSettings() {
                   </div>
                   <div>
                     <Label htmlFor="bank-holder">
-                      Account holder <span className="text-destructive">*</span>
+                      Account holder <span className="text-destructive-text">*</span>
                     </Label>
                     <Input
                       id="bank-holder"
@@ -1125,10 +1118,10 @@ export function UserSettings() {
                     inputMode={activeMethodMeta.kind === "crypto" ? "text" : "tel"}
                   />
                   {methodForm.accountError && (
-                    <p className="mt-1 text-xs text-destructive">{methodForm.accountError}</p>
+                    <p className="mt-1 text-xs text-destructive-text">{methodForm.accountError}</p>
                   )}
                   {activeMethodMeta.kind === "crypto" && (
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                       Make sure the address is on the {activeMethodMeta.badge} network — funds sent on the
                       wrong network can&apos;t be recovered.
                     </p>
@@ -1142,7 +1135,7 @@ export function UserSettings() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="gap-1.5 text-destructive hover:bg-destructive/10"
+                      className="gap-1.5 text-destructive-text hover:bg-destructive/10"
                       disabled={busy}
                       onClick={() => void onRemoveMethod(activeMethodId)}
                     >
@@ -1171,7 +1164,7 @@ export function UserSettings() {
 
       {/* Active sessions */}
       <Dialog open={activeDialog === "sessions"} onOpenChange={(o) => !o && close()}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Active sessions</DialogTitle>
             <DialogDescription>
@@ -1200,7 +1193,7 @@ export function UserSettings() {
                     <span
                       className={cn(
                         "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                        isCurrent ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
+                        isCurrent ? "bg-success/15 text-success-text" : "bg-muted text-muted-foreground",
                       )}
                     >
                       <Smartphone className="size-4" />
@@ -1215,14 +1208,14 @@ export function UserSettings() {
                       </p>
                     </div>
                     {isCurrent ? (
-                      <Badge variant="outline" className="bg-success/10 text-[10px] text-success">
+                      <Badge variant="outline" className="bg-success/10 text-[11px] text-success-text">
                         This device
                       </Badge>
                     ) : (
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-destructive hover:bg-destructive/10"
+                        className="text-destructive-text hover:bg-destructive/10"
                         disabled={busy}
                         onClick={() => void onRevokeSession(s.id)}
                       >
@@ -1262,7 +1255,7 @@ export function UserSettings() {
               icon={Globe2}
               accent="primary"
               title="English"
-              meta={<CheckCircle2 className="size-4 text-success" />}
+              meta={<CheckCircle2 className="size-4 text-success-text" />}
             />
             <ListRow
               icon={Globe2}
@@ -1271,28 +1264,6 @@ export function UserSettings() {
               meta={<span className="text-xs text-muted-foreground">Soon</span>}
             />
           </ListSurface>
-          <DialogFooter>
-            <Button variant="outline" onClick={close}>
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* About / legal placeholder */}
-      <Dialog open={activeDialog === "about"} onOpenChange={(o) => !o && close()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>About TasksCare</DialogTitle>
-            <DialogDescription>Version {APP_VERSION}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 text-sm text-muted-foreground">
-            <p>
-              Earn by completing simple online tasks. Refer friends and earn three-level
-              commissions.
-            </p>
-            <p className="text-xs">© {new Date().getFullYear()} TasksCare. All rights reserved.</p>
-          </div>
           <DialogFooter>
             <Button variant="outline" onClick={close}>
               Close
@@ -1323,7 +1294,7 @@ export function UserSettings() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-destructive">Delete your account?</DialogTitle>
+            <DialogTitle className="text-destructive-text">Delete your account?</DialogTitle>
             <DialogDescription>
               Your account will be suspended immediately and queued for permanent deletion. An admin
               will reconcile any outstanding balance before processing. This action is irreversible
@@ -1383,11 +1354,11 @@ function SectionTitle({
 }) {
   const tint: Record<string, string> = {
     primary: "bg-primary/10 text-primary",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
+    success: "bg-success/10 text-success-text",
+    warning: "bg-warning/10 text-warning-text",
     info: "bg-info/10 text-info",
-    accent: "bg-accent/15 text-accent-foreground",
-    destructive: "bg-destructive/10 text-destructive",
+    accent: "bg-accent/15 text-accent-text",
+    destructive: "bg-destructive/10 text-destructive-text",
     muted: "bg-muted text-muted-foreground",
   };
   return (
@@ -1415,11 +1386,11 @@ function ToggleRow({
 }) {
   const tint: Record<string, string> = {
     primary: "bg-primary/10 text-primary",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
+    success: "bg-success/10 text-success-text",
+    warning: "bg-warning/10 text-warning-text",
     info: "bg-info/10 text-info",
-    accent: "bg-accent/15 text-accent-foreground",
-    destructive: "bg-destructive/10 text-destructive",
+    accent: "bg-accent/15 text-accent-text",
+    destructive: "bg-destructive/10 text-destructive-text",
     muted: "bg-muted text-muted-foreground",
   };
   return (

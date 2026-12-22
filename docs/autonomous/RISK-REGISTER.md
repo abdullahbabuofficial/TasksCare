@@ -1,0 +1,10 @@
+# TasksCare — Risk Register & Rollback Guide (`RISK-REGISTER.md`)
+
+| Risk ID | Area | Likelihood | Impact | Mitigation & Rollback |
+|---|---|---|---|---|
+| **R-01** | Tightening `tasks` / `transactions` / `task_submissions` RLS & triggers could break legitimate app flows | Medium | High | Test every affected RPC and direct client call against local Docker Postgres (`127.0.0.1:54322`) immediately after migration; keep all migrations idempotent and additive; rollback via `CREATE OR REPLACE` revert migration if needed. |
+| **R-02** | Adding `registrationToken` to `/auth/verify-otp` -> `/auth/register-confirmed` requires client + Edge lockstep | Low | High | Update `src/lib/api/auth.ts` / `AppContext.tsx` / `Register.tsx` / `OTPVerification.tsx` in the same PR and deploy Edge Function before or simultaneously with frontend. |
+| **R-03** | Removing `profiles_select_task_review_participants` could break `fetchSubmissionsForAgent` profile join | Medium | High | Replace with narrow `SECURITY DEFINER` RPC `fetch_agent_review_submitters(uuid[])` or view `task_review_submitters` returning `(id, full_name, avatar_url)` and update `mutationApi.ts` in Wave 2 before relying on it. |
+| **R-04** | Upgrading `@capacitor/android` (`8.3.1` -> `>=8.3.5`) & `ws` (`>=8.22.3`) could alter lockfiles | Low | Low | Run `npm run typecheck`, `npm run test`, `npm run build`, and `npm run consultant:build` immediately after upgrade. |
+| **R-05** | Touching production Supabase or `.codex/config.toml` accidentally | Low | Critical | All SQL testing targets `127.0.0.1:54322` (local Docker Postgres) only; never run `supabase db push` or `cf:pages:deploy` without explicit user authorization; never stage `.codex/config.toml`. |
+| **R-06** | Legacy FCM HTTP API shutdown (`support-reply-notify`, `task-available-notify`) | High | Medium | Hardening error checks, CORS, and timeouts now; full migration to FCM HTTP v1 requires configuring a Google Service Account JSON secret (`FIREBASE_SERVICE_ACCOUNT_JSON`) in Supabase Edge secrets (recorded as external dependency). |

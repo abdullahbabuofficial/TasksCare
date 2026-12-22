@@ -6,6 +6,9 @@ import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
+import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
+import { Skeleton } from "../../components/ui/skeleton";
+import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { useApp } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
 import { getLevelTiers } from "@/lib/levels";
@@ -13,10 +16,10 @@ import { cn } from "@/lib/utils";
 
 const RANK_ICON: Record<number, typeof Crown> = { 1: Crown, 2: Medal, 3: Star };
 
-const RANK_RING_CLASS: Record<number, string> = {
-  1: "bg-gradient-to-br from-warning to-accent text-warning-foreground",
-  2: "bg-gradient-to-br from-muted-foreground/40 to-muted-foreground/60 text-foreground",
-  3: "bg-gradient-to-br from-warning/70 to-warning text-warning-foreground",
+const RANK_VARIANT: Record<number, Icon3DVariant> = {
+  1: "accent",
+  2: "muted",
+  3: "warning",
 };
 
 function LeaderRow({
@@ -43,14 +46,12 @@ function LeaderRow({
     >
       <div className="flex w-8 shrink-0 items-center justify-center">
         {rank <= 3 && RankIcon ? (
-          <div
-            className={cn(
-              "flex size-8 items-center justify-center rounded-full shadow-sm",
-              RANK_RING_CLASS[rank],
-            )}
-          >
-            <RankIcon className="size-4" />
-          </div>
+          <Icon3D
+            icon={RankIcon}
+            variant={RANK_VARIANT[rank]}
+            size="sm"
+            className="rounded-full"
+          />
         ) : (
           <span className="text-sm font-semibold tabular-nums text-muted-foreground">
             #{rank}
@@ -73,7 +74,7 @@ function LeaderRow({
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
           <span className="truncate">{name}</span>
           {isCurrentUser && (
-            <Badge variant="outline" className="border-primary/40 py-0 text-[10px] text-primary">
+            <Badge variant="outline" className="border-primary/40 py-0 text-[11px] text-primary">
               You
             </Badge>
           )}
@@ -87,7 +88,7 @@ function LeaderRow({
 }
 
 export function UserLeaderboard() {
-  const { user, currency, leaderboard } = useApp();
+  const { user, currency, leaderboard, isDataLoading, remoteDataEnabled } = useApp();
 
   const myEarnerRank = leaderboard.topEarners.findIndex((u) => u.id === user.id) + 1;
   const myReferrerRank = leaderboard.topReferrers.findIndex((u) => u.id === user.id) + 1;
@@ -95,10 +96,46 @@ export function UserLeaderboard() {
 
   const fmt = (usd: number) => formatMoney(usd, currency);
 
+  const isColdLoading =
+    remoteDataEnabled &&
+    isDataLoading &&
+    leaderboard.topEarners.length === 0 &&
+    leaderboard.topReferrers.length === 0 &&
+    leaderboard.topCompleters.length === 0;
+
+  if (isColdLoading) {
+    return (
+      <PageContainer variant="dashboard">
+        <h1 className="sr-only">Leaderboard</h1>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          <StatCardSkeleton />
+          <StatCardSkeleton />
+          <div className="col-span-2 sm:col-span-1">
+            <StatCardSkeleton />
+          </div>
+        </div>
+        <ListSurface>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 px-4 py-3" aria-hidden="true">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-3 w-1/4" />
+              </div>
+              <Skeleton className="h-4 w-14 shrink-0" />
+            </div>
+          ))}
+        </ListSurface>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Leaderboard</h1>
       {/* Your rank KPIs are the visual top */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <KpiCard
           label="Earner"
           value={myEarnerRank > 0 ? `#${myEarnerRank}` : "—"}
@@ -111,17 +148,19 @@ export function UserLeaderboard() {
           icon={Users}
           accent="primary"
         />
-        <KpiCard
-          label="Tasks"
-          value={myCompleterRank > 0 ? `#${myCompleterRank}` : "—"}
-          icon={Briefcase}
-          accent="accent"
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <KpiCard
+            label="Tasks"
+            value={myCompleterRank > 0 ? `#${myCompleterRank}` : "—"}
+            icon={Briefcase}
+            accent="accent"
+          />
+        </div>
       </div>
 
       {/* Leaderboard Tabs */}
       <Tabs defaultValue="earners">
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 md:grid md:grid-cols-3">
+        <TabsList variant="scrollable" className="gap-1 md:grid md:grid-cols-3">
           <TabsTrigger value="earners" className="gap-2 whitespace-nowrap">
             <TrendingUp className="size-4" />
             Earners
@@ -200,16 +239,16 @@ export function UserLeaderboard() {
           <div key={tier.level} className="flex items-center gap-3 px-4 py-3">
             <div
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                "flex size-9 shrink-0 items-center justify-center rounded-xl",
                 tier.color,
               )}
             >
-              <span className="text-xs font-bold">L{tier.level}</span>
+              <span className="text-xs font-bold tabular-nums">L{tier.level}</span>
             </div>
             <p className="min-w-0 flex-1 text-sm font-medium tabular-nums text-muted-foreground">
               {tier.maxTasks >= 999 ? `${tier.minTasks}+` : `${tier.minTasks}–${tier.maxTasks}`}
             </p>
-            <Badge variant="outline" className="font-semibold text-success">
+            <Badge variant="outline" className="font-semibold text-success-text">
               {tier.bonus}
             </Badge>
           </div>

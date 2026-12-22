@@ -9,10 +9,21 @@ const app = new Hono();
 // Enable logger
 app.use('*', logger(console.log));
 
+// Prevent MIME-type sniffing on all Edge responses
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+});
+
 // CORS: production = www + apex taskscare.com (and other product domains as needed), e.g.
-// CORS_ALLOWED_ORIGINS="https://www.taskscare.com,https://taskscare.com,http://localhost:5173"
+// CORS_ALLOWED_ORIGINS="https://www.taskscare.com,https://taskscare.com,http://localhost:5180,http://localhost:5181,http://localhost:5182"
 // Omit for dev (*); in production list every web origin that calls this Edge function.
-const corsOrigins = Deno.env.get("CORS_ALLOWED_ORIGINS")?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+const corsOrigins =
+  Deno.env
+    .get("CORS_ALLOWED_ORIGINS")
+    ?.split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== "*") ?? [];
 const isDeployedEdge = !!Deno.env.get("DENO_DEPLOYMENT_ID");
 
 app.use(
@@ -29,7 +40,7 @@ app.use(
       if (!origin) {
         return "";
       }
-      if (corsOrigins.includes("*") || corsOrigins.includes(origin)) {
+      if (corsOrigins.includes(origin)) {
         return origin;
       }
       return "";
@@ -43,9 +54,120 @@ app.use(
 
 // ─── Helper Functions ─────────────────────────────────────────────────────────
 
-// Generate random 6-digit OTP
+// Generate unbiased random 6-digit OTP using CSPRNG with rejection sampling
 function generateOTP(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  const range = 900_000; // 100000..999999 inclusive
+  const maxUnbiased = Math.floor(0x1_0000_0000 / range) * range;
+  const buf = new Uint32Array(1);
+  while (true) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < maxUnbiased) {
+      return String(100_000 + (buf[0] % range));
+    }
+  }
+}
+
+function generateHexToken(byteLength = 32): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBytes(hex: string): Uint8Array | null {
+  if (typeof hex !== "string" || hex.length === 0 || hex.length % 2 !== 0) {
+    return null;
+  }
+  if (!/^[0-9a-fA-F]+$/.test(hex)) {
+    return null;
+  }
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  const bytesA = hexToBytes(a);
+  const bytesB = hexToBytes(b);
+  if (!bytesA || !bytesB || bytesA.length !== bytesB.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < bytesA.length; i += 1) {
+    diff |= bytesA[i] ^ bytesB[i];
+  }
+  return diff === 0;
+}
+
+async function parseJsonBody(
+  c: { req: { json: () => Promise<unknown> } },
+): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false }> {
+  try {
+    const parsed = await c.req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false };
+    }
+    return { ok: true, body: parsed as Record<string, unknown> };
+  } catch {
+    return { ok: false };
+  }
+}
+
+const SAFE_REGISTRATION_METADATA_STRING_KEYS: Record<string, number> = {
+  name: 120,
+  phone: 40,
+  country: 80,
+  city: 80,
+  address: 240,
+  gender: 32,
+  date_of_birth: 32,
+  document_type: 40,
+  referralCode: 40,
+};
+
+function sanitizeRegistrationMetadata(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return out;
+  }
+  const record = raw as Record<string, unknown>;
+  for (const [key, maxLen] of Object.entries(SAFE_REGISTRATION_METADATA_STRING_KEYS)) {
+    const val = record[key];
+    if (typeof val === "string") {
+      const trimmed = val.trim().slice(0, maxLen);
+      if (trimmed) {
+        out[key] = trimmed;
+      }
+    }
+  }
+  return out;
+}
+
+async function writeAuditLog(
+  admin: ReturnType<typeof createClient>,
+  entry: {
+    actor_id: string;
+    action: string;
+    target_table: string;
+    target_id?: string;
+    details: Record<string, unknown>;
+  },
+  contextLabel: string,
+): Promise<void> {
+  try {
+    const { error: auditError } = await admin.from("audit_log").insert(entry);
+    if (auditError) {
+      console.warn(`[audit_log] Failed to write ${contextLabel}:`, auditError);
+    }
+  } catch (auditError) {
+    console.warn(`[audit_log] Exception while writing ${contextLabel}:`, auditError);
+  }
 }
 
 function generateReferralCode(): string {
@@ -149,9 +271,10 @@ async function sendEmailWithResend(to: string, subject: string, html: string): P
         subject,
         html,
       }),
+      signal: AbortSignal.timeout(15_000),
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       console.error("Resend API error:", data);
@@ -241,12 +364,19 @@ async function listProjectSecrets(): Promise<{ ok: true; names: Set<string> } | 
     return { ok: false, error: "Supabase Management API token or project ref is not configured" };
   }
 
-  const response = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/secrets`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/secrets`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    console.error("Management API list secrets fetch failed:", error);
+    return { ok: false, error: "Failed to reach Supabase Management API" };
+  }
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -271,15 +401,22 @@ async function upsertProjectSecret(name: string, value: string): Promise<{ ok: t
     return { ok: false, error: "Secret rotation requires MANAGEMENT_API_TOKEN and project ref in the Edge runtime." };
   }
 
-  const response = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/secrets`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify([{ name, value }]),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/secrets`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify([{ name, value }]),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    console.error("Management API upsert secret fetch failed:", error);
+    return { ok: false, error: "Failed to reach Supabase Management API" };
+  }
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -287,6 +424,27 @@ async function upsertProjectSecret(name: string, value: string): Promise<{ ok: t
   }
 
   return { ok: true };
+}
+
+async function getSuperAdminEmail(admin: ReturnType<typeof createClient>) {
+  const { data: setting, error: settingError } = await admin
+    .from("platform_settings")
+    .select("value")
+    .eq("key", "superAdminEmail")
+    .maybeSingle();
+
+  if (settingError) {
+    console.error("Failed to load super admin setting:", settingError);
+    return { error: { error: "Failed to verify super admin access" }, status: 500 } as const;
+  }
+
+  const superAdminEmail = normalizeEmail(setting?.value);
+  if (!superAdminEmail) {
+    console.error("Super Admin configuration missing: platform_settings.superAdminEmail is not set");
+    return { error: { error: "Super Admin configuration missing" }, status: 500 } as const;
+  }
+
+  return { superAdminEmail } as const;
 }
 
 async function requireAdminUser(c: { req: { header: (name: string) => string | undefined } }) {
@@ -309,7 +467,7 @@ async function requireAdminUser(c: { req: { header: (name: string) => string | u
 
   const { data: profile, error: profileError } = await admin
     .from("profiles")
-    .select("role")
+    .select("role, status")
     .eq("id", authUserData.user.id)
     .maybeSingle();
 
@@ -318,7 +476,7 @@ async function requireAdminUser(c: { req: { header: (name: string) => string | u
     return { error: { error: "Failed to verify admin access" }, status: 500 } as const;
   }
 
-  if (profile?.role !== "admin") {
+  if (profile?.role !== "admin" || profile?.status !== "active") {
     return { error: { error: "Admin access required" }, status: 403 } as const;
   }
 
@@ -343,19 +501,12 @@ async function requireSuperAdminUser(c: { req: { header: (name: string) => strin
     return { error: { error: "Failed to verify super admin access" }, status: 500 } as const;
   }
 
-  const { data: setting, error: settingError } = await admin
-    .from("platform_settings")
-    .select("value")
-    .eq("key", "superAdminEmail")
-    .maybeSingle();
-
-  if (settingError) {
-    console.error("Failed to load super admin setting:", settingError);
-    return { error: { error: "Failed to verify super admin access" }, status: 500 } as const;
+  const superAdminResult = await getSuperAdminEmail(admin);
+  if ("error" in superAdminResult && superAdminResult.error) {
+    return { error: superAdminResult.error, status: superAdminResult.status } as const;
   }
 
-  const superAdminEmail = String(setting?.value || "Test@admin.com").toLowerCase();
-  if (String(profile?.email || "").toLowerCase() !== superAdminEmail) {
+  if (normalizeEmail(profile?.email) !== superAdminResult.superAdminEmail) {
     return { error: { error: "Super admin access required" }, status: 403 } as const;
   }
 
@@ -394,9 +545,13 @@ const IP_OTP_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const IP_OTP_MAX_SENDS = 12;
 
 function getClientIp(c: { req: { header: (name: string) => string | undefined } }): string {
+  const cfIp = c.req.header("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const realIp = c.req.header("x-real-ip")?.trim();
+  if (realIp) return realIp;
   const xff = c.req.header("x-forwarded-for");
   if (xff) return xff.split(",")[0].trim();
-  return c.req.header("cf-connecting-ip") || c.req.header("x-real-ip") || "unknown";
+  return "unknown";
 }
 
 /**
@@ -490,8 +645,9 @@ async function verifyStoredOtp(email: string, otp: string, purpose: string) {
   }
 
   const { storedData, otpKey } = result;
+  const computedHmac = await hmacOtp(String(otp).trim());
 
-  if (storedData.otp !== await hmacOtp(otp)) {
+  if (!timingSafeEqualHex(String(storedData.otp ?? ""), computedHmac)) {
     storedData.attempts += 1;
     await kv.set(otpKey, storedData);
 
@@ -509,22 +665,6 @@ async function verifyStoredOtp(email: string, otp: string, purpose: string) {
     storedData,
     otpKey,
   } as const;
-}
-
-async function loadVerifiedOtpMarker(email: string, purpose: string) {
-  const verifiedKey = `otp-verified:${email}:${purpose}`;
-  const verified = await kv.get(verifiedKey);
-
-  if (!verified) {
-    return { error: { error: "Please verify your email before continuing" }, status: 403, verifiedKey } as const;
-  }
-
-  if (Date.now() > verified.expiresAt) {
-    await kv.del(verifiedKey);
-    return { error: { error: "Email verification expired. Please request a new code" }, status: 403, verifiedKey } as const;
-  }
-
-  return { verified, verifiedKey } as const;
 }
 
 // ─── OTP Routes ──────────────────────────────────────────────────────────────
@@ -571,10 +711,16 @@ async function findAuthUserIdByEmail(admin: ReturnType<typeof createClient>, nor
   return null;
 }
 
-// Send OTP to email
+// Send OTP to email (registration verification only; password resets use password-reset-83992acc)
 app.post("/auth/send-otp", async (c) => {
   try {
-    const { email, purpose = "verification" } = await c.req.json();
+    const parsed = await parseJsonBody(c);
+    if (!parsed.ok) {
+      return c.json({ error: "Invalid JSON request body" }, 400);
+    }
+
+    const email = parsed.body.email;
+    const purpose = String(parsed.body.purpose ?? "verification").trim();
     const normalizedEmail = normalizeEmail(email);
 
     if (!normalizedEmail) {
@@ -583,6 +729,13 @@ app.post("/auth/send-otp", async (c) => {
 
     if (!isValidEmail(normalizedEmail)) {
       return c.json({ error: "Invalid email format" }, 400);
+    }
+
+    if (purpose !== "verification") {
+      return c.json(
+        { error: "Unsupported OTP purpose. Use password-reset-83992acc for password resets." },
+        400,
+      );
     }
 
     const rateLimitKey = `rate-limit:otp:${normalizedEmail}`;
@@ -606,6 +759,9 @@ app.post("/auth/send-otp", async (c) => {
       }, 429);
     }
 
+    // Purge any stale verified marker for this email/purpose before issuing a new OTP
+    await kv.del(`otp-verified:${normalizedEmail}:${purpose}`);
+
     // Generate OTP
     const otp = generateOTP();
     const otpKey = `otp:${normalizedEmail}:${purpose}`;
@@ -620,21 +776,24 @@ app.post("/auth/send-otp", async (c) => {
       attempts: 0,
     });
 
-    // Update rate limit
-    await kv.set(rateLimitKey, { timestamp: Date.now() });
-
     const html = buildOtpEmailHtml(otp, purpose, "initial");
 
     // Send email via Resend
     const result = await sendEmailWithResend(
       normalizedEmail,
-      purpose === "password-reset" ? "Reset Your TaskCare Password" : "Verify Your TaskCare Account",
+      "Verify Your TaskCare Account",
       html
     );
 
     if (!result.success) {
+      await kv.del(otpKey).catch((cleanupError) => {
+        console.error("Failed to clean up stored OTP after email failure:", cleanupError);
+      });
       return c.json({ error: result.error || "Failed to send OTP email" }, 500);
     }
+
+    // Write email rate-limit key only after Resend succeeds
+    await kv.set(rateLimitKey, { timestamp: Date.now() });
 
     return c.json({
       success: true,
@@ -648,35 +807,52 @@ app.post("/auth/send-otp", async (c) => {
   }
 });
 
-// Verify OTP
+// Verify OTP (registration verification only; returns single-use registrationToken)
 app.post("/auth/verify-otp", async (c) => {
   try {
-    const { email, otp, purpose = "verification" } = await c.req.json();
+    const parsed = await parseJsonBody(c);
+    if (!parsed.ok) {
+      return c.json({ error: "Invalid JSON request body" }, 400);
+    }
+
+    const email = parsed.body.email;
+    const otp = parsed.body.otp;
+    const purpose = String(parsed.body.purpose ?? "verification").trim();
     const normalizedEmail = normalizeEmail(email);
 
     if (!normalizedEmail || !otp) {
       return c.json({ error: "Email and OTP are required" }, 400);
     }
 
-    const verification = await verifyStoredOtp(normalizedEmail, otp, purpose);
+    if (purpose !== "verification") {
+      return c.json(
+        { error: "Unsupported OTP purpose. Use password-reset-83992acc for password resets." },
+        400,
+      );
+    }
+
+    const verification = await verifyStoredOtp(normalizedEmail, String(otp), purpose);
     if ("error" in verification) {
       return c.json(verification.error, verification.status);
     }
 
-    // For password resets, keep OTP until /auth/reset-password succeeds.
-    // For other purposes, consume OTP immediately after successful verification.
-    if (purpose !== "password-reset") {
-      await kv.del(verification.otpKey);
-      await kv.set(`otp-verified:${normalizedEmail}:${purpose}`, {
-        email: normalizedEmail,
-        purpose,
-        verifiedAt: Date.now(),
-        expiresAt: Date.now() + 30 * 60 * 1000,
-      });
-    }
+    // Consume OTP immediately and mint a single-use cryptographic registrationToken
+    const registrationToken = generateHexToken(32);
+    const tokenHash = await sha256Hex(registrationToken);
+
+    await kv.del(verification.otpKey);
+    await kv.set(`otp-verified:${normalizedEmail}:verification`, {
+      email: normalizedEmail,
+      purpose,
+      tokenHash,
+      verifiedAt: Date.now(),
+      expiresAt: Date.now() + 30 * 60 * 1000,
+    });
 
     return c.json({
       success: true,
+      verified: true,
+      registrationToken,
       message: "OTP verified successfully",
       email: normalizedEmail,
     });
@@ -691,18 +867,22 @@ app.post("/auth/verify-otp", async (c) => {
 // verified. This avoids depending on Supabase's separate confirmation email.
 app.post("/auth/register-confirmed", async (c) => {
   try {
+    const parsed = await parseJsonBody(c);
+    if (!parsed.ok) {
+      return c.json({ error: "Invalid JSON request body" }, 400);
+    }
+
     const {
       email,
       password,
       fullName,
-      role = "user",
+      role,
       phone,
       address,
-      kycNidUrl,
-      kycSelfieUrl,
       metadata = {},
       referredBy,
-    } = await c.req.json();
+      registrationToken,
+    } = parsed.body;
 
     const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
@@ -713,21 +893,80 @@ app.post("/auth/register-confirmed", async (c) => {
       return c.json({ error: "Password must be at least 8 characters long" }, 400);
     }
 
-    if (!["user", "agent"].includes(String(role))) {
-      return c.json({ error: "Role must be user or agent" }, 400);
+    // Public registration only creates standard user accounts. Agent upgrades
+    // must go exclusively through admin-approved agent_upgrade_requests.
+    if (role !== undefined && role !== null && String(role).trim() !== "" && String(role).trim() !== "user") {
+      return c.json(
+        { error: "Public registration only supports standard user accounts. Agent upgrades require admin approval." },
+        403,
+      );
     }
+    const assignedRole = "user";
 
-    const verified = await loadVerifiedOtpMarker(normalizedEmail, "verification");
-    if ("error" in verified) {
-      return c.json(verified.error, verified.status);
+    if (typeof registrationToken !== "string" || !registrationToken.trim()) {
+      return c.json({ error: "Please verify your email before continuing" }, 403);
     }
 
     const admin = getAdminClient();
+
+    // Enforce platform newUserRegistration kill switch
+    const { data: regSetting, error: regSettingError } = await admin
+      .from("platform_settings")
+      .select("value")
+      .eq("key", "newUserRegistration")
+      .maybeSingle();
+
+    if (regSettingError) {
+      console.error("Failed to check newUserRegistration setting:", regSettingError);
+      return c.json({ error: "Unable to verify registration availability" }, 500);
+    }
+
+    if (
+      regSetting?.value === false ||
+      String(regSetting?.value ?? "").trim().toLowerCase() === "false"
+    ) {
+      return c.json({ error: "New user registrations are currently paused" }, 403);
+    }
+
+    // Atomically consume the verified-OTP marker only when the token hash matches,
+    // preventing an unauthenticated caller with a bogus token from wiping a
+    // legitimate user's verified OTP state.
+    const verifiedKey = `otp-verified:${normalizedEmail}:verification`;
+    const providedTokenHash = await sha256Hex(registrationToken.trim());
+    const { data: consumedRow, error: consumeError } = await admin
+      .from("kv_store_83992acc")
+      .delete()
+      .eq("key", verifiedKey)
+      .eq("value->>tokenHash", providedTokenHash)
+      .select("value")
+      .maybeSingle();
+
+    if (consumeError) {
+      console.error("Failed to consume verified OTP marker:", consumeError);
+      return c.json({ error: "Unable to verify email registration token" }, 500);
+    }
+
+    const verifiedRecord = consumedRow?.value as
+      | { tokenHash?: unknown; expiresAt?: unknown }
+      | undefined;
+
+    if (!verifiedRecord || typeof verifiedRecord.tokenHash !== "string") {
+      return c.json({ error: "Please verify your email before continuing" }, 403);
+    }
+
+    if (typeof verifiedRecord.expiresAt !== "number" || Date.now() > verifiedRecord.expiresAt) {
+      return c.json({ error: "Email verification expired. Please request a new code" }, 403);
+    }
+
+    if (!timingSafeEqualHex(providedTokenHash, verifiedRecord.tokenHash)) {
+      return c.json({ error: "Invalid email verification token" }, 403);
+    }
+
     const safeName = String(fullName || normalizedEmail.split("@")[0] || "User").trim().slice(0, 120);
     const userMetadata = {
-      ...(metadata && typeof metadata === "object" ? metadata : {}),
+      ...sanitizeRegistrationMetadata(metadata),
       full_name: safeName,
-      role,
+      role: assignedRole,
       onboarding_completed_at: new Date().toISOString(),
     };
 
@@ -743,23 +982,28 @@ app.post("/auth/register-confirmed", async (c) => {
       return c.json({ error: createError?.message || "Failed to create account" }, 400);
     }
 
+    // KYC documents are uploaded post-sign-in under <own_uid>/ via request_kyc_review.
     const profilePayload: Record<string, unknown> = {
       id: authData.user.id,
       email: normalizedEmail,
       full_name: safeName,
-      role,
+      role: assignedRole,
       kyc_status: "pending",
+      kyc_nid_url: null,
+      kyc_selfie_url: null,
     };
-    if (typeof phone === "string" && phone.trim()) profilePayload.phone = phone.trim();
-    if (typeof address === "string" && address.trim()) profilePayload.address = address.trim();
-    if (typeof kycNidUrl === "string" && kycNidUrl.trim()) profilePayload.kyc_nid_url = kycNidUrl.trim();
-    if (typeof kycSelfieUrl === "string" && kycSelfieUrl.trim()) profilePayload.kyc_selfie_url = kycSelfieUrl.trim();
+    if (typeof phone === "string" && phone.trim()) profilePayload.phone = phone.trim().slice(0, 40);
+    if (typeof address === "string" && address.trim()) profilePayload.address = address.trim().slice(0, 300);
 
     try {
       await insertProfileWithUniqueReferralCode(admin, profilePayload);
     } catch (profileError) {
       console.error("Confirmed registration profile setup failed:", profileError);
-      return c.json({ error: "Account created, but profile setup failed" }, 500);
+      const { error: rollbackError } = await admin.auth.admin.deleteUser(authData.user.id);
+      if (rollbackError) {
+        console.error("Confirmed registration rollback deleteUser failed:", rollbackError);
+      }
+      return c.json({ error: "Account setup failed. Please try again." }, 500);
     }
 
     // ── Referral attribution ─────────────────────────────────────────────────
@@ -812,14 +1056,12 @@ app.post("/auth/register-confirmed", async (c) => {
       }
     }
 
-    await kv.del(verified.verifiedKey);
-
     return c.json({
       success: true,
       user: {
         id: authData.user.id,
         email: normalizedEmail,
-        role,
+        role: assignedRole,
       },
     });
   } catch (error) {
@@ -828,61 +1070,14 @@ app.post("/auth/register-confirmed", async (c) => {
   }
 });
 
-// Reset password using email + verified OTP
-app.post("/auth/reset-password", async (c) => {
-  try {
-    const { email, otp, newPassword } = await c.req.json();
-    const normalizedEmail = normalizeEmail(email);
-
-    if (!normalizedEmail || !otp || !newPassword) {
-      return c.json({ error: "Email, OTP, and new password are required" }, 400);
-    }
-
-    if (!isValidEmail(normalizedEmail)) {
-      return c.json({ error: "Invalid email format" }, 400);
-    }
-
-    if (typeof newPassword !== "string" || newPassword.length < 8) {
-      return c.json({ error: "Password must be at least 8 characters long" }, 400);
-    }
-
-    const verification = await verifyStoredOtp(normalizedEmail, otp, "password-reset");
-    if ("error" in verification) {
-      return c.json(verification.error, verification.status);
-    }
-
-    const admin = getAdminClient();
-    let matchedUser: Awaited<ReturnType<typeof findAuthUserIdByEmail>>;
-    try {
-      matchedUser = await findAuthUserIdByEmail(admin, normalizedEmail);
-    } catch (lookupError) {
-      console.error("Error looking up user for password reset:", lookupError);
-      return c.json({ error: "Unable to look up the account for password reset" }, 500);
-    }
-
-    if (!matchedUser) {
-      return c.json({ error: "No account found for that email address" }, 404);
-    }
-
-    const { error: updateError } = await admin.auth.admin.updateUserById(matchedUser.id, {
-      password: newPassword,
-    });
-
-    if (updateError) {
-      console.error("Error updating password:", updateError);
-      return c.json({ error: "Failed to update the password" }, 500);
-    }
-
-    await kv.del(verification.otpKey);
-
-    return c.json({
-      success: true,
-      message: "Password updated successfully",
-    });
-  } catch (error) {
-    console.error("Error in reset-password endpoint:", error);
-    return c.json({ error: "Internal server error while resetting password" }, 500);
-  }
+// Retired duplicate password reset route; password resets are served exclusively by password-reset-83992acc.
+app.post("/auth/reset-password", (c) => {
+  return c.json(
+    {
+      error: "This password reset endpoint has been retired. Use the password-reset-83992acc function instead.",
+    },
+    410,
+  );
 });
 
 // Admin-only password reset using authenticated admin session.
@@ -893,8 +1088,13 @@ app.post("/auth/admin-reset-password", async (c) => {
       return c.json(adminCheck.error, adminCheck.status);
     }
 
+    const parsed = await parseJsonBody(c);
+    if (!parsed.ok) {
+      return c.json({ error: "Invalid JSON request body" }, 400);
+    }
+
     const { admin, adminUserId } = adminCheck;
-    const { targetEmail, newPassword } = await c.req.json();
+    const { targetEmail, newPassword } = parsed.body;
 
     const rateLimitKey = `rate-limit:admin-reset:${adminUserId}`;
     const resetWindow = 60 * 60 * 1000; // 1 hour
@@ -924,6 +1124,18 @@ app.post("/auth/admin-reset-password", async (c) => {
       return c.json({ error: "Password must be at least 8 characters long" }, 400);
     }
 
+    // Load Super Admin configuration (fail closed if missing)
+    const superAdminResult = await getSuperAdminEmail(admin);
+    if ("error" in superAdminResult) {
+      return c.json(superAdminResult.error, superAdminResult.status);
+    }
+    const { superAdminEmail } = superAdminResult;
+
+    // Hard lock: no admin (not even another admin) may overwrite Super Admin password via this endpoint
+    if (normalizedEmail === superAdminEmail) {
+      return c.json({ error: "Super Admin password cannot be reset via this endpoint" }, 403);
+    }
+
     let targetUser: Awaited<ReturnType<typeof findAuthUserIdByEmail>>;
     try {
       targetUser = await findAuthUserIdByEmail(admin, normalizedEmail);
@@ -934,6 +1146,29 @@ app.post("/auth/admin-reset-password", async (c) => {
 
     if (!targetUser?.id) {
       return c.json({ error: "Unable to process password reset request" }, 400);
+    }
+
+    // Load target profile to enforce Super Admin lock and admin-target privilege check
+    const { data: targetProfile, error: targetProfileError } = await admin
+      .from("profiles")
+      .select("id, role, email, status")
+      .eq("id", targetUser.id)
+      .maybeSingle();
+
+    if (targetProfileError) {
+      console.error("Error loading target profile for password reset:", targetProfileError);
+      return c.json({ error: "Failed to verify target account" }, 500);
+    }
+
+    if (normalizeEmail(targetProfile?.email) === superAdminEmail) {
+      return c.json({ error: "Super Admin password cannot be reset via this endpoint" }, 403);
+    }
+
+    if (targetProfile?.role === "admin") {
+      const superAdminCheck = await requireSuperAdminUser(c);
+      if ("error" in superAdminCheck) {
+        return c.json(superAdminCheck.error, superAdminCheck.status);
+      }
     }
 
     const { error: updateError } = await admin.auth.admin.updateUserById(targetUser.id, {
@@ -951,17 +1186,17 @@ app.post("/auth/admin-reset-password", async (c) => {
       targetEmail: normalizedEmail,
     });
 
-    try {
-      await admin.from("audit_log").insert({
+    await writeAuditLog(
+      admin,
+      {
         actor_id: adminUserId,
         action: "admin_reset_password",
         target_table: "auth.users",
         target_id: targetUser.id,
         details: { targetEmail: normalizedEmail },
-      });
-    } catch (auditError) {
-      console.error("Failed to write admin password reset audit log:", auditError);
-    }
+      },
+      "admin_reset_password",
+    );
 
     await kv.set(rateLimitKey, {
       windowStart: withinWindow ? rateLimitState.windowStart : now,
@@ -987,8 +1222,13 @@ app.post("/auth/admin-create-user", async (c) => {
       return c.json(adminCheck.error, adminCheck.status);
     }
 
+    const parsed = await parseJsonBody(c);
+    if (!parsed.ok) {
+      return c.json({ error: "Invalid JSON request body" }, 400);
+    }
+
     const { admin, adminUserId } = adminCheck;
-    const { email, password, fullName, role = "user" } = await c.req.json();
+    const { email, password, fullName, role = "user" } = parsed.body;
 
     const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
@@ -1023,6 +1263,9 @@ app.post("/auth/admin-create-user", async (c) => {
       email: normalizedEmail,
       password,
       email_confirm: true,
+      app_metadata: {
+        created_by_admin: true,
+      },
       user_metadata: {
         full_name: safeName,
         created_by_admin: true,
@@ -1036,29 +1279,37 @@ app.post("/auth/admin-create-user", async (c) => {
 
     try {
       await insertProfileWithUniqueReferralCode(admin, {
-      id: authData.user.id,
-      email: normalizedEmail,
-      full_name: safeName,
-      role,
-      status: "active",
-      kyc_status: "pending",
+        id: authData.user.id,
+        email: normalizedEmail,
+        full_name: safeName,
+        role,
+        status: "active",
+        kyc_status: "pending",
       });
     } catch (profileError) {
       console.error("Admin create user profile failed:", profileError);
-      return c.json({ error: "User created, but profile setup failed" }, 500);
+      const { error: rollbackError } = await admin.auth.admin.deleteUser(authData.user.id);
+      if (rollbackError) {
+        console.error("Admin create user rollback deleteUser failed:", rollbackError);
+      }
+      return c.json({ error: "User setup failed. Please try again." }, 500);
     }
 
-    await admin.from("audit_log").insert({
-      actor_id: adminUserId,
-      action: "admin_create_user",
-      target_table: "profiles",
-      target_id: authData.user.id,
-      details: {
-        email: normalizedEmail,
-        role,
-        createdByAdmin: true,
+    await writeAuditLog(
+      admin,
+      {
+        actor_id: adminUserId,
+        action: "admin_create_user",
+        target_table: "profiles",
+        target_id: authData.user.id,
+        details: {
+          email: normalizedEmail,
+          role,
+          createdByAdmin: true,
+        },
       },
-    });
+      "admin_create_user",
+    );
 
     await kv.set(rateLimitKey, {
       windowStart: withinWindow ? rateLimitState.windowStart : now,
@@ -1088,6 +1339,11 @@ app.post("/admin/broadcast", async (c) => {
       return c.json(adminCheck.error, adminCheck.status);
     }
 
+    const parsed = await parseJsonBody(c);
+    if (!parsed.ok) {
+      return c.json({ error: "Invalid JSON request body" }, 400);
+    }
+
     const { admin, adminUserId } = adminCheck;
     const {
       title,
@@ -1096,7 +1352,7 @@ app.post("/admin/broadcast", async (c) => {
       target = "all",
       nType = "announcement",
       data = {},
-    } = await c.req.json();
+    } = parsed.body;
 
     const safeTitle = String(title || "").trim();
     const safeMessage = String(message || "").trim();
@@ -1174,22 +1430,26 @@ app.post("/admin/broadcast", async (c) => {
       emailFailed = result.failed;
     }
 
-    await admin.from("audit_log").insert({
-      actor_id: adminUserId,
-      action: "admin_broadcast",
-      target_table: "notifications",
-      details: {
-        title: safeTitle,
-        target,
-        requestedChannels,
-        deliveredChannels: deliverableChannels,
-        skippedChannels,
-        recipientCount: recipients.length,
-        inAppSent,
-        emailDelivered,
-        emailFailed,
+    await writeAuditLog(
+      admin,
+      {
+        actor_id: adminUserId,
+        action: "admin_broadcast",
+        target_table: "notifications",
+        details: {
+          title: safeTitle,
+          target,
+          requestedChannels,
+          deliveredChannels: deliverableChannels,
+          skippedChannels,
+          recipientCount: recipients.length,
+          inAppSent,
+          emailDelivered,
+          emailFailed,
+        },
       },
-    });
+      "admin_broadcast",
+    );
 
     return c.json({
       success: true,
@@ -1311,16 +1571,16 @@ app.get("/admin/secret-registry", async (c) => {
     // Viewing the secret inventory is a sensitive super-admin read (it reveals
     // which third-party credentials are configured). Record it, mirroring the
     // rotate-audit, so reads and writes of the secret registry are both traceable.
-    try {
-      await admin.from("audit_log").insert({
+    await writeAuditLog(
+      admin,
+      {
         actor_id: adminUserId,
         action: "super_admin_secret_registry_view",
         target_table: "edge_secrets",
         details: { viewedAt: new Date().toISOString() },
-      });
-    } catch (auditError) {
-      console.error("Failed to write secret-registry view audit log:", auditError);
-    }
+      },
+      "super_admin_secret_registry_view",
+    );
 
     const runtimeNames = configuredSecretNamesFromRuntime();
     const listed = await listProjectSecrets();
@@ -1378,7 +1638,12 @@ app.post("/admin/secrets/rotate", async (c) => {
       return c.json({ error: "Rate limit exceeded. Please try again later." }, 429);
     }
 
-    const body = await c.req.json();
+    const parsed = await parseJsonBody(c);
+    if (!parsed.ok) {
+      return c.json({ error: "Invalid JSON request body" }, 400);
+    }
+
+    const body = parsed.body;
     const name = normalizeSecretName(body?.name);
     const value = typeof body?.value === "string" ? body.value : "";
 
@@ -1400,17 +1665,21 @@ app.post("/admin/secrets/rotate", async (c) => {
     }
 
     const definition = getSecretDefinition(name);
-    await admin.from("audit_log").insert({
-      actor_id: adminUserId,
-      action: "super_admin_secret_rotate",
-      target_table: "edge_secrets",
-      details: {
-        name,
-        label: definition?.label ?? name,
-        category: definition?.category ?? "Custom",
-        rotatedAt: new Date().toISOString(),
+    await writeAuditLog(
+      admin,
+      {
+        actor_id: adminUserId,
+        action: "super_admin_secret_rotate",
+        target_table: "edge_secrets",
+        details: {
+          name,
+          label: definition?.label ?? name,
+          category: definition?.category ?? "Custom",
+          rotatedAt: new Date().toISOString(),
+        },
       },
-    });
+      "super_admin_secret_rotate",
+    );
 
     await kv.set(rateLimitKey, {
       windowStart: withinWindow ? rateLimitState.windowStart : now,
@@ -1433,10 +1702,16 @@ app.post("/admin/secrets/rotate", async (c) => {
   }
 });
 
-// Resend OTP (same as send-otp but with rate limiting check)
+// Resend OTP (registration verification only; password resets use password-reset-83992acc)
 app.post("/auth/resend-otp", async (c) => {
   try {
-    const { email, purpose = "verification" } = await c.req.json();
+    const parsed = await parseJsonBody(c);
+    if (!parsed.ok) {
+      return c.json({ error: "Invalid JSON request body" }, 400);
+    }
+
+    const email = parsed.body.email;
+    const purpose = String(parsed.body.purpose ?? "verification").trim();
     const normalizedEmail = normalizeEmail(email);
 
     if (!normalizedEmail) {
@@ -1445,6 +1720,13 @@ app.post("/auth/resend-otp", async (c) => {
 
     if (!isValidEmail(normalizedEmail)) {
       return c.json({ error: "Invalid email format" }, 400);
+    }
+
+    if (purpose !== "verification") {
+      return c.json(
+        { error: "Unsupported OTP purpose. Use password-reset-83992acc for password resets." },
+        400,
+      );
     }
 
     const rateLimitKey = `rate-limit:otp:${normalizedEmail}`;
@@ -1468,6 +1750,9 @@ app.post("/auth/resend-otp", async (c) => {
       }, 429);
     }
 
+    // Purge any stale verified marker for this email/purpose before issuing a new OTP
+    await kv.del(`otp-verified:${normalizedEmail}:${purpose}`);
+
     // Generate new OTP
     const otp = generateOTP();
     const otpKey = `otp:${normalizedEmail}:${purpose}`;
@@ -1482,21 +1767,24 @@ app.post("/auth/resend-otp", async (c) => {
       attempts: 0,
     });
 
-    // Update rate limit
-    await kv.set(rateLimitKey, { timestamp: Date.now() });
-
     const html = buildOtpEmailHtml(otp, purpose, "resend");
 
     // Send email via Resend
     const result = await sendEmailWithResend(
       normalizedEmail,
-      purpose === "password-reset" ? "Reset Your TaskCare Password" : "Verify Your TaskCare Account",
+      "Verify Your TaskCare Account",
       html
     );
 
     if (!result.success) {
+      await kv.del(otpKey).catch((cleanupError) => {
+        console.error("Failed to clean up stored OTP after resend failure:", cleanupError);
+      });
       return c.json({ error: result.error || "Failed to send OTP email" }, 500);
     }
+
+    // Write email rate-limit key only after Resend succeeds
+    await kv.set(rateLimitKey, { timestamp: Date.now() });
 
     return c.json({
       success: true,

@@ -1,9 +1,10 @@
 import { useMemo, useState, useEffect } from "react";
-import { Search, Briefcase, Lock, CheckCircle, Clock, XCircle } from "lucide-react";
+import { Briefcase, Lock, CheckCircle, Clock, XCircle } from "lucide-react";
 import { TaskCard } from "../../components/TaskCard";
 import { EmptyState } from "../../components/EmptyState";
 import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
-import { Input } from "../../components/ui/input";
+import { SearchInput } from "../../components/ui/filter-bar";
+import { FilterChip, FilterChipGroup } from "../../components/ui/filter-chip";
 import { FilterDrawer, TaskFilters } from "../../components/FilterDrawer";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
@@ -13,7 +14,6 @@ import { formatCurrency } from "../../components/CurrencyToggle";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { isTaskOpenForSubmission } from "@/lib/api/remoteData";
-import { cn } from "@/lib/utils";
 
 const defaultFilters: TaskFilters = {
   taskTypes: [],
@@ -119,6 +119,7 @@ export function UserTasks() {
   if (user.tasksDisabled) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Tasks</h1>
         <EmptyState
           icon={Lock}
           title="Tasks disabled"
@@ -135,6 +136,7 @@ export function UserTasks() {
   if (remoteDataEnabled && isDataLoading && tasks.length === 0 && submissions.length === 0) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Tasks</h1>
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <TaskCardSkeleton key={i} />
@@ -149,6 +151,7 @@ export function UserTasks() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Tasks</h1>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <KpiCard label="Available" value={stats.available.toString()} icon={Briefcase} accent="primary" />
         <KpiCard label="Submitted" value={stats.submitted.toString()} icon={Clock} accent="warning" />
@@ -156,38 +159,25 @@ export function UserTasks() {
         <KpiCard label="Rejected" value={stats.rejected.toString()} icon={XCircle} accent="destructive" />
       </div>
 
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder={showingAvailable ? "Search available tasks..." : "Search submitted tasks..."}
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+      <div className="flex items-center gap-2">
+        <SearchInput
+          placeholder={showingAvailable ? "Search available tasks..." : "Search submitted tasks..."}
+          value={searchInput}
+          onValueChange={setSearchInput}
+        />
         <FilterDrawer onApply={setFilters} initialFilters={filters} />
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {PILLS.map((p) => {
-          const isActive = activeFilter === p.id;
-          return (
-            <button
-              key={p.id}
-              onClick={() => setActiveFilter(p.id)}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-                isActive
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40",
-              )}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
+      <FilterChipGroup label="Filter tasks by status">
+        {PILLS.map((p) => (
+          <FilterChip
+            key={p.id}
+            active={activeFilter === p.id}
+            label={p.label}
+            onClick={() => setActiveFilter(p.id)}
+          />
+        ))}
+      </FilterChipGroup>
 
       {!hasResults ? (
         <EmptyState
@@ -219,10 +209,10 @@ export function UserTasks() {
           {filteredSubmissions.map((submission) => {
             const statusClass =
               submission.status === "approved"
-                ? "border-success/30 bg-success/10 text-success"
+                ? "border-success/30 bg-success/10 text-success-text"
                 : submission.status === "rejected"
-                  ? "border-destructive/30 bg-destructive/10 text-destructive"
-                  : "border-warning/30 bg-warning/10 text-warning";
+                  ? "border-destructive/30 bg-destructive/10 text-destructive-text"
+                  : "border-warning/30 bg-warning/10 text-warning-text";
             const statusLabel =
               submission.status === "flagged"
                 ? "Needs Review"
@@ -243,7 +233,7 @@ export function UserTasks() {
                       Submitted {submission.submittedAt}
                     </p>
                   </div>
-                  <p className="shrink-0 text-sm font-semibold text-accent">
+                  <p className="shrink-0 text-sm font-semibold text-accent-text tabular-nums">
                     {formatCurrency(reward, currency)}
                   </p>
                 </div>

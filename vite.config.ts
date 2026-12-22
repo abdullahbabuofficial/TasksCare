@@ -27,8 +27,9 @@ export default defineConfig({
   assetsInclude: ['**/*.svg', '**/*.csv'],
 
   server: {
-    // Allow local admin subdomain testing via admin.taskscare.local:5173
+    // Allow local admin subdomain testing via admin.taskscare.local:5181
     host: '0.0.0.0',
+    port: Number(process.env.VITE_DEV_PORT) || 5180,
     allowedHosts: ['localhost', '127.0.0.1', 'admin.taskscare.local'],
   },
   build: {
@@ -40,7 +41,16 @@ export default defineConfig({
           if (id.includes('@radix-ui')) return 'vendor-radix'
           if (id.includes('recharts')) return 'vendor-charts'
           if (id.includes('motion')) return 'vendor-motion'
-          if (id.includes('react') || id.includes('scheduler')) return 'vendor-react'
+          if (
+            id.includes('/clsx/') ||
+            id.includes('/tailwind-merge/') ||
+            id.includes('/class-variance-authority/')
+          ) {
+            return 'vendor-utils'
+          }
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+            return 'vendor-react'
+          }
           return undefined
         },
       },

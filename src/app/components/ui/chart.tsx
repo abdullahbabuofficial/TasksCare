@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { useTheme } from "next-themes";
 import * as RechartsPrimitive from "recharts";
 
 import { cn } from "./utils";
 
-// Format: { THEME_NAME: CSS_SELECTOR }
-const THEMES = { light: "", dark: ".dark" } as const;
+// Format: { light, dark } theme keys supported by ChartConfig.
+type ChartThemeKey = "light" | "dark";
 
 export type ChartConfig = {
   [k in string]: {
@@ -14,7 +15,7 @@ export type ChartConfig = {
     icon?: React.ComponentType;
   } & (
     | { color?: string; theme?: never }
-    | { color?: never; theme: Record<keyof typeof THEMES, string> }
+    | { color?: never; theme: Record<ChartThemeKey, string> }
   );
 };
 
@@ -39,6 +40,7 @@ function ChartContainer({
   className,
   children,
   config,
+  style,
   ...props
 }: React.ComponentProps<"div"> & {
   config: ChartConfig;
@@ -48,19 +50,36 @@ function ChartContainer({
 }) {
   const uniqueId = React.useId();
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const { resolvedTheme } = useTheme();
+  const activeTheme: ChartThemeKey = resolvedTheme === "dark" ? "dark" : "light";
+
+  // Set chart color CSS variables via React's CSSOM style prop rather than an
+  // injected <style dangerouslySetInnerHTML> tag, keeping strict CSP intact
+  // without 'unsafe-inline'.
+  const themeStyle = React.useMemo(() => {
+    const vars: Record<string, string> = {};
+    for (const [key, itemConfig] of Object.entries(config)) {
+      if (!/^[a-zA-Z0-9_-]+$/.test(key)) continue;
+      const color = itemConfig.theme?.[activeTheme] || itemConfig.color;
+      if (color) {
+        vars[`--color-${key}`] = color;
+      }
+    }
+    return vars as React.CSSProperties;
+  }, [config, activeTheme]);
 
   return (
     <ChartContext.Provider value={{ config }}>
       <div
         data-slot="chart"
         data-chart={chartId}
+        style={{ ...themeStyle, ...style }}
         className={cn(
           "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className,
         )}
         {...props}
       >
-        <ChartStyle id={chartId} config={config} />
         <RechartsPrimitive.ResponsiveContainer>
           {children}
         </RechartsPrimitive.ResponsiveContainer>
@@ -69,38 +88,9 @@ function ChartContainer({
   );
 }
 
-const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(
-    ([, config]) => config.theme || config.color,
-  );
-
-  if (!colorConfig.length) {
-    return null;
-  }
-
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
-      itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
-  })
-  .join("\n")}
-}
-`,
-          )
-          .join("\n"),
-      }}
-    />
-  );
-};
+// Kept as a no-op export for API compatibility; ChartContainer now applies
+// CSS custom properties directly via React's CSSOM style prop (CSP-safe).
+const ChartStyle = (_props: { id: string; config: ChartConfig }) => null;
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
 

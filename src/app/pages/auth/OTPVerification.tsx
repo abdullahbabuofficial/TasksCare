@@ -1,115 +1,206 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Shield, ArrowLeft, Clock, CheckCircle2, AlertCircle } from "lucide-react";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp";
+import { BrandLogo } from "../../components/BrandLogo";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from "../../components/ui/input-otp";
 import { toast } from "sonner";
+import { fetchJsonWithTimeout } from "@/lib/siteConfig";
+import { buildFullPath } from "@/lib/spaRouteMeta";
 import { edgeAuthUrl, authFetchHeaders } from "@/lib/supabase/config";
+
+const OTP_LENGTH = 6;
+const RESEND_COOLDOWN_SECONDS = 60;
 
 interface OTPVerificationProps {
   phone?: string;
   email?: string;
   purpose?: "verification" | "password-reset";
   onBack?: () => void;
-  onVerified?: () => void;
+  onVerified?: (registrationToken?: string) => void;
 }
 
-export function OTPVerification({ phone, email, purpose = "verification", onBack, onVerified }: OTPVerificationProps) {
+export function OTPVerification({
+  phone: _phone,
+  email,
+  purpose = "verification",
+  onBack,
+  onVerified,
+}: OTPVerificationProps) {
+  const normalizedEmail = email?.trim() ?? "";
+  const hasEmail = Boolean(normalizedEmail);
+
   const [otp, setOtp] = useState("");
+  const [isSendingInitial, setIsSendingInitial] = useState(hasEmail);
   const [isVerifying, setIsVerifying] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isResending, setIsResending] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [attemptsRemaining, setAttemptsRemaining] = useState<number | null>(null);
-  const hasTarget = Boolean(email || phone);
-  const targetLabel = email ? email : phone;
+
+  const sentRef = useRef(false);
+  const inFlightRef = useRef(false);
+  const verifyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (verifyTimeoutRef.current !== null) {
+        clearTimeout(verifyTimeoutRef.current);
+        verifyTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   // Countdown timer
   useEffect(() => {
-    if (resendCooldown > 0) {
-      const timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
   }, [resendCooldown]);
 
   const sendInitialOTP = useCallback(async () => {
-    if (!email) return;
-    try {
-      const response = await fetch(edgeAuthUrl("/auth/send-otp"), {
-        method: "POST",
-        headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email, purpose }),
-      });
+    if (!normalizedEmail || sentRef.current || inFlightRef.current) return;
+    sentRef.current = true;
+    inFlightRef.current = true;
+    setIsSendingInitial(true);
 
-      const data = await response.json();
+    try {
+      const { response, data } = await fetchJsonWithTimeout(
+        edgeAuthUrl("/auth/send-otp"),
+        {
+          method: "POST",
+          headers: { ...authFetchHeaders },
+          body: JSON.stringify({ email: normalizedEmail, purpose }),
+        },
+      );
+
+      if (!mountedRef.current) return;
 
       if (!response.ok) {
-        toast.error(data.error || "Failed to send OTP");
+        const errorMessage =
+          typeof data.error === "string" && data.error.trim()
+            ? data.error
+            : "Failed to send OTP";
+        toast.error(errorMessage);
         return;
       }
 
-      setResendCooldown(60); // Start 60 second cooldown
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
       toast.success("Verification code sent to your email");
     } catch (error) {
       console.error("Error sending initial OTP:", error);
-      toast.error("Failed to send verification code");
+      if (!mountedRef.current) return;
+      const message =
+        error instanceof Error && error.message.includes("timed out")
+          ? error.message
+          : "Failed to send verification code";
+      toast.error(message);
+    } finally {
+      inFlightRef.current = false;
+      if (mountedRef.current) {
+        setIsSendingInitial(false);
+      }
     }
-  }, [email, purpose]);
+  }, [normalizedEmail, purpose]);
 
   useEffect(() => {
     void sendInitialOTP();
   }, [sendInitialOTP]);
 
   const handleVerify = async () => {
-    if (!email) {
+    if (inFlightRef.current || verified) return;
+
+    if (!normalizedEmail) {
       toast.error("Please start registration again to receive a verification code");
       return;
     }
 
-    if (otp.length !== 6) {
-      toast.error("Please enter complete 6-digit code");
+    if (otp.length !== OTP_LENGTH) {
+      toast.error(`Please enter complete ${OTP_LENGTH}-digit code`);
       return;
     }
 
+    inFlightRef.current = true;
     setIsVerifying(true);
 
     try {
-      const response = await fetch(edgeAuthUrl("/auth/verify-otp"), {
-        method: "POST",
-        headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email, otp, purpose }),
-      });
+      const { response, data } = await fetchJsonWithTimeout(
+        edgeAuthUrl("/auth/verify-otp"),
+        {
+          method: "POST",
+          headers: { ...authFetchHeaders },
+          body: JSON.stringify({ email: normalizedEmail, otp, purpose }),
+        },
+      );
 
-      const data = await response.json();
+      if (!mountedRef.current) return;
 
       if (!response.ok) {
-        if (data.attemptsRemaining !== undefined) {
+        const errorMessage =
+          typeof data.error === "string" && data.error.trim()
+            ? data.error
+            : "Invalid verification code";
+        if (
+          typeof data.attemptsRemaining === "number" &&
+          Number.isFinite(data.attemptsRemaining)
+        ) {
           setAttemptsRemaining(data.attemptsRemaining);
-          toast.error(`${data.error}. ${data.attemptsRemaining} attempts remaining.`);
+          toast.error(`${errorMessage}. ${data.attemptsRemaining} attempts remaining.`);
         } else {
-          toast.error(data.error || "Invalid verification code");
+          toast.error(errorMessage);
         }
         return;
       }
 
+      const registrationToken =
+        typeof data?.registrationToken === "string" && data.registrationToken.trim()
+          ? data.registrationToken.trim()
+          : undefined;
+
+      setVerified(true);
       toast.success("Verification successful!", {
-        icon: <CheckCircle2 className="size-4" />,
+        icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
       });
 
       // Small delay for better UX
-      setTimeout(() => {
-        onVerified?.();
+      verifyTimeoutRef.current = setTimeout(() => {
+        verifyTimeoutRef.current = null;
+        if (mountedRef.current) {
+          onVerified?.(registrationToken);
+        }
       }, 500);
-
     } catch (error) {
       console.error("Error verifying OTP:", error);
-      toast.error("Failed to verify code. Please try again.");
+      if (!mountedRef.current) return;
+      const message =
+        error instanceof Error && error.message.includes("timed out")
+          ? error.message
+          : "Failed to verify code. Please try again.";
+      toast.error(message);
     } finally {
-      setIsVerifying(false);
+      inFlightRef.current = false;
+      if (mountedRef.current) {
+        setIsVerifying(false);
+      }
     }
   };
 
   const handleResend = async () => {
-    if (!email) {
+    if (inFlightRef.current || verified) return;
+
+    if (!normalizedEmail) {
       toast.error("Please start registration again to receive a verification code");
       return;
     }
@@ -119,64 +210,100 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
       return;
     }
 
+    inFlightRef.current = true;
     setIsResending(true);
 
     try {
-      const response = await fetch(edgeAuthUrl("/auth/resend-otp"), {
-        method: "POST",
-        headers: { ...authFetchHeaders },
-        body: JSON.stringify({ email, purpose }),
-      });
+      const { response, data } = await fetchJsonWithTimeout(
+        edgeAuthUrl("/auth/resend-otp"),
+        {
+          method: "POST",
+          headers: { ...authFetchHeaders },
+          body: JSON.stringify({ email: normalizedEmail, purpose }),
+        },
+      );
 
-      const data = await response.json();
+      if (!mountedRef.current) return;
 
       if (!response.ok) {
-        if (data.waitTime) {
-          toast.error(`Please wait ${data.waitTime} seconds before resending`);
-          setResendCooldown(data.waitTime);
+        if (typeof data.waitTime === "number" && data.waitTime > 0) {
+          const waitSeconds = Math.ceil(data.waitTime);
+          toast.error(`Please wait ${waitSeconds} seconds before resending`);
+          setResendCooldown(waitSeconds);
         } else {
-          toast.error(data.error || "Failed to resend code");
+          const errorMessage =
+            typeof data.error === "string" && data.error.trim()
+              ? data.error
+              : "Failed to resend code";
+          toast.error(errorMessage);
         }
         return;
       }
 
-      const target = email ? `email ${email}` : `phone ${phone}`;
-      toast.success(`New verification code sent to your ${target}!`, {
-        icon: <CheckCircle2 className="size-4" />,
+      toast.success(`New verification code sent to your email ${normalizedEmail}!`, {
+        icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
         duration: 4000,
       });
 
       setOtp("");
       setAttemptsRemaining(null);
-      setResendCooldown(60); // Reset 60 second cooldown
-
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (error) {
       console.error("Error resending OTP:", error);
-      toast.error("Failed to resend code. Please try again.");
+      if (!mountedRef.current) return;
+      const message =
+        error instanceof Error && error.message.includes("timed out")
+          ? error.message
+          : "Failed to resend code. Please try again.";
+      toast.error(message);
     } finally {
-      setIsResending(false);
+      inFlightRef.current = false;
+      if (mountedRef.current) {
+        setIsResending(false);
+      }
     }
   };
 
-  return (
-    <div className="auth-screen">
-      <Card className="w-full max-w-md p-8">
-        <Button variant="ghost" size="sm" onClick={onBack} className="mb-4 -ml-2 gap-2">
-          <ArrowLeft className="size-4" />
-          Back
-        </Button>
+  const isBusy = isSendingInitial || isVerifying || isResending;
 
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark">
-            <Shield className="size-8 text-white" />
-          </div>
-          <h1 className="text-2xl font-semibold">Verify Your Account</h1>
+  return (
+    <div className="auth-screen flex-col items-stretch justify-start">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
+      >
+        Skip to main content
+      </a>
+
+      <header className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between pb-3 sm:pb-6">
+        <BrandLogo size="sm" />
+        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
+        <Card className="w-full max-w-md p-5 sm:p-8">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back
+          </Button>
+
+          <div className="mb-8 text-center">
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
+              <Shield className="size-8 text-primary" aria-hidden="true" />
+            </div>
+            <h1 className="text-2xl font-semibold">Verify Your Account</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {hasTarget ? (
+            {hasEmail ? (
               <>
                 Enter the 6-digit code sent to
                 <br />
-                <strong>{targetLabel}</strong>
+                <strong className="break-all text-foreground">{normalizedEmail}</strong>
               </>
             ) : (
               "Start registration to receive a verification code"
@@ -184,15 +311,37 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
           </p>
         </div>
 
-        <div className="space-y-6">
+        {!hasEmail && (
+          <div className="mb-6">
+            <Button asChild className="h-11 w-full">
+              <a href={buildFullPath("/sign-up")}>Go to Sign Up</a>
+            </Button>
+          </div>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleVerify();
+          }}
+          noValidate
+          className="space-y-6"
+        >
           <div className="flex justify-center">
-            <InputOTP maxLength={6} value={otp} onChange={setOtp}>
+            <InputOTP
+              maxLength={OTP_LENGTH}
+              value={otp}
+              onChange={setOtp}
+              pattern={REGEXP_ONLY_DIGITS}
+              aria-label="6-digit verification code"
+              disabled={!hasEmail || isBusy || verified}
+            >
               <InputOTPGroup>
                 <InputOTPSlot index={0} />
                 <InputOTPSlot index={1} />
                 <InputOTPSlot index={2} />
               </InputOTPGroup>
-              <div className="mx-2 text-2xl text-muted-foreground">-</div>
+              <InputOTPSeparator className="text-muted-foreground" />
               <InputOTPGroup>
                 <InputOTPSlot index={3} />
                 <InputOTPSlot index={4} />
@@ -201,58 +350,83 @@ export function OTPVerification({ phone, email, purpose = "verification", onBack
             </InputOTP>
           </div>
 
+          {hasEmail && isSendingInitial && (
+            <p role="status" aria-live="polite" className="text-center text-sm text-muted-foreground">
+              Sending verification code…
+            </p>
+          )}
+
+          {verified && (
+            <p role="status" aria-live="polite" className="text-center text-sm text-success">
+              Verification complete. Redirecting…
+            </p>
+          )}
+
           <Button
-            className="w-full"
+            type="submit"
+            loading={isVerifying}
+            className="h-11 w-full"
             size="lg"
-            onClick={handleVerify}
-            disabled={!hasTarget || otp.length !== 6 || isVerifying}
+            disabled={!hasEmail || isBusy || verified || otp.length !== OTP_LENGTH}
           >
-            {isVerifying ? "Verifying..." : "Verify OTP"}
+            {verified ? "Verified!" : isVerifying ? "Verifying..." : "Verify OTP"}
           </Button>
 
           {attemptsRemaining !== null && attemptsRemaining < 5 && (
-            <div className="flex items-center gap-2 rounded-lg bg-warning/10 p-3 text-sm border border-warning/20">
-              <AlertCircle className="size-4 text-warning flex-shrink-0" />
-              <span className="text-warning">
-                <strong>{attemptsRemaining}</strong> {attemptsRemaining === 1 ? "attempt" : "attempts"} remaining
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
+            >
+              <AlertCircle className="size-4 shrink-0 text-warning" aria-hidden="true" />
+              <span>
+                <strong className="tabular-nums">{attemptsRemaining}</strong>{" "}
+                {attemptsRemaining === 1 ? "attempt" : "attempts"} remaining
               </span>
             </div>
           )}
 
-          <div className="space-y-3">
-            <div className="text-center">
-              <p className="text-sm text-muted-foreground">
-                Didn't receive the code?
-              </p>
-            </div>
-
-            {resendCooldown > 0 ? (
-              <div className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm">
-                <Clock className="size-4 text-muted-foreground" />
-                <span className="text-muted-foreground">
-                  Resend available in <strong className="text-foreground">{resendCooldown}s</strong>
-                </span>
+          {hasEmail && (
+            <div className="space-y-3">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">Didn't receive the code?</p>
               </div>
-            ) : (
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={handleResend}
-                disabled={!hasTarget || isResending}
-              >
-                {isResending ? "Sending..." : "Resend OTP"}
-              </Button>
-            )}
 
-            {resendCooldown === 0 && !isResending && (
-              <p className="text-center text-xs text-success">
-                <CheckCircle2 className="inline size-3 mr-1" />
-                Ready to resend
-              </p>
-            )}
-          </div>
-        </div>
-      </Card>
+              {resendCooldown > 0 ? (
+                <div className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm">
+                  <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <span className="text-muted-foreground">
+                    Resend available in{" "}
+                    <strong className="tabular-nums text-foreground">{resendCooldown}s</strong>
+                  </span>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={isResending}
+                  className="h-11 w-full"
+                  onClick={handleResend}
+                  disabled={!hasEmail || isBusy || verified || resendCooldown > 0}
+                >
+                  {isResending ? "Sending..." : "Resend OTP"}
+                </Button>
+              )}
+
+              {hasEmail && !verified && !isSendingInitial && !isResending && resendCooldown === 0 && (
+                <p role="status" aria-live="polite" className="text-center text-xs text-success">
+                  <CheckCircle2 className="mr-1 inline size-3" aria-hidden="true" />
+                  Ready to resend
+                </p>
+              )}
+            </div>
+          )}
+        </form>
+        </Card>
+      </main>
+
+      <footer className="mx-auto w-full max-w-md shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
+        © {new Date().getFullYear()} TasksCare. All rights reserved.
+      </footer>
     </div>
   );
 }

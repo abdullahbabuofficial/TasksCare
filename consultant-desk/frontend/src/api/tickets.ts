@@ -26,6 +26,33 @@ export async function listTickets(
   return (data ?? []) as SupportTicket[];
 }
 
+export async function getInboxCounts(
+  consultantId: string,
+): Promise<Record<InboxFilter, number>> {
+  const sb = getSupabase();
+  const [mineRes, unassignedRes, allRes] = await Promise.all([
+    sb
+      .from("support_tickets")
+      .select("id", { count: "exact", head: true })
+      .eq("assignee_id", consultantId),
+    sb
+      .from("support_tickets")
+      .select("id", { count: "exact", head: true })
+      .is("assignee_id", null),
+    sb.from("support_tickets").select("id", { count: "exact", head: true }),
+  ]);
+
+  if (mineRes.error) throw mineRes.error;
+  if (unassignedRes.error) throw unassignedRes.error;
+  if (allRes.error) throw allRes.error;
+
+  return {
+    mine: mineRes.count ?? 0,
+    unassigned: unassignedRes.count ?? 0,
+    all: allRes.count ?? 0,
+  };
+}
+
 export async function getTicket(id: string): Promise<SupportTicket | null> {
   const sb = getSupabase();
   const { data, error } = await sb

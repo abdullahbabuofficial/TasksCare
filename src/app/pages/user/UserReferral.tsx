@@ -19,12 +19,12 @@ import {
   loadReferralCommissionSettings,
   type ReferralCommissionSettings,
 } from "@/lib/api/referralApi";
-import { publicSiteOrigin } from "@/lib/siteUrl";
+import { getRuntimePublicOrigin } from "@/lib/siteUrl";
 
 const TIER_CONFIG = [
   { level: 1, label: "Direct referrals", accentBg: "bg-primary/10", accentFg: "text-primary", avatarBg: "bg-primary/10 text-primary" },
-  { level: 2, label: "Their referrals", accentBg: "bg-secondary/10", accentFg: "text-secondary", avatarBg: "bg-secondary/10 text-secondary" },
-  { level: 3, label: "Extended network", accentBg: "bg-warning/10", accentFg: "text-warning", avatarBg: "bg-warning/10 text-warning" },
+  { level: 2, label: "Their referrals", accentBg: "bg-success/10", accentFg: "text-success-text", avatarBg: "bg-success/10 text-success-text" },
+  { level: 3, label: "Extended network", accentBg: "bg-warning/10", accentFg: "text-warning-text", avatarBg: "bg-warning/10 text-warning-text" },
 ] as const;
 
 export function UserReferral() {
@@ -65,7 +65,7 @@ export function UserReferral() {
 
   const referralLink = user.referralCode
     && settings.referral_enabled !== false
-    ? `${publicSiteOrigin}/ref/${user.referralCode}`
+    ? `${getRuntimePublicOrigin()}/ref/${user.referralCode}`
     : "";
   const hasReferralLink = referralLink.length > 0;
 
@@ -130,10 +130,11 @@ export function UserReferral() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Referral Program</h1>
       {(dataLoadError || settingsError) && (
         <Card className="border-warning/40 bg-warning/10 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-warning">
+            <p className="text-sm text-warning-text">
               {settingsError || dataLoadError}
             </p>
             <div className="flex gap-2">
@@ -153,7 +154,7 @@ export function UserReferral() {
       )}
       {/* Hero share card — the visual top, no text band above */}
       <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
-        <div className="relative bg-gradient-to-br from-primary via-primary/95 to-accent/85 px-5 py-5 text-primary-foreground sm:px-7 sm:py-6">
+        <div className="relative bg-gradient-to-br from-primary via-primary to-primary-dark px-5 py-5 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white sm:px-7 sm:py-6">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_90%_80%_at_50%_-30%,rgba(255,255,255,0.18),transparent)]" />
           <div className="relative grid grid-cols-3 gap-2 sm:gap-3">
             {[
@@ -165,11 +166,11 @@ export function UserReferral() {
                 key={tier.label}
                 className="rounded-xl border border-white/15 bg-white/10 p-3 text-center backdrop-blur"
               >
-                <p className="text-[10px] font-semibold uppercase tracking-wider opacity-80">
+                <p className="text-[11px] font-semibold uppercase tracking-wider opacity-85">
                   {tier.label}
                 </p>
                 <p className="mt-1 text-2xl font-bold tabular-nums">{tier.pct}%</p>
-                <p className="text-[10px] opacity-80 tabular-nums">
+                <p className="text-[11px] opacity-85 tabular-nums">
                   {settingsLoading ? "..." : tier.count}
                 </p>
               </div>
@@ -180,6 +181,7 @@ export function UserReferral() {
         <div className="border-t border-border/50 bg-muted/25 p-3 sm:p-4">
           <div className="flex items-center gap-2">
             <Input
+              aria-label="Your referral link"
               value={hasReferralLink ? referralLink : ""}
               readOnly
               className="h-11 flex-1 rounded-xl border-border/80 bg-background font-mono text-xs shadow-inner sm:text-sm"
@@ -228,10 +230,12 @@ export function UserReferral() {
       </Card>
 
       {/* KPI strip */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <KpiCard label="Referrals" value={totalReferrals.toString()} icon={Users} accent="primary" />
         <KpiCard label="Network" value={fmt(totalNetworkEarnings)} icon={Network} accent="success" />
-        <KpiCard label="Commission" value={fmt(totalCommission)} icon={TrendingUp} accent="accent" />
+        <div className="col-span-2 sm:col-span-1">
+          <KpiCard label="Commission" value={fmt(totalCommission)} icon={TrendingUp} accent="accent" />
+        </div>
       </div>
 
       <Tabs defaultValue="network">
@@ -276,7 +280,7 @@ export function UserReferral() {
                         <p className="truncate text-sm font-medium">{ref.userName}</p>
                         <p className="text-xs text-muted-foreground">{ref.joinedDate}</p>
                       </div>
-                      <p className="text-sm font-semibold tabular-nums text-success">
+                      <p className="text-sm font-semibold tabular-nums text-success-text">
                         {fmt(ref.commissionsEarned)}
                       </p>
                     </div>

@@ -34,11 +34,10 @@ on:
 permissions:
   contents: read
   deployments: write
-  pull-requests: write
 
 concurrency:
   group: cloudflare-pages-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   # wrangler v4 requires Node 22+. Keeping this in sync with package.json engines.
@@ -55,6 +54,7 @@ jobs:
   quality:
     name: Quality Gate
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -90,11 +90,17 @@ jobs:
       - name: Unit tests
         run: npm run test
 
+      - name: Install consultant dependencies
+        run: npm run consultant:ci
+
       - name: Consultant typecheck
         run: npm run consultant:typecheck
 
       - name: Consultant build
         run: npm run consultant:build
+
+      - name: Typecheck Email Worker
+        run: npm run typecheck:email-worker
 
       - name: RPC contract audit
         run: node scripts/audit-rpcs.mjs
@@ -127,6 +133,7 @@ jobs:
           exit "$missing"
 
       - name: Live money/support/withdrawal E2E
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -143,6 +150,7 @@ jobs:
   deploy-context:
     name: Resolve Deploy Context
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       deploy_branch: ${{ steps.context.outputs.deploy_branch }}
       deploy_public: ${{ steps.context.outputs.deploy_public }}
@@ -152,36 +160,94 @@ jobs:
     steps:
       - id: context
         name: Compute branch and deploy switches
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO_FULL_NAME: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          DEPLOY_BRANCH_INPUT: ${{ inputs.deploy_branch }}
+          DEPLOY_PUBLIC_INPUT: ${{ inputs.deploy_public }}
+          DEPLOY_ADMIN_INPUT: ${{ inputs.deploy_admin }}
+          DEPLOY_EDGE_INPUT: ${{ inputs.deploy_edge }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "deploy_branch=pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
-            echo "deploy_public=true" >> "$GITHUB_OUTPUT"
-            echo "deploy_admin=true" >> "$GITHUB_OUTPUT"
-            echo "deploy_edge=false" >> "$GITHUB_OUTPUT"
-            if [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
-              echo "can_deploy_pages=true" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            deploy_branch="pr-${PR_NUMBER}"
+            deploy_public="true"
+            deploy_admin="true"
+            deploy_edge="false"
+            if [ "$PR_HEAD_REPO" = "$REPO_FULL_NAME" ]; then
+              can_deploy_pages="true"
             else
-              echo "can_deploy_pages=false" >> "$GITHUB_OUTPUT"
+              can_deploy_pages="false"
             fi
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "deploy_branch=${{ github.event.inputs.deploy_branch || 'main' }}" >> "$GITHUB_OUTPUT"
-            echo "deploy_public=${{ github.event.inputs.deploy_public }}" >> "$GITHUB_OUTPUT"
-            echo "deploy_admin=${{ github.event.inputs.deploy_admin }}" >> "$GITHUB_OUTPUT"
-            echo "deploy_edge=${{ github.event.inputs.deploy_edge }}" >> "$GITHUB_OUTPUT"
-            echo "can_deploy_pages=true" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            deploy_branch="${DEPLOY_BRANCH_INPUT:-main}"
+            deploy_public="$DEPLOY_PUBLIC_INPUT"
+            deploy_admin="$DEPLOY_ADMIN_INPUT"
+            deploy_edge="$DEPLOY_EDGE_INPUT"
+            can_deploy_pages="true"
           else
-            echo "deploy_branch=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-            echo "deploy_public=true" >> "$GITHUB_OUTPUT"
-            echo "deploy_admin=true" >> "$GITHUB_OUTPUT"
-            echo "deploy_edge=true" >> "$GITHUB_OUTPUT"
-            echo "can_deploy_pages=true" >> "$GITHUB_OUTPUT"
+            deploy_branch="$REF_NAME"
+            deploy_public="true"
+            deploy_admin="true"
+            deploy_edge="true"
+            can_deploy_pages="true"
           fi
+
+          if ! [[ "$deploy_branch" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$ ]]; then
+            echo "::error::Invalid deploy_branch value; must match ^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$"
+            exit 1
+          fi
+          case "$deploy_branch" in
+            *..*|*//*)
+              echo "::error::Invalid deploy_branch value; path traversal or empty segments are not allowed."
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "deploy_branch=${deploy_branch}"
+            echo "deploy_public=${deploy_public}"
+            echo "deploy_admin=${deploy_admin}"
+            echo "deploy_edge=${deploy_edge}"
+            echo "can_deploy_pages=${can_deploy_pages}"
+          } >> "$GITHUB_OUTPUT"
+
+  deploy-db:
+    name: Apply Pending DB Migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [quality, deploy-context]
+    if: needs.deploy-context.outputs.deploy_branch == 'main' && (needs.deploy-context.outputs.deploy_public == 'true' || needs.deploy-context.outputs.deploy_admin == 'true' || needs.deploy-context.outputs.deploy_edge == 'true')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Apply pending SQL migrations via Management API
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ env.SUPABASE_PROJECT_REF }}
+        run: node scripts/apply-pending-migrations-api.mjs
 
   deploy-public:
     name: Deploy Public Frontend
     runs-on: ubuntu-latest
-    needs: [quality, deploy-context]
-    if: needs.deploy-context.outputs.deploy_public == 'true' && needs.deploy-context.outputs.can_deploy_pages == 'true'
+    timeout-minutes: 15
+    needs: [quality, deploy-context, deploy-db]
+    if: >-
+      always() &&
+      needs.quality.result == 'success' &&
+      needs.deploy-context.result == 'success' &&
+      (needs.deploy-db.result == 'success' || needs.deploy-db.result == 'skipped') &&
+      needs.deploy-context.outputs.deploy_public == 'true' &&
+      needs.deploy-context.outputs.can_deploy_pages == 'true'
     environment:
       name: ${{ needs.deploy-context.outputs.deploy_branch == 'main' && 'production-public' || 'preview-public' }}
       url: ${{ steps.deploy.outputs.url }}
@@ -227,8 +293,15 @@ jobs:
   deploy-admin:
     name: Deploy Admin Frontend
     runs-on: ubuntu-latest
-    needs: [quality, deploy-context]
-    if: needs.deploy-context.outputs.deploy_admin == 'true' && needs.deploy-context.outputs.can_deploy_pages == 'true'
+    timeout-minutes: 15
+    needs: [quality, deploy-context, deploy-db]
+    if: >-
+      always() &&
+      needs.quality.result == 'success' &&
+      needs.deploy-context.result == 'success' &&
+      (needs.deploy-db.result == 'success' || needs.deploy-db.result == 'skipped') &&
+      needs.deploy-context.outputs.deploy_admin == 'true' &&
+      needs.deploy-context.outputs.can_deploy_pages == 'true'
     environment:
       name: ${{ needs.deploy-context.outputs.deploy_branch == 'main' && 'production-admin' || 'preview-admin' }}
       url: ${{ steps.deploy.outputs.url }}
@@ -274,8 +347,15 @@ jobs:
   deploy-edge:
     name: Deploy Supabase Edge Function
     runs-on: ubuntu-latest
-    needs: [quality, deploy-context]
-    if: needs.deploy-context.outputs.deploy_edge == 'true' && needs.deploy-context.outputs.deploy_branch == 'main'
+    timeout-minutes: 10
+    needs: [quality, deploy-context, deploy-db]
+    if: >-
+      always() &&
+      needs.quality.result == 'success' &&
+      needs.deploy-context.result == 'success' &&
+      (needs.deploy-db.result == 'success' || needs.deploy-db.result == 'skipped') &&
+      needs.deploy-context.outputs.deploy_edge == 'true' &&
+      needs.deploy-context.outputs.deploy_branch == 'main'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -289,16 +369,30 @@ jobs:
             exit 0
           fi
           npx supabase@latest functions deploy make-server-83992acc password-reset-83992acc --project-ref "$SUPABASE_PROJECT_REF"
+          npx supabase@latest functions deploy task-available-notify support-reply-notify --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
 
   summary:
     name: Deployment Summary
     runs-on: ubuntu-latest
-    needs: [deploy-context, deploy-public, deploy-admin, deploy-edge]
+    timeout-minutes: 5
+    needs: [deploy-context, deploy-db, deploy-public, deploy-admin, deploy-edge]
     if: always()
     steps:
       - name: Print deployment summary
+        shell: bash
+        env:
+          DEPLOY_BRANCH_INPUT: ${{ inputs.deploy_branch }}
+          DEPLOY_BRANCH: ${{ needs.deploy-context.outputs.deploy_branch }}
+          PUBLIC_URL: ${{ needs.deploy-public.outputs.url }}
+          ADMIN_URL: ${{ needs.deploy-admin.outputs.url }}
+          EDGE_DEPLOY_RESULT: ${{ needs.deploy-edge.result }}
         run: |
-          echo "Cloudflare branch: ${{ needs.deploy-context.outputs.deploy_branch }}"
-          echo "Public URL: ${{ needs.deploy-public.outputs.url }}"
-          echo "Admin URL: ${{ needs.deploy-admin.outputs.url }}"
-          echo "Edge deploy result: ${{ needs.deploy-edge.result }}"
+          resolved_branch="${DEPLOY_BRANCH:-${DEPLOY_BRANCH_INPUT:-main}}"
+          if [ -n "$resolved_branch" ] && ! [[ "$resolved_branch" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$ ]]; then
+            echo "::error::Invalid deploy_branch value; must match ^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$"
+            exit 1
+          fi
+          printf 'Cloudflare branch: %s\n' "$resolved_branch"
+          printf 'Public URL: %s\n' "$PUBLIC_URL"
+          printf 'Admin URL: %s\n' "$ADMIN_URL"
+          printf 'Edge deploy result: %s\n' "$EDGE_DEPLOY_RESULT"

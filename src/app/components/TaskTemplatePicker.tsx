@@ -14,6 +14,7 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { Badge } from "./ui/badge";
+import { Icon3D } from "./ui/icon-3d";
 import {
   Select,
   SelectContent,
@@ -97,7 +98,7 @@ export function TaskTemplatePicker({ open, onOpenChange, onApply }: TaskTemplate
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-3xl">
         {selected ? (
           <TemplateForm
             template={selected}
@@ -176,9 +177,14 @@ function TemplateGallery({
               )}
             >
               <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Icon className="size-5" strokeWidth={2.25} />
-                </span>
+                <Icon3D
+                  icon={Icon}
+                  variant="primary"
+                  size="md"
+                  interactive
+                  className="size-10 rounded-xl"
+                  iconClassName="size-5"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-snug">{tpl.label}</p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -187,16 +193,16 @@ function TemplateGallery({
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <Badge variant="outline" className="text-[10px] capitalize">
+                <Badge variant="outline" className="text-[11px] capitalize">
                   ${tpl.suggestedReward.toFixed(2)} / submission
                 </Badge>
-                <Badge variant="outline" className="text-[10px] capitalize">
+                <Badge variant="outline" className="text-[11px] capitalize">
                   {tpl.suggestedDifficulty}
                 </Badge>
-                <Badge variant="outline" className="text-[10px]">
+                <Badge variant="outline" className="text-[11px]">
                   {tpl.suggestedDurationDays}d
                 </Badge>
-                <Badge variant="outline" className="text-[10px]">
+                <Badge variant="outline" className="text-[11px]">
                   {tpl.requirementsTemplate.length} steps
                 </Badge>
               </div>
@@ -233,6 +239,7 @@ function TemplateForm({
     <>
       <DialogHeader>
         <button
+          type="button"
           onClick={onBack}
           className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         >
@@ -240,9 +247,12 @@ function TemplateForm({
           Back to templates
         </button>
         <DialogTitle className="flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="size-5" strokeWidth={2.25} />
-          </span>
+          <Icon3D
+            icon={Icon}
+            variant="primary"
+            size="md"
+            iconClassName="size-5"
+          />
           {template.label}
         </DialogTitle>
         <DialogDescription>{template.tagline}</DialogDescription>
@@ -299,7 +309,7 @@ function TemplateForm({
             )}
 
             {v.hint && (
-              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{v.hint}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{v.hint}</p>
             )}
           </div>
         ))}

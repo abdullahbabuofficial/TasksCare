@@ -62,7 +62,7 @@ describe("getAgentPaymentSummary", () => {
 });
 
 describe("buildAgentReportCsv", () => {
-  it("builds escaped CSV content for approved submissions", () => {
+  it("builds RFC-4180 escaped and formula-safe CSV content for approved submissions", () => {
     expect(
       buildAgentReportCsv([
         {
@@ -71,9 +71,15 @@ describe("buildAgentReportCsv", () => {
           rewardUSD: 12.5,
           status: "approved",
         },
+        {
+          submittedAt: "2026-06-07T00:00:00.000Z",
+          taskTitle: '=HYPERLINK("https://evil.example","Click")',
+          rewardUSD: 5,
+          status: "approved",
+        },
       ]),
     ).toBe(
-      'data:text/csv;charset=utf-8,Submitted At,Task,Approved Payout USD,Status\n"2026-06-06T00:00:00.000Z","Task ""A""","12.5","approved"',
+      'Submitted At,Task,Approved Payout USD,Status\r\n2026-06-06T00:00:00.000Z,"Task ""A""",12.5,approved\r\n2026-06-07T00:00:00.000Z,"\'=HYPERLINK(""https://evil.example"",""Click"")",5,approved',
     );
   });
 });

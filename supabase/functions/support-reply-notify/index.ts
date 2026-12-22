@@ -15,15 +15,20 @@
  * Secrets (Dashboard → Edge Functions → Secrets):
  *   SUPABASE_SERVICE_ROLE_KEY  (often auto)
  *   TASK_PUSH_WEBHOOK_SECRET   (same one used by task-available-notify)
- *   FCM_SERVER_KEY             (Firebase Cloud Messaging legacy server key)
+ *   FCM_SERVER_KEY / FIREBASE_SERVER_KEY (Firebase Cloud Messaging legacy server key)
  */
 import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
 
-const corsHeaders: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-task-push-secret",
+const baseHeaders: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
 };
+
+function jsonResponse(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...baseHeaders, "Content-Type": "application/json" },
+  });
+}
 
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -57,38 +62,36 @@ function trimBody(input: string, max = 140): string {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...baseHeaders, "Content-Type": "application/json", Allow: "POST" },
+    });
   }
 
   const secret = Deno.env.get("TASK_PUSH_WEBHOOK_SECRET");
   const hdr = req.headers.get("x-task-push-secret");
   if (!secret || !secretMatches(hdr, secret)) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Unauthorized" }, 401);
   }
 
   let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonResponse({ error: "Invalid JSON" }, 400);
+    }
+    body = parsed as Record<string, unknown>;
   } catch {
-    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Invalid JSON" }, 400);
   }
 
   // Database Webhook payload shape: { type: "INSERT", record: { ...row }, ... }
   const record =
     (body.record as Record<string, unknown> | undefined) ??
     (body.new as Record<string, unknown> | undefined);
-  if (!record) {
-    return new Response(JSON.stringify({ error: "missing record" }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  if (!record || typeof record !== "object") {
+    return jsonResponse({ error: "missing record" }, 400);
   }
 
   const authorRole = String(record.author_role ?? "");
@@ -97,37 +100,25 @@ Deno.serve(async (req) => {
   const messageBody = String(record.body ?? "");
 
   if (authorRole !== "consultant") {
-    return new Response(JSON.stringify({ ok: true, skipped: "not_consultant" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ ok: true, skipped: "not_consultant" });
   }
   if (internal) {
-    return new Response(JSON.stringify({ ok: true, skipped: "internal" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ ok: true, skipped: "internal" });
   }
   if (!ticketId) {
-    return new Response(JSON.stringify({ error: "missing ticket_id" }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "missing ticket_id" }, 400);
   }
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) {
-    return new Response(JSON.stringify({ error: "Server misconfigured" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Server misconfigured" }, 500);
   }
 
-  const fcmKey = Deno.env.get("FCM_SERVER_KEY");
+  const fcmKey = Deno.env.get("FCM_SERVER_KEY") || Deno.env.get("FIREBASE_SERVER_KEY");
   if (!fcmKey) {
-    console.warn("[support-reply-notify] FCM_SERVER_KEY missing — skipping send");
-    return new Response(JSON.stringify({ ok: true, skipped: "no_fcm_key" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    console.warn("[support-reply-notify] FCM_SERVER_KEY / FIREBASE_SERVER_KEY missing — skipping send");
+    return jsonResponse({ ok: true, skipped: "no_fcm_key" });
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
@@ -137,46 +128,54 @@ Deno.serve(async (req) => {
     .select("id, user_id, subject")
     .eq("id", ticketId)
     .maybeSingle();
-  if (tErr || !ticket) {
-    console.error("[support-reply-notify] ticket load:", tErr);
-    return new Response(JSON.stringify({ error: "ticket not found" }), {
-      status: 404,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  if (tErr) {
+    console.error("[support-reply-notify] ticket load error:", tErr);
+    return jsonResponse({ error: "Failed to load ticket" }, 500);
+  }
+  if (!ticket) {
+    return jsonResponse({ error: "ticket not found" }, 404);
   }
 
   const userId = ticket.user_id as string;
 
-  const { data: profile } = await admin
+  const { data: profile, error: profileErr } = await admin
     .from("profiles")
     .select("id, status, platform_settings")
     .eq("id", userId)
     .maybeSingle();
 
-  if (!profile || profile.status !== "active") {
-    return new Response(JSON.stringify({ ok: true, skipped: "profile_inactive" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
-  if (!wantsSupportPush(profile.platform_settings)) {
-    return new Response(JSON.stringify({ ok: true, skipped: "user_opt_out" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  if (profileErr) {
+    console.error("[support-reply-notify] profile load error:", profileErr);
+    return jsonResponse({ error: "Failed to load user profile" }, 500);
   }
 
-  const { data: tokenRows } = await admin
+  if (!profile || profile.status !== "active") {
+    return jsonResponse({ ok: true, skipped: "profile_inactive" });
+  }
+  if (!wantsSupportPush(profile.platform_settings)) {
+    return jsonResponse({ ok: true, skipped: "user_opt_out" });
+  }
+
+  const { data: tokenRows, error: tokenErr } = await admin
     .from("user_push_tokens")
     .select("fcm_token")
     .eq("user_id", userId);
 
-  const tokens = (tokenRows ?? [])
-    .map((r) => r.fcm_token as string)
-    .filter((t) => typeof t === "string" && t.length > 20);
+  if (tokenErr) {
+    console.error("[support-reply-notify] push token load error:", tokenErr);
+    return jsonResponse({ error: "Failed to load push tokens" }, 500);
+  }
+
+  const tokens = [
+    ...new Set(
+      (tokenRows ?? [])
+        .map((r) => r.fcm_token as string)
+        .filter((t) => typeof t === "string" && t.length > 20),
+    ),
+  ];
 
   if (!tokens.length) {
-    return new Response(JSON.stringify({ ok: true, sent: 0, reason: "no_tokens" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ ok: true, sent: 0, reason: "no_tokens" });
   }
 
   const subject = String(ticket.subject ?? "Support");
@@ -190,37 +189,49 @@ Deno.serve(async (req) => {
   };
 
   let sent = 0;
+  let failed = 0;
   for (const batch of chunk(tokens, 500)) {
-    const res = await fetch("https://fcm.googleapis.com/fcm/send", {
-      method: "POST",
-      headers: {
-        Authorization: `key=${fcmKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        registration_ids: batch,
-        notification: {
-          title,
-          body: text,
-          sound: "default",
-          icon: "ic_notification",
-          tag: `support-${ticketId}`,
+    try {
+      const res = await fetch("https://fcm.googleapis.com/fcm/send", {
+        method: "POST",
+        headers: {
+          Authorization: `key=${fcmKey}`,
+          "Content-Type": "application/json",
         },
-        data: dataPayload,
-        priority: "high",
-      }),
-    });
+        body: JSON.stringify({
+          registration_ids: batch,
+          notification: {
+            title,
+            body: text,
+            sound: "default",
+            icon: "ic_notification",
+            tag: `support-${ticketId}`,
+          },
+          data: dataPayload,
+          priority: "high",
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
 
-    if (!res.ok) {
-      const t = await res.text();
-      console.error("[support-reply-notify] FCM error:", res.status, t);
-    } else {
-      sent += batch.length;
+      if (!res.ok) {
+        const t = await res.text().catch(() => "");
+        if (res.status === 404 || res.status === 410) {
+          console.error(
+            `[support-reply-notify] Legacy FCM endpoint returned ${res.status} — the Legacy HTTP API is deprecated/retired; migrate to FCM HTTP v1 using a Firebase service account:`,
+            t,
+          );
+        } else {
+          console.error("[support-reply-notify] FCM error:", res.status, t);
+        }
+        failed += batch.length;
+      } else {
+        sent += batch.length;
+      }
+    } catch (fetchErr) {
+      console.error("[support-reply-notify] FCM request failed:", fetchErr);
+      failed += batch.length;
     }
   }
 
-  return new Response(
-    JSON.stringify({ ok: true, sent, ticket_id: ticketId, user_id: userId }),
-    { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-  );
+  return jsonResponse({ ok: true, sent, failed, ticket_id: ticketId, user_id: userId });
 });

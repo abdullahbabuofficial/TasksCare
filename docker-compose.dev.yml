@@ -1,0 +1,91 @@
+name: taskscare-dev
+
+services:
+  public:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: web
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5180", "--strictPort"]
+    ports:
+      - "5180:5180"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
+      - VITE_DEV_PORT=5180
+      - VITE_PUBLIC_SITE_URL=http://localhost:5180
+      - VITE_CONSULTANT_DESK_URL=http://localhost:5182
+    volumes:
+      - .:/app
+      - web_node_modules:/app/node_modules
+      - public_vite_cache:/app/node_modules/.vite
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5180/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: web
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5181", "--strictPort"]
+    ports:
+      - "5181:5181"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
+      - VITE_DEV_PORT=5181
+      - VITE_PUBLIC_SITE_URL=http://localhost:5180
+      - VITE_CONSULTANT_DESK_URL=http://localhost:5182
+    volumes:
+      - .:/app
+      - web_node_modules:/app/node_modules
+      - admin_vite_cache:/app/node_modules/.vite
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5181/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+  consultant:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: consultant
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5182", "--strictPort"]
+    ports:
+      - "5182:5182"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
+    volumes:
+      - ./consultant-desk/frontend:/app/consultant-desk/frontend
+      - consultant_node_modules:/app/consultant-desk/frontend/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5182/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  web_node_modules:
+  public_vite_cache:
+  admin_vite_cache:
+  consultant_node_modules:

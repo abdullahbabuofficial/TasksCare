@@ -22,14 +22,25 @@ function isPlaceholderValue(value: string): boolean {
 function isValidSupabaseUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
+    if (
+      isDev &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
     return parsed.protocol === "https:" && parsed.hostname.endsWith(".supabase.co");
   } catch {
     return false;
   }
 }
 
-function isLikelyJwt(value: string): boolean {
-  return value.startsWith("eyJ") && value.split(".").length === 3;
+function isValidAnonKey(value: string): boolean {
+  const trimmed = value.trim();
+  const isJwt = trimmed.startsWith("eyJ") && trimmed.split(".").length === 3;
+  const isPublishable =
+    trimmed.startsWith("sb_publishable_") && trimmed.length > "sb_publishable_".length;
+  return isJwt || isPublishable;
 }
 
 function normalizeBaseUrl(url: string): string {
@@ -53,7 +64,7 @@ function requireEnv(
   }
   throw new Error(
     `[supabase/config] Missing required env var ${name}. ` +
-      `Set it in your hosting environment (e.g. Vercel → Project Settings → Environment Variables).`,
+      `Set it in your hosting environment (e.g. Cloudflare Pages → Settings → Environment Variables).`,
   );
 }
 
@@ -89,7 +100,7 @@ export const publicAnonKey = requireEnv(
   "VITE_SUPABASE_ANON_KEY",
   import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
   isDev ? DEV_FALLBACK_ANON_KEY : undefined,
-  isLikelyJwt,
+  isValidAnonKey,
 );
 
 const EDGE_SLUG = "make-server-83992acc";

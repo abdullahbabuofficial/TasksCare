@@ -63,6 +63,7 @@ export function SupportAttachmentBlock({
     onRemove != null ? (
       <button
         type="button"
+        aria-label="Remove attachment"
         title="Remove attachment"
         disabled={removing}
         onClick={(e) => {
@@ -79,9 +80,9 @@ export function SupportAttachmentBlock({
         )}
       >
         {removing ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
         ) : (
-          <Trash2 className="w-3.5 h-3.5" />
+          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
         )}
       </button>
     ) : null;
@@ -111,7 +112,7 @@ export function SupportAttachmentBlock({
               loading="lazy"
             />
           ) : (
-            <div className="text-destructive text-xs p-3">Image unavailable</div>
+            <div className="text-destructive-text text-xs p-3">Image unavailable</div>
           )}
         </a>
       </div>
@@ -135,7 +136,7 @@ export function SupportAttachmentBlock({
       <FileText className="w-4 h-4 shrink-0 opacity-70" />
       <div className="min-w-0">
         <div className="text-xs font-medium truncate">{name}</div>
-        <div className="text-[10px] opacity-70">
+        <div className="text-[11px] opacity-75">
           {mime || "file"} · {formatSize(size)}
         </div>
       </div>

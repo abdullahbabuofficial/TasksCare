@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Trophy, Plus, Pencil, Trash2, Loader2, Upload, Eye, CheckCircle2, XCircle, Truck, Gift,
+  Trophy, Plus, Pencil, Trash2, Loader2, Upload, Eye, CheckCircle2, XCircle, Truck, Gift, AlertTriangle,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -15,6 +16,7 @@ import {
 } from "../../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
 import { fetchAdminEventClaimsRemote, fetchEventsRemote } from "@/lib/api/remoteData";
@@ -26,10 +28,10 @@ import type { EventClaim, EventClaimStatus, PrizeEvent } from "@/lib/models";
 import { cn } from "@/lib/utils";
 
 const CLAIM_STATUS_BADGE: Record<EventClaimStatus, string> = {
-  pending:  "bg-warning/10 text-warning border-warning/30",
+  pending:  "bg-warning/10 text-warning-text border-warning/30",
   approved: "bg-info/10 text-info border-info/30",
-  shipped:  "bg-success/10 text-success border-success/30",
-  rejected: "bg-destructive/10 text-destructive border-destructive/30",
+  shipped:  "bg-success/10 text-success-text border-success/30",
+  rejected: "bg-destructive/10 text-destructive-text border-destructive/30",
 };
 
 const EMPTY_FORM = {
@@ -47,6 +49,7 @@ export function AdminEvents() {
   const [events, setEvents] = useState<PrizeEvent[]>([]);
   const [claims, setClaims] = useState<EventClaim[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Form / dialog state
   const [editing, setEditing] = useState<PrizeEvent | null>(null);
@@ -69,6 +72,7 @@ export function AdminEvents() {
 
   const refresh = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [evs, cls] = await Promise.all([
         fetchEventsRemote({ includeInactive: true }),
@@ -77,7 +81,9 @@ export function AdminEvents() {
       setEvents(evs ?? []);
       setClaims(cls ?? []);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not load events");
+      const msg = err instanceof Error ? err.message : "Could not load events";
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -260,12 +266,24 @@ export function AdminEvents() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-4 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
         title="Events"
         description="Schedule prize-event milestones and review claim shipping for top earners."
       />
+      {loadError && !loading && (
+        <Alert variant="destructive">
+          <AlertTriangle className="size-4" />
+          <AlertTitle>Failed to load events</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{loadError}</span>
+            <Button size="sm" variant="outline" onClick={() => void refresh()}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <Tabs defaultValue="events">
         <TabsList className="grid w-full max-w-md grid-cols-2">
           <TabsTrigger value="events">
@@ -275,7 +293,7 @@ export function AdminEvents() {
           <TabsTrigger value="claims">
             Claims
             {claimCounts.pending > 0 && (
-              <Badge variant="outline" className="ml-2 border-warning/40 text-warning">{claimCounts.pending}</Badge>
+              <Badge variant="outline" className="ml-2 border-warning/40 text-warning-text">{claimCounts.pending}</Badge>
             )}
           </TabsTrigger>
         </TabsList>
@@ -293,7 +311,7 @@ export function AdminEvents() {
             <div className="flex justify-center py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
-          ) : events.length === 0 ? (
+          ) : loadError ? null : events.length === 0 ? (
             <Card className="p-10 text-center">
               <Gift className="mx-auto size-10 text-muted-foreground/60" />
               <p className="mt-3 text-sm text-muted-foreground">
@@ -303,46 +321,48 @@ export function AdminEvents() {
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {events.map((event) => (
-                <Card key={event.id} className="flex gap-3 p-3">
-                  <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-muted">
-                    {event.prizeImageUrl ? (
-                      <img src={event.prizeImageUrl} alt={event.prizeName} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                        <Gift className="size-6" />
+                <Card key={event.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
+                  <div className="flex flex-1 min-w-0 items-start gap-3">
+                    <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {event.prizeImageUrl ? (
+                        <img src={event.prizeImageUrl} alt={event.prizeName} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                          <Gift className="size-6" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium break-words">{event.prizeName}</p>
+                        <Badge variant="outline" className={event.active ? "bg-success/10 text-success-text border-success/30" : "bg-muted text-muted-foreground"}>
+                          {event.active ? "Active" : "Hidden"}
+                        </Badge>
+                        <Badge variant="outline" className="tabular-nums">{event.thresholdTasks.toLocaleString()} tasks</Badge>
                       </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">{event.prizeName}</p>
-                      <Badge variant="outline" className={event.active ? "bg-success/10 text-success border-success/30" : "bg-muted text-muted-foreground"}>
-                        {event.active ? "Active" : "Hidden"}
-                      </Badge>
-                      <Badge variant="outline">{event.thresholdTasks.toLocaleString()} tasks</Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{event.title}</p>
-                    {event.description && (
-                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{event.description}</p>
-                    )}
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(event)}>
-                        <Pencil className="size-3.5" />
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void handleToggleActive(event)}>
-                        <Eye className="size-3.5" />
-                        {event.active ? "Hide" : "Activate"}
-                      </Button>
-                      <Button size="sm" variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => setDeleteTarget(event)}>
-                        <Trash2 className="size-3.5" />
-                        Delete
-                      </Button>
+                      <p className="text-xs text-muted-foreground">{event.title}</p>
+                      {event.description && (
+                        <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{event.description}</p>
+                      )}
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(event)}>
+                          <Pencil className="size-3.5" />
+                          Edit
+                        </Button>
+                        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void handleToggleActive(event)}>
+                          <Eye className="size-3.5" />
+                          {event.active ? "Hide" : "Activate"}
+                        </Button>
+                        <Button size="sm" variant="destructive-ghost" className="gap-1.5" onClick={() => setDeleteTarget(event)}>
+                          <Trash2 className="size-3.5" />
+                          Delete
+                        </Button>
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="flex items-baseline justify-between border-t pt-2 sm:block sm:shrink-0 sm:border-t-0 sm:pt-0 sm:text-right">
                     <p className="text-xs text-muted-foreground">Value</p>
-                    <p className="text-sm font-semibold">${event.prizeValueUsd.toLocaleString()}</p>
+                    <p className="text-sm font-semibold tabular-nums">${event.prizeValueUsd.toLocaleString()}</p>
                   </div>
                 </Card>
               ))}
@@ -354,7 +374,7 @@ export function AdminEvents() {
         <TabsContent value="claims" className="mt-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <Select value={claimStatusFilter} onValueChange={(v) => setClaimStatusFilter(v as typeof claimStatusFilter)}>
-              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Filter claims by status" className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="pending">Pending ({claimCounts.pending})</SelectItem>
@@ -369,7 +389,7 @@ export function AdminEvents() {
             <div className="flex justify-center py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
-          ) : filteredClaims.length === 0 ? (
+          ) : loadError ? null : filteredClaims.length === 0 ? (
             <Card className="p-10 text-center text-sm text-muted-foreground">
               No claims match this filter.
             </Card>
@@ -389,7 +409,7 @@ export function AdminEvents() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">{claim.prizeName ?? "Prize"}</p>
                     <Badge variant="outline" className={cn(CLAIM_STATUS_BADGE[claim.status])}>{claim.status}</Badge>
-                    <span className="text-xs text-muted-foreground">{claim.thresholdTasks?.toLocaleString()} tasks</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{claim.thresholdTasks?.toLocaleString()} tasks</span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {claim.workerName} ({claim.workerEmail}) · submitted {new Date(claim.claimedAt).toLocaleString()}
@@ -403,14 +423,14 @@ export function AdminEvents() {
                     <p className="mt-1 text-xs italic text-muted-foreground">"{claim.shippingNotes}"</p>
                   )}
                   {claim.trackingId && (
-                    <p className="mt-1 text-xs font-mono text-success">Tracking: {claim.trackingId}</p>
+                    <p className="mt-1 text-xs font-mono text-success-text">Tracking: {claim.trackingId}</p>
                   )}
                   {claim.rejectionReason && (
-                    <p className="mt-1 text-xs text-destructive">Reason: {claim.rejectionReason}</p>
+                    <p className="mt-1 text-xs text-destructive-text">Reason: {claim.rejectionReason}</p>
                   )}
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {(claim.status === "pending" || claim.status === "rejected") && (
-                      <Button size="sm" className="gap-1.5" onClick={() => { setReviewClaim(claim); setReviewAction("approve"); setReviewTracking(claim.trackingId ?? ""); }}>
+                      <Button size="sm" variant="success" className="gap-1.5" onClick={() => { setReviewClaim(claim); setReviewAction("approve"); setReviewTracking(claim.trackingId ?? ""); }}>
                         <CheckCircle2 className="size-3.5" />
                         Approve
                       </Button>
@@ -437,7 +457,7 @@ export function AdminEvents() {
 
       {/* ── Event form dialog ── */}
       <Dialog open={showForm} onOpenChange={(open) => { if (!open) closeForm(); }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit Event" : "New Event"}</DialogTitle>
             <DialogDescription>
@@ -567,7 +587,13 @@ export function AdminEvents() {
               Cancel
             </Button>
             <Button
-              variant={reviewAction === "reject" ? "destructive" : "default"}
+              variant={
+                reviewAction === "reject"
+                  ? "destructive"
+                  : reviewAction === "approve"
+                    ? "success"
+                    : "default"
+              }
               disabled={reviewSubmitting}
               onClick={() => void submitReview()}
             >
@@ -579,6 +605,6 @@ export function AdminEvents() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

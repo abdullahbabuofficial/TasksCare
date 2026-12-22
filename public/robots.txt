@@ -12,6 +12,19 @@ Disallow: /wallet
 Disallow: /withdraw
 Disallow: /profile
 Disallow: /settings
+Disallow: /earnings
+Disallow: /referrals
+Disallow: /notifications
+Disallow: /upgrade
+Disallow: /leaderboard
+Disallow: /help
+Disallow: /activity
+Disallow: /deposit
+Disallow: /reviews
+Disallow: /reports
+Disallow: /events
+Disallow: /ref/
+Disallow: /app/
 Disallow: /admin
 Disallow: /auth/
 

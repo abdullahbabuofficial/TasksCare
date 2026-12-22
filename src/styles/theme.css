@@ -1,6 +1,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: light;
   --font-size: 16px;
 
   /* Fintech Color System - Light Mode */
@@ -12,65 +13,71 @@
   --popover-foreground: #0f172a;
 
   /* Primary - Deep Blue */
-  --primary: #0066ff;
+  --primary: #0057d9;
   --primary-foreground: #ffffff;
-  --primary-light: #3d8bff;
-  --primary-dark: #0052cc;
+  --primary-light: #2563eb;
+  --primary-dark: #0044ad;
 
-  /* Secondary - Emerald Green */
-  --secondary: #10b981;
-  --secondary-foreground: #ffffff;
-  --secondary-light: #34d399;
-  --secondary-dark: #059669;
+  /* Secondary - Neutral Slate */
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --secondary-light: #f8fafc;
+  --secondary-dark: #e2e8f0;
 
   /* Success */
-  --success: #10b981;
+  --success: #047857;
   --success-foreground: #ffffff;
+  --success-text: #065f46;
 
-  /* Warning - Orange */
-  --warning: #f59e0b;
+  /* Warning - Amber */
+  --warning: #b45309;
   --warning-foreground: #ffffff;
+  --warning-text: #92400e;
 
   /* Danger - Red */
-  --destructive: #ef4444;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
+  --destructive-text: #b91c1c;
 
   /* Accent - Gold for earnings */
   --accent: #fbbf24;
   --accent-foreground: #0f172a;
+  --accent-text: #92400e;
 
   /* Muted */
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #475569;
 
   /* Border & Input
    * --input is the *border* of every Input, Textarea, and SelectTrigger.
    * It must always resolve to a visible, neutral color — using `transparent`
    * makes form fields disappear into the surface until focus.
    *
-   * Light-mode strategy: a slightly off-white surface (slate-50) sitting inside
-   * pure-white cards reads as a real, depressed input pill, and the slate-400
-   * border is strong enough to outline the field on either a white card or the
-   * light-gray page background. Combined with shadow-sm in input.tsx /
-   * textarea.tsx / select.tsx the field looks like a proper interactive box
-   * without needing focus first. */
+   * Light-mode strategy: crisp pure-white input pills sit cleanly on both
+   * `#f8f9fb` pages and `#ffffff` cards (paired with a soft shadow in
+   * input.tsx / textarea.tsx / select.tsx), and the refined slate border
+   * (#8391a6) clears WCAG 1.4.11 non-text contrast (>= 3:1 on white 3.20:1,
+   * canvas 3.04:1, and slate-50 3.06:1) without looking like a harsh heavy
+   * wireframe box. */
   --border: #e2e8f0;
-  --input: #94a3b8;
-  --input-background: #f8fafc;
-  --switch-background: #cbd5e1;
+  --input: #8391a6;
+  --input-background: #ffffff;
+  --switch-background: #64748b;
 
   /* Typography */
+  --font-sans: "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, -apple-system, sans-serif;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
   /* Ring */
-  --ring: #0066ff;
+  --ring: #0057d9;
 
   /* Charts */
-  --chart-1: #0066ff;
-  --chart-2: #10b981;
+  --chart-1: #0057d9;
+  --chart-2: #047857;
   --chart-3: #fbbf24;
   --chart-4: #8b5cf6;
   --chart-5: #ec4899;
@@ -81,22 +88,22 @@
   /* Sidebar */
   --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
-  --sidebar-primary: #0066ff;
+  --sidebar-primary: #0057d9;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f8fafc;
   --sidebar-accent-foreground: #0f172a;
   --sidebar-border: #e2e8f0;
-  --sidebar-ring: #0066ff;
+  --sidebar-ring: #0057d9;
 
   /* Additional Fintech Colors */
-  --info: #3b82f6;
+  --info: #1d4ed8;
   --info-foreground: #ffffff;
 
   /* Status Colors */
-  --status-pending: #f59e0b;
-  --status-approved: #10b981;
-  --status-rejected: #ef4444;
-  --status-processing: #3b82f6;
+  --status-pending: #b45309;
+  --status-approved: #047857;
+  --status-rejected: #dc2626;
+  --status-processing: #1d4ed8;
 
   /* Glass Effect */
   --glass-bg: rgba(255, 255, 255, 0.7);
@@ -104,6 +111,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /*
    * Fintech Color System - Dark Mode
    *
@@ -122,48 +130,54 @@
   --popover: #0f1729;
   --popover-foreground: #f1f5f9;
 
-  /* Primary - Electric Blue (brighter for dark) */
+  /* Primary - Electric Blue (brighter for dark, AA with #0a0e1a text and on dark surfaces) */
   --primary: #3d8bff;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #0a0e1a;
   --primary-light: #60a5ff;
   --primary-dark: #0066ff;
 
-  /* Secondary - Emerald Green */
-  --secondary: #34d399;
-  --secondary-foreground: #0f172a;
-  --secondary-light: #6ee7b7;
-  --secondary-dark: #10b981;
+  /* Secondary - Neutral Slate */
+  --secondary: #1e293b;
+  --secondary-foreground: #f1f5f9;
+  --secondary-light: #334155;
+  --secondary-dark: #0f172a;
 
   /* Success */
   --success: #34d399;
   --success-foreground: #0f172a;
+  --success-text: #6ee7b7;
 
   /* Warning */
   --warning: #fbbf24;
   --warning-foreground: #0f172a;
+  --warning-text: #fbbf24;
 
   /* Danger */
   --destructive: #f87171;
-  --destructive-foreground: #ffffff;
+  --destructive-foreground: #0a0e1a;
+  --destructive-text: #fca5a5;
 
   /* Accent - Gold */
   --accent: #fcd34d;
   --accent-foreground: #0f172a;
+  --accent-text: #fcd34d;
 
   /* Muted — one tier above card for nested chips/pills/tabs */
   --muted: #1a2440;
   --muted-foreground: #94a3b8;
 
-  /* Border & Input — border tuned to match muted so edges dissolve.
-   * --input matches --border so all `dark:bg-input/30` and
-   * `dark:border-input` overrides resolve to a real, subtle color
-   * instead of disappearing. */
+  /* Border & Input — border stays tuned to muted so card edges dissolve.
+   * --input uses slate-500 (#64748b) so control borders clear WCAG 1.4.11
+   * (3:1) against background (4.05:1), card (3.76:1), and muted (3.22:1),
+   * while `dark:bg-input/30` remains a subtle cool fill with AA text contrast. */
   --border: #1c2541;
-  --input: #1c2541;
+  --input: #64748b;
   --input-background: #0f1729;
   --switch-background: #1a2440;
 
   /* Typography */
+  --font-sans: "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, -apple-system, sans-serif;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
@@ -183,7 +197,7 @@
   --sidebar: #0f1729;
   --sidebar-foreground: #f1f5f9;
   --sidebar-primary: #3d8bff;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: #0a0e1a;
   --sidebar-accent: #1a2440;
   --sidebar-accent-foreground: #f1f5f9;
   --sidebar-border: #1c2541;
@@ -191,7 +205,7 @@
 
   /* Additional Fintech Colors */
   --info: #60a5fa;
-  --info-foreground: #ffffff;
+  --info-foreground: #0a0e1a;
 
   /* Status Colors */
   --status-pending: #fbbf24;
@@ -205,6 +219,8 @@
 }
 
 @theme inline {
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -221,14 +237,18 @@
   --color-secondary-dark: var(--secondary-dark);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-success-text: var(--success-text);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-warning-text: var(--warning-text);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-text: var(--accent-text);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-input-background: var(--input-background);
@@ -251,6 +271,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -268,6 +289,12 @@
 
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-wrap: break-word;
   }
 
   /**
@@ -280,35 +307,68 @@
   #root {
     width: 100%;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   html {
     font-size: var(--font-size);
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  a,
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 
   h1 {
+    font-family: var(--font-display);
     font-size: var(--text-xl);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.4;
+    font-weight: var(--font-weight-bold);
+    letter-spacing: -0.028em;
+    line-height: 1.3;
   }
 
   h2 {
+    font-family: var(--font-display);
     font-size: var(--text-lg);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.4;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.022em;
+    line-height: 1.35;
   }
 
   h3 {
+    font-family: var(--font-display);
     font-size: var(--text-base);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.015em;
+    line-height: 1.4;
   }
 
   h4 {
+    font-family: var(--font-display);
     font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.01em;
+    line-height: 1.45;
   }
 
   @media (min-width: 640px) {
@@ -338,31 +398,360 @@
     line-height: 1.5;
   }
 
-  input {
+  input,
+  textarea,
+  select {
     font-size: var(--text-base);
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
   }
 }
 
+/* Z-index ladder: --z-fab: 30; --z-nav: 40; --z-overlay: 50; --z-toast: 60; --z-skip: 70; */
+
+@layer utilities {
+  .safe-pt {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .safe-pb {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-px {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+}
+
 @layer components {
+  .noscript-fallback {
+    padding: 2rem;
+    font-family: system-ui, sans-serif;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  body[data-scroll-locked] {
+    overflow: hidden;
+  }
+
   .auth-screen {
     display: flex;
     min-height: 100vh;
     min-height: 100dvh;
     align-items: center;
     justify-content: center;
-    overflow-x: hidden;
+    overflow-x: clip;
     background: var(--background);
-    padding: 1rem;
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
   }
 
   @media (max-width: 640px) {
     .auth-screen {
       align-items: flex-start;
-      padding-block: 1.25rem;
-      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+      padding-top: max(1.25rem, env(safe-area-inset-top, 0px));
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
     }
+  }
+
+  /* ── Tactile 3D Glossy Icon System (CSP-safe pure CSS layers) ─────────── */
+  .icon-3d {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow:
+      inset 0 1.5px 0.75px rgba(255, 255, 255, 0.56),
+      inset 0 -2px 3.5px rgba(15, 23, 42, 0.24),
+      0 6px 14px -4px var(--icon-3d-glow, rgba(15, 23, 42, 0.26)),
+      0 2px 4px -1px rgba(15, 23, 42, 0.14);
+  }
+
+  .icon-3d::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 46% 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.44) 0%,
+      rgba(255, 255, 255, 0.12) 65%,
+      transparent 100%
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .icon-3d::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.26);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .icon-3d > *,
+  .icon-3d-glyph {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.28));
+  }
+
+  .icon-3d-primary {
+    --icon-3d-glow: rgba(0, 87, 217, 0.42);
+    background: linear-gradient(155deg, #60a5fa 0%, #0b63e5 52%, #003b9d 100%);
+    color: #ffffff;
+  }
+
+  .icon-3d-info {
+    --icon-3d-glow: rgba(29, 78, 216, 0.38);
+    background: linear-gradient(155deg, #7dd3fc 0%, #2563eb 52%, #1e40af 100%);
+    color: #ffffff;
+  }
+
+  .icon-3d-success {
+    --icon-3d-glow: rgba(4, 120, 87, 0.38);
+    background: linear-gradient(155deg, #34d399 0%, #047857 55%, #064e3b 100%);
+    color: #ffffff;
+  }
+
+  .icon-3d-warning {
+    --icon-3d-glow: rgba(194, 65, 12, 0.38);
+    background: linear-gradient(155deg, #fb923c 0%, #c2410c 56%, #9a3412 100%);
+    color: #ffffff;
+  }
+
+  .icon-3d-accent {
+    --icon-3d-glow: rgba(217, 119, 6, 0.42);
+    background: linear-gradient(155deg, #fef08a 0%, #fbbf24 46%, #d97706 100%);
+    color: #422006;
+  }
+
+  .icon-3d-accent > *,
+  .icon-3d-accent .icon-3d-glyph {
+    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45));
+  }
+
+  .icon-3d-destructive {
+    --icon-3d-glow: rgba(225, 29, 72, 0.36);
+    background: linear-gradient(155deg, #fb7185 0%, #e11d48 54%, #9f1239 100%);
+    color: #ffffff;
+  }
+
+  .icon-3d-violet {
+    --icon-3d-glow: rgba(124, 58, 237, 0.4);
+    background: linear-gradient(155deg, #c4b5fd 0%, #7c3aed 52%, #4c1d95 100%);
+    color: #ffffff;
+  }
+
+  .icon-3d-rose {
+    --icon-3d-glow: rgba(219, 39, 119, 0.38);
+    background: linear-gradient(155deg, #f9a8d4 0%, #db2777 54%, #831843 100%);
+    color: #ffffff;
+  }
+
+  .icon-3d-muted {
+    --icon-3d-glow: rgba(100, 116, 139, 0.24);
+    background: linear-gradient(155deg, #ffffff 0%, #e8edf4 55%, #cbd5e1 100%);
+    color: #334155;
+    box-shadow:
+      inset 0 1.5px 0.75px rgba(255, 255, 255, 0.92),
+      inset 0 -2px 3.5px rgba(71, 85, 105, 0.16),
+      0 5px 12px -4px rgba(15, 23, 42, 0.16),
+      0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+
+  .icon-3d-muted::after {
+    box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.38);
+  }
+
+  .icon-3d-muted > *,
+  .icon-3d-muted .icon-3d-glyph {
+    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.8));
+  }
+
+  .icon-3d-hero {
+    --icon-3d-glow: rgba(0, 0, 0, 0.28);
+    background: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.14) 55%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
+    color: #ffffff;
+    backdrop-filter: blur(8px);
+  }
+
+  .dark .icon-3d {
+    box-shadow:
+      inset 0 1px 0.75px rgba(255, 255, 255, 0.34),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.38),
+      0 7px 16px -4px var(--icon-3d-glow, rgba(0, 0, 0, 0.55)),
+      0 2px 5px -1px rgba(0, 0, 0, 0.42);
+  }
+
+  .dark .icon-3d::before {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.06) 65%,
+      transparent 100%
+    );
+  }
+
+  .dark .icon-3d::after {
+    box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.18);
+  }
+
+  .dark .icon-3d-muted {
+    --icon-3d-glow: rgba(0, 0, 0, 0.52);
+    background: linear-gradient(155deg, #4b5c77 0%, #334155 52%, #1e293b 100%);
+    color: #f1f5f9;
+    box-shadow:
+      inset 0 1px 0.75px rgba(255, 255, 255, 0.22),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.42),
+      0 6px 14px -4px rgba(0, 0, 0, 0.55);
+  }
+
+  .dark .icon-3d-muted::after {
+    box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.12);
+  }
+
+  .dark .icon-3d-muted > *,
+  .dark .icon-3d-muted .icon-3d-glyph {
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+  }
+
+  /* ── 3D Enamel Ceramic Payment Logo Tiles (CSP-safe) ─────────────────── */
+  .pay-logo-3d {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: linear-gradient(160deg, #ffffff 0%, #f8fafc 62%, #e8eef6 100%);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-bottom: 3px solid var(--pay-lip, #cbd5e1);
+    box-shadow:
+      inset 0 1.5px 0.75px rgba(255, 255, 255, 0.98),
+      inset 0 -2px 3px rgba(15, 23, 42, 0.08),
+      0 8px 16px -6px var(--pay-glow, rgba(15, 23, 42, 0.2)),
+      0 3px 6px -2px rgba(15, 23, 42, 0.1);
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+  }
+
+  .pay-logo-3d::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 50% 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.62) 0%,
+      rgba(255, 255, 255, 0.12) 68%,
+      transparent 100%
+    );
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .pay-logo-3d::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 0.75px rgba(15, 23, 42, 0.06);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .pay-logo-3d > img {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, 0.14));
+  }
+
+  .group:hover .pay-logo-3d,
+  .group:hover .pay-logo-bank-3d {
+    transform: perspective(220px) rotateX(6deg) translateY(-2px) scale(1.06);
+  }
+
+  .group:active .pay-logo-3d,
+  .group:active .pay-logo-bank-3d {
+    transform: translateY(1px) scale(0.97);
+  }
+
+  .pay-logo-bank-3d {
+    border-bottom: 3px solid #003388;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+  }
+
+  .pay-logo-bkash {
+    --pay-lip: #e6a8c4;
+    --pay-glow: rgba(226, 19, 110, 0.32);
+  }
+
+  .pay-logo-nagad {
+    --pay-lip: #f0b89e;
+    --pay-glow: rgba(234, 88, 12, 0.3);
+  }
+
+  .pay-logo-rocket {
+    --pay-lip: #d6b2de;
+    --pay-glow: rgba(139, 31, 139, 0.3);
+  }
+
+  .pay-logo-upay {
+    --pay-lip: #a8c7ee;
+    --pay-glow: rgba(14, 91, 184, 0.3);
+  }
+
+  .pay-logo-usdt_trc20 {
+    --pay-lip: #9fd8c4;
+    --pay-glow: rgba(5, 150, 105, 0.32);
+  }
+
+  .pay-logo-usdt_erc20 {
+    --pay-lip: #9dd4d1;
+    --pay-glow: rgba(13, 148, 136, 0.32);
+  }
+
+  .dark .pay-logo-3d {
+    border-color: rgba(255, 255, 255, 0.72);
+    box-shadow:
+      inset 0 1.5px 0.75px rgba(255, 255, 255, 0.9),
+      inset 0 -2px 3px rgba(15, 23, 42, 0.14),
+      0 10px 20px -6px var(--pay-glow, rgba(0, 0, 0, 0.6)),
+      0 4px 8px -2px rgba(0, 0, 0, 0.42);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  .scroll-smooth {
+    scroll-behavior: auto;
+  }
+
+  .animate-bounce,
+  .animate-ping,
+  .animate-pulse {
+    animation: none;
+  }
+
+  .animate-spin {
+    animation-duration: 3s;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-property: color, background-color, border-color, opacity;
+  }
+
+  [data-slot="button"]:active {
+    transform: none;
   }
 }

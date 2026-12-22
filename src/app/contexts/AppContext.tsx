@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
-import type { Session, User as AuthUser } from "@supabase/supabase-js";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
+import type { AuthChangeEvent, Session, User as AuthUser } from "@supabase/supabase-js";
 import { Currency } from "../components/CurrencyToggle";
 import { UserRole } from "../components/BottomNav";
 import {
@@ -24,7 +24,10 @@ import { isNativeApp } from "@/lib/nativePlatform";
 import { isAdminSubdomain } from "@/lib/siteUrl";
 import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import {
+  clearRegistrationToken,
   completeSupabaseOnboarding,
+  saveRegistrationToken,
+  type CompleteOnboardingResult,
   type KYCSubmissionDraft,
   type PendingRegistrationDraft,
 } from "@/lib/api/auth";
@@ -66,6 +69,10 @@ export interface AppNotification {
 
 const initialNotifications: AppNotification[] = [];
 
+type PendingRegistrationWithToken = PendingRegistrationDraft & {
+  registrationToken?: string;
+};
+
 interface AppContextType {
   user: User;
   role: UserRole;
@@ -91,11 +98,12 @@ interface AppContextType {
   setAuthStep: (step: AuthStep) => void;
   isAuthenticated: boolean;
   beginRegistration: (registration: PendingRegistrationDraft) => void;
-  completeOnboarding: (kyc?: KYCSubmissionDraft) => Promise<void>;
+  setRegistrationToken: (registrationToken?: string) => void;
+  completeOnboarding: (kyc?: KYCSubmissionDraft) => Promise<CompleteOnboardingResult | undefined>;
   handleRegister: (role: "user" | "agent") => void;
   handleLogout: () => Promise<void>;
   pendingRole: "user" | "agent" | null;
-  pendingRegistration: PendingRegistrationDraft | null;
+  pendingRegistration: PendingRegistrationWithToken | null;
   // ✅ FIX #36: Shared notification state — synced across dropdown + full page
   notifications: AppNotification[];
   unreadCount: number;
@@ -104,7 +112,7 @@ interface AppContextType {
   deleteNotification: (id: string) => void;
   clearAllNotifications: () => void;
   /** Re-fetches all remote data (tasks, transactions, etc.) from Supabase. */
-  refreshData: () => void;
+  refreshData: () => Promise<void>;
   /** Reload profile from Supabase after avatar/name updates */
   refreshProfile: () => Promise<void>;
   /** Reload tasks from Supabase (after admin/agent task changes) */
@@ -179,7 +187,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authStep, setAuthStep] = useState<AuthStep>("splash");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pendingRole, setPendingRole] = useState<"user" | "agent" | null>(null);
-  const [pendingRegistration, setPendingRegistration] = useState<PendingRegistrationDraft | null>(null);
+  const [pendingRegistration, setPendingRegistration] = useState<PendingRegistrationWithToken | null>(null);
   // ✅ FIX #36: Single source of truth for notifications
   const [notifications, setNotifications] = useState<AppNotification[]>(initialNotifications);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -209,6 +217,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
 
   const clearDataLoadError = useCallback(() => setDataLoadError(null), []);
+
+  const pendingRegistrationRef = useRef<PendingRegistrationWithToken | null>(null);
+  const isMountedRef = useRef(true);
+  const inFlightAuthUserIdRef = useRef<string | null>(null);
+  const hydratedAuthUserIdRef = useRef<string | null>(null);
+  const inFlightDataKeyRef = useRef<string | null>(null);
+  const lastHydratedDataKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    pendingRegistrationRef.current = pendingRegistration;
+  }, [pendingRegistration]);
 
   const AUTH_BOOTSTRAP_MAX_MS = 12_000;
   useEffect(() => {
@@ -248,6 +274,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!isActive) {
         return;
       }
+      inFlightAuthUserIdRef.current = null;
+      hydratedAuthUserIdRef.current = null;
+      inFlightDataKeyRef.current = null;
+      lastHydratedDataKeyRef.current = null;
       setRemoteUser(null);
       setSessionStubUser(null);
       setHasSessionWithoutProfile(false);
@@ -262,6 +292,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!isActive) {
         return;
       }
+      inFlightAuthUserIdRef.current = null;
+      hydratedAuthUserIdRef.current = null;
+      inFlightDataKeyRef.current = null;
+      lastHydratedDataKeyRef.current = null;
       setRemoteUser(null);
       setSessionStubUser(null);
       setHasSessionWithoutProfile(false);
@@ -274,13 +308,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     };
 
-    const syncSessionState = async (session: Session | null) => {
+    const syncSessionState = async (
+      session: Session | null,
+      event?: AuthChangeEvent | "GET_SESSION",
+    ) => {
+      let skippedDuplicate = false;
       try {
         if (!isActive) {
           return;
         }
 
         if (!session?.user) {
+          inFlightAuthUserIdRef.current = null;
+          hydratedAuthUserIdRef.current = null;
+          inFlightDataKeyRef.current = null;
+          lastHydratedDataKeyRef.current = null;
           setRemoteUser(null);
           setSessionStubUser(null);
           setHasSessionWithoutProfile(false);
@@ -289,8 +331,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return;
         }
 
+        const sessionUserId = session.user.id;
         setIsAuthenticated(true);
-        if (!pendingRegistration) {
+        if (!pendingRegistrationRef.current) {
           setAuthStep("app");
         }
 
@@ -308,21 +351,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        if (metadataRole) {
-          setRole(metadataRole);
-        }
-
         if (!useSupabaseRemoteData) {
+          if (metadataRole) {
+            setRole(metadataRole);
+          }
           setRemoteUser(null);
           setSessionStubUser(null);
           setHasSessionWithoutProfile(false);
           return;
         }
 
-        const stubRole: UserRole = metadataRole ?? "user";
-        setSessionStubUser(buildStubFromSession(session.user, stubRole));
+        // Deduplicate back-to-back startup & refresh events (getSession +
+        // INITIAL_SESSION + TOKEN_REFRESHED) for the same signed-in user without
+        // clobbering the database-authoritative role (e.g. upgraded agents).
+        if (event !== "USER_UPDATED") {
+          if (inFlightAuthUserIdRef.current === sessionUserId) {
+            skippedDuplicate = true;
+            return;
+          }
+          if (hydratedAuthUserIdRef.current === sessionUserId) {
+            return;
+          }
+        }
+
+        if (metadataRole && hydratedAuthUserIdRef.current !== sessionUserId) {
+          setRole(metadataRole);
+        }
+
+        inFlightAuthUserIdRef.current = sessionUserId;
+        if (hydratedAuthUserIdRef.current !== sessionUserId) {
+          const stubRole: UserRole = metadataRole ?? "user";
+          setSessionStubUser((prev) =>
+            prev && prev.id === sessionUserId && prev.role === stubRole
+              ? prev
+              : buildStubFromSession(session.user, stubRole),
+          );
+        }
 
         const profile = await fetchSessionProfile();
+        if (inFlightAuthUserIdRef.current === sessionUserId) {
+          inFlightAuthUserIdRef.current = null;
+        }
         if (!isActive) {
           return;
         }
@@ -341,6 +410,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (profile.status === "suspended") {
             await sb.auth.signOut();
             if (!isActive) return;
+            hydratedAuthUserIdRef.current = null;
+            inFlightDataKeyRef.current = null;
+            lastHydratedDataKeyRef.current = null;
             setRemoteUser(null);
             setSessionStubUser(null);
             setHasSessionWithoutProfile(false);
@@ -350,67 +422,88 @@ export function AppProvider({ children }: { children: ReactNode }) {
             toast.error("Your account is suspended. Contact support.");
             return;
           }
+          hydratedAuthUserIdRef.current = sessionUserId;
           setRemoteUser(profile);
           setRole(profile.role);
           setHasSessionWithoutProfile(false);
           setSessionStubUser(null);
         } else {
+          hydratedAuthUserIdRef.current = null;
           setRemoteUser(null);
           setHasSessionWithoutProfile(true);
           setSessionStubUser(null);
         }
       } finally {
-        if (isActive) {
+        if (isActive && !skippedDuplicate) {
           setAuthSessionResolved(true);
         }
       }
     };
 
     void sb.auth.getSession().then(({ data }) => {
-      void syncSessionState(data.session);
+      void syncSessionState(data.session, "GET_SESSION");
     });
 
     const {
       data: { subscription },
-    } = sb.auth.onAuthStateChange((_event, session) => {
-      void syncSessionState(session);
+    } = sb.auth.onAuthStateChange((event, session) => {
+      void syncSessionState(session, event);
     });
 
     return () => {
       isActive = false;
+      inFlightAuthUserIdRef.current = null;
       subscription.unsubscribe();
     };
-  }, [pendingRegistration]);
+  }, []);
 
   const REMOTE_FETCH_MS = 45_000;
+  const activeUserId = remoteUser?.id ?? sessionStubUser?.id ?? null;
+  const activeScope: UserRole = remoteUser?.role ?? sessionStubUser?.role ?? role;
 
-  // Fetch remote app data only when signed in (avoids hung/empty state on auth screens).
+  // Fetch remote app data once per signed-in (userId, role) scope — deduplicating
+  // sessionStubUser -> remoteUser hydration and cleaning up timers on unmount/completion.
   useEffect(() => {
     if (!useSupabaseRemoteData) return;
     if (!isAuthenticated) {
+      inFlightDataKeyRef.current = null;
+      lastHydratedDataKeyRef.current = null;
       setIsDataLoading(false);
       setDataLoadError(null);
       return;
     }
+    if (!activeUserId) {
+      return;
+    }
+
+    const fetchKey = `${activeUserId}:${activeScope}`;
+    if (
+      inFlightDataKeyRef.current === fetchKey ||
+      lastHydratedDataKeyRef.current === fetchKey
+    ) {
+      return;
+    }
+
     let active = true;
-    const scope = remoteUser?.role ?? role;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    inFlightDataKeyRef.current = fetchKey;
 
     setDataLoadError(null);
     setIsDataLoading(true);
 
     // Admin-only RPCs (admin_audit_logs, admin_daily_stats) are gated below
     // so non-admin sessions don't fire the call and get a noisy 400.
-    const isAdminScope = scope === "admin";
+    const isAdminScope = activeScope === "admin";
 
     const batch = Promise.all([
       listTasksRemote().then((r) => { if (active && r !== null) setTasks(r); }),
       fetchNotificationsRemote().then((r) => { if (active && r !== null) setNotifications(r as AppNotification[]); }),
-      fetchScopedTransactionsRemote(scope).then((r) => { if (active && r !== null) setTransactions(r); }),
+      fetchScopedTransactionsRemote(activeScope).then((r) => { if (active && r !== null) setTransactions(r); }),
       fetchReferralsRemote().then((r) => { if (active && r !== null) setReferrals(r); }),
       fetchAnnouncementsRemote().then((r) => { if (active && r !== null) setAnnouncements(r); }),
       fetchLeaderboardRemote().then((r) => { if (active && r !== null) setLeaderboard(r); }),
-      fetchProfilesRemote(scope).then((r) => { if (active && r !== null) setProfiles(r); }),
-      fetchSubmissionsRemote(scope, remoteUser?.id ?? sessionStubUser?.id).then((r) => { if (active && r !== null) setSubmissions(r); }),
+      fetchProfilesRemote(activeScope).then((r) => { if (active && r !== null) setProfiles(r); }),
+      fetchSubmissionsRemote(activeScope, activeUserId).then((r) => { if (active && r !== null) setSubmissions(r); }),
       isAdminScope
         ? fetchAuditLogsRemote().then((r) => { if (active && r !== null) setAuditLogs(r); })
         : Promise.resolve(),
@@ -420,46 +513,103 @@ export function AppProvider({ children }: { children: ReactNode }) {
       fetchUserStreakRemote().then((r) => { if (active && r !== null) setUserStreak(r); }),
     ]);
 
-    Promise.race([
-      batch,
-      new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error(`Loading timed out after ${REMOTE_FETCH_MS / 1000}s. Check network and Supabase.`)), REMOTE_FETCH_MS);
-      }),
-    ])
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(
+        () =>
+          reject(
+            new Error(
+              `Loading timed out after ${REMOTE_FETCH_MS / 1000}s. Check your connection and try again.`,
+            ),
+          ),
+        REMOTE_FETCH_MS,
+      );
+    });
+
+    Promise.race([batch, timeoutPromise])
+      .then(() => {
+        if (active) {
+          lastHydratedDataKeyRef.current = fetchKey;
+        }
+      })
       .catch((err: unknown) => {
         if (active) {
           setDataLoadError(err instanceof Error ? err.message : "Could not load data");
         }
       })
       .finally(() => {
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId);
+          timeoutId = undefined;
+        }
+        if (inFlightDataKeyRef.current === fetchKey) {
+          inFlightDataKeyRef.current = null;
+        }
         if (active) setIsDataLoading(false);
       });
 
-    return () => { active = false; };
-  }, [remoteUser, sessionStubUser, role, isAuthenticated]);
+    return () => {
+      active = false;
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
+      if (inFlightDataKeyRef.current === fetchKey) {
+        inFlightDataKeyRef.current = null;
+      }
+    };
+  }, [isAuthenticated, activeUserId, activeScope]);
 
   /** Trigger a full data refresh from Supabase (call after any mutation). */
-  const refreshData = () => {
+  const refreshData = useCallback(async () => {
     const u = remoteUser ?? sessionStubUser;
     if (!useSupabaseRemoteData || !u) return;
     const scope = u.role;
+    const isAdminScope = scope === "admin";
+    setDataLoadError(null);
     setIsDataLoading(true);
-    Promise.all([
-      listTasksRemote().then((r) => { if (r !== null) setTasks(r); }),
-      fetchNotificationsRemote().then((r) => { if (r !== null) setNotifications(r as AppNotification[]); }),
-      fetchScopedTransactionsRemote(scope).then((r) => { if (r !== null) setTransactions(r); }),
-      fetchReferralsRemote().then((r) => { if (r !== null) setReferrals(r); }),
-      fetchAnnouncementsRemote().then((r) => { if (r !== null) setAnnouncements(r); }),
-      fetchLeaderboardRemote().then((r) => { if (r !== null) setLeaderboard(r); }),
-      fetchProfilesRemote(scope).then((r) => { if (r !== null) setProfiles(r); }),
-      fetchSubmissionsRemote(scope, u.id).then((r) => { if (r !== null) setSubmissions(r); }),
-      fetchAuditLogsRemote().then((r) => { if (r !== null) setAuditLogs(r); }),
-      fetchAdminDailyStatsRemote(30).then((r) => { if (r !== null) setDailyStats(r); }),
-      fetchUserStreakRemote().then((r) => { if (r !== null) setUserStreak(r); }),
-    ]).finally(() => setIsDataLoading(false));
-  };
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const batch = Promise.all([
+        listTasksRemote().then((r) => { if (isMountedRef.current && r !== null) setTasks(r); }),
+        fetchNotificationsRemote().then((r) => { if (isMountedRef.current && r !== null) setNotifications(r as AppNotification[]); }),
+        fetchScopedTransactionsRemote(scope).then((r) => { if (isMountedRef.current && r !== null) setTransactions(r); }),
+        fetchReferralsRemote().then((r) => { if (isMountedRef.current && r !== null) setReferrals(r); }),
+        fetchAnnouncementsRemote().then((r) => { if (isMountedRef.current && r !== null) setAnnouncements(r); }),
+        fetchLeaderboardRemote().then((r) => { if (isMountedRef.current && r !== null) setLeaderboard(r); }),
+        fetchProfilesRemote(scope).then((r) => { if (isMountedRef.current && r !== null) setProfiles(r); }),
+        fetchSubmissionsRemote(scope, u.id).then((r) => { if (isMountedRef.current && r !== null) setSubmissions(r); }),
+        isAdminScope
+          ? fetchAuditLogsRemote().then((r) => { if (isMountedRef.current && r !== null) setAuditLogs(r); })
+          : Promise.resolve(),
+        isAdminScope
+          ? fetchAdminDailyStatsRemote(30).then((r) => { if (isMountedRef.current && r !== null) setDailyStats(r); })
+          : Promise.resolve(),
+        fetchUserStreakRemote().then((r) => { if (isMountedRef.current && r !== null) setUserStreak(r); }),
+      ]);
+      await Promise.race([
+        batch,
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error(`Loading timed out after ${REMOTE_FETCH_MS / 1000}s. Check your connection and try again.`)),
+            REMOTE_FETCH_MS,
+          );
+        }),
+      ]);
+      lastHydratedDataKeyRef.current = `${u.id}:${scope}`;
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setDataLoadError(err instanceof Error ? err.message : "Could not load data");
+      }
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+      if (isMountedRef.current) setIsDataLoading(false);
+    }
+  }, [remoteUser, sessionStubUser]);
 
-  const user = remoteUser ?? sessionStubUser ?? buildFallbackUser(role);
+  const user = useMemo(
+    () => remoteUser ?? sessionStubUser ?? buildFallbackUser(role),
+    [remoteUser, sessionStubUser, role],
+  );
 
   const refreshProfile = useCallback(async () => {
     if (!useSupabaseRemoteData) return;
@@ -473,6 +623,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await getSupabaseBrowserClient().auth.signOut();
         return;
       }
+      hydratedAuthUserIdRef.current = profile.id;
       setRemoteUser(profile);
       setRole(profile.role);
       setHasSessionWithoutProfile(false);
@@ -500,55 +651,82 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (next) setNotifications(next as AppNotification[]);
   }, []);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications],
+  );
 
-  const toggleCurrency = () => {
+  const toggleCurrency = useCallback(() => {
     setCurrency((prev) => (prev === "USD" ? "BDT" : "USD"));
-  };
+  }, []);
 
-  const markNotificationRead = (id: string) => {
+  const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     if (useSupabaseRemoteData) {
       void markNotificationReadRemote(id).catch(() => {
         setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: false } : n)));
       });
     }
-  };
+  }, []);
 
-  const markAllNotificationsRead = () => {
+  const markAllNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     if (useSupabaseRemoteData) {
       void markAllNotificationsReadRemote().catch(() => {
         void refreshNotifications();
       });
     }
-  };
+  }, [refreshNotifications]);
 
-  const deleteNotification = (id: string) => {
+  const deleteNotification = useCallback((id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
     if (useSupabaseRemoteData) {
       void deleteNotificationRemote(id).catch(() => {
         void refreshNotifications();
       });
     }
-  };
+  }, [refreshNotifications]);
 
-  const clearAllNotifications = () => {
+  const clearAllNotifications = useCallback(() => {
     setNotifications([]);
     if (useSupabaseRemoteData) {
       void clearAllNotificationsRemote().catch(() => {
         void refreshNotifications();
       });
     }
-  };
+  }, [refreshNotifications]);
 
-  const beginRegistration = (registration: PendingRegistrationDraft) => {
+  const beginRegistration = useCallback((registration: PendingRegistrationDraft) => {
+    clearRegistrationToken();
+    pendingRegistrationRef.current = registration;
     setPendingRole(null);
     setPendingRegistration(registration);
-  };
+  }, []);
 
-  const completeOnboarding = async (kyc?: KYCSubmissionDraft) => {
-    if (!pendingRegistration) {
+  const setRegistrationToken = useCallback((token?: string) => {
+    const trimmed = typeof token === "string" && token.trim() ? token.trim() : undefined;
+    if (trimmed) {
+      saveRegistrationToken(trimmed);
+    } else {
+      clearRegistrationToken();
+    }
+    setPendingRegistration((prev) => {
+      const base = prev ?? pendingRegistrationRef.current;
+      if (!base) return prev;
+      const next: PendingRegistrationWithToken = {
+        ...base,
+        registrationToken: trimmed,
+      };
+      pendingRegistrationRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const completeOnboarding = useCallback(async (
+    kyc?: KYCSubmissionDraft,
+  ): Promise<CompleteOnboardingResult | undefined> => {
+    const currentPending = pendingRegistrationRef.current ?? pendingRegistration;
+    if (!currentPending) {
       throw new Error("Registration details are missing. Please start registration again.");
     }
 
@@ -560,7 +738,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const accountRole: "user" | "agent" = requestedRole === "agent" ? "user" : requestedRole;
 
     const onboardingResult = await completeSupabaseOnboarding({
-      registration: pendingRegistration,
+      registration: currentPending,
       role: accountRole,
       kyc,
     });
@@ -568,9 +746,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (requestedRole === "agent") {
       try {
         await submitAgentUpgradeRemote({
-          business_name: `${kyc?.fullName || pendingRegistration.fullName}'s agent request`,
+          business_name: `${kyc?.fullName || currentPending.fullName}'s agent request`,
           contact_number: kyc?.phone || "Not provided",
-          email: pendingRegistration.email,
+          email: currentPending.email,
           address: [kyc?.address, kyc?.city, kyc?.country].filter(Boolean).join(", ") || undefined,
           description: "Requested agent upgrade during public onboarding.",
           kyc_document_url: kyc?.nidUrl ?? onboardingResult.kycNidUrl,
@@ -582,21 +760,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     setRole(accountRole);
+    pendingRegistrationRef.current = null;
     setPendingRegistration(null);
     setPendingRole(null);
-    localStorage.removeItem("pending_referral_code");
+    try {
+      localStorage.removeItem("pending_referral_code");
+    } catch {
+      // Storage may be unavailable in private browsing or restricted contexts.
+    }
     setIsAuthenticated(true);
     setSelectedTaskId(null);
     setActiveTab("home");
     setAuthStep("app");
-  };
+    return onboardingResult;
+  }, [pendingRegistration, pendingRole]);
 
-  const handleRegister = (selectedRole: "user" | "agent") => {
+  const handleRegister = useCallback((selectedRole: "user" | "agent") => {
     setPendingRole(selectedRole);
     setAuthStep("kyc");
-  };
+  }, []);
 
-  const handleLogout = async () => {
+  const handleLogout = useCallback(async () => {
     if (isNativeApp()) {
       try {
         await deleteMyPushTokensRemote();
@@ -609,6 +793,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Failed to sign out cleanly:", error);
     } finally {
+      try {
+        localStorage.removeItem("pending_referral_code");
+      } catch {
+        // Storage may be unavailable in private browsing or restricted contexts.
+      }
+      pendingRegistrationRef.current = null;
+      clearRegistrationToken();
+      inFlightAuthUserIdRef.current = null;
+      hydratedAuthUserIdRef.current = null;
+      inFlightDataKeyRef.current = null;
+      lastHydratedDataKeyRef.current = null;
       setRemoteUser(null);
       setSessionStubUser(null);
       setHasSessionWithoutProfile(false);
@@ -635,58 +830,105 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUserStreak(0);
       setAuthStep("login");
     }
-  };
+  }, []);
+
+  const contextValue = useMemo<AppContextType>(
+    () => ({
+      user,
+      role,
+      currency,
+      toggleCurrency,
+      activeTab,
+      setActiveTab,
+      selectedTaskId,
+      setSelectedTaskId,
+      tasks,
+      transactions,
+      referrals,
+      announcements,
+      leaderboard,
+      profiles,
+      submissions,
+      auditLogs,
+      dailyStats,
+      userStreak,
+      isDataLoading,
+      authStep,
+      setAuthStep,
+      isAuthenticated,
+      beginRegistration,
+      setRegistrationToken,
+      completeOnboarding,
+      handleRegister,
+      handleLogout,
+      pendingRole,
+      pendingRegistration,
+      notifications,
+      unreadCount,
+      markNotificationRead,
+      markAllNotificationsRead,
+      deleteNotification,
+      clearAllNotifications,
+      refreshData,
+      refreshProfile,
+      refreshTasks,
+      refreshSubmissions,
+      authSessionResolved,
+      hasSessionWithoutProfile,
+      remoteDataEnabled: useSupabaseRemoteData,
+      maintenanceMode,
+      registrationEnabled,
+      dataLoadError,
+      clearDataLoadError,
+    }),
+    [
+      user,
+      role,
+      currency,
+      toggleCurrency,
+      activeTab,
+      selectedTaskId,
+      tasks,
+      transactions,
+      referrals,
+      announcements,
+      leaderboard,
+      profiles,
+      submissions,
+      auditLogs,
+      dailyStats,
+      userStreak,
+      isDataLoading,
+      authStep,
+      isAuthenticated,
+      beginRegistration,
+      setRegistrationToken,
+      completeOnboarding,
+      handleRegister,
+      handleLogout,
+      pendingRole,
+      pendingRegistration,
+      notifications,
+      unreadCount,
+      markNotificationRead,
+      markAllNotificationsRead,
+      deleteNotification,
+      clearAllNotifications,
+      refreshData,
+      refreshProfile,
+      refreshTasks,
+      refreshSubmissions,
+      authSessionResolved,
+      hasSessionWithoutProfile,
+      maintenanceMode,
+      registrationEnabled,
+      dataLoadError,
+      clearDataLoadError,
+    ],
+  );
 
   return (
-    <AppContext.Provider
-      value={{
-        user,
-        role,
-        currency,
-        toggleCurrency,
-        activeTab,
-        setActiveTab,
-        selectedTaskId,
-        setSelectedTaskId,
-        tasks,
-        transactions,
-        referrals,
-        announcements,
-        leaderboard,
-        profiles,
-        submissions,
-        auditLogs,
-        dailyStats,
-        userStreak,
-        isDataLoading,
-        authStep,
-        setAuthStep,
-        isAuthenticated,
-        beginRegistration,
-        completeOnboarding,
-        handleRegister,
-        handleLogout,
-        pendingRole,
-        pendingRegistration,
-        notifications,
-        unreadCount,
-        markNotificationRead,
-        markAllNotificationsRead,
-        deleteNotification,
-        clearAllNotifications,
-        refreshData,
-        refreshProfile,
-        refreshTasks,
-        refreshSubmissions,
-        authSessionResolved,
-        hasSessionWithoutProfile,
-        remoteDataEnabled: useSupabaseRemoteData,
-        maintenanceMode,
-        registrationEnabled,
-        dataLoadError,
-        clearDataLoadError,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );

@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { DollarSign, CheckCircle } from "lucide-react";
+import { DollarSign } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { Badge } from "../../components/ui/badge";
+import { PageContainer } from "../../components/ui/page-container";
 import { UploadProof } from "../../components/UploadProof";
+import { PaymentMethodGrid } from "../../components/PaymentMethodGrid";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { formatCurrency } from "../../components/CurrencyToggle";
@@ -14,7 +15,6 @@ import { toast } from "sonner";
 import { submitDepositRemote } from "@/lib/api/mutationApi";
 import { cn } from "@/lib/utils";
 import {
-  PAYMENT_METHODS,
   resolvePaymentMethod,
   paymentMethodLabel,
   type PaymentMethodId,
@@ -107,20 +107,27 @@ export function AgentDeposit() {
     }));
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="form">
       <Card className="p-6">
         <div className="mb-6">
-          <h2 className="font-semibold">Deposit Funds</h2>
+          <h1 className="text-xl font-semibold tracking-tight">Deposit Funds</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Add funds to your agent wallet to create tasks
           </p>
         </div>
 
-        <div className="space-y-6">
+        <form
+          noValidate
+          className="space-y-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSubmit();
+          }}
+        >
           <div>
-            <Label>
+            <Label htmlFor="deposit-amount">
               Amount ({currency}){" "}
-              <span className="ml-1 text-xs text-muted-foreground">
+              <span className="ml-1 text-xs tabular-nums text-muted-foreground">
                 Min:{" "}
                 {currency === "USD"
                   ? `$${MIN_DEPOSIT_USD}`
@@ -128,6 +135,7 @@ export function AgentDeposit() {
               </span>
             </Label>
             <Input
+              id="deposit-amount"
               type="number"
               placeholder={currency === "USD" ? "Enter amount in USD" : "Enter amount in BDT"}
               value={amount}
@@ -136,11 +144,23 @@ export function AgentDeposit() {
                 if (amountError) validateAmount(e.target.value);
               }}
               onBlur={() => validateAmount(amount)}
-              className={`mt-2 ${amountError ? "border-destructive" : ""}`}
+              aria-invalid={Boolean(amountError)}
+              aria-describedby={
+                amountError
+                  ? "deposit-amount-error"
+                  : amount
+                    ? "deposit-amount-conversion"
+                    : undefined
+              }
+              className={cn("mt-2 tabular-nums", amountError && "border-destructive")}
             />
-            {amountError && <p className="mt-1 text-xs text-destructive">{amountError}</p>}
+            {amountError && (
+              <p id="deposit-amount-error" role="alert" className="mt-1 text-xs text-destructive-text">
+                {amountError}
+              </p>
+            )}
             {amount && !amountError && (
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p id="deposit-amount-conversion" className="mt-2 text-sm tabular-nums text-muted-foreground">
                 ≈{" "}
                 {currency === "USD"
                   ? `৳${convertedAmount.toFixed(0)}`
@@ -150,44 +170,25 @@ export function AgentDeposit() {
           </div>
 
           {/* Method picker */}
-          <div>
-            <Label>Payment Method</Label>
-            <RadioGroup
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="text-sm font-medium leading-none">Payment Method</legend>
+            <PaymentMethodGrid
               value={method}
-              onValueChange={(v) => setMethod(v as PaymentMethodId)}
-              className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
-            >
-              {PAYMENT_METHODS.map((m) => {
-                const isActive = method === m.id;
-                return (
-                  <Label
-                    key={m.id}
-                    htmlFor={`dm-${m.id}`}
-                    className={cn(
-                      "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-3 transition-colors",
-                      isActive
-                        ? "border-primary bg-primary/5 shadow-sm"
-                        : "border-border/60 hover:bg-muted/40",
-                    )}
-                  >
-                    <RadioGroupItem value={m.id} id={`dm-${m.id}`} className="sr-only" />
-                    <PaymentMethodIcon method={m} className="size-10" />
-                    <p className="text-[11px] font-medium leading-tight text-center">{m.label}</p>
-                    {isActive && (
-                      <CheckCircle className="absolute right-1.5 top-1.5 size-3.5 text-primary" />
-                    )}
-                  </Label>
-                );
-              })}
-            </RadioGroup>
-          </div>
+              onChange={(id) => setMethod(id as PaymentMethodId)}
+              idPrefix="agent-deposit"
+              name="deposit-method"
+              disabled={isSubmitting}
+              className="mt-2"
+            />
+          </fieldset>
 
           <div>
-            <Label>
+            <Label htmlFor="deposit-txid">
               {isCrypto ? "On-chain transaction hash (TXID)" : "Transaction / Reference ID"}{" "}
-              <span className="text-destructive">*</span>
+              <span className="text-destructive-text">*</span>
             </Label>
             <Input
+              id="deposit-txid"
               type="text"
               placeholder={isCrypto ? "0x… or T…" : "e.g. 8N7A2XB3K1"}
               value={transactionId}
@@ -200,8 +201,10 @@ export function AgentDeposit() {
           </div>
 
           <div>
-            <Label>Payment Proof</Label>
-            <div className="mt-2">
+            <p id="deposit-proof-label" className="text-sm font-medium leading-none">
+              Payment Proof
+            </p>
+            <div className="mt-2" aria-labelledby="deposit-proof-label">
               <UploadProof
                 preview={proof}
                 onUpload={(file) => {
@@ -215,18 +218,18 @@ export function AgentDeposit() {
           </div>
 
           <Button
+            type="submit"
             className="w-full gap-2"
-            onClick={handleSubmit}
             disabled={!amount || !transactionId || !proof || isSubmitting}
           >
-            <DollarSign className="size-4" />
+            <DollarSign className="size-4" aria-hidden="true" />
             {isSubmitting ? "Submitting…" : "Submit Deposit Request"}
           </Button>
-        </div>
+        </form>
       </Card>
 
       <Card className="p-4">
-        <h3 className="mb-3 font-medium">Deposit Instructions — {activeMeta.label}</h3>
+        <h2 className="mb-3 font-medium">Deposit Instructions — {activeMeta.label}</h2>
         <div className="space-y-2 text-sm text-muted-foreground">
           {activeMeta.kind === "mobile_wallet" && (
             <>
@@ -259,7 +262,7 @@ export function AgentDeposit() {
       </Card>
 
       <Card className="p-4">
-        <h3 className="mb-3 font-medium">Recent Deposits</h3>
+        <h2 className="mb-3 font-medium">Recent Deposits</h2>
         <div className="space-y-3">
           {recentDeposits.length === 0 ? (
             <p className="text-sm text-muted-foreground">No deposits yet.</p>
@@ -267,17 +270,17 @@ export function AgentDeposit() {
             recentDeposits.map((deposit, idx) => (
               <div
                 key={`deposit-${idx}-${deposit.date}`}
-                className="flex items-center justify-between rounded-lg border p-3"
+                className="flex items-center justify-between gap-3 rounded-lg border p-3"
               >
-                <div className="flex items-center gap-3">
-                  <PaymentMethodIcon method={deposit.method} className="size-9" />
-                  <div>
-                    <p className="font-medium">
+                <div className="flex min-w-0 items-center gap-3">
+                  <PaymentMethodIcon method={deposit.method} className="size-9 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-medium tabular-nums">
                       {currency === "USD"
                         ? `$${deposit.amountUSD.toFixed(2)}`
                         : `৳${convertCurrency(deposit.amountUSD, "USD", "BDT").toFixed(0)}`}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                       {deposit.method} · {deposit.date}
                     </p>
                   </div>
@@ -286,8 +289,8 @@ export function AgentDeposit() {
                   variant="outline"
                   className={
                     deposit.status === "approved"
-                      ? "bg-success/10 text-success"
-                      : "bg-warning/10 text-warning"
+                      ? "shrink-0 border-success/20 bg-success/10 capitalize text-success-text"
+                      : "shrink-0 border-warning/20 bg-warning/10 capitalize text-warning-text"
                   }
                 >
                   {deposit.status}
@@ -297,6 +300,6 @@ export function AgentDeposit() {
           )}
         </div>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

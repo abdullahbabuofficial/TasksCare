@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import type { AuthStep } from "@/app/contexts/AppContext";
 import type { UserRole } from "@/app/components/BottomNav";
-import { buildFullPath, resolveSpaRouteMeta } from "./spaRouteMeta";
+import { CANONICAL_SITE_ORIGIN, stripBasePath } from "./siteConfig";
+import { buildFullPath, resolveSpaRouteMeta, type SpaAuthView } from "./spaRouteMeta";
 import { isAdminSubdomain } from "./siteUrl";
 
 let metaDescriptionEl: HTMLMetaElement | null = null;
@@ -37,17 +38,23 @@ function setMetaDescription(content: string) {
  * Keeps `document.title` and the visible URL path in sync with app state.
  * Uses public auth paths and role-scoped app paths without exposing IDs or tokens.
  */
-export function useSpaRoute(authStep: AuthStep, role: UserRole, activeTab: string) {
+export function useSpaRoute(
+  authStep: AuthStep,
+  role: UserRole,
+  activeTab: string,
+  authView?: SpaAuthView,
+) {
   useEffect(() => {
-    const { title, path, description } = resolveSpaRouteMeta(authStep, role, activeTab);
+    const { title, path, description } = resolveSpaRouteMeta(authStep, role, activeTab, authView);
     document.title = title;
     setMetaDescription(description);
 
     const fullPath = buildFullPath(path);
     const { pathname, search, hash } = window.location;
-    const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+    const normalizedPath = stripBasePath(pathname);
     const isWaitingForAuthRouteSync =
-      (authStep === "splash" || authStep === "login") && explicitAuthPaths.has(normalizedPath);
+      (authStep === "splash" || authStep === "login") &&
+      (explicitAuthPaths.has(normalizedPath) || authView === "forgot-password");
     const isAdminDeepLinkLogin =
       (authStep === "splash" || authStep === "login") &&
       isAdminSubdomain() &&
@@ -55,7 +62,13 @@ export function useSpaRoute(authStep: AuthStep, role: UserRole, activeTab: strin
       normalizedPath !== "/sign-in" &&
       !normalizedPath.startsWith("/auth");
     const isWaitingForAppRouteSync = authStep === "app";
-    if (!isWaitingForAuthRouteSync && !isAdminDeepLinkLogin && !isWaitingForAppRouteSync && pathname !== fullPath) {
+    if (
+      authView !== "not-found" &&
+      !isWaitingForAuthRouteSync &&
+      !isAdminDeepLinkLogin &&
+      !isWaitingForAppRouteSync &&
+      pathname !== fullPath
+    ) {
       window.history.replaceState(window.history.state, "", `${fullPath}${search}${hash}`);
     }
 
@@ -65,6 +78,7 @@ export function useSpaRoute(authStep: AuthStep, role: UserRole, activeTab: strin
       canonical.setAttribute("rel", "canonical");
       document.head.appendChild(canonical);
     }
-    canonical.setAttribute("href", `${window.location.origin}${fullPath}`);
-  }, [authStep, role, activeTab]);
+    const canonicalOrigin = isAdminSubdomain() ? window.location.origin : CANONICAL_SITE_ORIGIN;
+    canonical.setAttribute("href", `${canonicalOrigin}${fullPath}`);
+  }, [authStep, role, activeTab, authView]);
 }

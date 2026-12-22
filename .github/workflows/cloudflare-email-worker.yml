@@ -17,29 +17,19 @@ permissions:
 
 concurrency:
   group: cloudflare-email-worker-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   NODE_VERSION: "22"
   MAILBOX_DOMAIN: taskscare.com
   MAILBOX_WORKER_NAME: taskscare-mailbox-email
   MAILBOX_ALLOWED_RECIPIENTS: contacts@taskscare.com,info@taskscare.com
-  MAILBOX_REPLACE_EXISTING_MX: ${{ vars.MAILBOX_REPLACE_EXISTING_MX || secrets.MAILBOX_REPLACE_EXISTING_MX || 'false' }}
-  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFARE_ACC_ID }}
-  CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID || vars.CLOUDFLARE_ZONE_ID || secrets.CLOUDFARE_ZONE_ID }}
-  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF || secrets.CF_ACCESS_TOKEN }}
-  CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY || secrets.CLOUDFLARE_GLOBAL_API_KEY || secrets.CLOUDFARE_GLOBAL_API }}
-  CLOUDFARE_GLOBAL_API: ${{ secrets.CLOUDFARE_GLOBAL_API }}
-  CLOUDFLARE_GLOBAL_API_KEY: ${{ secrets.CLOUDFLARE_GLOBAL_API_KEY || secrets.CLOUDFARE_GLOBAL_API }}
-  CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
-  SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-  SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-  MAILBOX_FORWARD_TO: ${{ secrets.MAILBOX_FORWARD_TO }}
 
 jobs:
   deploy-email-worker:
     name: Deploy Email Worker And Routes
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -54,6 +44,14 @@ jobs:
         run: npm ci
 
       - name: Verify config
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFARE_ACC_ID }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID || vars.CLOUDFLARE_ZONE_ID || secrets.CLOUDFARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF || secrets.CF_ACCESS_TOKEN }}
+          CLOUDFLARE_GLOBAL_API_KEY: ${{ secrets.CLOUDFLARE_GLOBAL_API_KEY || secrets.CLOUDFARE_GLOBAL_API }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           missing=0
           if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
@@ -81,9 +79,19 @@ jobs:
       - name: Typecheck Email Worker
         run: npm run typecheck:email-worker
 
-      - name: Write Worker secrets file
+      - name: Write secrets and deploy Email Worker
         shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFARE_ACC_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF || secrets.CF_ACCESS_TOKEN }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY || secrets.CLOUDFLARE_GLOBAL_API_KEY || secrets.CLOUDFARE_GLOBAL_API }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MAILBOX_FORWARD_TO: ${{ secrets.MAILBOX_FORWARD_TO }}
         run: |
+          trap 'rm -f .email-worker-secrets.json' EXIT
+          umask 077
           node - <<'NODE'
           const fs = require("node:fs");
           const secrets = {
@@ -93,17 +101,22 @@ jobs:
           if (process.env.MAILBOX_FORWARD_TO) {
             secrets.MAILBOX_FORWARD_TO = process.env.MAILBOX_FORWARD_TO;
           }
-          fs.writeFileSync(".email-worker-secrets.json", JSON.stringify(secrets));
+          fs.writeFileSync(".email-worker-secrets.json", JSON.stringify(secrets), { mode: 0o600 });
           NODE
-
-      - name: Deploy Email Worker
-        run: |
           npx wrangler@latest deploy \
             --config cloudflare/email-worker/wrangler.jsonc \
             --secrets-file .email-worker-secrets.json \
             --keep-vars
 
       - name: Enable Email Routing Rules
+        env:
+          MAILBOX_REPLACE_EXISTING_MX: ${{ vars.MAILBOX_REPLACE_EXISTING_MX || secrets.MAILBOX_REPLACE_EXISTING_MX || 'false' }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID || vars.CLOUDFLARE_ZONE_ID || secrets.CLOUDFARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF || secrets.CF_ACCESS_TOKEN }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY || secrets.CLOUDFLARE_GLOBAL_API_KEY || secrets.CLOUDFARE_GLOBAL_API }}
+          CLOUDFLARE_GLOBAL_API_KEY: ${{ secrets.CLOUDFLARE_GLOBAL_API_KEY || secrets.CLOUDFARE_GLOBAL_API }}
+          CLOUDFARE_GLOBAL_API: ${{ secrets.CLOUDFARE_GLOBAL_API }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
         run: npm run cf:email-worker:routing
 
       - name: Mailbox E2E

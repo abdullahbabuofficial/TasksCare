@@ -1,30 +1,23 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("app shell", () => {
-  test("splash or auth is reachable", async ({ page }) => {
-    // The body visibility check that used to be here was flaky — Tailwind 4 plus
-    // the dark-mode theme provider can keep `body` reported as hidden for a few
-    // hundred ms after DOMContentLoaded. We care that React actually mounts
-    // content into #root, so poll for that instead.
+  test("public home renders cleanly with zero runtime errors", async ({ page }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
     const root = page.locator("#root");
     await expect(root).toHaveCount(1);
+    await expect(page.getByRole("main")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.locator("header a", { hasText: /sign in/i }).first()).toBeVisible();
 
-    await expect
-      .poll(async () => (await root.innerHTML()).trim().length, { timeout: 15_000 })
-      .toBeGreaterThan(0);
-
-    const skip = page.getByRole("button", { name: /skip to demo/i });
-    const login = page.getByRole("button", { name: /login|sign in/i });
-    const main = page.getByRole("main");
-
-    const reachable =
-      (await skip.count()) > 0 ||
-      (await login.count()) > 0 ||
-      (await main.count()) > 0 ||
-      ((await root.innerHTML()).trim().length > 0);
-
-    expect(reachable).toBeTruthy();
+    expect(pageErrors, `pageerrors: ${pageErrors.join("; ")}`).toHaveLength(0);
+    expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
   });
 });

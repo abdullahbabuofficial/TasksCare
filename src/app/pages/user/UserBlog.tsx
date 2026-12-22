@@ -1,14 +1,15 @@
 import { useCallback, useState, useEffect } from "react";
-import { BookOpen, Calendar, ArrowRight, X, Clock, Share2, Search } from "lucide-react";
+import { BookOpen, Calendar, ArrowRight, X, Clock, Share2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { Input } from "../../components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
+import { SearchInput } from "../../components/ui/filter-bar";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { PageContainer } from "../../components/ui/page-container";
 import { fetchPublishedBlogPostsRemote, type BlogPostRow } from "@/lib/api/mutationApi";
 import { renderMarkdown, estimateReadingTime } from "@/lib/renderMarkdown";
 import { getRuntimePublicOrigin } from "@/lib/siteUrl";
+import { isSafeImageUrl } from "@/lib/safeUrl";
 
 export function UserBlog() {
   const [posts, setPosts] = useState<BlogPostRow[]>([]);
@@ -61,22 +62,20 @@ export function UserBlog() {
 
   return (
     <PageContainer variant="dashboard">
+      <h1 className="sr-only">Blog</h1>
       {/* Search is the visual top */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search posts…"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-11 pl-9"
-        />
-      </div>
+      <SearchInput
+        placeholder="Search posts…"
+        ariaLabel="Search blog posts"
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+      />
 
       {isLoading ? (
         <Card className="p-12 text-center text-sm text-muted-foreground">Loading…</Card>
       ) : loadError ? (
         <Card className="border-warning/40 bg-warning/10 p-8 text-center">
-          <p className="text-sm text-warning">{loadError}</p>
+          <p className="text-sm text-warning-text">{loadError}</p>
           <Button className="mt-4" variant="outline" onClick={() => void loadPosts()}>
             Retry
           </Button>
@@ -96,67 +95,78 @@ export function UserBlog() {
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((post) => (
-            <Card
-              key={post.id}
-              className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border-border/60 p-0 transition-shadow hover:shadow-md"
-              onClick={() => setOpenPost(post)}
-            >
-              {post.cover_image_url ? (
-                <div className="relative h-44 w-full overflow-hidden bg-muted">
-                  <img
-                    src={post.cover_image_url}
-                    alt={post.title}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                </div>
-              ) : (
-                <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-accent/10">
-                  <BookOpen className="size-10 text-muted-foreground/50" />
-                </div>
-              )}
-              <div className="flex flex-1 flex-col gap-2 p-5">
-                <h2 className="text-base font-semibold leading-snug line-clamp-2">{post.title}</h2>
-                {post.excerpt && (
-                  <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">
-                    {post.excerpt}
-                  </p>
-                )}
-                <div className="mt-2 flex items-center justify-between border-t border-border/40 pt-3">
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <Calendar className="size-3" />
-                      {new Date(post.created_at).toLocaleDateString()}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="size-3" />
-                      {estimateReadingTime(post.content)} min
-                    </span>
+          {filtered.map((post) => {
+            const safeCover = isSafeImageUrl(post.cover_image_url) ? post.cover_image_url : null;
+            return (
+              <Card
+                key={post.id}
+                role="button"
+                tabIndex={0}
+                className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border-border/60 p-0 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                onClick={() => setOpenPost(post)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setOpenPost(post);
+                  }
+                }}
+              >
+                {safeCover ? (
+                  <div className="relative h-44 w-full overflow-hidden bg-muted">
+                    <img
+                      src={safeCover}
+                      alt={post.title}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
                   </div>
-                  <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                ) : (
+                  <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-accent/10">
+                    <BookOpen className="size-10 text-muted-foreground/50" aria-hidden="true" />
+                  </div>
+                )}
+                <div className="flex flex-1 flex-col gap-2 p-5">
+                  <h2 className="text-base font-semibold leading-snug line-clamp-2">{post.title}</h2>
+                  {post.excerpt && (
+                    <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">
+                      {post.excerpt}
+                    </p>
+                  )}
+                  <div className="mt-2 flex items-center justify-between border-t border-border/40 pt-3">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Calendar className="size-3" aria-hidden="true" />
+                        {new Date(post.created_at).toLocaleDateString()}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="size-3" aria-hidden="true" />
+                        {estimateReadingTime(post.content)} min
+                      </span>
+                    </div>
+                    <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </div>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
       {/* Post reader dialog */}
       <Dialog open={!!openPost} onOpenChange={(open) => { if (!open) setOpenPost(null); }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold tracking-tight">
               {openPost?.title}
             </DialogTitle>
+            <DialogDescription className="sr-only">Blog article details</DialogDescription>
           </DialogHeader>
           {openPost && (
             <div className="space-y-4">
-              {openPost.cover_image_url && (
+              {isSafeImageUrl(openPost.cover_image_url) && openPost.cover_image_url && (
                 <img
                   src={openPost.cover_image_url}
                   alt={openPost.title}
-                  className="w-full rounded-xl object-cover"
-                  style={{ maxHeight: 280 }}
+                  className="max-h-[280px] w-full rounded-xl object-cover"
                 />
               )}
               <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -173,7 +183,7 @@ export function UserBlog() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1 px-2 text-xs"
+                  className="h-10 gap-1 px-2 text-xs md:h-8"
                   onClick={() => handleShare(openPost)}
                 >
                   <Share2 className="size-3" />

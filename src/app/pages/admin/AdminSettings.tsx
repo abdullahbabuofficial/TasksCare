@@ -24,6 +24,8 @@ import { Switch } from "../../components/ui/switch";
 import { Separator } from "../../components/ui/separator";
 import { Badge } from "../../components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
+import { PageContainer } from "../../components/ui/page-container";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
@@ -266,7 +268,7 @@ export function AdminSettings() {
     : [];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="feed">
       <Card className="p-6">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -274,7 +276,7 @@ export function AdminSettings() {
               <Shield className="size-6" />
             </div>
             <div>
-              <h2 className="font-semibold">Super Admin Control Center</h2>
+              <h1 className="text-xl font-semibold">Super Admin Control Center</h1>
               <p className="text-sm text-muted-foreground">Critical platform health and credential operations</p>
             </div>
           </div>
@@ -345,7 +347,7 @@ export function AdminSettings() {
                     {metricItems.map(([label, value]) => (
                       <div key={label} className="rounded-md bg-muted/50 p-3">
                         <p className="text-xs text-muted-foreground">{label}</p>
-                        <p className="text-lg font-semibold">{value}</p>
+                        <p className="text-lg font-semibold tabular-nums">{value}</p>
                       </div>
                     ))}
                   </div>
@@ -384,7 +386,7 @@ export function AdminSettings() {
                   </p>
                 </div>
                 {secretRegistry?.listWarning && (
-                  <Badge variant="outline" className="text-warning">Runtime-only list</Badge>
+                  <Badge variant="outline" className="text-warning-text">Runtime-only list</Badge>
                 )}
               </div>
 
@@ -403,17 +405,18 @@ export function AdminSettings() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="managedSecret">Credential</Label>
-                  <select
-                    id="managedSecret"
-                    value={secretName}
-                    onChange={(e) => setSecretName(e.target.value)}
-                    disabled={useCustomSecret}
-                    className="mt-2 flex h-9 w-full rounded-md border border-input bg-input-background px-3 py-1 text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {(secretRegistry?.definitions ?? []).map((secret) => (
-                      <option key={secret.name} value={secret.name}>{secret.label}</option>
-                    ))}
-                  </select>
+                  <Select value={secretName} onValueChange={setSecretName} disabled={useCustomSecret}>
+                    <SelectTrigger id="managedSecret" aria-label="Managed credential" className="mt-2 w-full">
+                      <SelectValue placeholder="Select credential" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(secretRegistry?.definitions ?? []).map((secret) => (
+                        <SelectItem key={secret.name} value={secret.name}>
+                          {secret.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="flex items-end gap-3 rounded-lg border p-3">
                   <div className="flex-1">
@@ -488,7 +491,7 @@ export function AdminSettings() {
             </div>
           </div>
           {hasChanges && (
-            <span className="text-xs text-warning font-medium px-2 py-1 rounded-full bg-warning/10">
+            <span className="text-xs text-warning-text font-medium px-2 py-1 rounded-full bg-warning/10">
               Unsaved changes
             </span>
           )}
@@ -680,7 +683,7 @@ export function AdminSettings() {
           </div>
 
           {/* ── Action Buttons ── */}
-          <div className="flex gap-3 pt-2">
+          <div className="flex flex-col gap-3 pt-2 sm:flex-row">
             <Button variant="outline" className="flex-1 gap-2" onClick={handleReset}>
               <RotateCcw className="size-4" />
               Reset to Default
@@ -751,6 +754,6 @@ export function AdminSettings() {
           </div>
         </div>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

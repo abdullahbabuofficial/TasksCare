@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="72" viewBox="0 0 320 72" fill="none" role="img" aria-label="TasksCare">
+  <g transform="translate(2, 4)">
+  <defs>
+    <linearGradient id="tcld-bg" x1="4" y1="0" x2="60" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1769ff"/>
+      <stop offset="52%" stop-color="#0052d4"/>
+      <stop offset="100%" stop-color="#003591"/>
+    </linearGradient>
+    <radialGradient id="tcld-glow" cx="50" cy="8" r="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#0052d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tcld-em" x1="28" y1="45" x2="51" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="55%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#6ee7b7"/>
+    </linearGradient>
+    <linearGradient id="tcld-t" x1="15" y1="18" x2="36" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e2eeff"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="64" height="64" rx="16" fill="url(#tcld-bg)"/>
+  <rect x="0" y="0" width="64" height="64" rx="16" fill="url(#tcld-glow)"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.5"/>
+  <!-- Architectural T (Task) -->
+  <path d="M14.5 19.5H39" stroke="url(#tcld-t)" stroke-width="6.6" stroke-linecap="round"/>
+  <path d="M23.5 19.5V43.5" stroke="url(#tcld-t)" stroke-width="6.6" stroke-linecap="round"/>
+  <!-- Subtle contact shadow under verified check -->
+  <path d="M30.5 38.2L37.2 44.8L50.8 25.2" fill="none" stroke="#002266" stroke-opacity="0.34" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Emerald Checkmark (Care / Verified Escrow) -->
+  <path d="M30.5 36.8L37.2 43.4L50.8 23.8" fill="none" stroke="url(#tcld-em)" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+  <text x="82" y="50" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="41" font-weight="800" letter-spacing="-1.6" fill="#f8fafc">Tasks<tspan fill="#60a5fa">Care</tspan></text>
+</svg>

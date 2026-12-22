@@ -19,6 +19,7 @@ import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { FilterChip, FilterChipGroup } from "../../components/ui/filter-chip";
 import { PageContainer } from "../../components/ui/page-container";
 import { useApp, AppNotification } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
@@ -32,17 +33,17 @@ function getTypeStyle(type: AppNotification["type"]) {
     case "task":
       return { icon: Briefcase, iconBg: "bg-primary/10", iconColor: "text-primary" };
     case "earning":
-      return { icon: DollarSign, iconBg: "bg-success/10", iconColor: "text-success" };
+      return { icon: DollarSign, iconBg: "bg-success/10", iconColor: "text-success-text" };
     case "referral":
-      return { icon: UserPlus, iconBg: "bg-accent/15", iconColor: "text-accent-foreground" };
+      return { icon: UserPlus, iconBg: "bg-accent/15", iconColor: "text-accent-text" };
     case "withdrawal":
-      return { icon: ArrowUpRight, iconBg: "bg-warning/10", iconColor: "text-warning" };
+      return { icon: ArrowUpRight, iconBg: "bg-warning/10", iconColor: "text-warning-text" };
     case "announcement":
       return { icon: Megaphone, iconBg: "bg-primary/10", iconColor: "text-primary" };
     case "system":
-      return { icon: AlertTriangle, iconBg: "bg-warning/10", iconColor: "text-warning" };
+      return { icon: AlertTriangle, iconBg: "bg-warning/10", iconColor: "text-warning-text" };
     case "promotion":
-      return { icon: Star, iconBg: "bg-accent/15", iconColor: "text-accent-foreground" };
+      return { icon: Star, iconBg: "bg-accent/15", iconColor: "text-accent-text" };
     default:
       return { icon: Bell, iconBg: "bg-muted", iconColor: "text-muted-foreground" };
   }
@@ -60,12 +61,12 @@ const typeLabel: Record<AppNotification["type"], string> = {
 
 const typeLabelColor: Record<AppNotification["type"], string> = {
   task: "text-primary border-primary/30",
-  earning: "text-success border-success/30",
-  referral: "text-accent-foreground border-accent/30",
-  withdrawal: "text-warning border-warning/30",
+  earning: "text-success-text border-success/30",
+  referral: "text-accent-text border-accent/30",
+  withdrawal: "text-warning-text border-warning/30",
   announcement: "text-primary border-primary/30",
   system: "text-muted-foreground",
-  promotion: "text-accent-foreground border-accent/30",
+  promotion: "text-accent-text border-accent/30",
 };
 
 const categoryFilter: Record<NotifCategory, (n: AppNotification) => boolean> = {
@@ -139,7 +140,7 @@ export function UserNotifications() {
               <p className={cn("text-sm", !notif.read ? "font-semibold" : "font-medium")}>
                 {notif.title}
               </p>
-              <Badge variant="outline" className={cn("py-0 text-[10px]", tc)}>
+              <Badge variant="outline" className={cn("py-0 text-[11px]", tc)}>
                 {label}
               </Badge>
               {!notif.read && <span className="size-1.5 rounded-full bg-primary" aria-label="Unread" />}
@@ -151,7 +152,7 @@ export function UserNotifications() {
                 <span
                   className={cn(
                     "font-semibold tabular-nums",
-                    notif.type === "withdrawal" ? "text-warning" : "text-success",
+                    notif.type === "withdrawal" ? "text-warning-text" : "text-success-text",
                   )}
                 >
                   {notif.type === "withdrawal" ? "-" : "+"}
@@ -171,20 +172,20 @@ export function UserNotifications() {
           {!notif.read && (
             <button
               type="button"
-              className="rounded-md p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
               onClick={() => handleMarkRead(notif.id)}
               aria-label="Mark read"
             >
-              <Check className="size-3.5" />
+              <Check className="size-4 md:size-3.5" aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
-            className="rounded-md p-2.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
             onClick={() => setDeleteTarget(notif.id)}
             aria-label="Remove"
           >
-            <X className="size-3.5" />
+            <X className="size-4 md:size-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -204,6 +205,7 @@ export function UserNotifications() {
   if (remoteDataEnabled && isDataLoading && notifications.length === 0) {
     return (
       <PageContainer variant="dashboard">
+        <h1 className="sr-only">Notifications</h1>
         <div className="divide-y divide-border/60 rounded-xl border border-border/60">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex gap-3 px-4 py-3">
@@ -221,64 +223,56 @@ export function UserNotifications() {
 
   return (
     <PageContainer variant="dashboard">
-      {/* Action bar — pills + icons, no text band */}
-      <div className="flex items-center gap-2">
-        <div className="flex flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {(["all", "tasks", "earnings", "referrals", "system"] as NotifCategory[]).map((cat) => {
-          const count = notifications.filter(categoryFilter[cat]).filter((n) => !n.read).length;
-          const isActive = category === cat;
-          return (
-            <button
-              key={cat}
-              onClick={() => setCategory(cat)}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium capitalize transition-colors",
-                isActive
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40",
-              )}
-            >
-              {cat}
-              {count > 0 && (
-                <span
-                  className={cn(
-                    "flex size-5 items-center justify-center rounded-full text-[10px] font-bold tabular-nums",
-                    isActive ? "bg-card text-primary" : "bg-primary text-primary-foreground",
-                  )}
+      {/* Header + category pills */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-base font-semibold">Notifications</h1>
+          {notifications.length > 0 && (
+            <div className="flex shrink-0 gap-1.5">
+              {unreadCount > 0 && (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="size-11 md:size-9"
+                  onClick={handleMarkAllRead}
+                  aria-label="Mark all read"
+                  title="Mark all read"
                 >
-                  {count}
-                </span>
+                  <CheckCheck className="size-4 md:size-3.5" aria-hidden="true" />
+                </Button>
               )}
-            </button>
-          );
-        })}
-        </div>
-        {notifications.length > 0 && (
-          <div className="flex shrink-0 gap-1">
-            {unreadCount > 0 && (
               <Button
+                type="button"
                 size="icon"
                 variant="outline"
-                className="size-9"
-                onClick={handleMarkAllRead}
-                aria-label="Mark all read"
-                title="Mark all read"
+                className="size-11 md:size-9 text-destructive-text hover:bg-destructive/10 hover:text-destructive-text"
+                onClick={() => setClearAllOpen(true)}
+                aria-label="Clear all"
+                title="Clear all"
               >
-                <CheckCheck className="size-3.5" />
+                <Trash2 className="size-4 md:size-3.5" aria-hidden="true" />
               </Button>
-            )}
-            <Button
-              size="icon"
-              variant="outline"
-              className="size-9 text-destructive hover:bg-destructive/10"
-              onClick={() => setClearAllOpen(true)}
-              aria-label="Clear all"
-              title="Clear all"
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          </div>
-        )}
+            </div>
+          )}
+        </div>
+
+        <FilterChipGroup label="Filter notifications by category">
+          {(["all", "tasks", "earnings", "referrals", "system"] as NotifCategory[]).map((cat) => {
+            const count = notifications.filter(categoryFilter[cat]).filter((n) => !n.read).length;
+            return (
+              <FilterChip
+                key={cat}
+                active={category === cat}
+                count={count > 0 ? count : undefined}
+                className="capitalize"
+                onClick={() => setCategory(cat)}
+              >
+                {cat}
+              </FilterChip>
+            );
+          })}
+        </FilterChipGroup>
       </div>
 
       {/* Notifications list */}
@@ -295,7 +289,7 @@ export function UserNotifications() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                   New
                 </p>
-                <Badge variant="outline" className="border-primary/40 py-0 text-[10px] text-primary">
+                <Badge variant="outline" className="border-primary/40 py-0 text-[11px] text-primary">
                   {unreadFiltered.length}
                 </Badge>
                 <div className="h-px flex-1 bg-primary/20" />

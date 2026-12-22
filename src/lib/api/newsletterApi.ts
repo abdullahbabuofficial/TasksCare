@@ -1,5 +1,8 @@
 import { getSupabaseBrowserClient } from "./supabaseClient";
 
+const GENERIC_NEWSLETTER_ERROR =
+  "Could not subscribe right now. Please try again shortly.";
+
 export async function submitBlogSubscriptionRemote(email: string): Promise<string> {
   const normalizedEmail = email.trim().toLowerCase();
   const sb = getSupabaseBrowserClient();
@@ -9,17 +12,25 @@ export async function submitBlogSubscriptionRemote(email: string): Promise<strin
 
   if (error) {
     const message = (error.message ?? "").toLowerCase();
-    if (message.includes("invalid_email")) {
+    const pgCode = (error as { code?: string }).code ?? "";
+    if (
+      message.includes("invalid_email") ||
+      message.includes("blog_subscribers_email_check") ||
+      pgCode === "23514" ||
+      pgCode === "22001"
+    ) {
       throw new Error("Please enter a valid email address.");
     }
     if (message.includes("subscription_rate_limited")) {
       throw new Error("Too many subscription attempts. Please try again in a few minutes.");
     }
-    throw new Error(error.message);
+    console.error("[newsletterApi] submit_blog_subscription failed:", error);
+    throw new Error(GENERIC_NEWSLETTER_ERROR);
   }
 
   if (typeof data !== "string") {
-    throw new Error("Subscription could not be saved.");
+    console.error("[newsletterApi] submit_blog_subscription returned unexpected payload:", data);
+    throw new Error(GENERIC_NEWSLETTER_ERROR);
   }
   return data;
 }

@@ -7,10 +7,19 @@ const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RATE_LIMIT_MS = 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
+const isDeployedEdge = Boolean(Deno.env.get("DENO_DEPLOYMENT_ID"));
+
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://taskscare.com",
   "https://www.taskscare.com",
+  "https://tasks.care",
   "https://admin.taskscare.com",
+  "http://localhost:5180",
+  "http://127.0.0.1:5180",
+  "http://localhost:5181",
+  "http://127.0.0.1:5181",
+  "http://localhost:5182",
+  "http://127.0.0.1:5182",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ];
@@ -31,9 +40,13 @@ const IP_OTP_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const IP_OTP_MAX_SENDS = 12;
 
 function getClientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
   const xff = req.headers.get("x-forwarded-for");
   if (xff) return xff.split(",")[0].trim();
-  return req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown";
+  return "unknown";
 }
 
 async function ipOtpRateLimited(ip: string): Promise<{ limited: boolean; waitTime: number }> {
@@ -63,22 +76,36 @@ function jsonResponse(req: Request, body: Record<string, unknown>, status = 200)
 }
 
 function corsHeaders(req: Request): HeadersInit {
-  const configuredOrigins = Deno.env.get("CORS_ALLOWED_ORIGINS")
-    ?.split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-  const allowedOrigins = configuredOrigins?.length ? configuredOrigins : DEFAULT_ALLOWED_ORIGINS;
-  const requestOrigin = req.headers.get("origin") || "";
-  const allowOrigin =
-    allowedOrigins.includes("*") || allowedOrigins.includes(requestOrigin) ? requestOrigin : allowedOrigins[0];
+  const configuredOrigins =
+    Deno.env.get("CORS_ALLOWED_ORIGINS")
+      ?.split(",")
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0 && origin !== "*") ?? [];
 
-  return {
-    "Access-Control-Allow-Origin": allowOrigin,
+  const requestOrigin = (req.headers.get("origin") || "").trim();
+  const baseHeaders: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Max-Age": "600",
+    "X-Content-Type-Options": "nosniff",
     Vary: "Origin",
   };
+
+  let allowedOrigins: string[];
+  if (configuredOrigins.length > 0) {
+    allowedOrigins = configuredOrigins;
+  } else if (isDeployedEdge) {
+    console.warn("[password-reset][cors] CORS_ALLOWED_ORIGINS not set in deployed edge — refusing all origins");
+    allowedOrigins = [];
+  } else {
+    allowedOrigins = DEFAULT_ALLOWED_ORIGINS;
+  }
+
+  if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+    baseHeaders["Access-Control-Allow-Origin"] = requestOrigin;
+  }
+
+  return baseHeaders;
 }
 
 function getAdminClient(): SupabaseAdminClient {
@@ -113,7 +140,42 @@ async function kvDelete(key: string): Promise<void> {
 }
 
 function generateOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  const range = 900_000; // 100000..999999 inclusive
+  const maxUnbiased = Math.floor(0x1_0000_0000 / range) * range;
+  const buf = new Uint32Array(1);
+  while (true) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < maxUnbiased) {
+      return String(100_000 + (buf[0] % range));
+    }
+  }
+}
+
+function hexToBytes(hex: string): Uint8Array | null {
+  if (typeof hex !== "string" || hex.length === 0 || hex.length % 2 !== 0) {
+    return null;
+  }
+  if (!/^[0-9a-fA-F]+$/.test(hex)) {
+    return null;
+  }
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  const bytesA = hexToBytes(a);
+  const bytesB = hexToBytes(b);
+  if (!bytesA || !bytesB || bytesA.length !== bytesB.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < bytesA.length; i += 1) {
+    diff |= bytesA[i] ^ bytesB[i];
+  }
+  return diff === 0;
 }
 
 async function hmacOtp(code: string): Promise<string> {
@@ -167,6 +229,7 @@ async function sendEmailWithResend(
         subject,
         html,
       }),
+      signal: AbortSignal.timeout(15_000),
     });
 
     const data = await response.json().catch(() => ({}));
@@ -218,7 +281,11 @@ async function findAuthUserIdByEmail(admin: SupabaseAdminClient, normalizedEmail
 
 async function parseBody(req: Request): Promise<Record<string, unknown>> {
   try {
-    return await req.json();
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+    return parsed as Record<string, unknown>;
   } catch {
     return {};
   }
@@ -338,7 +405,8 @@ async function verifyStoredOtp(normalizedEmail: string, otp: unknown) {
   }
 
   const { storedData, otpKey } = result;
-  if (storedData.otp !== (await hmacOtp(otpValue))) {
+  const computedHmac = await hmacOtp(otpValue);
+  if (!timingSafeEqualHex(String(storedData.otp ?? ""), computedHmac)) {
     const attempts = Number(storedData.attempts ?? 0) + 1;
     await kvSet(otpKey, { ...storedData, attempts });
     return {

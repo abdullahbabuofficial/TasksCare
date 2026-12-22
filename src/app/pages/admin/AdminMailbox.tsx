@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Archive,
   CheckCircle2,
   Download,
@@ -9,17 +10,19 @@ import {
   Mail,
   MailOpen,
   Paperclip,
-  RefreshCcw,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldAlert,
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import {
   Select,
@@ -63,9 +66,9 @@ const SOURCE_OPTIONS: Array<{ value: MailboxSource | "all"; label: string }> = [
 const STATUS_TONE: Record<MailboxStatus, string> = {
   new: "border-primary/30 bg-primary/10 text-primary",
   read: "border-info/30 bg-info/10 text-info",
-  responded: "border-success/30 bg-success/10 text-success",
+  responded: "border-success/30 bg-success/10 text-success-text",
   archived: "border-muted-foreground/30 bg-muted text-muted-foreground",
-  spam: "border-destructive/30 bg-destructive/10 text-destructive",
+  spam: "border-destructive/30 bg-destructive/10 text-destructive-text",
 };
 
 const SOURCE_LABEL: Record<MailboxSource, string> = {
@@ -128,6 +131,7 @@ export function AdminMailbox() {
   const [recipientFilter, setRecipientFilter] = useState<string | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloadingPath, setDownloadingPath] = useState<string | null>(null);
@@ -135,6 +139,7 @@ export function AdminMailbox() {
 
   const reload = useCallback(async () => {
     setRefreshing(true);
+    setLoadError(null);
     try {
       const rows = await listMailboxMessagesRemote({
         status: statusFilter,
@@ -148,7 +153,9 @@ export function AdminMailbox() {
         return rows[0]?.id ?? null;
       });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load mailbox");
+      const msg = err instanceof Error ? err.message : "Failed to load mailbox";
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -234,10 +241,10 @@ export function AdminMailbox() {
     }
   };
 
-  const openStoredObject = async (storagePath: string) => {
+  const openStoredObject = async (storagePath: string, fileName?: string) => {
     setDownloadingPath(storagePath);
     try {
-      const url = await getMailboxObjectSignedUrl(storagePath);
+      const url = await getMailboxObjectSignedUrl(storagePath, 300, fileName);
       if (!url) {
         toast.error("Could not create download link");
         return;
@@ -249,11 +256,24 @@ export function AdminMailbox() {
   };
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         title="Mailbox"
         description="Inbound company messages, contact form submissions, blog subscriptions, and applications."
       />
+
+      {loadError && !loading && (
+        <Alert variant="destructive">
+          <AlertTriangle className="size-4" />
+          <AlertTitle>Failed to load mailbox</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{loadError}</span>
+            <Button size="sm" variant="outline" onClick={() => void reload()}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard icon={Inbox} label="Visible" value={loading ? "..." : counts.total} presentation="kpi" />
@@ -278,14 +298,14 @@ export function AdminMailbox() {
           label="Blog news"
           value={loading ? "..." : counts.subscribers}
           presentation="kpi"
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
       </div>
 
       <Card className="p-3">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_170px_170px_220px_auto]">
-          <div className="relative">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_170px_170px_220px_auto]">
+          <div className="relative sm:col-span-2 xl:col-span-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
@@ -295,7 +315,7 @@ export function AdminMailbox() {
             />
           </div>
           <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as MailboxStatus | "all")}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Filter messages by status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -307,7 +327,7 @@ export function AdminMailbox() {
             </SelectContent>
           </Select>
           <Select value={sourceFilter} onValueChange={(value) => setSourceFilter(value as MailboxSource | "all")}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Filter messages by source">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -319,7 +339,7 @@ export function AdminMailbox() {
             </SelectContent>
           </Select>
           <Select value={recipientFilter} onValueChange={(value) => setRecipientFilter(value)}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Filter messages by mailbox recipient">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -332,7 +352,7 @@ export function AdminMailbox() {
             </SelectContent>
           </Select>
           <Button variant="outline" onClick={() => void reload()} disabled={refreshing}>
-            <RefreshCcw className={cn("mr-2 size-4", refreshing && "animate-spin")} />
+            <RefreshCw className={cn("mr-2 size-4", refreshing && "animate-spin")} />
             Refresh
           </Button>
         </div>
@@ -367,7 +387,7 @@ export function AdminMailbox() {
                       type="button"
                       onClick={() => setSelectedId(message.id)}
                       className={cn(
-                        "flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-muted/40",
+                        "flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-muted/40 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                         selected && "bg-primary/5",
                       )}
                     >
@@ -483,7 +503,7 @@ export function AdminMailbox() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => void openStoredObject(attachment.storage_path)}
+                            onClick={() => void openStoredObject(attachment.storage_path, attachment.file_name)}
                             disabled={downloadingPath === attachment.storage_path}
                           >
                             {downloadingPath === attachment.storage_path ? (
@@ -517,24 +537,24 @@ export function AdminMailbox() {
               </div>
 
               <div className="border-t p-4">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("new")} disabled={saving}>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("new")} disabled={saving}>
                     <RotateCcw className="mr-1.5 size-3.5" />
                     New
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("read")} disabled={saving}>
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("read")} disabled={saving}>
                     <MailOpen className="mr-1.5 size-3.5" />
                     Read
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("responded")} disabled={saving}>
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("responded")} disabled={saving}>
                     <CheckCircle2 className="mr-1.5 size-3.5" />
                     Responded
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("archived")} disabled={saving}>
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("archived")} disabled={saving}>
                     <Archive className="mr-1.5 size-3.5" />
                     Archive
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void applyStatus("spam")} disabled={saving}>
+                  <Button variant="outline" size="sm" className="min-w-[6.5rem] flex-1 sm:min-w-0" onClick={() => void applyStatus("spam")} disabled={saving}>
                     <ShieldAlert className="mr-1.5 size-3.5" />
                     Spam
                   </Button>
@@ -552,6 +572,6 @@ export function AdminMailbox() {
           )}
         </Card>
       </div>
-    </div>
+    </PageContainer>
   );
 }

@@ -1,3 +1,5 @@
+import { CANONICAL_SITE_ORIGIN } from "./siteConfig";
+
 /**
  * Canonical public origin for the SPA. Cloudflare Pages serves production at
  * taskscare.com / www.taskscare.com. Match VITE_PUBLIC_SITE_URL in deployment
@@ -5,20 +7,39 @@
  */
 export const publicSiteOrigin = (
   import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined
-)?.replace(/\/$/, "") || "https://www.taskscare.com";
+)?.replace(/\/$/, "") || CANONICAL_SITE_ORIGIN;
 
 export const consultantDeskUrl =
   (import.meta.env.VITE_CONSULTANT_DESK_URL as string | undefined)?.replace(/\/$/, "") ||
   "https://consultants.tasks.care";
 
+function isLocalDevHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1";
+}
+
+export function getRuntimeConsultantDeskUrl(): string {
+  const configured = (import.meta.env.VITE_CONSULTANT_DESK_URL as string | undefined)?.trim();
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+  if (
+    typeof window !== "undefined" &&
+    import.meta.env.DEV &&
+    isLocalDevHost(window.location.hostname)
+  ) {
+    return `${window.location.protocol}//${window.location.hostname}:5182`;
+  }
+  return consultantDeskUrl;
+}
+
 export function getRuntimePublicOrigin(): string {
   if (typeof window === "undefined") {
     return publicSiteOrigin;
   }
-  if (
-    import.meta.env.DEV &&
-    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-  ) {
+  if (import.meta.env.DEV && isLocalDevHost(window.location.hostname)) {
+    if (window.location.port === "5181") {
+      return `${window.location.protocol}//${window.location.hostname}:5180`;
+    }
     return window.location.origin;
   }
   return publicSiteOrigin;

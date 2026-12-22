@@ -4,8 +4,11 @@ import { StatCard } from "../../components/StatCard";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { useApp } from "../../contexts/AppContext";
+import { StatCardSkeleton } from "../../components/LoadingSkeletons";
+import { Skeleton } from "../../components/ui/skeleton";
 import { convertCurrency } from "@/lib/money";
 import { Progress } from "../../components/ui/progress";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
@@ -18,7 +21,7 @@ import {
 } from "@/lib/api/remoteData";
 
 export function AdminHome() {
-  const { currency, setActiveTab, profiles, tasks, transactions, submissions, dailyStats } = useApp();
+  const { currency, setActiveTab, profiles, tasks, transactions, submissions, dailyStats, isDataLoading, remoteDataEnabled } = useApp();
   const [pendingAgentUpgrades, setPendingAgentUpgrades] = useState(0);
   const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
   const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
@@ -44,7 +47,7 @@ export function AdminHome() {
       try {
         const [overview, volume] = await Promise.all([
           fetchAdminOverviewStatsRemote(),
-          fetchAdminDailyVolumeRemote(3650),
+          fetchAdminDailyVolumeRemote(30),
         ]);
         if (cancelled) return;
         if (overview) setOverviewStats(overview);
@@ -61,22 +64,16 @@ export function AdminHome() {
 
   const totalUsers = overviewStats?.totalUsers ?? profiles.filter((profile) => profile.role === "user").length;
   const totalAgents = overviewStats?.totalAgents ?? profiles.filter((profile) => profile.role === "agent").length;
-  const totalDeposits = dailyVolume.length > 0
-    ? dailyVolume.reduce((sum, row) => sum + row.depositVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "deposit" && t.status === "approved")
-      .reduce((sum, t) => sum + t.amountUSD, 0);
-  const totalWithdrawals = dailyVolume.length > 0
-    ? dailyVolume.reduce((sum, row) => sum + row.withdrawalVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "withdrawal" && t.status === "approved")
-      .reduce((sum, t) => sum + t.amountUSD, 0);
+  const totalDeposits = overviewStats?.lifetimeDepositsUsd ?? transactions
+    .filter((t) => t.type === "deposit" && t.status === "approved")
+    .reduce((sum, t) => sum + t.amountUSD, 0);
+  const totalWithdrawals = overviewStats?.lifetimeWithdrawalsUsd ?? transactions
+    .filter((t) => t.type === "withdrawal" && t.status === "approved")
+    .reduce((sum, t) => sum + t.amountUSD, 0);
   const totalTaskVolume = tasks.length;
-  const taskPayouts = dailyVolume.length > 0
-    ? dailyVolume.reduce((sum, row) => sum + row.earningVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "earning" && t.status === "approved")
-      .reduce((sum, t) => sum + t.amountUSD, 0);
+  const taskPayouts = overviewStats?.lifetimeEarningsUsd ?? transactions
+    .filter((t) => t.type === "earning" && t.status === "approved")
+    .reduce((sum, t) => sum + t.amountUSD, 0);
   const systemBalance = overviewStats?.systemBalanceUsd ?? (totalDeposits - totalWithdrawals - taskPayouts);
 
   const pendingDeposits = overviewStats?.pendingDeposits ?? transactions.filter(
@@ -89,16 +86,16 @@ export function AdminHome() {
 
   const pendingSubmissions = submissions.filter((s) => s.status === "pending").length;
   const flaggedSubmissions = submissions.filter((s) => s.status === "flagged").length;
-  const pendingKYC = profiles.filter((profile) => profile.kycStatus === "pending").length;
+  const pendingKYC = overviewStats?.kycPending ?? profiles.filter((profile) => profile.kycStatus === "pending").length;
   const activeUsers = overviewStats?.activeUsers30d ?? profiles.filter((profile) => profile.role === "user" && profile.status === "active").length;
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
-  function computeTrend(values: number[], days = 7): { value: string; positive: boolean } {
+  function computeTrend(values: number[], days = 7): { value: string; positive: boolean } | undefined {
     const recent = values.slice(-days).reduce((s, v) => s + v, 0);
     const prev = values.slice(-days * 2, -days).reduce((s, v) => s + v, 0);
-    if (prev === 0) return { value: "N/A", positive: true };
+    if (prev === 0) return undefined;
     const pct = Math.round(((recent - prev) / prev) * 100);
     return { value: `${Math.abs(pct)}%`, positive: pct >= 0 };
   }
@@ -135,8 +132,39 @@ export function AdminHome() {
     revenue: Number(s.revenue_usd.toFixed(2)),
   })));
 
+  if (remoteDataEnabled && isDataLoading && profiles.length === 0 && transactions.length === 0 && !overviewStats) {
+    return (
+      <PageContainer variant="dashboard">
+        <PageHeader
+          eyebrow="Admin"
+          title="Dashboard"
+          description="Action items and recent activity at a glance."
+        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Card className="p-5 space-y-4">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="mx-auto h-14 w-28" />
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </Card>
+          <Card className="p-5 space-y-3 lg:col-span-2">
+            <Skeleton className="h-6 w-44" />
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full rounded-xl" />
+            ))}
+          </Card>
+        </div>
+      </PageContainer>
+    );
+  }
+
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
         title="Dashboard"
@@ -158,8 +186,8 @@ export function AdminHome() {
           label="Total Agents"
           value={totalAgents.toString()}
           trend={agentTrend}
-          iconColor="text-secondary"
-          iconBgColor="bg-secondary/10"
+          iconColor="text-success-text"
+          iconBgColor="bg-success/10"
         />
         <StatCard
           icon={Briefcase}
@@ -172,7 +200,7 @@ export function AdminHome() {
           icon={DollarSign}
           label="System Balance"
           value={fmt(systemBalance)}
-          iconColor="text-success"
+          iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
       </div>
@@ -191,9 +219,9 @@ export function AdminHome() {
             </div>
             <Badge
               variant="outline"
-              className={`ml-auto text-xs font-semibold ${healthScore >= 80 ? "text-success border-success/30" :
-                  healthScore >= 60 ? "text-warning border-warning/30" :
-                    "text-destructive border-destructive/30"
+              className={`ml-auto text-xs font-semibold ${healthScore >= 80 ? "text-success-text border-success/30" :
+                  healthScore >= 60 ? "text-warning-text border-warning/30" :
+                    "text-destructive-text border-destructive/30"
                 }`}
             >
               {healthScore >= 80 ? "Healthy" : healthScore >= 60 ? "Fair" : "Warning"}
@@ -218,7 +246,7 @@ export function AdminHome() {
             ].map((item) => (
               <div key={item.label} className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{item.label}</span>
-                <span className={item.ok ? "text-success font-medium" : "text-warning font-medium"}>
+                <span className={item.ok ? "text-success-text font-medium" : "text-warning-text font-medium"}>
                   {item.value}
                 </span>
               </div>
@@ -231,11 +259,11 @@ export function AdminHome() {
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <div className="flex size-9 items-center justify-center rounded-xl bg-warning/10">
-                <Zap className="size-5 text-warning" />
+                <Zap className="size-5 text-warning-text" />
               </div>
               <p className="font-medium">Action Required</p>
             </div>
-            <Badge variant="outline" className="text-xs text-destructive border-destructive/30">
+            <Badge variant="outline" className="text-xs text-destructive-text border-destructive/30">
               {pendingDeposits + pendingWithdrawals + pendingSubmissions + pendingKYC + pendingAgentUpgrades} pending
             </Badge>
           </div>
@@ -245,13 +273,13 @@ export function AdminHome() {
                 icon: DollarSign, label: "Pending Deposits",
                 count: pendingDeposits, tab: "deposits",
                 color: "border-success/40 bg-success/5",
-                iconColor: "text-success bg-success/10",
+                iconColor: "text-success-text bg-success/10",
               },
               {
                 icon: TrendingUp, label: "Withdrawal Requests",
                 count: pendingWithdrawals, tab: "withdrawals",
                 color: "border-warning/40 bg-warning/5",
-                iconColor: "text-warning bg-warning/10",
+                iconColor: "text-warning-text bg-warning/10",
               },
               {
                 icon: FileText, label: "Submissions to Review",
@@ -269,31 +297,32 @@ export function AdminHome() {
                 icon: UserPlus, label: "Agent Upgrade Requests",
                 count: pendingAgentUpgrades, tab: "agents",
                 color: "border-accent/40 bg-accent/[0.06]",
-                iconColor: "text-accent-foreground bg-accent/15",
+                iconColor: "text-accent-text bg-accent/15",
               },
               {
                 icon: AlertTriangle, label: "Fraud Flags",
                 count: flaggedSubmissions, tab: "fraud",
                 color: "border-destructive/40 bg-destructive/5",
-                iconColor: "text-destructive bg-destructive/10",
+                iconColor: "text-destructive-text bg-destructive/10",
               },
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div
+                <button
                   key={item.tab}
+                  type="button"
                   onClick={() => setActiveTab(item.tab)}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-all hover:shadow-sm ${item.color}`}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${item.color}`}
                 >
                   <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.iconColor}`}>
-                    <Icon className="size-4" />
+                    <Icon className="size-4" aria-hidden="true" />
                   </div>
-                  <p className="flex-1 text-sm font-medium">{item.label}</p>
+                  <span className="flex-1 text-sm font-medium">{item.label}</span>
                   <Badge variant="outline" className="font-semibold">
                     {item.count}
                   </Badge>
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </div>
+                  <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                </button>
               );
             })}
           </div>
@@ -312,32 +341,32 @@ export function AdminHome() {
           <AreaChart data={platformGrowth}>
             <defs>
               <linearGradient id="ah-colorUsers" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="ah-colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--success))" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="hsl(var(--success))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--success)" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="var(--success)" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="ah-colorTasks" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--accent))" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="hsl(var(--accent))" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+            <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
+            <YAxis stroke="var(--muted-foreground)" fontSize={12} />
             <Tooltip
               contentStyle={{
-                backgroundColor: "hsl(var(--card))",
-                border: "1px solid hsl(var(--border))",
+                backgroundColor: "var(--card)",
+                border: "1px solid var(--border)",
                 borderRadius: "8px",
               }}
             />
             <Legend />
-            <Area key="area-users" type="monotone" dataKey="users" name="Users" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#ah-colorUsers)" />
-            <Area key="area-tasks" type="monotone" dataKey="tasks" name="Tasks" stroke="hsl(var(--accent))" strokeWidth={2} fill="url(#ah-colorTasks)" />
-            <Area key="area-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#ah-colorRevenue)" />
+            <Area key="area-users" type="monotone" dataKey="users" name="Users" stroke="var(--primary)" strokeWidth={2} fill="url(#ah-colorUsers)" />
+            <Area key="area-tasks" type="monotone" dataKey="tasks" name="Tasks" stroke="var(--accent)" strokeWidth={2} fill="url(#ah-colorTasks)" />
+            <Area key="area-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="var(--success)" strokeWidth={2} fill="url(#ah-colorRevenue)" />
           </AreaChart>
         </ResponsiveContainer>
       </Card>
@@ -348,8 +377,8 @@ export function AdminHome() {
           <h3 className="mb-4 font-medium">Financial Overview</h3>
           <div className="space-y-4">
             {[
-              { icon: TrendingDown, label: "Total Deposits", value: fmt(totalDeposits), pct: depositPct, iconColor: "text-success" },
-              { icon: TrendingUp, label: "Total Withdrawals", value: fmt(totalWithdrawals), pct: withdrawalPct, iconColor: "text-warning" },
+              { icon: TrendingDown, label: "Total Deposits", value: fmt(totalDeposits), pct: depositPct, iconColor: "text-success-text" },
+              { icon: TrendingUp, label: "Total Withdrawals", value: fmt(totalWithdrawals), pct: withdrawalPct, iconColor: "text-warning-text" },
               { icon: CheckCircle, label: "Task Payouts", value: fmt(taskPayouts), pct: payoutPct, iconColor: "text-primary" },
             ].map((item) => {
               const Icon = item.icon;
@@ -376,10 +405,10 @@ export function AdminHome() {
               const txUser = profiles.find((profile) => profile.id === transaction.userId);
               const getActivityLabel = () => {
                 switch (transaction.type) {
-                  case "earning": return { action: "completed task", color: "text-success" };
-                  case "withdrawal": return { action: "requested withdrawal", color: "text-warning" };
+                  case "earning": return { action: "completed task", color: "text-success-text" };
+                  case "withdrawal": return { action: "requested withdrawal", color: "text-warning-text" };
                   case "deposit": return { action: "made deposit", color: "text-primary" };
-                  case "commission": return { action: "earned commission", color: "text-accent-foreground" };
+                  case "commission": return { action: "earned commission", color: "text-accent-text" };
                   default: return { action: "performed action", color: "text-muted-foreground" };
                 }
               };
@@ -396,7 +425,7 @@ export function AdminHome() {
                     </p>
                     <p className="text-xs text-muted-foreground">{transaction.date}</p>
                   </div>
-                  <span className="shrink-0 text-sm font-semibold text-success">
+                  <span className="shrink-0 text-sm font-semibold text-success-text">
                     {fmt(transaction.amountUSD)}
                   </span>
                 </div>
@@ -409,24 +438,25 @@ export function AdminHome() {
       {/* ── Quick Admin Actions ── */}
       <Card className="p-4">
         <h3 className="mb-3 font-medium">Quick Admin Actions</h3>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[
             { icon: Users, label: "Manage Users", tab: "users", bg: "bg-primary/10 text-primary" },
-            { icon: Shield, label: "Manage Agents", tab: "agents", bg: "bg-secondary/10 text-secondary" },
-            { icon: AlertTriangle, label: "Fraud Monitor", tab: "fraud", bg: "bg-destructive/10 text-destructive" },
+            { icon: Shield, label: "Manage Agents", tab: "agents", bg: "bg-success/10 text-success-text" },
+            { icon: AlertTriangle, label: "Fraud Monitor", tab: "fraud", bg: "bg-destructive/10 text-destructive-text" },
             { icon: ScanLine, label: "KYC Review", tab: "kyc-review", bg: "bg-info/10 text-info" },
-            { icon: LifeBuoy, label: "Support Desk", tab: "support", bg: "bg-accent/15 text-accent-foreground" },
+            { icon: LifeBuoy, label: "Support Desk", tab: "support", bg: "bg-accent/15 text-accent-text" },
             { icon: Mail, label: "Mailbox", tab: "mailbox", bg: "bg-primary/10 text-primary" },
           ].map((action) => {
             const Icon = action.icon;
             return (
               <button
                 key={action.tab}
+                type="button"
                 onClick={() => setActiveTab(action.tab)}
-                className="flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all hover:shadow-sm hover:border-primary/20 sm:p-4"
+                className="flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all hover:border-primary/20 hover:shadow-sm sm:p-4"
               >
                 <div className={`flex size-10 items-center justify-center rounded-xl ${action.bg}`}>
-                  <Icon className="size-5" />
+                  <Icon className="size-5" aria-hidden="true" />
                 </div>
                 <span className="text-xs font-medium">{action.label}</span>
               </button>
@@ -434,6 +464,6 @@ export function AdminHome() {
           })}
         </div>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

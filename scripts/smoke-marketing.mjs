@@ -5,11 +5,52 @@
  *   - submit_contact_message validates name/email/length and rate-limits
  *   - blog_posts seed contains the 6 published posts the homepage links to
  */
+import fs from "node:fs";
+import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
-const SUPABASE_URL = "https://zrkulovinrubcegrnxwv.supabase.co";
-const ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpya3Vsb3ZpbnJ1YmNlZ3JueHd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMzQ5MjYsImV4cCI6MjA5MjgxMDkyNn0.mxIn3fVbCbqj4OrG8RbUT1fvXUmuDm6UxurAqTHs_U0";
+function loadEnvFiles() {
+  for (const name of [".env.local", ".env"]) {
+    const filePath = path.join(process.cwd(), name);
+    if (!fs.existsSync(filePath)) continue;
+    const text = fs.readFileSync(filePath, "utf8");
+    for (let line of text.split("\n")) {
+      line = line.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eq = line.indexOf("=");
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      let val = line.slice(eq + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (process.env[key] === undefined) process.env[key] = val;
+    }
+  }
+}
+
+loadEnvFiles();
+
+const PROD_PROJECT_REF = "zrkulovinrubcegrnxwv";
+const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+const ANON_KEY = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+
+if (!SUPABASE_URL) {
+  console.error("[smoke-marketing] SUPABASE_URL or VITE_SUPABASE_URL is required (no hardcoded production default).");
+  process.exit(1);
+}
+if (!ANON_KEY) {
+  console.error("[smoke-marketing] SUPABASE_ANON_KEY or VITE_SUPABASE_ANON_KEY is required.");
+  process.exit(1);
+}
+if (SUPABASE_URL.includes(PROD_PROJECT_REF) && process.env.ALLOW_PROD_SMOKE !== "1") {
+  console.error(`[smoke-marketing] Refusing to run marketing smoke test against production (${PROD_PROJECT_REF}).`);
+  console.error("                  Set ALLOW_PROD_SMOKE=1 explicitly if you intend to target production.");
+  process.exit(1);
+}
 
 const sb = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
 

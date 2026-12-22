@@ -1,17 +1,28 @@
 import { useEffect, useState } from "react";
-import { Building, Phone, Mail, MapPin, Save, Upload, X, Loader2 } from "lucide-react";
+import { Building, Phone, Mail, MapPin, Save, Upload, X, Loader2, Trash2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
+import { Badge } from "../../components/ui/badge";
 import { UserAvatar } from "../../components/UserAvatar";
 import { Separator } from "../../components/ui/separator";
 import { Switch } from "../../components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
+import { IconActionButton } from "../../components/ui/icon-action-button";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { PaymentMethodGrid } from "../../components/PaymentMethodGrid";
 import { useApp } from "../../contexts/AppContext";
 import { toast } from "sonner";
 import { updateProfileRemote, uploadAvatarAndUpdateProfile } from "@/lib/api/mutationApi";
+import {
+  resolvePaymentMethod,
+  validateAccountForMethod,
+  type PaymentMethodId,
+} from "@/lib/paymentMethods";
+import { cn } from "@/lib/utils";
 import type { User } from "@/lib/models";
 
 const DEFAULT_AGENT_NOTIFICATION_PREFS = {
@@ -42,19 +53,63 @@ export function getAgentPaymentSummary(user: Pick<User, "paymentMethods">) {
   };
 }
 
+function getSavedPaymentMethodValue(
+  paymentMethods: User["paymentMethods"],
+  id: PaymentMethodId,
+): string | undefined {
+  if (!paymentMethods) return undefined;
+  switch (id) {
+    case "bkash":
+      return paymentMethods.bkash;
+    case "nagad":
+      return paymentMethods.nagad;
+    case "rocket":
+      return paymentMethods.rocket;
+    case "upay":
+      return paymentMethods.upay;
+    case "usdt_trc20":
+      return paymentMethods.usdt_trc20;
+    case "usdt_erc20":
+      return paymentMethods.usdt_erc20;
+    case "bank":
+      return paymentMethods.bank
+        ? `${paymentMethods.bank.bankName} • ${paymentMethods.bank.accountNumber}`
+        : undefined;
+  }
+}
+
 export function AgentSettings() {
   const { user, refreshProfile } = useApp();
   const [activeDialog, setActiveDialog] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarSaving, setAvatarSaving] = useState(false);
-  const [bkashNumber, setBkashNumber] = useState(user.paymentMethods?.bkash ?? "");
+
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>("bkash");
+  const [methodAccount, setMethodAccount] = useState(user.paymentMethods?.bkash ?? "");
+  const [methodError, setMethodError] = useState("");
+  const [paymentSaving, setPaymentSaving] = useState(false);
   const [bankForm, setBankForm] = useState({
     bankName: user.paymentMethods?.bank?.bankName ?? "",
     accountNumber: user.paymentMethods?.bank?.accountNumber ?? "",
     accountName: user.paymentMethods?.bank?.accountName ?? "",
     branchName: user.paymentMethods?.bank?.branchName ?? "",
   });
+
+  useEffect(() => {
+    const pm = user.paymentMethods;
+    setMethodError("");
+    if (selectedMethod === "bank") {
+      setBankForm({
+        bankName: pm?.bank?.bankName ?? "",
+        accountNumber: pm?.bank?.accountNumber ?? "",
+        accountName: pm?.bank?.accountName ?? "",
+        branchName: pm?.bank?.branchName ?? "",
+      });
+    } else {
+      setMethodAccount(getSavedPaymentMethodValue(pm, selectedMethod) ?? "");
+    }
+  }, [selectedMethod, user.paymentMethods]);
 
   // ✅ FIX: Controlled inputs for profile form
   const [businessName, setBusinessName] = useState(user.name);
@@ -159,63 +214,97 @@ export function AgentSettings() {
     }
   };
 
-  const handleEditBkash = () => {
-    setBkashNumber(user.paymentMethods?.bkash ?? "");
-    setActiveDialog("bkash");
-  };
+  const activeMethodMeta = resolvePaymentMethod(selectedMethod)!;
+  const activeSavedValue = getSavedPaymentMethodValue(user.paymentMethods, selectedMethod);
 
-  const handleSaveBkash = async () => {
-    if (!bkashNumber || bkashNumber.length !== 11) {
-      toast.error("Please enter a valid 11-digit bKash number");
-      return;
-    }
+  const handleSavePaymentMethod = async () => {
+    setMethodError("");
+    setPaymentSaving(true);
     try {
-      await updateProfileRemote({ platform_settings: { payment_bkash: bkashNumber } });
+      if (selectedMethod === "bank") {
+        const bankName = bankForm.bankName.trim();
+        const accountNumber = bankForm.accountNumber.trim();
+        const accountName = bankForm.accountName.trim();
+        const branchName = bankForm.branchName.trim();
+
+        if (!bankName || !accountNumber || !accountName) {
+          setMethodError("Bank name, account number, and account holder name are required");
+          setPaymentSaving(false);
+          return;
+        }
+        const acctErr = validateAccountForMethod(accountNumber, "bank");
+        if (acctErr) {
+          setMethodError(acctErr);
+          setPaymentSaving(false);
+          return;
+        }
+
+        await updateProfileRemote({
+          platform_settings: {
+            payment_bank_name: bankName,
+            payment_bank_account_number: accountNumber,
+            payment_bank_account_name: accountName,
+            payment_bank_branch: branchName || null,
+          },
+        });
+      } else {
+        const trimmed = methodAccount.trim();
+        const err = validateAccountForMethod(trimmed, selectedMethod);
+        if (err) {
+          setMethodError(err);
+          setPaymentSaving(false);
+          return;
+        }
+        const settingsKey = `payment_${selectedMethod}`;
+        await updateProfileRemote({
+          platform_settings: { [settingsKey]: trimmed },
+        });
+      }
       await refreshProfile();
-      toast.success("bKash account updated successfully");
-      setActiveDialog(null);
+      toast.success(`${activeMethodMeta.label} account saved`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update bKash");
+      toast.error(err instanceof Error ? err.message : `Failed to save ${activeMethodMeta.label}`);
+    } finally {
+      setPaymentSaving(false);
     }
   };
 
-  const handleAddBank = () => {
-    setBankForm({
-      bankName: user.paymentMethods?.bank?.bankName ?? "",
-      accountNumber: user.paymentMethods?.bank?.accountNumber ?? "",
-      accountName: user.paymentMethods?.bank?.accountName ?? "",
-      branchName: user.paymentMethods?.bank?.branchName ?? "",
-    });
-    setActiveDialog("bank");
-  };
-
-  const handleSaveBank = async () => {
-    if (!bankForm.bankName || !bankForm.accountNumber || !bankForm.accountName) {
-      toast.error("Please fill all required fields");
-      return;
-    }
+  const handleRemovePaymentMethod = async () => {
+    setPaymentSaving(true);
     try {
-      await updateProfileRemote({
-        platform_settings: {
-          payment_bank_name: bankForm.bankName,
-          payment_bank_account_number: bankForm.accountNumber,
-          payment_bank_account_name: bankForm.accountName,
-          payment_bank_branch: bankForm.branchName,
-        },
-      });
+      if (selectedMethod === "bank") {
+        await updateProfileRemote({
+          platform_settings: {
+            payment_bank_name: null,
+            payment_bank_account_number: null,
+            payment_bank_account_name: null,
+            payment_bank_branch: null,
+          },
+        });
+      } else {
+        const settingsKey = `payment_${selectedMethod}`;
+        await updateProfileRemote({
+          platform_settings: { [settingsKey]: null },
+        });
+      }
       await refreshProfile();
-      toast.success("Bank account saved successfully");
-      setActiveDialog(null);
+      setMethodError("");
+      toast.success(`${activeMethodMeta.label} removed`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save bank account");
+      toast.error(err instanceof Error ? err.message : `Failed to remove ${activeMethodMeta.label}`);
+    } finally {
+      setPaymentSaving(false);
     }
   };
-
-  const paymentSummary = getAgentPaymentSummary(user);
-  const hasBankAccount = Boolean(user.paymentMethods?.bank);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
+    <PageContainer variant="feed">
+      <PageHeader
+        title="Agent Settings"
+        description="Manage your business profile, payout methods, and notification preferences"
+        icon={Building}
+      />
+
       <Card className="p-6">
         <div className="mb-6">
           <h2 className="font-semibold">Agent Profile</h2>
@@ -325,70 +414,242 @@ export function AgentSettings() {
 
       <Card className="p-6">
         <div className="mb-6">
-          <h3 className="font-medium">Payment Methods</h3>
-          <p className="text-sm text-muted-foreground">Manage your withdrawal methods</p>
+          <h2 className="font-semibold">Payment Methods</h2>
+          <p className="text-sm text-muted-foreground">
+            Choose a method below to configure your saved payout account
+          </p>
         </div>
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between rounded-lg border p-3">
-            <div>
-              <p className="font-medium">bKash</p>
-              <p className="text-sm text-muted-foreground">{paymentSummary.bkash}</p>
+        <div className="space-y-5">
+          <PaymentMethodGrid
+            value={selectedMethod}
+            onChange={(id) => setSelectedMethod(id as PaymentMethodId)}
+            idPrefix="agent-settings-pm"
+            name="agent-settings-payment-method"
+            disabled={paymentSaving}
+            renderStatus={(id) => {
+              const isSaved = Boolean(
+                getSavedPaymentMethodValue(user.paymentMethods, id as PaymentMethodId),
+              );
+              return (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "px-1.5 py-0 text-[10px] font-medium",
+                    isSaved
+                      ? "border-success/30 bg-success/10 text-success-text"
+                      : "border-border/60 bg-background/60 text-muted-foreground",
+                  )}
+                >
+                  {isSaved ? "Saved" : "Not set"}
+                </Badge>
+              );
+            }}
+          />
+
+          <div className="rounded-xl border bg-muted/20 p-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{activeMethodMeta.label}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {activeSavedValue ? `Saved: ${activeSavedValue}` : "Not added yet"}
+                </p>
+              </div>
+              {activeSavedValue && (
+                <Button
+                  type="button"
+                  variant="destructive-outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => void handleRemovePaymentMethod()}
+                  disabled={paymentSaving}
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  Remove
+                </Button>
+              )}
             </div>
-            <Button variant="outline" size="sm" onClick={handleEditBkash}>
-              {user.paymentMethods?.bkash ? "Edit" : "Add"}
-            </Button>
-          </div>
-          <div className="flex items-center justify-between rounded-lg border p-3">
-            <div>
-              <p className="font-medium">Bank Account</p>
-              <p className="text-sm text-muted-foreground">{paymentSummary.bank}</p>
+
+            {selectedMethod === "bank" ? (
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="agent-bank-name">
+                      Bank Name <span className="text-destructive-text">*</span>
+                    </Label>
+                    <Input
+                      id="agent-bank-name"
+                      placeholder="e.g., Dutch Bangla Bank"
+                      value={bankForm.bankName}
+                      onChange={(e) => {
+                        setBankForm({ ...bankForm, bankName: e.target.value });
+                        if (methodError) setMethodError("");
+                      }}
+                      className="mt-1.5"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="agent-bank-account">
+                      Account Number <span className="text-destructive-text">*</span>
+                    </Label>
+                    <Input
+                      id="agent-bank-account"
+                      placeholder={activeMethodMeta.accountPlaceholder}
+                      value={bankForm.accountNumber}
+                      onChange={(e) => {
+                        setBankForm({ ...bankForm, accountNumber: e.target.value });
+                        if (methodError) setMethodError("");
+                      }}
+                      aria-invalid={Boolean(methodError)}
+                      aria-describedby={methodError ? "agent-pm-error" : undefined}
+                      className="mt-1.5 tabular-nums"
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="agent-bank-holder">
+                      Account Holder Name <span className="text-destructive-text">*</span>
+                    </Label>
+                    <Input
+                      id="agent-bank-holder"
+                      placeholder="Name as per bank records"
+                      value={bankForm.accountName}
+                      onChange={(e) => {
+                        setBankForm({ ...bankForm, accountName: e.target.value });
+                        if (methodError) setMethodError("");
+                      }}
+                      className="mt-1.5"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="agent-bank-branch">Branch Name (Optional)</Label>
+                    <Input
+                      id="agent-bank-branch"
+                      placeholder="e.g., Gulshan Branch"
+                      value={bankForm.branchName}
+                      onChange={(e) => setBankForm({ ...bankForm, branchName: e.target.value })}
+                      className="mt-1.5"
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <Label htmlFor="agent-pm-account">
+                  {activeMethodMeta.accountLabel}{" "}
+                  <span className="text-destructive-text">*</span>
+                </Label>
+                <Input
+                  id="agent-pm-account"
+                  placeholder={activeMethodMeta.accountPlaceholder}
+                  value={methodAccount}
+                  onChange={(e) => {
+                    setMethodAccount(e.target.value);
+                    if (methodError) setMethodError("");
+                  }}
+                  aria-invalid={Boolean(methodError)}
+                  aria-describedby={methodError ? "agent-pm-error" : undefined}
+                  className={cn(
+                    "mt-1.5",
+                    activeMethodMeta.kind === "crypto" && "font-mono text-xs",
+                    methodError && "border-destructive",
+                  )}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </div>
+            )}
+
+            {methodError && (
+              <p id="agent-pm-error" role="alert" className="mt-2 text-xs text-destructive-text">
+                {methodError}
+              </p>
+            )}
+
+            <div className="mt-4 flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => void handleSavePaymentMethod()}
+                disabled={paymentSaving}
+              >
+                {paymentSaving ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save className="size-3.5" aria-hidden="true" />
+                )}
+                {paymentSaving ? "Saving…" : `Save ${activeMethodMeta.label}`}
+              </Button>
             </div>
-            <Button variant="outline" size="sm" onClick={handleAddBank}>
-              {hasBankAccount ? "Edit" : "Add"}
-            </Button>
           </div>
         </div>
       </Card>
 
       <Card className="p-6">
         <div className="mb-6">
-          <h3 className="font-medium">Notification Preferences</h3>
+          <h2 className="font-semibold">Notification Preferences</h2>
           <p className="text-sm text-muted-foreground">Manage how you receive notifications</p>
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="font-medium">Task Submissions</p>
+              <Label htmlFor="agent-notif-submissions" className="font-medium">
+                Task Submissions
+              </Label>
               <p className="text-sm text-muted-foreground">
                 Notify when users submit task proofs
               </p>
             </div>
-            <Switch checked={notifySubmissions} onCheckedChange={setNotifySubmissions} />
+            <Switch
+              id="agent-notif-submissions"
+              checked={notifySubmissions}
+              onCheckedChange={setNotifySubmissions}
+            />
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="font-medium">Low Budget Alert</p>
+              <Label htmlFor="agent-notif-low-budget" className="font-medium">
+                Low Budget Alert
+              </Label>
               <p className="text-sm text-muted-foreground">Alert when wallet balance is low</p>
             </div>
-            <Switch checked={notifyLowBudget} onCheckedChange={setNotifyLowBudget} />
+            <Switch
+              id="agent-notif-low-budget"
+              checked={notifyLowBudget}
+              onCheckedChange={setNotifyLowBudget}
+            />
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="font-medium">Task Completion</p>
+              <Label htmlFor="agent-notif-completion" className="font-medium">
+                Task Completion
+              </Label>
               <p className="text-sm text-muted-foreground">
                 Notify when tasks reach completion
               </p>
             </div>
-            <Switch checked={notifyCompletion} onCheckedChange={setNotifyCompletion} />
+            <Switch
+              id="agent-notif-completion"
+              checked={notifyCompletion}
+              onCheckedChange={setNotifyCompletion}
+            />
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="font-medium">Email Notifications</p>
+              <Label htmlFor="agent-notif-email" className="font-medium">
+                Email Notifications
+              </Label>
               <p className="text-sm text-muted-foreground">Receive updates via email</p>
             </div>
-            <Switch checked={notifyEmail} onCheckedChange={setNotifyEmail} />
+            <Switch
+              id="agent-notif-email"
+              checked={notifyEmail}
+              onCheckedChange={setNotifyEmail}
+            />
           </div>
         </div>
       </Card>
@@ -411,23 +672,24 @@ export function AgentSettings() {
           </DialogHeader>
           <div className="space-y-4">
             {avatarPreview ? (
-              <div className="relative">
+              <div className="relative mx-auto size-40">
                 <img
                   src={avatarPreview}
                   alt="Avatar preview"
-                  className="mx-auto size-40 rounded-full object-cover"
+                  className="size-40 rounded-full object-cover"
                 />
-                <Button
-                  size="icon"
-                  variant="destructive"
-                  className="absolute -right-1 -top-1"
+                <IconActionButton
+                  label="Remove avatar"
+                  tone="destructive"
+                  size="icon-sm"
+                  className="absolute -right-1 -top-1 rounded-full border border-destructive/30 bg-background/95 shadow-sm"
                   onClick={() => {
                     setAvatarFile(null);
                     setAvatarPreview(null);
                   }}
                 >
-                  <X className="size-4" />
-                </Button>
+                  <X className="size-4" aria-hidden="true" />
+                </IconActionButton>
               </div>
             ) : (
               <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary">
@@ -450,7 +712,7 @@ export function AgentSettings() {
             <Button onClick={() => void handleSaveAvatar()} disabled={!avatarFile || avatarSaving}>
               {avatarSaving ? (
                 <>
-                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                   Saving…
                 </>
               ) : (
@@ -460,106 +722,6 @@ export function AgentSettings() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <Dialog open={activeDialog === "bkash"} onOpenChange={() => setActiveDialog(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit bKash Account</DialogTitle>
-            <DialogDescription>Update your bKash mobile number</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="bkashNumber">bKash Mobile Number</Label>
-              <Input
-                id="bkashNumber"
-                placeholder="01XXXXXXXXX"
-                value={bkashNumber}
-                onChange={(e) => setBkashNumber(e.target.value)}
-                maxLength={11}
-                className="mt-2"
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
-                Enter 11-digit mobile number
-              </p>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setActiveDialog(null)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveBkash}>
-              <Save className="mr-1 size-3.5" />
-              Save Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={activeDialog === "bank"} onOpenChange={() => setActiveDialog(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add Bank Account</DialogTitle>
-            <DialogDescription>Enter your bank account details</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="bankName">
-                Bank Name <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="bankName"
-                placeholder="e.g., Dutch Bangla Bank"
-                value={bankForm.bankName}
-                onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })}
-                className="mt-2"
-              />
-            </div>
-            <div>
-              <Label htmlFor="accountNumber">
-                Account Number <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="accountNumber"
-                placeholder="Enter account number"
-                value={bankForm.accountNumber}
-                onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value })}
-                className="mt-2"
-              />
-            </div>
-            <div>
-              <Label htmlFor="accountName">
-                Account Holder Name <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="accountName"
-                placeholder="Name as per bank records"
-                value={bankForm.accountName}
-                onChange={(e) => setBankForm({ ...bankForm, accountName: e.target.value })}
-                className="mt-2"
-              />
-            </div>
-            <div>
-              <Label htmlFor="branchName">Branch Name (Optional)</Label>
-              <Input
-                id="branchName"
-                placeholder="e.g., Gulshan Branch"
-                value={bankForm.branchName}
-                onChange={(e) => setBankForm({ ...bankForm, branchName: e.target.value })}
-                className="mt-2"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setActiveDialog(null)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveBank}>
-              <Save className="mr-1 size-3.5" />
-              Add Account
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+    </PageContainer>
   );
 }

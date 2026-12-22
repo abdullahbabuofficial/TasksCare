@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { StatusBadge, TransactionStatus } from "./StatusBadge";
 import { Currency, formatCurrency } from "./CurrencyToggle";
 import { cn } from "@/lib/utils";
+import { Icon3D, type Icon3DVariant } from "./ui/icon-3d";
 
 export type TransactionType =
   | "earning"
@@ -32,37 +33,37 @@ interface TransactionItemProps {
 
 const transactionConfig: Record<
   TransactionType,
-  { icon: LucideIcon; label: string; colorClass: string }
+  { icon: LucideIcon; label: string; variant: Icon3DVariant }
 > = {
   earning: {
     icon: Plus,
     label: "Earning",
-    colorClass: "bg-success/10 text-success",
+    variant: "success",
   },
   commission: {
     icon: Gift,
     label: "Commission",
-    colorClass: "bg-accent/10 text-accent-foreground",
+    variant: "accent",
   },
   deposit: {
     icon: ArrowDownRight,
     label: "Deposit",
-    colorClass: "bg-primary/10 text-primary",
+    variant: "primary",
   },
   withdrawal: {
     icon: ArrowUpRight,
     label: "Withdrawal",
-    colorClass: "bg-info/10 text-info",
+    variant: "info",
   },
   adjustment: {
     icon: RefreshCw,
     label: "Adjustment",
-    colorClass: "bg-muted text-muted-foreground",
+    variant: "muted",
   },
   refund: {
     icon: RefreshCw,
     label: "Refund",
-    colorClass: "bg-warning/10 text-warning",
+    variant: "warning",
   },
 };
 
@@ -87,14 +88,32 @@ export const TransactionItem = React.memo(function TransactionItem({
         flat
           ? "px-4 py-3"
           : "rounded-lg border bg-card p-3",
-        onClick && (flat ? "cursor-pointer hover:bg-muted/40" : "cursor-pointer hover:bg-accent/5"),
+        onClick &&
+          (flat
+            ? "cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
+            : "cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"),
       )}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
     >
-      <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", config.colorClass)}>
-        <Icon className="size-4" strokeWidth={2.25} />
-      </div>
-      <div className="flex-1 min-w-0">
+      <Icon3D
+        icon={Icon}
+        variant={config.variant}
+        size="md"
+        interactive={Boolean(onClick)}
+      />
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-medium">{config.label}</p>
           <StatusBadge status={status} />
@@ -102,8 +121,8 @@ export const TransactionItem = React.memo(function TransactionItem({
         <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{description}</p>
         <p className="mt-0.5 text-[11px] text-muted-foreground">{date}</p>
       </div>
-      <div className="text-right">
-        <p className={cn("text-sm font-semibold tabular-nums", isPositive ? "text-success" : "text-foreground")}>
+      <div className="shrink-0 text-right">
+        <p className={cn("text-sm font-semibold tabular-nums", isPositive ? "text-success-text" : "text-foreground")}>
           {isPositive ? "+" : "-"}
           {formatCurrency(amount, currency)}
         </p>

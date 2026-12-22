@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import {
   ArrowRight,
   Compass,
@@ -10,6 +11,8 @@ import {
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
+import { shouldHandleClientNavigation } from "@/lib/siteConfig";
+import { buildFullPath } from "@/lib/spaRouteMeta";
 
 interface PublicAboutProps {
   onNavigate: (path: string) => void;
@@ -36,9 +39,9 @@ const VALUES = [
   },
   {
     icon: Sparkles,
-    accent: "bg-warning/10 text-warning",
+    accent: "bg-warning/10 text-warning-text",
     title: "Earned, not gamified",
-    body: "No fake points, no surveys-for-pennies. Real money for real work, paid the same minute it clears review.",
+    body: "No fake points, no surveys-for-pennies. Real money for real work, with verified escrow-funded payouts once approved.",
   },
 ];
 
@@ -50,11 +53,18 @@ const MILESTONES = [
 ];
 
 export function PublicAbout({ onNavigate }: PublicAboutProps) {
+  const handleInternalLink =
+    (path: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+      if (!shouldHandleClientNavigation(e)) return;
+      e.preventDefault();
+      onNavigate(path);
+    };
+
   return (
     <div>
       {/* Hero */}
-      <section className="relative overflow-hidden border-b border-border/60 bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06]">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_60%_60%_at_50%_-20%,hsl(var(--primary)/0.15),transparent)]" />
+      <section className="relative isolate overflow-hidden border-b border-border/60 bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06]">
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 bg-[radial-gradient(ellipse_60%_60%_at_50%_-20%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent)]" />
         <div className="relative mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
           <Badge
             variant="outline"
@@ -67,7 +77,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             TasksCare is a microtask marketplace built in Bangladesh, for Bangladesh first, with a
-            global wallet for everyone else. We started because most "earn online" platforms
+            global wallet for everyone else. We started because most &ldquo;earn online&rdquo; platforms
             either don&apos;t pay, pay late, or pay in points you can&apos;t cash out. We built the
             opposite of all three.
           </p>
@@ -82,35 +92,37 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
               Our mission
             </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-              Make freelance income simple, fair, and instant.
+              Make freelance income simple, fair, and dependable.
             </h2>
           </div>
           <div className="lg:col-span-7">
             <p className="text-base leading-relaxed text-muted-foreground">
-              For most workers in our region, "freelancing" still means waiting two weeks for a
+              For most workers in our region, &ldquo;freelancing&rdquo; still means waiting two weeks for a
               client to release a payment, dealing with platforms that take 20% off the top, or
               chasing a buyer who ghosted after the work was done. We think that&apos;s broken.
             </p>
             <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-              We built TasksCare around a single principle: <span className="font-semibold text-foreground">if a campaign is live, the money is already on the platform</span>. That one
-              guarantee changes everything — workers stop hedging, agents stop making excuses, and
-              the whole ecosystem becomes about doing good work and being paid for it.
+              We built TasksCare around a single principle:{" "}
+              <span className="font-semibold text-foreground">
+                if a campaign is live, the money is already on the platform
+              </span>
+              . That one guarantee changes everything — workers stop hedging, agents stop making
+              excuses, and the whole ecosystem becomes about doing good work and being paid for it.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Button
-                size="lg"
-                className="gap-2 shadow-sm"
-                onClick={() => (window.location.href = "/sign-up")}
-              >
-                Join us
-                <ArrowRight className="size-4" />
+              <Button asChild size="lg" className="h-12 gap-2 px-6 shadow-sm">
+                <a href={buildFullPath("/sign-up")}>
+                  Join us
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </a>
               </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => onNavigate("/contact")}
-              >
-                Talk to the team
+              <Button asChild variant="outline" size="lg" className="h-12 px-6">
+                <a
+                  href={buildFullPath("/contact")}
+                  onClick={handleInternalLink("/contact")}
+                >
+                  Talk to the team
+                </a>
               </Button>
             </div>
           </div>
@@ -137,7 +149,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
                   <span
                     className={`inline-flex size-11 items-center justify-center rounded-xl ${v.accent}`}
                   >
-                    <Icon className="size-5" strokeWidth={2.25} />
+                    <Icon className="size-5" strokeWidth={2.25} aria-hidden="true" />
                   </span>
                   <h3 className="mt-4 text-lg font-semibold tracking-tight">{v.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{v.body}</p>
@@ -159,15 +171,22 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
           </h2>
         </div>
 
-        <ol className="mt-10 space-y-5 border-l-2 border-primary/20 pl-6">
-          {MILESTONES.map((m) => (
-            <li key={m.year} className="relative">
-              <span className="absolute -left-[31px] top-1 flex size-4 items-center justify-center rounded-full border-2 border-primary bg-card" />
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                {m.year}
-              </p>
-              <p className="mt-0.5 text-base font-semibold tracking-tight">{m.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.body}</p>
+        <ol className="mt-10 space-y-0">
+          {MILESTONES.map((m, idx) => (
+            <li key={m.year} className="flex gap-4">
+              <div className="flex w-5 shrink-0 flex-col items-center" aria-hidden="true">
+                <span className="mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-card" />
+                {idx < MILESTONES.length - 1 && (
+                  <span className="w-0.5 flex-1 bg-primary/20" />
+                )}
+              </div>
+              <div className={idx < MILESTONES.length - 1 ? "min-w-0 flex-1 pb-6" : "min-w-0 flex-1"}>
+                <p className="text-[11px] font-semibold uppercase tracking-wider tabular-nums text-primary">
+                  {m.year}
+                </p>
+                <h3 className="mt-0.5 text-base font-semibold tracking-tight">{m.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.body}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -181,10 +200,13 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
               By the numbers
             </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-              Trusted by thousands.
+              Platform snapshot.
             </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Historical highlights across TasksCare campaigns and payouts.
+            </p>
           </div>
-          <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {[
               { icon: Users, value: "12k+", label: "Active workers" },
               { icon: TrendingUp, value: "180k+", label: "Tasks completed" },
@@ -195,10 +217,12 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
               return (
                 <div
                   key={s.label}
-                  className="rounded-2xl border border-border/60 bg-card p-5 text-center"
+                  className="min-w-0 rounded-2xl border border-border/60 bg-card p-4 text-center sm:p-5"
                 >
-                  <Icon className="mx-auto size-5 text-primary" />
-                  <p className="mt-3 text-2xl font-semibold tabular-nums tracking-tight">{s.value}</p>
+                  <Icon className="mx-auto size-5 text-primary" aria-hidden="true" />
+                  <p className="mt-3 text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">
+                    {s.value}
+                  </p>
                   <p className="mt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     {s.label}
                   </p>
@@ -215,19 +239,22 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
           Ready to start earning the right way?
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
-          Free to join. No credit card. Withdraw your first earnings within 48 hours of approval.
+          Free to join. No credit card. Withdraw earnings once approved (reviewed within 24 hours).
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Button
-            size="lg"
-            className="gap-2 shadow-sm"
-            onClick={() => (window.location.href = "/sign-up")}
-          >
-            Get started — it&apos;s free
-            <ArrowRight className="size-4" />
+          <Button asChild size="lg" className="h-12 gap-2 px-6 shadow-sm">
+            <a href={buildFullPath("/sign-up")}>
+              Get started — it&apos;s free
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
           </Button>
-          <Button variant="outline" size="lg" onClick={() => onNavigate("/blogs")}>
-            Read the blog
+          <Button asChild variant="outline" size="lg" className="h-12 px-6">
+            <a
+              href={buildFullPath("/blogs")}
+              onClick={handleInternalLink("/blogs")}
+            >
+              Read the blog
+            </a>
           </Button>
         </div>
       </section>

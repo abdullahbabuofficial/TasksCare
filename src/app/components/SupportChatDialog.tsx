@@ -50,6 +50,7 @@ import {
 } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 import { cn } from "@/lib/utils";
 import { useApp } from "../contexts/AppContext";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
@@ -92,9 +93,9 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_TONE: Record<string, string> = {
   open: "bg-primary/10 text-primary",
-  pending_user: "bg-warning/15 text-warning",
-  pending_staff: "bg-accent/15 text-accent-foreground",
-  resolved: "bg-success/10 text-success",
+  pending_user: "bg-warning/15 text-warning-text",
+  pending_staff: "bg-accent/15 text-accent-text",
+  resolved: "bg-success/10 text-success-text",
   closed: "bg-muted text-muted-foreground",
 };
 
@@ -134,11 +135,11 @@ export function SupportChatDialog({ open, onOpenChange }: SupportChatDialogProps
       <DialogContent
         className={cn(
           "sm:max-w-lg p-0 gap-0 overflow-hidden",
-          "h-[85vh] sm:h-[640px] max-h-[640px]",
+          "h-[85dvh] max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:h-[640px] sm:max-h-[min(640px,calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))]",
           "flex flex-col",
         )}
       >
-        <DialogHeader className="px-4 py-3 border-b flex flex-row items-center gap-2 space-y-0">
+        <DialogHeader className="px-4 py-3 pr-14 md:pr-12 border-b flex flex-row items-center gap-2 space-y-0">
           {view.kind !== "list" && (
             <button
               onClick={() => setView({ kind: "list" })}
@@ -222,6 +223,7 @@ function TicketsList({
 }) {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [seen, setSeen] = useState<Record<string, string>>(() =>
     typeof localStorage !== "undefined"
       ? (JSON.parse(localStorage.getItem("taskscare.support.lastSeen") ?? "{}") as Record<string, string>)
@@ -242,11 +244,15 @@ function TicketsList({
   }, []);
 
   const reload = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const rows = await listMyTickets();
       setTickets(rows);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not load tickets");
+      const message = err instanceof Error ? err.message : "Could not load tickets";
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -303,14 +309,21 @@ function TicketsList({
         <p className="text-xs font-medium text-muted-foreground">
           {tickets.length === 0 ? "No conversations yet" : "Your conversations"}
         </p>
-        <Button size="sm" onClick={onNew} className="h-7 text-xs">
-          <Plus className="size-3.5" /> New
+        <Button size="sm" onClick={onNew} className="min-h-10 text-xs md:min-h-8">
+          <Plus className="size-3.5" aria-hidden="true" /> New
         </Button>
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto">
         {loading ? (
-          <div className="flex items-center justify-center text-muted-foreground text-sm py-12">
-            <Loader2 className="size-4 animate-spin mr-2" /> Loading…
+          <div role="status" aria-live="polite" className="flex items-center justify-center text-muted-foreground text-sm py-12">
+            <Loader2 className="size-4 animate-spin mr-2" aria-hidden="true" /> Loading…
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="flex flex-col items-center justify-center text-center px-6 py-10 gap-3">
+            <p className="text-sm font-medium text-destructive-text">{loadError}</p>
+            <Button size="sm" variant="outline" onClick={() => void reload()}>
+              Retry
+            </Button>
           </div>
         ) : tickets.length === 0 ? (
           <EmptyTicketsCTA onNew={onNew} />
@@ -330,10 +343,13 @@ function TicketsList({
                     type="button"
                   >
                     {unread && (
-                      <span
-                        aria-label="Unread"
-                        className="absolute left-1 top-4 w-1.5 h-1.5 rounded-full bg-primary"
-                      />
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-1 top-4 w-1.5 h-1.5 rounded-full bg-primary"
+                        />
+                        <span className="sr-only">Unread</span>
+                      </>
                     )}
                     <div className="flex items-start justify-between gap-3">
                       <p
@@ -351,14 +367,14 @@ function TicketsList({
                     <div className="mt-1.5 flex items-center gap-2">
                       <span
                         className={cn(
-                          "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                          "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
                           STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
                         )}
                       >
                         {STATUS_LABEL[t.status] ?? t.status}
                       </span>
                       {t.assignee_id && (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground">
                           Consultant assigned
                         </span>
                       )}
@@ -429,8 +445,11 @@ function NewTicketForm({
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Subject</label>
+          <label htmlFor="support-ticket-subject" className="text-xs font-medium text-muted-foreground">
+            Subject
+          </label>
           <Input
+            id="support-ticket-subject"
             placeholder="e.g. Withdrawal not credited"
             maxLength={200}
             value={subject}
@@ -439,19 +458,18 @@ function NewTicketForm({
           />
         </div>
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Message</label>
-          <textarea
+          <label htmlFor="support-ticket-message" className="text-xs font-medium text-muted-foreground">
+            Message
+          </label>
+          <Textarea
+            id="support-ticket-message"
             rows={6}
             maxLength={10_000}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             disabled={submitting}
             placeholder="Share details — task ID, transaction ID, screenshots described in words, etc."
-            className={cn(
-              "w-full resize-none rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-sm dark:shadow-none transition-[color,box-shadow,border-color]",
-              "placeholder:text-muted-foreground hover:border-ring/50 dark:hover:border-ring/60 focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-            )}
+            className="resize-none field-sizing-fixed"
           />
           <p className="text-[11px] text-muted-foreground text-right">
             {body.length}/10000
@@ -483,6 +501,7 @@ function ChatThread({
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -516,6 +535,8 @@ function ChatThread({
   }, [ticket]);
 
   const loadAll = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const sb = getSupabaseBrowserClient();
       const [{ data: tRow, error: tErr }, msgs] = await Promise.all([
@@ -532,14 +553,15 @@ function ChatThread({
       setTicket((tRow as SupportTicket | null) ?? null);
       setMessages(msgs);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not load conversation");
+      const message = err instanceof Error ? err.message : "Could not load conversation";
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   }, [ticketId]);
 
   useEffect(() => {
-    setLoading(true);
     void loadAll();
   }, [loadAll]);
 
@@ -708,8 +730,19 @@ function ChatThread({
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
-        <Loader2 className="size-4 animate-spin mr-2" /> Loading conversation…
+      <div role="status" aria-live="polite" className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
+        <Loader2 className="size-4 animate-spin mr-2" aria-hidden="true" /> Loading conversation…
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div role="alert" className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-sm font-medium text-destructive-text">{loadError}</p>
+        <Button size="sm" variant="outline" onClick={() => void loadAll()}>
+          Retry
+        </Button>
       </div>
     );
   }
@@ -731,7 +764,7 @@ function ChatThread({
           <p className="text-sm font-medium truncate">{ticket.subject}</p>
           <span
             className={cn(
-              "mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+              "mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
               STATUS_TONE[ticket.status] ?? "bg-muted text-muted-foreground",
             )}
           >
@@ -743,9 +776,9 @@ function ChatThread({
             variant="ghost"
             size="sm"
             onClick={() => void markResolved()}
-            className="h-7 text-xs"
+            className="min-h-10 text-xs md:min-h-8"
           >
-            <CheckCircle2 className="size-3.5" /> Resolve
+            <CheckCircle2 className="size-3.5" aria-hidden="true" /> Resolve
           </Button>
         )}
       </div>
@@ -759,7 +792,7 @@ function ChatThread({
               <div key={g.dayKey} className="space-y-2">
                 <div className="flex items-center justify-center my-2">
                   <div className="h-px flex-1 bg-border" />
-                  <span className="px-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                  <span className="px-2 text-[11px] uppercase tracking-widest text-muted-foreground">
                     {dayLabel(g.dayKey)}
                   </span>
                   <div className="h-px flex-1 bg-border" />
@@ -779,13 +812,14 @@ function ChatThread({
         )}
       </div>
 
-      <div className="border-t bg-background p-2.5 flex flex-col gap-2">
+      <div className="border-t bg-background p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] flex flex-col gap-2">
         {(pendingFile || fileError) && (
           <div
+            role={fileError ? "alert" : undefined}
             className={cn(
               "text-xs rounded-md px-2.5 py-1.5 ring-1 flex items-center gap-2",
               fileError
-                ? "bg-destructive/10 ring-destructive/40 text-destructive"
+                ? "bg-destructive/10 ring-destructive/40 text-destructive-text"
                 : "bg-muted ring-border text-foreground",
             )}
           >
@@ -830,9 +864,10 @@ function ChatThread({
           >
             <Paperclip className="size-4 text-muted-foreground" />
           </button>
-          <textarea
+          <Textarea
             rows={2}
             maxLength={10_000}
+            aria-label="Message reply"
             disabled={sending || closed}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -843,11 +878,7 @@ function ChatThread({
               }
             }}
             placeholder={closed ? "This conversation is closed." : "Type a message…"}
-            className={cn(
-              "flex-1 resize-none rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-sm dark:shadow-none transition-[color,box-shadow,border-color]",
-              "placeholder:text-muted-foreground hover:border-ring/50 dark:hover:border-ring/60 focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-            )}
+            className="flex-1 min-w-0 w-auto resize-none max-h-36"
           />
           <Button
             size="icon"
@@ -898,7 +929,7 @@ function Bubble({
         )}
       >
         {!mine && (
-          <div className="text-[10px] uppercase tracking-wider font-semibold mb-0.5 opacity-70">
+          <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider opacity-70">
             Consultant
           </div>
         )}
@@ -918,8 +949,8 @@ function Bubble({
         )}
         <div
           className={cn(
-            "mt-1 text-[10px] text-right",
-            mine ? "text-primary-foreground/70" : "text-muted-foreground",
+            "mt-1 text-[11px] text-right tabular-nums",
+            mine ? "text-primary-foreground/80" : "text-muted-foreground",
           )}
         >
           {timeOnly(message.created_at)}

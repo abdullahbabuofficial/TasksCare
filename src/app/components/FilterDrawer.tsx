@@ -1,11 +1,19 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Filter } from "lucide-react";
 import { Button } from "./ui/button";
 import { Label } from "./ui/label";
 import { Checkbox } from "./ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Slider } from "./ui/slider";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "./ui/sheet";
 
 export interface TaskFilters {
   taskTypes: string[];
@@ -29,6 +37,22 @@ const defaultFilters: TaskFilters = {
 export function FilterDrawer({ onApply, initialFilters = defaultFilters }: FilterDrawerProps) {
   const [open, setOpen] = useState(false);
   const [filters, setFilters] = useState<TaskFilters>(initialFilters);
+  const idPrefix = useId();
+
+  useEffect(() => {
+    if (open) {
+      setFilters(initialFilters);
+    }
+  }, [open, initialFilters]);
+
+  const activeFilterCount =
+    initialFilters.taskTypes.length +
+    (initialFilters.difficulty !== "all" ? 1 : 0) +
+    initialFilters.statuses.length +
+    (initialFilters.rewardRange[0] > defaultFilters.rewardRange[0] ||
+    initialFilters.rewardRange[1] < defaultFilters.rewardRange[1]
+      ? 1
+      : 0);
 
   const taskTypes = [
     "google_search_visit",
@@ -41,9 +65,11 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
     "social_follow",
     "facebook_like",
     "youtube_subscribe",
+    "screenshot",
     "survey",
     "review",
     "data_entry",
+    "cpa_offer",
   ];
 
   const taskTypeLabels: Record<string, string> = {
@@ -57,9 +83,11 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
     social_follow: "Social Follow",
     facebook_like: "Facebook Like",
     youtube_subscribe: "YouTube Subscribe",
+    screenshot: "Screenshot",
     survey: "Survey",
     review: "Review",
     data_entry: "Data Entry",
+    cpa_offer: "CPA Offer",
   };
 
   const difficulties = ["easy", "medium", "hard"];
@@ -92,6 +120,7 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
 
   const handleReset = () => {
     setFilters(defaultFilters);
+    onApply(defaultFilters);
   };
 
   const handleApply = () => {
@@ -102,73 +131,102 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Open filters">
-          <Filter className="size-4" />
+        <Button
+          variant="outline"
+          size="icon"
+          className="relative size-9 shrink-0"
+          aria-label={
+            activeFilterCount > 0
+              ? `Open filters, ${activeFilterCount} active`
+              : "Open filters"
+          }
+        >
+          <Filter className="size-3.5" aria-hidden="true" />
+          {activeFilterCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-primary-foreground tabular-nums ring-2 ring-background">
+              {activeFilterCount > 9 ? "9+" : activeFilterCount}
+            </span>
+          )}
         </Button>
       </SheetTrigger>
-      <SheetContent>
-        <SheetHeader>
+      <SheetContent className="gap-0 overflow-hidden pt-[env(safe-area-inset-top)] pb-0">
+        <SheetHeader className="shrink-0 border-b px-4 py-4 pr-14">
           <SheetTitle>Filters</SheetTitle>
+          <SheetDescription className="sr-only">
+            Filter tasks by type, difficulty, status, and reward range.
+          </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-6 space-y-6">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-5">
           <div>
             <Label className="mb-3 block">Task Type</Label>
             <div className="space-y-2">
-              {taskTypes.map((type) => (
-                <div key={type} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={type}
-                    checked={filters.taskTypes.includes(type)}
-                    onCheckedChange={(checked) =>
-                      handleTaskTypeChange(type, checked as boolean)
-                    }
-                  />
-                  <label htmlFor={type} className="text-sm cursor-pointer">
-                    {taskTypeLabels[type]}
-                  </label>
-                </div>
-              ))}
+              {taskTypes.map((type) => {
+                const inputId = `${idPrefix}-type-${type}`;
+                return (
+                  <div key={type} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={inputId}
+                      checked={filters.taskTypes.includes(type)}
+                      onCheckedChange={(checked) =>
+                        handleTaskTypeChange(type, checked === true)
+                      }
+                    />
+                    <label htmlFor={inputId} className="cursor-pointer py-0.5 text-sm">
+                      {taskTypeLabels[type]}
+                    </label>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           <div>
             <Label className="mb-3 block">Difficulty</Label>
-            <RadioGroup value={filters.difficulty} onValueChange={(value) => setFilters((prev) => ({ ...prev, difficulty: value }))}>
+            <RadioGroup
+              value={filters.difficulty}
+              onValueChange={(value) => setFilters((prev) => ({ ...prev, difficulty: value }))}
+            >
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="all" id="all" />
-                <Label htmlFor="all" className="cursor-pointer">
+                <RadioGroupItem value="all" id={`${idPrefix}-diff-all`} />
+                <Label htmlFor={`${idPrefix}-diff-all`} className="cursor-pointer py-0.5">
                   All
                 </Label>
               </div>
-              {difficulties.map((diff) => (
-                <div key={diff} className="flex items-center space-x-2">
-                  <RadioGroupItem value={diff} id={diff} />
-                  <Label htmlFor={diff} className="cursor-pointer capitalize">
-                    {diff}
-                  </Label>
-                </div>
-              ))}
+              {difficulties.map((diff) => {
+                const inputId = `${idPrefix}-diff-${diff}`;
+                return (
+                  <div key={diff} className="flex items-center space-x-2">
+                    <RadioGroupItem value={diff} id={inputId} />
+                    <Label htmlFor={inputId} className="cursor-pointer py-0.5 capitalize">
+                      {diff}
+                    </Label>
+                  </div>
+                );
+              })}
             </RadioGroup>
           </div>
 
           <div>
             <Label className="mb-3 block">Status</Label>
             <div className="space-y-2">
-              {statuses.map((status) => (
-                <div key={status} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={status}
-                    checked={filters.statuses.includes(status)}
-                    onCheckedChange={(checked) =>
-                      handleStatusChange(status, checked as boolean)
-                    }
-                  />
-                  <label htmlFor={status} className="text-sm cursor-pointer">
-                    {statusLabels[status]}
-                  </label>
-                </div>
-              ))}
+              {statuses.map((status) => {
+                const inputId = `${idPrefix}-status-${status}`;
+                return (
+                  <div key={status} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={inputId}
+                      checked={filters.statuses.includes(status)}
+                      onCheckedChange={(checked) =>
+                        handleStatusChange(status, checked === true)
+                      }
+                    />
+                    <label htmlFor={inputId} className="cursor-pointer py-0.5 text-sm">
+                      {statusLabels[status]}
+                    </label>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -183,21 +241,21 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
               step={0.5}
               className="mt-4"
             />
-            <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+            <div className="mt-2 flex justify-between text-xs tabular-nums text-muted-foreground">
               <span>${filters.rewardRange[0].toFixed(2)}</span>
               <span>${filters.rewardRange[1].toFixed(2)}</span>
             </div>
           </div>
-
-          <div className="flex gap-3">
-            <Button variant="outline" className="flex-1" onClick={handleReset}>
-              Reset
-            </Button>
-            <Button className="flex-1" onClick={handleApply}>
-              Apply Filters
-            </Button>
-          </div>
         </div>
+
+        <SheetFooter className="shrink-0 flex-row gap-3 border-t bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+          <Button variant="outline" className="flex-1" onClick={handleReset}>
+            Reset
+          </Button>
+          <Button className="flex-1" onClick={handleApply}>
+            Apply Filters
+          </Button>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

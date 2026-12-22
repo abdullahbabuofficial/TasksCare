@@ -2,6 +2,7 @@ import { Search, Filter, Plus, Menu } from "lucide-react";
 import { Button } from "./ui/button";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { ProfileDropdown } from "./ProfileDropdown";
+import { ThemeToggleButton } from "./ThemeToggleButton";
 import { BrandLogo } from "./BrandLogo";
 import { cn } from "@/lib/utils";
 import { openConsultantDesk } from "@/lib/consultantDesk";
@@ -15,6 +16,7 @@ interface TopBarProps {
   onFilterClick?: () => void;
   onCreateClick?: () => void;
   onMenuClick?: () => void;
+  onLogoClick?: () => void;
   userName?: string;
   userEmail?: string;
   userRole?: string;
@@ -34,6 +36,7 @@ export function TopBar({
   onFilterClick,
   onCreateClick,
   onMenuClick,
+  onLogoClick,
   userName = "User",
   userEmail = "",
   userRole,
@@ -44,37 +47,81 @@ export function TopBar({
   className,
 }: TopBarProps) {
   return (
-    <header className={cn("sticky top-0 z-40 border-b bg-card/95 backdrop-blur", className)}>
+    <header
+      className={cn(
+        "sticky top-0 z-40 border-b bg-card/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur supports-[backdrop-filter]:bg-card/85",
+        className,
+      )}
+    >
       <div className="flex h-14 min-h-0 items-center justify-between gap-2">
         {/* Left: menu + mobile brand */}
-        <div className="flex min-w-0 shrink-0 items-center gap-1">
+        <div className="flex min-w-0 shrink-0 items-center gap-2">
           {showMenu && (
-            <Button variant="ghost" size="icon" onClick={onMenuClick} className="size-9 md:hidden" aria-label="Open menu">
-              <Menu className="size-[1.125rem]" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onMenuClick}
+              className="size-11 md:size-10 md:hidden"
+              aria-label="Open menu"
+            >
+              <Menu className="size-5" aria-hidden="true" />
             </Button>
           )}
           {/* Brand visible only on mobile (desktop sidebar has it) */}
-          <BrandLogo size="sm" className="md:hidden" loading="eager" />
+          {onLogoClick ? (
+            <button
+              type="button"
+              onClick={onLogoClick}
+              aria-label="TasksCare home"
+              className="flex min-h-11 min-w-0 items-center rounded-md px-0.5 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:hidden"
+            >
+              <BrandLogo size="sm" loading="eager" />
+            </button>
+          ) : (
+            <BrandLogo size="sm" className="md:hidden" loading="eager" />
+          )}
         </div>
 
         {/* Right: actions */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {showSearch && (
-            <Button variant="ghost" size="icon" onClick={onSearchClick} className="size-9" aria-label="Search">
-              <Search className="size-[1.125rem]" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onSearchClick}
+              className="size-11 md:size-10"
+              aria-label="Search"
+            >
+              <Search className="size-4.5" aria-hidden="true" />
             </Button>
           )}
           {showFilter && (
-            <Button variant="ghost" size="icon" onClick={onFilterClick} className="size-9" aria-label="Filter">
-              <Filter className="size-[1.125rem]" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onFilterClick}
+              className="size-11 md:size-10"
+              aria-label="Filter"
+            >
+              <Filter className="size-4.5" aria-hidden="true" />
             </Button>
           )}
           {showCreate && (
-            <Button size="sm" onClick={onCreateClick} className="gap-1.5 px-3 text-xs" aria-label="Create new">
-              <Plus className="size-3.5" />
+            <Button
+              type="button"
+              size="sm"
+              onClick={onCreateClick}
+              className="h-11 gap-1.5 px-3 text-xs md:h-9"
+              aria-label="Create new"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Create</span>
             </Button>
           )}
+          <ThemeToggleButton className="hidden md:inline-flex md:size-10" />
           <NotificationDropdown />
           <ProfileDropdown
             userName={userName}
@@ -84,7 +131,9 @@ export function TopBar({
             onLogout={onLogout}
             onNavigateToProfile={onNavigateToProfile}
             onNavigateToSettings={onNavigateToSettings}
-            onOpenConsultantDesk={() => { void openConsultantDesk(); }}
+            onOpenConsultantDesk={() => {
+              void openConsultantDesk();
+            }}
           />
         </div>
       </div>

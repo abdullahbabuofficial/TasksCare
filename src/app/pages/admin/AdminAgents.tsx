@@ -1,15 +1,18 @@
 import { useState, useEffect } from "react";
 import {
-  Search, Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
+  Filter, MoreVertical, Ban, Eye, Mail, Calendar, Wallet,
   DollarSign, Briefcase, CheckCircle, TrendingUp, Download,
   Award, BarChart2, Clock, Phone,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { StatCard } from "../../components/StatCard";
+import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import { Progress } from "../../components/ui/progress";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -36,10 +39,8 @@ import {
 } from "@/lib/api/mutationApi";
 import { datedCsvName, downloadCsv } from "@/lib/exportCsv";
 import {
-  fetchAdminDailyVolumeRemote,
   fetchAdminOverviewStatsRemote,
   type AdminOverviewStats,
-  type DailyVolumeRow,
 } from "@/lib/api/remoteData";
 
 export function AdminAgents() {
@@ -55,7 +56,6 @@ export function AdminAgents() {
   const [upgradeLoading, setUpgradeLoading] = useState(false);
   const [upgradeError, setUpgradeError] = useState(false);
   const [overviewStats, setOverviewStats] = useState<AdminOverviewStats | null>(null);
-  const [dailyVolume, setDailyVolume] = useState<DailyVolumeRow[]>([]);
 
   useEffect(() => {
     setUpgradeLoading(true);
@@ -69,13 +69,9 @@ export function AdminAgents() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [overview, volume] = await Promise.all([
-        fetchAdminOverviewStatsRemote(),
-        fetchAdminDailyVolumeRemote(3650),
-      ]);
+      const overview = await fetchAdminOverviewStatsRemote();
       if (cancelled) return;
       if (overview) setOverviewStats(overview);
-      if (volume) setDailyVolume(volume);
     })();
     return () => {
       cancelled = true;
@@ -104,11 +100,9 @@ export function AdminAgents() {
     return matchesSearch && matchesStatus && matchesKYC;
   });
 
-  const totalDeposited = dailyVolume.length > 0
-    ? dailyVolume.reduce((s, row) => s + row.depositVolumeUsd, 0)
-    : transactions
-      .filter((t) => t.type === "deposit" && t.status === "approved")
-      .reduce((s, t) => s + t.amountUSD, 0);
+  const totalDeposited = overviewStats?.lifetimeDepositsUsd ?? transactions
+    .filter((t) => t.type === "deposit" && t.status === "approved")
+    .reduce((s, t) => s + t.amountUSD, 0);
   const totalAgents = overviewStats?.totalAgents ?? agents.length;
   const activeAgents = agents.filter((a) => a.status === "active").length;
   const totalActiveTasks = tasks.filter((task) => task.status === "available").length;
@@ -191,77 +185,49 @@ export function AdminAgents() {
   const handleResetFilters = () => { setFilters({ status: "all", kycStatus: "all" }); };
 
   return (
-    <div className="space-y-5 pb-20 md:pb-6">
-      {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-secondary to-primary p-5 text-white">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <Award className="size-6" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Agent Management</h2>
-                <p className="text-sm opacity-90">Monitor agents, tasks, deposits & performance</p>
-              </div>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="w-full gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
-              onClick={exportAgents}
-            >
-              <Download className="size-4" />Export
-            </Button>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm xl:grid-cols-4">
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-xl font-semibold">{totalAgents}</p>
-              <p className="text-xs opacity-80">Total Agents</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-xl font-semibold">{activeAgents}</p>
-              <p className="text-xs opacity-80">Active</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-xl font-semibold">{totalActiveTasks}</p>
-              <p className="text-xs opacity-80">Live Tasks</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center xl:bg-transparent xl:p-0">
-              <p className="text-xl font-semibold">${totalDeposited.toFixed(0)}</p>
-              <p className="text-xs opacity-80">Deposited</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+    <PageContainer variant="dashboard">
+      <PageHeader
+        eyebrow="Admin"
+        icon={Award}
+        title="Agent Management"
+        description="Monitor agents, tasks, deposits & performance"
+        action={(
+          <Button size="sm" variant="outline" onClick={exportAgents}>
+            <Download className="size-4" />
+            Export
+          </Button>
+        )}
+      />
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Award} label="Total Agents" value={totalAgents.toString()} iconColor="text-secondary" iconBgColor="bg-secondary/10" />
-        <StatCard icon={CheckCircle} label="Active Agents" value={activeAgents.toString()} iconColor="text-success" iconBgColor="bg-success/10" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 tabular-nums">
+        <StatCard icon={Award} label="Total Agents" value={totalAgents.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
+        <StatCard icon={CheckCircle} label="Active Agents" value={activeAgents.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <StatCard icon={Briefcase} label="Active Tasks" value={totalActiveTasks.toString()} iconColor="text-primary" iconBgColor="bg-primary/10" />
-        <StatCard icon={DollarSign} label="Total Deposits" value={`$${totalDeposited.toFixed(0)}`} trend={{ value: "18%", positive: true }} iconColor="text-warning" iconBgColor="bg-warning/10" />
+        <StatCard icon={DollarSign} label="Total Deposits" value={`$${totalDeposited.toFixed(0)}`} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
       </div>
 
       {/* Search & Filter */}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search agents by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-        </div>
-        <Button variant="outline" size="icon" className="w-full sm:w-10" onClick={() => setShowFilter(true)} aria-label="Filter agents">
+      <FilterBar>
+        <SearchInput
+          placeholder="Search agents by name or email..."
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
+        <Button variant="outline" className="shrink-0" onClick={() => setShowFilter(true)}>
           <Filter className="size-4" />
+          Filter
         </Button>
-      </div>
+      </FilterBar>
 
       {/* Tabs: Agents / Upgrade Requests */}
       <Tabs defaultValue="agents">
-        <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/50 p-1 sm:grid sm:grid-cols-2">
-          <TabsTrigger value="agents" className="whitespace-nowrap">Agent Roster ({agents.length})</TabsTrigger>
-          <TabsTrigger value="upgrades" className="whitespace-nowrap">
+        <TabsList variant="scrollable">
+          <TabsTrigger value="agents">Agent Roster ({agents.length})</TabsTrigger>
+          <TabsTrigger value="upgrades">
             Upgrade Requests
             {upgradeRequests.length > 0 && (
-              <Badge className="ml-2 bg-warning text-warning-foreground border-0 text-xs">{upgradeRequests.length}</Badge>
+              <Badge className="ml-2 border-0 bg-warning text-xs tabular-nums text-warning-foreground">{upgradeRequests.length}</Badge>
             )}
           </TabsTrigger>
         </TabsList>
@@ -272,74 +238,86 @@ export function AdminAgents() {
           <div className="hidden md:block">
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px]">
+                <table className="w-full min-w-[820px]">
                   <thead className="border-b bg-muted/50">
                     <tr>
-                      <th className="p-3 text-left text-sm font-medium">Agent</th>
-                      <th className="p-3 text-left text-sm font-medium">Balance</th>
-                      <th className="p-3 text-left text-sm font-medium">Deposited</th>
-                      <th className="p-3 text-left text-sm font-medium">Tasks</th>
-                      <th className="p-3 text-left text-sm font-medium">Fill Rate</th>
-                      <th className="p-3 text-left text-sm font-medium">Status</th>
-                      <th className="p-3 text-left text-sm font-medium">Joined</th>
-                      <th className="p-3 text-left text-sm font-medium">Actions</th>
+                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Agent</th>
+                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Balance</th>
+                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Deposited</th>
+                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Tasks</th>
+                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Fill Rate</th>
+                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</th>
+                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Joined</th>
+                      <th className="w-16 px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredAgents.map((agent) => {
-                      const m = getAgentMetrics(agent.id);
-                      return (
-                        <tr key={agent.id} className="border-b transition-colors hover:bg-muted/50">
-                          <td className="p-3">
-                            <div className="flex items-center gap-3">
-                              <Avatar className="size-9">
-                                <AvatarFallback className="bg-secondary/10 text-secondary">{agent.name.charAt(0)}</AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <p className="font-medium">{agent.name}</p>
-                                <p className="text-xs text-muted-foreground">{agent.email}</p>
+                    {filteredAgents.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-2">
+                          <EmptyState
+                            icon={Award}
+                            title="No agents found"
+                            description="Try adjusting your search or filter criteria."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredAgents.map((agent) => {
+                        const m = getAgentMetrics(agent.id);
+                        return (
+                          <tr key={agent.id} className="border-b transition-colors hover:bg-muted/50">
+                            <td className="px-2.5 py-3">
+                              <div className="flex items-center gap-2.5">
+                                <Avatar className="size-9 shrink-0">
+                                  <AvatarFallback className="bg-primary/10 text-primary">{agent.name.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                  <p className="truncate font-medium">{agent.name}</p>
+                                  <p className="truncate text-xs text-muted-foreground">{agent.email}</p>
+                                </div>
                               </div>
-                            </div>
-                          </td>
-                          <td className="p-3 text-sm font-medium">
-                            {formatCurrency(currency === "USD" ? agent.walletUSD : agent.walletBDT, currency)}
-                          </td>
-                          <td className="p-3 text-sm text-success font-medium">${m.totalDeposited.toFixed(0)}</td>
-                          <td className="p-3 text-sm">
-                            <span className="font-medium">{m.activeTasks}</span>
-                            <span className="text-muted-foreground">/{m.tasks}</span>
-                          </td>
-                          <td className="p-3">
-                            <div className="flex items-center gap-2">
-                              <Progress value={m.successRate} className="h-1.5 w-16" />
-                              <span className="text-xs text-muted-foreground">{m.successRate}%</span>
-                            </div>
-                          </td>
-                          <td className="p-3">
-                            <Badge variant="outline" className={agent.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
-                              {agent.status}
-                            </Badge>
-                          </td>
-                          <td className="p-3 text-sm text-muted-foreground">{agent.joinedDate}</td>
-                          <td className="p-3">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" aria-label="More options"><MoreVertical className="size-4" /></Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}>
-                                  <Eye className="mr-2 size-4" />View Details
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(agent)}>
-                                  <Ban className="mr-2 size-4" />Suspend Agent
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3 text-sm font-medium tabular-nums">
+                              {formatCurrency(currency === "USD" ? agent.walletUSD : agent.walletBDT, currency)}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3 text-sm font-medium tabular-nums text-success-text">${m.totalDeposited.toFixed(0)}</td>
+                            <td className="whitespace-nowrap px-2.5 py-3 text-sm tabular-nums">
+                              <span className="font-medium">{m.activeTasks}</span>
+                              <span className="text-muted-foreground">/{m.tasks}</span>
+                            </td>
+                            <td className="px-2.5 py-3">
+                              <div className="flex items-center gap-2">
+                                <Progress value={m.successRate} className="h-1.5 w-16" />
+                                <span className="text-xs tabular-nums text-muted-foreground">{m.successRate}%</span>
+                              </div>
+                            </td>
+                            <td className="px-2.5 py-3">
+                              <Badge variant="outline" className={agent.status === "active" ? "bg-success/10 text-success-text border-success/30" : "bg-destructive/10 text-destructive-text border-destructive/30"}>
+                                {agent.status}
+                              </Badge>
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3 text-sm tabular-nums text-muted-foreground">{agent.joinedDate}</td>
+                            <td className="px-3 py-3 text-right">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="icon-sm" aria-label="Agent actions"><MoreVertical className="size-4" /></Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}>
+                                    <Eye className="mr-2 size-4" />View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem className="text-destructive-text" onClick={() => setSuspendTarget(agent)}>
+                                    <Ban className="mr-2 size-4" />Suspend Agent
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -348,53 +326,63 @@ export function AdminAgents() {
 
           {/* Mobile Cards */}
           <div className="space-y-3 md:hidden">
-            {filteredAgents.map((agent) => {
-              const m = getAgentMetrics(agent.id);
-              return (
-                <Card key={agent.id} className="p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarFallback className="bg-secondary/10 text-secondary">{agent.name.charAt(0)}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">{agent.name}</p>
-                        <p className="text-xs text-muted-foreground">{agent.email}</p>
+            {filteredAgents.length === 0 ? (
+              <Card className="p-4">
+                <EmptyState
+                  icon={Award}
+                  title="No agents found"
+                  description="Try adjusting your search or filter criteria."
+                />
+              </Card>
+            ) : (
+              filteredAgents.map((agent) => {
+                const m = getAgentMetrics(agent.id);
+                return (
+                  <Card key={agent.id} className="p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar className="shrink-0">
+                          <AvatarFallback className="bg-primary/10 text-primary">{agent.name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{agent.name}</p>
+                          <p className="truncate text-xs text-muted-foreground">{agent.email}</p>
+                        </div>
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label="Agent actions" className="shrink-0"><MoreVertical className="size-4" /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}><Eye className="mr-2 size-4" />View</DropdownMenuItem>
+                          <DropdownMenuItem className="text-destructive-text" onClick={() => setSuspendTarget(agent)}><Ban className="mr-2 size-4" />Suspend</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-3 tabular-nums">
+                      <div className="rounded-lg bg-muted/50 p-2">
+                        <p className="text-sm font-semibold">{m.activeTasks}</p>
+                        <p className="text-xs text-muted-foreground">Live Tasks</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/50 p-2">
+                        <p className="text-sm font-semibold text-success-text">${m.totalDeposited.toFixed(0)}</p>
+                        <p className="text-xs text-muted-foreground">Deposited</p>
+                      </div>
+                      <div className="col-span-2 rounded-lg bg-muted/50 p-2 sm:col-span-1">
+                        <p className="text-sm font-semibold">{m.successRate}%</p>
+                        <p className="text-xs text-muted-foreground">Fill Rate</p>
                       </div>
                     </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label="More options"><MoreVertical className="size-4" /></Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}><Eye className="mr-2 size-4" />View</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive" onClick={() => setSuspendTarget(agent)}><Ban className="mr-2 size-4" />Suspend</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
-                    <div className="rounded-lg bg-muted/50 p-2">
-                      <p className="text-sm font-semibold">{m.activeTasks}</p>
-                      <p className="text-xs text-muted-foreground">Live Tasks</p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <Badge variant="outline" className={agent.status === "active" ? "bg-success/10 text-success-text border-success/30" : "bg-destructive/10 text-destructive-text border-destructive/30"}>
+                        {agent.status}
+                      </Badge>
+                      <span className="ml-auto text-xs tabular-nums text-muted-foreground">{agent.joinedDate}</span>
                     </div>
-                    <div className="rounded-lg bg-muted/50 p-2">
-                      <p className="text-sm font-semibold text-success">${m.totalDeposited.toFixed(0)}</p>
-                      <p className="text-xs text-muted-foreground">Deposited</p>
-                    </div>
-                    <div className="rounded-lg bg-muted/50 p-2">
-                      <p className="text-sm font-semibold">{m.successRate}%</p>
-                      <p className="text-xs text-muted-foreground">Fill Rate</p>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-center gap-2">
-                    <Badge variant="outline" className={agent.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
-                      {agent.status}
-                    </Badge>
-                    <span className="ml-auto text-xs text-muted-foreground">{agent.joinedDate}</span>
-                  </div>
-                </Card>
-              );
-            })}
+                  </Card>
+                );
+              })
+            )}
           </div>
         </TabsContent>
 
@@ -405,7 +393,7 @@ export function AdminAgents() {
           )}
           {!upgradeLoading && upgradeError && (
             <div className="flex flex-col items-center gap-3 py-4 text-center">
-              <p className="text-sm text-destructive">Failed to load upgrade requests.</p>
+              <p className="text-sm text-destructive-text">Failed to load upgrade requests.</p>
               <Button size="sm" variant="outline" onClick={() => {
                 setUpgradeLoading(true);
                 setUpgradeError(false);
@@ -421,14 +409,14 @@ export function AdminAgents() {
             return (
               <Card key={request.id} className="border-l-4 border-l-warning p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex size-10 items-center justify-center rounded-xl bg-warning/10 text-warning font-semibold">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning/10 font-semibold text-warning-text">
                       {displayName.charAt(0).toUpperCase()}
                     </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="font-medium">{displayName}</p>
-                        <Badge variant="outline" className="text-xs text-warning border-warning/30">New Request</Badge>
+                        <Badge variant="outline" className="border-warning/30 text-xs text-warning-text">New Request</Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">{request.business_name}</p>
                       <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
@@ -438,14 +426,13 @@ export function AdminAgents() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-col gap-2 shrink-0">
-                    <Button size="sm" className="gap-1.5" onClick={() => setApproveTarget({ id: request.id, userId: request.user_id, name: displayName })}>
+                  <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
+                    <Button size="sm" variant="success" onClick={() => setApproveTarget({ id: request.id, userId: request.user_id, name: displayName })}>
                       <CheckCircle className="size-3.5" />Approve
                     </Button>
                     <Button
                       size="sm"
-                      variant="outline"
-                      className="gap-1.5 text-destructive hover:text-destructive"
+                      variant="destructive-outline"
                       onClick={() => setDeclineTarget({ id: request.id, name: displayName })}
                     >
                       <Ban className="size-3.5" />Decline
@@ -456,9 +443,12 @@ export function AdminAgents() {
             );
           })}
           {!upgradeLoading && !upgradeError && upgradeRequests.length === 0 && (
-            <Card className="py-16 text-center">
-              <CheckCircle className="mx-auto size-12 text-success" />
-              <p className="mt-4 font-medium">No pending upgrade requests</p>
+            <Card className="p-4">
+              <EmptyState
+                icon={CheckCircle}
+                title="No pending upgrade requests"
+                description="New agent upgrade applications will appear here."
+              />
             </Card>
           )}
         </TabsContent>
@@ -505,9 +495,9 @@ export function AdminAgents() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Account Status</Label>
+              <Label htmlFor="agent-filter-status">Account Status</Label>
               <Select value={filters.status} onValueChange={(val) => setFilters({ ...filters, status: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="agent-filter-status" aria-label="Filter by account status" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
                   <SelectItem value="active">Active</SelectItem>
@@ -516,9 +506,9 @@ export function AdminAgents() {
               </Select>
             </div>
             <div>
-              <Label>KYC Status</Label>
+              <Label htmlFor="agent-filter-kyc">KYC Status</Label>
               <Select value={filters.kycStatus} onValueChange={(val) => setFilters({ ...filters, kycStatus: val })}>
-                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="agent-filter-kyc" aria-label="Filter by KYC status" className="mt-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All KYC Statuses</SelectItem>
                   <SelectItem value="approved">Approved</SelectItem>
@@ -537,7 +527,7 @@ export function AdminAgents() {
 
       {/* Agent Detail Dialog */}
       <Dialog open={selectedAgent !== null} onOpenChange={() => setSelectedAgent(null)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Agent Profile</DialogTitle>
             <DialogDescription>Performance details and transaction history</DialogDescription>
@@ -548,16 +538,16 @@ export function AdminAgents() {
               <div className="space-y-5">
                 <div className="flex items-center gap-4">
                   <Avatar className="size-16">
-                    <AvatarFallback className="text-xl bg-secondary/10 text-secondary">{selectedAgent.name.charAt(0)}</AvatarFallback>
+                    <AvatarFallback className="text-xl bg-primary/10 text-primary">{selectedAgent.name.charAt(0)}</AvatarFallback>
                   </Avatar>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <h3 className="font-semibold">{selectedAgent.name}</h3>
-                    <p className="text-sm text-muted-foreground">{selectedAgent.email}</p>
+                    <p className="truncate text-sm text-muted-foreground">{selectedAgent.email}</p>
                     <div className="mt-2 flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className={selectedAgent.status === "active" ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"}>
+                      <Badge variant="outline" className={selectedAgent.status === "active" ? "bg-success/10 text-success-text border-success/30" : "bg-destructive/10 text-destructive-text border-destructive/30"}>
                         {selectedAgent.status}
                       </Badge>
-                      <Badge variant="outline" className="bg-secondary/10 text-secondary border-secondary/30">Agent</Badge>
+                      <Badge variant="outline">Agent</Badge>
                     </div>
                   </div>
                 </div>
@@ -565,7 +555,7 @@ export function AdminAgents() {
                 <Separator />
 
                 {/* Balances */}
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2 tabular-nums">
                   <div className="rounded-xl border p-3">
                     <div className="flex items-center gap-2 text-muted-foreground mb-1"><Wallet className="size-4" /><p className="text-xs">USD Balance</p></div>
                     <p className="text-xl font-semibold">${selectedAgent.walletUSD.toFixed(2)}</p>
@@ -579,12 +569,12 @@ export function AdminAgents() {
                 {/* Performance */}
                 <div>
                   <Label className="text-sm font-medium">Performance Metrics</Label>
-                  <div className="mt-2 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                  <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
                     {[
                       { label: "Tasks Created", val: m.tasks, icon: Briefcase, color: "text-primary" },
-                      { label: "Active Tasks", val: m.activeTasks, icon: TrendingUp, color: "text-success" },
-                      { label: "Total Deposited", val: `$${m.totalDeposited.toFixed(0)}`, icon: DollarSign, color: "text-warning" },
-                      { label: "Task Payouts", val: `$${m.totalPayout.toFixed(1)}`, icon: BarChart2, color: "text-secondary" },
+                      { label: "Active Tasks", val: m.activeTasks, icon: TrendingUp, color: "text-success-text" },
+                      { label: "Total Deposited", val: `$${m.totalDeposited.toFixed(0)}`, icon: DollarSign, color: "text-warning-text" },
+                      { label: "Task Payouts", val: `$${m.totalPayout.toFixed(1)}`, icon: BarChart2, color: "text-foreground" },
                     ].map((item, i) => {
                       const Icon = item.icon;
                       return (
@@ -602,10 +592,10 @@ export function AdminAgents() {
                 <Card className="p-4">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm font-medium">Task Fill Rate</p>
-                    <span className="text-sm font-semibold text-success">{m.successRate}%</span>
+                    <span className="text-sm font-semibold tabular-nums text-success-text">{m.successRate}%</span>
                   </div>
                   <Progress value={m.successRate} className="h-2" />
-                  <p className="mt-2 text-xs text-muted-foreground">
+                  <p className="mt-2 text-xs tabular-nums text-muted-foreground">
                     {m.filledSlots} of {m.totalSlots} slots filled across {m.tasks} tasks
                   </p>
                 </Card>
@@ -677,13 +667,13 @@ export function AdminAgents() {
                       const fillPct = task.totalSlots > 0 ? Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100) : 0;
                       return (
                         <div key={task.id} className="rounded-lg border p-3">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <p className="text-sm font-medium">{task.title}</p>
-                            <span className="text-sm font-semibold text-success">${task.rewardUSD.toFixed(2)}</span>
+                            <span className="shrink-0 text-sm font-semibold tabular-nums text-success-text">${task.rewardUSD.toFixed(2)}</span>
                           </div>
                           <div className="mt-1.5 flex items-center gap-2">
                             <Progress value={fillPct} className="h-1.5 flex-1" />
-                            <span className="text-xs text-muted-foreground whitespace-nowrap">{fillPct}% filled</span>
+                            <span className="text-xs tabular-nums text-muted-foreground whitespace-nowrap">{fillPct}% filled</span>
                           </div>
                           <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                             <span className="capitalize">{task.type.replace("_", " ")}</span>
@@ -705,8 +695,8 @@ export function AdminAgents() {
                           <p className="text-sm font-medium">{tx.description}</p>
                           <p className="text-xs text-muted-foreground">{tx.date}</p>
                         </div>
-                        <div className="text-right">
-                          <p className="font-semibold text-success">${tx.amountUSD.toFixed(2)}</p>
+                        <div className="text-left sm:text-right">
+                          <p className="font-semibold tabular-nums text-success-text">${tx.amountUSD.toFixed(2)}</p>
                           <Badge variant="outline" className="mt-1 text-xs capitalize">{tx.status}</Badge>
                         </div>
                       </div>
@@ -729,6 +719,6 @@ export function AdminAgents() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }

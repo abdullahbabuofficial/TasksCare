@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Trophy, CheckCircle2, Lock, Sparkles, Truck, XCircle, Clock,
   Gift, ChevronRight, Loader2, RefreshCw,
@@ -12,6 +12,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { PageContainer } from "../../components/ui/page-container";
+import { Icon3D } from "../../components/ui/icon-3d";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
@@ -26,10 +27,10 @@ import type { EventClaim, EventClaimStatus, PrizeEvent } from "@/lib/models";
 import { cn } from "@/lib/utils";
 
 const STATUS_LABELS: Record<EventClaimStatus, { label: string; className: string; icon: typeof Clock }> = {
-  pending:  { label: "Pending review",      className: "bg-warning/10 text-warning border-warning/30",          icon: Clock },
+  pending:  { label: "Pending review",      className: "bg-warning/10 text-warning-text border-warning/30",          icon: Clock },
   approved: { label: "Approved — preparing", className: "bg-info/10 text-info border-info/30",                   icon: CheckCircle2 },
-  shipped:  { label: "Shipped",             className: "bg-success/10 text-success border-success/30",          icon: Truck },
-  rejected: { label: "Rejected",            className: "bg-destructive/10 text-destructive border-destructive/30", icon: XCircle },
+  shipped:  { label: "Shipped",             className: "bg-success/10 text-success-text border-success/30",          icon: Truck },
+  rejected: { label: "Rejected",            className: "bg-destructive/10 text-destructive-text border-destructive/30", icon: XCircle },
 };
 
 export function UserEvents() {
@@ -38,8 +39,10 @@ export function UserEvents() {
   const [myClaims, setMyClaims] = useState<EventClaim[]>([]);
   const [completed, setCompleted] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"available" | "claims">("available");
+  const hasLoadedRef = useRef(false);
 
   // Claim dialog state
   const [claimTarget, setClaimTarget] = useState<PrizeEvent | null>(null);
@@ -53,25 +56,37 @@ export function UserEvents() {
     notes: "",
   });
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent && !hasLoadedRef.current) {
+      setLoading(true);
+    }
+    setRefreshing(true);
+    if (!silent) {
+      setLoadError(null);
+    }
     try {
       const [evts, claims, count] = await Promise.all([
         fetchEventsRemote(),
         fetchMyEventClaimsRemote(),
         fetchMyApprovedTaskCountRemote(),
       ]);
+      hasLoadedRef.current = true;
       setEvents(evts ?? []);
       setMyClaims(claims ?? []);
       setCompleted(count ?? 0);
+      setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load events");
-      setEvents([]);
-      setMyClaims([]);
-      setCompleted(0);
+      if (!silent || !hasLoadedRef.current) {
+        setLoadError(err instanceof Error ? err.message : "Could not load events");
+      }
+      if (!hasLoadedRef.current) {
+        setEvents([]);
+        setMyClaims([]);
+        setCompleted(0);
+      }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -80,10 +95,41 @@ export function UserEvents() {
   }, [refresh]);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      void refresh();
-    }, 30000);
-    return () => window.clearInterval(id);
+    let intervalId: number | null = null;
+
+    const startPolling = () => {
+      if (intervalId !== null) return;
+      intervalId = window.setInterval(() => {
+        if (document.visibilityState === "visible") {
+          void refresh(true);
+        }
+      }, 30000);
+    };
+
+    const stopPolling = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refresh(true);
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    if (document.visibilityState === "visible") {
+      startPolling();
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [refresh]);
 
   // Map of event_id → most relevant claim (non-rejected wins)
@@ -170,71 +216,112 @@ export function UserEvents() {
   return (
     <PageContainer variant="dashboard">
       {/* Header / progress strip */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-violet-700 via-fuchsia-600 to-rose-500 p-5 text-white sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">Events</p>
-              <h2 className="mt-1 text-2xl font-semibold leading-tight sm:text-3xl">
+      <Card className="gap-0 overflow-hidden rounded-2xl border border-slate-900/10 p-0 shadow-[0_20px_50px_-18px_rgba(10,22,40,0.48)] dark:border-white/[0.1] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.72)]">
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#081224] via-[#0e2246] to-[#113163] p-5 text-white sm:p-7">
+          {/* Subtle ambient radial light blooms (champagne gold + cobalt) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.18)_0%,rgba(251,191,36,0)_68%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -left-16 size-72 rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.22)_0%,rgba(59,130,246,0)_70%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/35 to-transparent"
+          />
+
+          <div className="relative flex items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-300/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200">
+                  <Sparkles className="size-3" aria-hidden="true" />
+                  Events
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="on-hero"
+                  className="h-7 gap-1.5 rounded-full border-white/15 bg-white/[0.07] px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.14] hover:text-white"
+                  onClick={() => void refresh()}
+                  disabled={loading || refreshing}
+                >
+                  <RefreshCw className={cn("size-3", (loading || refreshing) && "animate-spin")} aria-hidden="true" />
+                  Refresh
+                </Button>
+              </div>
+              <h1 className="mt-3 text-xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
                 Complete tasks. Unlock real-world prizes.
-              </h2>
-              <p className="mt-1.5 max-w-md text-sm text-white/85">
+              </h1>
+              <p className="mt-2 max-w-lg text-xs leading-relaxed text-slate-300 sm:text-sm">
                 Every approved task counts towards a milestone. Hit the threshold to claim the prize shipped to your door.
               </p>
             </div>
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30 backdrop-blur-md sm:size-16">
-              <Trophy className="size-7 sm:size-8" />
-            </div>
-          </div>
-          <div className="mt-3 flex justify-end">
-            <Button
-              size="sm"
-              variant="secondary"
-              className="gap-2"
-              onClick={() => void refresh()}
-              disabled={loading}
-            >
-              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-              Refresh
-            </Button>
+            <Icon3D
+              icon={Trophy}
+              variant="accent"
+              size="lg"
+              className="size-12 rounded-2xl sm:size-16 sm:rounded-[20px]"
+              iconClassName="size-6 sm:size-8"
+            />
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-sm">
-              <p className="text-[11px] uppercase tracking-wider text-white/70">Approved Tasks</p>
-              <p className="mt-0.5 text-2xl font-semibold tabular-nums">{completed.toLocaleString()}</p>
+          <div className="relative mt-5 grid grid-cols-3 gap-2.5 sm:gap-3.5">
+            <div className="rounded-xl border border-white/[0.1] bg-white/[0.06] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm sm:p-3.5">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                Approved
+              </p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-white sm:text-2xl">
+                {completed.toLocaleString()}
+              </p>
             </div>
-            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-sm">
-              <p className="text-[11px] uppercase tracking-wider text-white/70">Active Prizes</p>
-              <p className="mt-0.5 text-2xl font-semibold tabular-nums">{events.length}</p>
+            <div className="rounded-xl border border-amber-300/20 bg-amber-300/[0.07] p-3 shadow-[inset_0_1px_0_rgba(254,243,199,0.14)] backdrop-blur-sm sm:p-3.5">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-amber-200/90">
+                Prizes
+              </p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-amber-200 sm:text-2xl">
+                {events.length}
+              </p>
             </div>
-            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-sm">
-              <p className="text-[11px] uppercase tracking-wider text-white/70">My Claims</p>
-              <p className="mt-0.5 text-2xl font-semibold tabular-nums">{myClaims.length}</p>
+            <div className="rounded-xl border border-white/[0.1] bg-white/[0.06] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm sm:p-3.5">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                Claims
+              </p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-white sm:text-2xl">
+                {myClaims.length}
+              </p>
             </div>
           </div>
 
           {nextMilestone && (
-            <div className="mt-5 rounded-xl border border-white/30 bg-white/10 p-3 backdrop-blur-sm sm:p-4">
+            <div className="relative mt-4 rounded-xl border border-amber-300/20 bg-white/[0.05] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm sm:p-4">
               <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-white/70">Next Milestone</p>
-                  <p className="mt-0.5 text-sm font-semibold sm:text-base">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-200/90">
+                    Next Milestone
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-white sm:text-base">
                     {nextMilestone.prizeName}
-                    <span className="ml-2 text-white/80">
-                      ({nextMilestone.thresholdTasks - completed} tasks to go)
+                    <span className="mt-0.5 block text-xs font-normal text-slate-300 sm:mt-0 sm:ml-2 sm:inline sm:text-sm">
+                      {nextMilestone.thresholdTasks - completed} tasks to go
                     </span>
                   </p>
                 </div>
-                <Sparkles className="size-5 shrink-0" />
+                <Icon3D icon={Sparkles} variant="accent" size="sm" className="rounded-[10px]" />
               </div>
               <Progress
                 value={(completed / nextMilestone.thresholdTasks) * 100}
-                className="mt-3 h-2 bg-white/25 [&>div]:bg-white"
+                className="mt-3 h-2 bg-white/15 [&>div]:bg-gradient-to-r [&>div]:from-amber-200 [&>div]:via-amber-300 [&>div]:to-amber-500"
               />
-              <p className="mt-1 text-right text-[11px] text-white/85">
-                {completed.toLocaleString()} / {nextMilestone.thresholdTasks.toLocaleString()} tasks
-              </p>
+              <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums">
+                <span className="text-slate-300">
+                  {Math.round((completed / nextMilestone.thresholdTasks) * 100)}% complete
+                </span>
+                <span className="font-medium text-amber-200/95">
+                  {completed.toLocaleString()} / {nextMilestone.thresholdTasks.toLocaleString()} tasks
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -244,18 +331,18 @@ export function UserEvents() {
         <TabsList className="grid w-full max-w-sm grid-cols-2">
           <TabsTrigger value="available">Available Prizes</TabsTrigger>
           <TabsTrigger value="claims">
-            My Claims {myClaims.length > 0 && <Badge variant="outline" className="ml-2 px-1.5 py-0 text-[10px]">{myClaims.length}</Badge>}
+            My Claims {myClaims.length > 0 && <Badge variant="outline" className="ml-2 px-1.5 py-0 text-[11px]">{myClaims.length}</Badge>}
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="available" className="mt-4">
-          {loading ? (
+          {loading && events.length === 0 ? (
             <div className="flex justify-center py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
-          ) : loadError ? (
+          ) : loadError && events.length === 0 ? (
             <Card className="border-warning/40 bg-warning/10 p-10 text-center">
-              <p className="text-sm text-warning">{loadError}</p>
+              <p className="text-sm text-warning-text">{loadError}</p>
               <Button className="mt-4" variant="outline" onClick={() => void refresh()}>
                 Retry
               </Button>
@@ -328,9 +415,9 @@ export function UserEvents() {
                       {claim ? (
                         <div className="rounded-lg border bg-muted/40 p-2.5 text-xs">
                           {claim.status === "rejected" && claim.rejectionReason ? (
-                            <p className="text-destructive">Rejected: {claim.rejectionReason}</p>
+                            <p className="text-destructive-text">Rejected: {claim.rejectionReason}</p>
                           ) : claim.status === "shipped" ? (
-                            <p className="text-success">
+                            <p className="text-success-text">
                               Shipped{claim.trackingId ? ` — tracking ${claim.trackingId}` : ""}
                             </p>
                           ) : (
@@ -359,13 +446,13 @@ export function UserEvents() {
         </TabsContent>
 
         <TabsContent value="claims" className="mt-4 space-y-3">
-          {loading ? (
+          {loading && events.length === 0 && myClaims.length === 0 ? (
             <div className="flex justify-center py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
-          ) : loadError ? (
+          ) : loadError && events.length === 0 && myClaims.length === 0 ? (
             <Card className="border-warning/40 bg-warning/10 p-10 text-center">
-              <p className="text-sm text-warning">{loadError}</p>
+              <p className="text-sm text-warning-text">{loadError}</p>
               <Button className="mt-4" variant="outline" onClick={() => void refresh()}>
                 Retry
               </Button>
@@ -412,10 +499,10 @@ export function UserEvents() {
                       </p>
                     )}
                     {claim.trackingId && (
-                      <p className="mt-1 break-all text-xs font-mono text-success">Tracking: {claim.trackingId}</p>
+                      <p className="mt-1 break-all text-xs font-mono text-success-text">Tracking: {claim.trackingId}</p>
                     )}
                     {claim.rejectionReason && (
-                      <p className="mt-1 text-xs text-destructive">Reason: {claim.rejectionReason}</p>
+                      <p className="mt-1 text-xs text-destructive-text">Reason: {claim.rejectionReason}</p>
                     )}
                   </div>
                 </Card>
@@ -427,7 +514,7 @@ export function UserEvents() {
 
       {/* Claim shipping dialog */}
       <Dialog open={claimTarget !== null} onOpenChange={(open) => { if (!open) closeClaimDialog(); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Claim {claimTarget?.prizeName}</DialogTitle>
             <DialogDescription>

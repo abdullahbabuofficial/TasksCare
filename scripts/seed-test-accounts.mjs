@@ -8,8 +8,13 @@
  * variables already set in the environment).
  *
  * Usage:
- *   npm run seed:test-accounts
- *   # or: SUPABASE_SERVICE_ROLE_KEY=... node scripts/seed-test-accounts.mjs
+ *   SEED_TEST_PASSWORD='...' npm run seed:test-accounts
+ *   # or: SEED_TEST_PASSWORD='...' SUPABASE_SERVICE_ROLE_KEY=... node scripts/seed-test-accounts.mjs
+ *
+ * Production safety guards:
+ *   - Refuses to target production ref (zrkulovinrubcegrnxwv) unless ALLOW_PROD_SEED=1
+ *   - Refuses to overwrite platform_settings.superAdminEmail on production unless
+ *     ALLOW_PROD_SUPERADMIN_OVERRIDE=1
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -66,11 +71,20 @@ function urlProjectRef(url) {
   }
 }
 
+const PROD_PROJECT_REF = "zrkulovinrubcegrnxwv";
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const PASSWORD = process.env.SEED_TEST_PASSWORD;
 
 if (!SERVICE_ROLE_KEY) {
   console.error(
     "[seed] SUPABASE_SERVICE_ROLE_KEY is required (set in .env or the shell).",
+  );
+  process.exit(1);
+}
+
+if (!PASSWORD || PASSWORD.length < 12) {
+  console.error(
+    "[seed] SEED_TEST_PASSWORD is required and must be at least 12 characters long.",
   );
   process.exit(1);
 }
@@ -101,12 +115,31 @@ if (
 
 const SUPABASE_URL =
   explicitSeedUrl ||
-  process.env.VITE_SUPABASE_URL ||
-  process.env.SUPABASE_URL ||
-  (keyRef ? `https://${keyRef}.supabase.co` : null) ||
-  "https://zrkulovinrubcegrnxwv.supabase.co";
+  process.env.VITE_SUPABASE_URL?.trim() ||
+  (keyRef ? `https://${keyRef}.supabase.co` : null);
 
-const PASSWORD = "Test@1234";
+if (!SUPABASE_URL) {
+  console.error(
+    "[seed] SUPABASE_URL or VITE_SUPABASE_URL is required (no default production target).",
+  );
+  process.exit(1);
+}
+
+const targetRef = urlProjectRef(SUPABASE_URL) ?? keyRef;
+const isProductionTarget =
+  targetRef === PROD_PROJECT_REF ||
+  keyRef === PROD_PROJECT_REF ||
+  SUPABASE_URL.includes(PROD_PROJECT_REF);
+
+if (isProductionTarget && process.env.ALLOW_PROD_SEED !== "1") {
+  console.error(
+    `[seed] Refusing to seed production Supabase project (${PROD_PROJECT_REF}).`,
+  );
+  console.error(
+    "       Set ALLOW_PROD_SEED=1 explicitly if you intend to seed production.",
+  );
+  process.exit(1);
+}
 
 const ACCOUNTS = [
   { email: "test@user.com",        role: "user",       name: "Test User" },
@@ -198,13 +231,19 @@ async function main() {
 
   const superAdmin = results.find((r) => r.isSuperAdmin);
   if (superAdmin) {
-    await setSuperAdminEmail(superAdmin.email);
+    if (isProductionTarget && process.env.ALLOW_PROD_SUPERADMIN_OVERRIDE !== "1") {
+      console.log(
+        "  → skipping platform_settings.superAdminEmail overwrite on production (set ALLOW_PROD_SUPERADMIN_OVERRIDE=1 to allow)",
+      );
+    } else {
+      await setSuperAdminEmail(superAdmin.email);
+    }
   }
 
   console.log("\n[seed] Done. Credentials:");
   for (const r of results) {
     const flag = r.isSuperAdmin ? "  (super admin)" : "";
-    console.log(`  ${r.email.padEnd(26)}  role=${r.role.padEnd(5)}${flag}  password=${PASSWORD}`);
+    console.log(`  ${r.email.padEnd(26)}  role=${r.role.padEnd(5)}${flag}  password=[REDACTED]`);
   }
 }
 
