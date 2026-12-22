@@ -400,6 +400,7 @@ SET search_path = public
 AS $$
 DECLARE
   v_caller                uuid := auth.uid();
+  v_task_id               uuid;
   v_sub                   record;
   v_task                  record;
   v_caller_role           text;
@@ -436,6 +437,25 @@ BEGIN
     RAISE EXCEPTION 'Task management is disabled for this account';
   END IF;
 
+  -- Lock tasks BEFORE task_submissions (consistent with archive_task & auto_expire_tasks)
+  -- to eliminate lock-order deadlocks.
+  SELECT task_id INTO v_task_id
+  FROM public.task_submissions
+  WHERE id = p_submission_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Submission % not found', p_submission_id;
+  END IF;
+
+  SELECT * INTO v_task
+  FROM public.tasks
+  WHERE id = v_task_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Task % not found', v_task_id;
+  END IF;
+
   SELECT * INTO v_sub
   FROM public.task_submissions
   WHERE id = p_submission_id
@@ -449,15 +469,6 @@ BEGIN
   END IF;
   IF v_sub.reward_usd IS NULL OR v_sub.reward_usd <= 0 THEN
     RAISE EXCEPTION 'Submission has invalid reward amount';
-  END IF;
-
-  SELECT * INTO v_task
-  FROM public.tasks
-  WHERE id = v_sub.task_id
-  FOR UPDATE;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Task % not found', v_sub.task_id;
   END IF;
   IF v_task.created_by <> v_caller THEN
     RAISE EXCEPTION 'You can only review submissions on tasks you created';
@@ -675,6 +686,7 @@ SET search_path = public
 AS $$
 DECLARE
   v_caller      uuid := auth.uid();
+  v_task_id     uuid;
   v_sub         record;
   v_task        record;
   v_l1_pct      numeric;
@@ -694,6 +706,25 @@ BEGIN
     RAISE EXCEPTION 'Admin access required';
   END IF;
 
+  -- Lock tasks BEFORE task_submissions (consistent with archive_task & auto_expire_tasks)
+  -- to eliminate lock-order deadlocks.
+  SELECT task_id INTO v_task_id
+  FROM public.task_submissions
+  WHERE id = p_submission_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Submission % not found', p_submission_id;
+  END IF;
+
+  SELECT * INTO v_task
+  FROM public.tasks
+  WHERE id = v_task_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Task % not found', v_task_id;
+  END IF;
+
   SELECT * INTO v_sub
   FROM public.task_submissions
   WHERE id = p_submission_id
@@ -707,15 +738,6 @@ BEGIN
   END IF;
   IF v_sub.reward_usd IS NULL OR v_sub.reward_usd <= 0 THEN
     RAISE EXCEPTION 'Submission has invalid reward amount';
-  END IF;
-
-  SELECT * INTO v_task
-  FROM public.tasks
-  WHERE id = v_sub.task_id
-  FOR UPDATE;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Task % not found', v_sub.task_id;
   END IF;
   IF v_sub.user_id = v_task.created_by THEN
     RAISE EXCEPTION 'Task creator cannot be the submitter';
@@ -1015,13 +1037,13 @@ BEGIN
   PERFORM set_config('taskscare.bypass_task_guard', 'on', true);
   PERFORM set_config('taskscare.bypass_submission_guard', 'on', true);
 
-  -- Atomically reject remaining pending submissions before refunding escrow.
+  -- Atomically reject remaining pending/flagged submissions before refunding escrow.
   UPDATE public.task_submissions
   SET status = 'rejected',
       rejection_reason = 'Task archived',
       reviewed_at = now()
   WHERE task_id = p_task_id
-    AND status = 'pending';
+    AND status IN ('pending', 'flagged');
   GET DIAGNOSTICS v_rejected_count = ROW_COUNT;
 
   -- Refund the unspent portion (remaining slots * reward) for agent campaigns.
@@ -1103,13 +1125,13 @@ BEGIN
       AND expires_at <= now()
     FOR UPDATE
   LOOP
-    -- Atomically reject remaining pending submissions before refunding escrow.
+    -- Atomically reject remaining pending/flagged submissions before refunding escrow.
     UPDATE public.task_submissions
     SET status = 'rejected',
         rejection_reason = 'Task expired',
         reviewed_at = now()
     WHERE task_id = v_task.id
-      AND status = 'pending';
+      AND status IN ('pending', 'flagged');
     GET DIAGNOSTICS v_rejected_task = ROW_COUNT;
     v_rejected_total := v_rejected_total + v_rejected_task;
 

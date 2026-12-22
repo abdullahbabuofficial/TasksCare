@@ -612,6 +612,7 @@ BEGIN
       FROM public.task_submissions s
       WHERE s.task_id = t.id
         AND s.user_id = v_uid
+        AND s.status IN ('pending', 'approved', 'flagged')
     )
   ORDER BY t.created_at DESC
   LIMIT v_limit;
@@ -1147,7 +1148,13 @@ CREATE POLICY "support_attachments_storage_delete"
   TO authenticated
   USING (
     bucket_id = 'support-attachments'
-    AND public.is_admin()
+    AND (
+      public.is_admin()
+      OR (
+        public.is_consultant()
+        AND owner = auth.uid()
+      )
+    )
   );
 
 -- ----------------------------------------------------------------------------
@@ -1748,6 +1755,23 @@ CREATE INDEX IF NOT EXISTS idx_contact_messages_lower_email
 -- blog_subscribers
 CREATE INDEX IF NOT EXISTS idx_blog_subscribers_source_status
   ON public.blog_subscribers (source, status, subscribed_at DESC);
+
+-- Deduplicate any pre-existing duplicate provider_message_id rows before creating the unique index
+WITH ranked_dupes AS (
+  SELECT
+    id,
+    row_number() OVER (
+      PARTITION BY recipient_email, provider_message_id
+      ORDER BY created_at ASC, id ASC
+    ) AS rn
+  FROM public.mailbox_messages
+  WHERE provider_message_id IS NOT NULL
+)
+UPDATE public.mailbox_messages m
+SET provider_message_id = NULL
+FROM ranked_dupes r
+WHERE m.id = r.id
+  AND r.rn > 1;
 
 -- mailbox_messages partial unique dedupe index
 CREATE UNIQUE INDEX IF NOT EXISTS idx_mailbox_messages_dedupe

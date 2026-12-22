@@ -153,7 +153,7 @@ export function AgentReviews() {
               &ldquo;{submission.note}&rdquo;
             </p>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -161,32 +161,43 @@ export function AgentReviews() {
               onClick={() => setSelectedSubmission(submission)}
             >
               <Eye className="size-3.5" aria-hidden="true" />
-              Review
+              {isFlagged ? "View Proof" : "Review"}
             </Button>
-            <Button
-              size="sm"
-              variant="success"
-              className="gap-2"
-              onClick={() => {
-                setSelectedSubmission(submission);
-                setReviewAction("approve");
-              }}
-            >
-              <CheckCircle className="size-3.5" aria-hidden="true" />
-              Approve
-            </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              className="gap-2"
-              onClick={() => {
-                setSelectedSubmission(submission);
-                setReviewAction("reject");
-              }}
-            >
-              <XCircle className="size-3.5" aria-hidden="true" />
-              Reject
-            </Button>
+            {isFlagged ? (
+              <Badge
+                variant="outline"
+                className="border-warning/30 bg-warning/10 text-warning-text"
+              >
+                Under Admin Review
+              </Badge>
+            ) : (
+              <>
+                <Button
+                  size="sm"
+                  variant="success"
+                  className="gap-2"
+                  onClick={() => {
+                    setSelectedSubmission(submission);
+                    setReviewAction("approve");
+                  }}
+                >
+                  <CheckCircle className="size-3.5" aria-hidden="true" />
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="gap-2"
+                  onClick={() => {
+                    setSelectedSubmission(submission);
+                    setReviewAction("reject");
+                  }}
+                >
+                  <XCircle className="size-3.5" aria-hidden="true" />
+                  Reject
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -395,18 +406,22 @@ export function AgentReviews() {
             <Button variant="outline" onClick={() => setSelectedSubmission(null)}>
               Close
             </Button>
-            <Button
-              variant="destructive"
-              className="gap-2"
-              onClick={() => setReviewAction("reject")}
-            >
-              <XCircle className="size-4" aria-hidden="true" />
-              Reject
-            </Button>
-            <Button variant="success" className="gap-2" onClick={() => setReviewAction("approve")}>
-              <CheckCircle className="size-4" aria-hidden="true" />
-              Approve
-            </Button>
+            {selectedSubmission?.status !== "flagged" && (
+              <>
+                <Button
+                  variant="destructive"
+                  className="gap-2"
+                  onClick={() => setReviewAction("reject")}
+                >
+                  <XCircle className="size-4" aria-hidden="true" />
+                  Reject
+                </Button>
+                <Button variant="success" className="gap-2" onClick={() => setReviewAction("approve")}>
+                  <CheckCircle className="size-4" aria-hidden="true" />
+                  Approve
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

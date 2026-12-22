@@ -215,12 +215,39 @@ jobs:
             echo "can_deploy_pages=${can_deploy_pages}"
           } >> "$GITHUB_OUTPUT"
 
+  deploy-db:
+    name: Apply Pending DB Migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [quality, deploy-context]
+    if: needs.deploy-context.outputs.deploy_branch == 'main' && (needs.deploy-context.outputs.deploy_public == 'true' || needs.deploy-context.outputs.deploy_admin == 'true' || needs.deploy-context.outputs.deploy_edge == 'true')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Apply pending SQL migrations via Management API
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ env.SUPABASE_PROJECT_REF }}
+        run: node scripts/apply-pending-migrations-api.mjs
+
   deploy-public:
     name: Deploy Public Frontend
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [quality, deploy-context]
-    if: needs.deploy-context.outputs.deploy_public == 'true' && needs.deploy-context.outputs.can_deploy_pages == 'true'
+    needs: [quality, deploy-context, deploy-db]
+    if: >-
+      always() &&
+      needs.quality.result == 'success' &&
+      needs.deploy-context.result == 'success' &&
+      (needs.deploy-db.result == 'success' || needs.deploy-db.result == 'skipped') &&
+      needs.deploy-context.outputs.deploy_public == 'true' &&
+      needs.deploy-context.outputs.can_deploy_pages == 'true'
     environment:
       name: ${{ needs.deploy-context.outputs.deploy_branch == 'main' && 'production-public' || 'preview-public' }}
       url: ${{ steps.deploy.outputs.url }}
@@ -267,8 +294,14 @@ jobs:
     name: Deploy Admin Frontend
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [quality, deploy-context]
-    if: needs.deploy-context.outputs.deploy_admin == 'true' && needs.deploy-context.outputs.can_deploy_pages == 'true'
+    needs: [quality, deploy-context, deploy-db]
+    if: >-
+      always() &&
+      needs.quality.result == 'success' &&
+      needs.deploy-context.result == 'success' &&
+      (needs.deploy-db.result == 'success' || needs.deploy-db.result == 'skipped') &&
+      needs.deploy-context.outputs.deploy_admin == 'true' &&
+      needs.deploy-context.outputs.can_deploy_pages == 'true'
     environment:
       name: ${{ needs.deploy-context.outputs.deploy_branch == 'main' && 'production-admin' || 'preview-admin' }}
       url: ${{ steps.deploy.outputs.url }}
@@ -315,8 +348,14 @@ jobs:
     name: Deploy Supabase Edge Function
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [quality, deploy-context]
-    if: needs.deploy-context.outputs.deploy_edge == 'true' && needs.deploy-context.outputs.deploy_branch == 'main'
+    needs: [quality, deploy-context, deploy-db]
+    if: >-
+      always() &&
+      needs.quality.result == 'success' &&
+      needs.deploy-context.result == 'success' &&
+      (needs.deploy-db.result == 'success' || needs.deploy-db.result == 'skipped') &&
+      needs.deploy-context.outputs.deploy_edge == 'true' &&
+      needs.deploy-context.outputs.deploy_branch == 'main'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -336,7 +375,7 @@ jobs:
     name: Deployment Summary
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [deploy-context, deploy-public, deploy-admin, deploy-edge]
+    needs: [deploy-context, deploy-db, deploy-public, deploy-admin, deploy-edge]
     if: always()
     steps:
       - name: Print deployment summary

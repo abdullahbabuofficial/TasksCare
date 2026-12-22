@@ -1182,7 +1182,7 @@ export async function sendAdminBroadcastRemote(payload: AdminBroadcastPayload): 
       Authorization: `Bearer ${accessToken}`,
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(EDGE_FETCH_TIMEOUT_MS),
+    signal: AbortSignal.timeout(120_000),
   });
 
   const data = await response.json().catch(() => ({}));

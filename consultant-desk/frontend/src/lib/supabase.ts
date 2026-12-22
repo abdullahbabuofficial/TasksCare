@@ -15,24 +15,29 @@ function createSafeStorage(): SafeStorageAdapter {
   const memory = new Map<string, string>();
   return {
     getItem(key) {
+      if (memory.has(key)) {
+        return memory.get(key) ?? null;
+      }
       try {
         if (typeof window !== "undefined" && window.localStorage) {
           return window.localStorage.getItem(key);
         }
       } catch {
-        // Fall through to in-memory store
+        // Fall through to null when storage is unavailable
       }
-      return memory.get(key) ?? null;
+      return null;
     },
     setItem(key, value) {
-      memory.set(key, value);
       try {
         if (typeof window !== "undefined" && window.localStorage) {
           window.localStorage.setItem(key, value);
+          memory.delete(key);
+          return;
         }
       } catch {
-        // Best-effort; keep value in memory
+        // Fall back to in-memory store when storage is read-only or unavailable
       }
+      memory.set(key, value);
     },
     removeItem(key) {
       memory.delete(key);

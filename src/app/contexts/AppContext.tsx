@@ -351,11 +351,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        if (metadataRole) {
-          setRole(metadataRole);
-        }
-
         if (!useSupabaseRemoteData) {
+          if (metadataRole) {
+            setRole(metadataRole);
+          }
           setRemoteUser(null);
           setSessionStubUser(null);
           setHasSessionWithoutProfile(false);
@@ -363,7 +362,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         // Deduplicate back-to-back startup & refresh events (getSession +
-        // INITIAL_SESSION + TOKEN_REFRESHED) for the same signed-in user.
+        // INITIAL_SESSION + TOKEN_REFRESHED) for the same signed-in user without
+        // clobbering the database-authoritative role (e.g. upgraded agents).
         if (event !== "USER_UPDATED") {
           if (inFlightAuthUserIdRef.current === sessionUserId) {
             skippedDuplicate = true;
@@ -372,6 +372,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (hydratedAuthUserIdRef.current === sessionUserId) {
             return;
           }
+        }
+
+        if (metadataRole && hydratedAuthUserIdRef.current !== sessionUserId) {
+          setRole(metadataRole);
         }
 
         inFlightAuthUserIdRef.current = sessionUserId;
