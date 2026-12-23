@@ -4,7 +4,11 @@ import { Button } from "./ui/button";
 import type { UserRole } from "./BottomNav";
 import { roleLabel } from "@/lib/roles";
 import { BrandLogo } from "./BrandLogo";
-import { getNavSectionsForRole, NAV_ICON_TONE_CLASS } from "./navSections";
+import {
+  getNavSectionsForRole,
+  NAV_ICON_TONE_CLASS,
+  resolveSidebarActiveTab,
+} from "./navSections";
 
 interface DesktopSidebarProps {
   role: UserRole;
@@ -15,6 +19,7 @@ interface DesktopSidebarProps {
 
 export function DesktopSidebar({ role, activeTab, onTabChange, onLogout }: DesktopSidebarProps) {
   const sections = getNavSectionsForRole(role);
+  const resolvedActiveTab = resolveSidebarActiveTab(role, activeTab);
 
   return (
     <aside className="hidden md:flex md:w-60 lg:w-64 flex-col border-r border-border/80 bg-card">
@@ -41,7 +46,7 @@ export function DesktopSidebar({ role, activeTab, onTabChange, onLogout }: Deskt
             <div className="space-y-1">
               {section.items.map((item) => {
                 const Icon = item.icon;
-                const isActive = activeTab === item.id;
+                const isActive = resolvedActiveTab === item.id;
 
                 return (
                   <button

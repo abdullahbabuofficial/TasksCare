@@ -109,14 +109,14 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
               . That one guarantee changes everything — workers stop hedging, agents stop making
               excuses, and the whole ecosystem becomes about doing good work and being paid for it.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="h-12 gap-2 px-6 shadow-sm">
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Button asChild size="lg" className="h-12 w-full gap-2 px-6 shadow-sm sm:w-auto">
                 <a href={buildFullPath("/sign-up")}>
                   Join us
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
               </Button>
-              <Button asChild variant="outline" size="lg" className="h-12 px-6">
+              <Button asChild variant="outline" size="lg" className="h-12 w-full px-6 sm:w-auto">
                 <a
                   href={buildFullPath("/contact")}
                   onClick={handleInternalLink("/contact")}
@@ -145,7 +145,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
             {VALUES.map((v) => {
               const Icon = v.icon;
               return (
-                <Card key={v.title} className="rounded-2xl border-border/60 p-6">
+                <Card key={v.title} className="gap-0 rounded-2xl border-border/60 p-6">
                   <span
                     className={`inline-flex size-11 items-center justify-center rounded-xl ${v.accent}`}
                   >
@@ -241,14 +241,14 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
         <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
           Free to join. No credit card. Withdraw earnings once approved (reviewed within 24 hours).
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Button asChild size="lg" className="h-12 gap-2 px-6 shadow-sm">
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+          <Button asChild size="lg" className="h-12 w-full gap-2 px-6 shadow-sm sm:w-auto">
             <a href={buildFullPath("/sign-up")}>
               Get started — it&apos;s free
               <ArrowRight className="size-4" aria-hidden="true" />
             </a>
           </Button>
-          <Button asChild variant="outline" size="lg" className="h-12 px-6">
+          <Button asChild variant="outline" size="lg" className="h-12 w-full px-6 sm:w-auto">
             <a
               href={buildFullPath("/blogs")}
               onClick={handleInternalLink("/blogs")}

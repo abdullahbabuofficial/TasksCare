@@ -160,57 +160,63 @@ export function AdminSubmissions() {
   };
 
   const SubmissionCard = ({ submission, showCheckbox = false }: { submission: Submission; showCheckbox?: boolean }) => (
-    <Card className="p-4">
-      <div className="flex items-start gap-3">
-        {showCheckbox && (
-          <Checkbox
-            checked={selectedSubmissions.includes(submission.id)}
-            onCheckedChange={(checked) => {
-              setSelectedSubmissions(checked
-                ? [...selectedSubmissions, submission.id]
-                : selectedSubmissions.filter((id) => id !== submission.id));
-            }}
-            aria-label={`Select submission from ${submission.userName} for ${submission.taskTitle}`}
-          />
-        )}
-        <Avatar className="shrink-0"><AvatarFallback>{submission.userAvatar}</AvatarFallback></Avatar>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{submission.userName}</p>
-              <p className="text-sm text-muted-foreground">{submission.taskTitle}</p>
-              <p className="mt-1 text-xs tabular-nums text-muted-foreground">Agent: {submission.agentName} • {submission.submittedAt}</p>
-            </div>
-            <div className="shrink-0 text-left sm:text-right">
-              <p className="font-semibold tabular-nums text-success-text">${submission.rewardUSD.toFixed(2)}</p>
-              {submission.fraudRisk !== "low" && (
-                <Badge variant="outline" className="mt-1 bg-warning/10 text-warning-text border-warning/30">
-                  <AlertTriangle className="mr-1 size-3" />{submission.fraudRisk} risk
-                </Badge>
-              )}
-            </div>
-          </div>
-          {submission.note && <p className="mt-2 text-sm italic text-muted-foreground">"{submission.note}"</p>}
-          {submission.rejectionReason && (
-            <div className="mt-2 rounded bg-destructive/5 border border-destructive/20 p-2">
-              <p className="text-xs text-destructive-text">{submission.rejectionReason}</p>
-            </div>
+    <Card className="space-y-3 p-4">
+      {/* Top row: checkbox + avatar + user + reward */}
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          {showCheckbox && (
+            <Checkbox
+              checked={selectedSubmissions.includes(submission.id)}
+              onCheckedChange={(checked) => {
+                setSelectedSubmissions(checked
+                  ? [...selectedSubmissions, submission.id]
+                  : selectedSubmissions.filter((id) => id !== submission.id));
+              }}
+              aria-label={`Select submission from ${submission.userName} for ${submission.taskTitle}`}
+              className="mt-1 shrink-0"
+            />
           )}
-          {(submission.status === "pending" || submission.status === "flagged") && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => setSelectedSubmission(submission)}>
-                <Eye className="size-3.5" />Review
-              </Button>
-              <Button size="sm" variant="success" onClick={() => { setSelectedSubmission(submission); setReviewAction("approve"); }}>
-                <CheckCircle className="size-3.5" />Approve
-              </Button>
-              <Button size="sm" variant="destructive" onClick={() => { setSelectedSubmission(submission); setReviewAction("reject"); }}>
-                <XCircle className="size-3.5" />Reject
-              </Button>
-            </div>
+          <Avatar className="size-10 shrink-0"><AvatarFallback>{submission.userAvatar}</AvatarFallback></Avatar>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{submission.userName}</p>
+            <p className="line-clamp-2 text-sm text-muted-foreground">{submission.taskTitle}</p>
+          </div>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-semibold tabular-nums text-success-text">${submission.rewardUSD.toFixed(2)}</p>
+          {submission.fraudRisk !== "low" && (
+            <Badge variant="outline" className="mt-1 bg-warning/10 text-warning-text border-warning/30">
+              <AlertTriangle className="mr-1 size-3" />{submission.fraudRisk} risk
+            </Badge>
           )}
         </div>
       </div>
+
+      {/* Full-width metadata & notes */}
+      <div className="space-y-2">
+        <p className="text-xs tabular-nums text-muted-foreground">Agent: {submission.agentName} • {submission.submittedAt}</p>
+        {submission.note && <p className="break-words text-sm italic text-muted-foreground">"{submission.note}"</p>}
+        {submission.rejectionReason && (
+          <div className="rounded border border-destructive/20 bg-destructive/5 p-2">
+            <p className="break-words text-xs text-destructive-text">{submission.rejectionReason}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Full-width action footer */}
+      {(submission.status === "pending" || submission.status === "flagged") && (
+        <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:flex-wrap">
+          <Button size="sm" variant="outline" className="col-span-2 sm:col-span-1" onClick={() => setSelectedSubmission(submission)}>
+            <Eye className="size-3.5" />Review
+          </Button>
+          <Button size="sm" variant="success" onClick={() => { setSelectedSubmission(submission); setReviewAction("approve"); }}>
+            <CheckCircle className="size-3.5" />Approve
+          </Button>
+          <Button size="sm" variant="destructive" onClick={() => { setSelectedSubmission(submission); setReviewAction("reject"); }}>
+            <XCircle className="size-3.5" />Reject
+          </Button>
+        </div>
+      )}
     </Card>
   );
 
@@ -261,6 +267,18 @@ export function AdminSubmissions() {
         </TabsList>
 
         <TabsContent value="pending" className="mt-4 space-y-3">
+          {pendingList.length > 0 && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium tabular-nums">
+                <Checkbox
+                  checked={pendingList.length > 0 && pendingList.every((s) => selectedSubmissions.includes(s.id))}
+                  onCheckedChange={(chk) => setSelectedSubmissions(chk ? pendingList.map((s) => s.id) : [])}
+                  aria-label="Select all pending submissions"
+                />
+                <span>Select all pending ({pendingList.length})</span>
+              </label>
+            </div>
+          )}
           {pendingList.length === 0 ? (
             <Card className="p-4">
               <EmptyState
@@ -320,6 +338,18 @@ export function AdminSubmissions() {
         </TabsContent>
 
         <TabsContent value="flagged" className="mt-4 space-y-3">
+          {flaggedList.length > 0 && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium tabular-nums">
+                <Checkbox
+                  checked={flaggedList.length > 0 && flaggedList.every((s) => selectedSubmissions.includes(s.id))}
+                  onCheckedChange={(chk) => setSelectedSubmissions(chk ? flaggedList.map((s) => s.id) : [])}
+                  aria-label="Select all flagged submissions"
+                />
+                <span>Select all flagged ({flaggedList.length})</span>
+              </label>
+            </div>
+          )}
           {flaggedList.length === 0 ? (
             <Card className="p-4">
               <EmptyState
@@ -360,33 +390,33 @@ export function AdminSubmissions() {
 
       {/* View Proof Dialog */}
       <Dialog open={selectedSubmission !== null && reviewAction === null} onOpenChange={() => setSelectedSubmission(null)}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b px-4 py-4 sm:px-6">
             <DialogTitle>Review Submission</DialogTitle>
             <DialogDescription>View submitted proof and user notes</DialogDescription>
           </DialogHeader>
           {selectedSubmission && (
-            <div className="space-y-4">
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
               <div className="flex items-center gap-3">
-                <Avatar><AvatarFallback>{selectedSubmission.userAvatar}</AvatarFallback></Avatar>
-                <div>
-                  <p className="font-medium">{selectedSubmission.userName}</p>
-                  <p className="text-sm text-muted-foreground">{selectedSubmission.taskTitle}</p>
+                <Avatar className="shrink-0"><AvatarFallback>{selectedSubmission.userAvatar}</AvatarFallback></Avatar>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{selectedSubmission.userName}</p>
+                  <p className="break-words text-sm text-muted-foreground">{selectedSubmission.taskTitle}</p>
                 </div>
               </div>
               <div>
                 <Label>Submitted Proof</Label>
-                <img src={selectedSubmission.proof} alt="Proof" className="mt-2 w-full rounded-lg border" />
+                <img src={selectedSubmission.proof} alt="Proof" className="mt-2 max-h-[55dvh] w-full rounded-lg border bg-muted/30 object-contain" />
               </div>
               {selectedSubmission.note && (
                 <div>
                   <Label>User Note</Label>
-                  <p className="mt-2 text-sm text-muted-foreground">{selectedSubmission.note}</p>
+                  <p className="mt-2 break-words text-sm text-muted-foreground">{selectedSubmission.note}</p>
                 </div>
               )}
             </div>
           )}
-          <DialogFooter className="gap-2">
+          <DialogFooter className="shrink-0 gap-2 border-t bg-card px-4 py-3 sm:px-6">
             <Button variant="outline" onClick={() => setSelectedSubmission(null)}>Close</Button>
             <Button variant="destructive" onClick={() => setReviewAction("reject")}>Reject</Button>
             <Button variant="success" onClick={() => setReviewAction("approve")}>Approve</Button>

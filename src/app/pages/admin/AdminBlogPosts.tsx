@@ -258,7 +258,7 @@ export function AdminBlogPosts() {
                     <img
                       src={post.cover_image_url}
                       alt={post.title}
-                      className="h-20 w-32 shrink-0 rounded-md object-cover"
+                      className="h-36 w-full shrink-0 rounded-md object-cover sm:h-20 sm:w-32"
                     />
                   )}
                   <div className="min-w-0 flex-1">
@@ -318,15 +318,15 @@ export function AdminBlogPosts() {
 
       {/* Create / Edit Dialog */}
       <Dialog open={showForm} onOpenChange={(open) => { if (!open) setShowForm(false); }}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b px-4 py-4 sm:px-6">
             <DialogTitle>{editingId ? "Edit Blog Post" : "New Blog Post"}</DialogTitle>
             <DialogDescription>
               {editingId ? "Update the blog post content and settings." : "Create a new blog post for the public blog."}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
             <div className="space-y-1.5">
               <Label htmlFor="bp-title">Title *</Label>
               <Input
@@ -334,6 +334,7 @@ export function AdminBlogPosts() {
                 value={form.title}
                 onChange={(e) => handleTitleChange(e.target.value)}
                 placeholder="Post title"
+                className="text-base lg:text-sm"
               />
             </div>
 
@@ -344,9 +345,9 @@ export function AdminBlogPosts() {
                 value={form.slug}
                 onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
                 placeholder="post-url-slug"
-                className="font-mono text-sm"
+                className="font-mono text-base lg:text-sm"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="break-all text-xs text-muted-foreground">
                 URL: taskscare.com/blogs/{form.slug || "…"}
               </p>
             </div>
@@ -359,6 +360,7 @@ export function AdminBlogPosts() {
                 onChange={(e) => setForm((p) => ({ ...p, excerpt: e.target.value }))}
                 placeholder="Short description shown in the blog listing"
                 rows={2}
+                className="text-base lg:text-sm"
               />
             </div>
 
@@ -370,6 +372,7 @@ export function AdminBlogPosts() {
                 onChange={(e) => setForm((p) => ({ ...p, content: e.target.value }))}
                 placeholder="Full blog post content (supports plain text or Markdown)"
                 rows={10}
+                className="text-base lg:text-sm"
               />
             </div>
 
@@ -381,11 +384,13 @@ export function AdminBlogPosts() {
                 onChange={(e) => setForm((p) => ({ ...p, cover_image_url: e.target.value }))}
                 placeholder="https://example.com/image.jpg"
                 type="url"
+                inputMode="url"
+                className="text-base lg:text-sm"
               />
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div>
+            <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="min-w-0">
                 <p className="text-sm font-medium">Publish</p>
                 <p className="text-xs text-muted-foreground">Make this post visible on the public blog</p>
               </div>
@@ -396,7 +401,7 @@ export function AdminBlogPosts() {
             </div>
           </div>
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="shrink-0 gap-2 border-t bg-card px-4 py-3 sm:px-6">
             <Button variant="outline" onClick={() => setShowForm(false)}>
               <X className="mr-2 size-4" />
               Cancel
@@ -411,20 +416,20 @@ export function AdminBlogPosts() {
 
       {/* Preview Dialog */}
       <Dialog open={!!previewPost} onOpenChange={(open) => { if (!open) setPreviewPost(null); }}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Preview: {previewPost?.title}</DialogTitle>
+        <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b px-4 py-4 sm:px-6">
+            <DialogTitle className="break-words">Preview: {previewPost?.title}</DialogTitle>
             <DialogDescription className="sr-only">
               Preview of blog post content and cover image
             </DialogDescription>
           </DialogHeader>
           {previewPost && (
-            <div className="space-y-4">
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
               {previewPost.cover_image_url && isSafeImageUrl(previewPost.cover_image_url) && (
                 <img
                   src={previewPost.cover_image_url}
                   alt={previewPost.title}
-                  className="max-h-[240px] w-full rounded-lg object-cover"
+                  className="max-h-[45dvh] w-full rounded-lg bg-muted/30 object-contain"
                 />
               )}
               <div className="flex items-center gap-2">
@@ -436,9 +441,9 @@ export function AdminBlogPosts() {
                 </span>
               </div>
               {previewPost.excerpt && (
-                <p className="text-sm font-medium text-muted-foreground">{previewPost.excerpt}</p>
+                <p className="break-words text-sm font-medium text-muted-foreground">{previewPost.excerpt}</p>
               )}
-              <div className="whitespace-pre-wrap rounded-lg bg-muted/50 p-4 text-sm leading-relaxed">
+              <div className="whitespace-pre-wrap break-words rounded-lg bg-muted/50 p-4 text-sm leading-relaxed">
                 {previewPost.content}
               </div>
             </div>

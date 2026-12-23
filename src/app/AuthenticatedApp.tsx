@@ -911,7 +911,11 @@ function AppContent() {
   const skipNextRouteWriteRef = useRef(false);
   const prevAuthStepRef = useRef<AuthStep>(authStep);
   const oauthErrorHandledRef = useRef(false);
-  const shellGutters = "px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12";
+  const mainRef = useRef<HTMLElement | null>(null);
+  const shellGutters =
+    "pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 xl:px-10 2xl:px-12";
+  const topBarGutters =
+    "sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 xl:px-10 2xl:px-12";
 
   const exitedFromApp = prevAuthStepRef.current === "app" && authStep !== "app";
 
@@ -932,6 +936,14 @@ function AppContent() {
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
+
+  // Reset scroll position when switching tabs so the next page always opens at the top.
+  useEffect(() => {
+    if (authStep !== "app") return;
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [activeTab, authStep]);
 
   // Clear transient auth/reset metadata once signed in.
   useEffect(() => {
@@ -1209,7 +1221,17 @@ function AppContent() {
     return renderAdminPage();
   };
 
+  const supportLauncherHiddenTabs = [
+    "help",
+    "task-details",
+    "withdraw",
+    "create-task",
+    "deposit",
+    "settings",
+  ];
   const hasSupportLauncher = role !== "admin";
+  const isSupportLauncherVisible =
+    hasSupportLauncher && !supportLauncherHiddenTabs.includes(activeTab);
 
   return (
     <div className="flex h-screen supports-[height:100dvh]:h-dvh overflow-hidden bg-background">
@@ -1248,13 +1270,18 @@ function AppContent() {
           onLogout={handleLogout}
           onNavigateToProfile={handleNavigateToProfile}
           onNavigateToSettings={handleNavigateToSettings}
-          className={shellGutters}
+          className={topBarGutters}
         />
 
         <main
+          ref={mainRef}
           id="main-content"
           tabIndex={-1}
-          className="min-w-0 flex-1 overflow-y-auto pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-0 focus:outline-none"
+          className={`min-w-0 flex-1 overflow-y-auto scroll-pt-4 scroll-pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:scroll-pb-6 focus:outline-none ${
+            isSupportLauncherVisible
+              ? "pb-[calc(9rem+env(safe-area-inset-bottom,0px))] [@media(max-height:440px)]:pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-20"
+              : "pb-[calc(6rem+env(safe-area-inset-bottom,0px))] [@media(max-height:440px)]:pb-[max(1rem,env(safe-area-inset-bottom,0px))] md:pb-6"
+          }`}
         >
           {dataLoadError && (
             <div
@@ -1304,7 +1331,7 @@ function AppContent() {
         <BottomNav role={role} activeTab={activeTab} onTabChange={navigateTab} />
         {hasSupportLauncher && (
           <Suspense fallback={null}>
-            <SupportLauncher hideOnTabs={["help", "task-details"]} />
+            <SupportLauncher hideOnTabs={supportLauncherHiddenTabs} />
           </Suspense>
         )}
       </div>

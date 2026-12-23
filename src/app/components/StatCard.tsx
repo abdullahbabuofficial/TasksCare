@@ -52,8 +52,8 @@ export const StatCard = React.memo(function StatCard({
 
   if (presentation === "kpi") {
     return (
-      <Card className="rounded-2xl border-border/70 bg-card/80 p-3 shadow-sm backdrop-blur-sm transition-all hover:border-primary/20 hover:shadow-md sm:p-4">
-        <div className="flex flex-col items-center text-center">
+      <Card className="gap-0 rounded-2xl border-border/70 bg-card/80 p-3 shadow-sm backdrop-blur-sm transition-all hover:border-primary/20 hover:shadow-md sm:p-4">
+        <div className="flex min-w-0 flex-col items-center text-center">
           <div
             className={cn(
               "mb-2 flex size-9 items-center justify-center rounded-xl shadow-inner sm:size-11 sm:rounded-2xl",
@@ -62,10 +62,10 @@ export const StatCard = React.memo(function StatCard({
           >
             <Icon className={cn("size-4 sm:size-5", resolvedIconColor)} strokeWidth={2} aria-hidden="true" />
           </div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-[11px] font-semibold uppercase leading-tight tracking-normal text-muted-foreground sm:tracking-wider">
             {label}
           </p>
-          <p className="mt-1 text-lg font-bold tabular-nums tracking-tight text-foreground sm:text-xl">{value}</p>
+          <p className="mt-1 max-w-full truncate text-lg font-bold tabular-nums tracking-tight text-foreground sm:text-xl">{value}</p>
           {trendEl}
         </div>
       </Card>
@@ -73,11 +73,11 @@ export const StatCard = React.memo(function StatCard({
   }
 
   return (
-    <Card className="p-4">
+    <Card className="gap-0 p-3 sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
+          <p className="text-xs leading-tight text-muted-foreground">{label}</p>
+          <p className="mt-1.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:mt-2 sm:text-2xl">{value}</p>
           {trendEl}
         </div>
         <div className={cn("shrink-0 rounded-lg p-2", iconBgColor)}>

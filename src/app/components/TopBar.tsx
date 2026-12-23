@@ -49,13 +49,13 @@ export function TopBar({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b bg-card/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur supports-[backdrop-filter]:bg-card/85",
+        "sticky top-0 z-40 border-b bg-card/95 pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1rem,env(safe-area-inset-left,0px))] sm:pr-[max(1rem,env(safe-area-inset-right,0px))] backdrop-blur supports-[backdrop-filter]:bg-card/85",
         className,
       )}
     >
-      <div className="flex h-14 min-h-0 items-center justify-between gap-2">
+      <div className="flex h-14 min-h-0 items-center justify-between gap-1 sm:gap-2">
         {/* Left: menu + mobile brand */}
-        <div className="flex min-w-0 shrink-0 items-center gap-2">
+        <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
           {showMenu && (
             <Button
               type="button"
@@ -76,15 +76,26 @@ export function TopBar({
               aria-label="TasksCare home"
               className="flex min-h-11 min-w-0 items-center rounded-md px-0.5 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:hidden"
             >
-              <BrandLogo size="sm" loading="eager" />
+              <BrandLogo
+                size="sm"
+                imageClassName="size-6 sm:size-7"
+                wordmarkClassName="text-[15px] sm:text-[17px]"
+                loading="eager"
+              />
             </button>
           ) : (
-            <BrandLogo size="sm" className="md:hidden" loading="eager" />
+            <BrandLogo
+              size="sm"
+              imageClassName="size-6 sm:size-7"
+              wordmarkClassName="text-[15px] sm:text-[17px]"
+              className="md:hidden"
+              loading="eager"
+            />
           )}
         </div>
 
         {/* Right: actions */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {showSearch && (
             <Button
               type="button"
@@ -114,10 +125,10 @@ export function TopBar({
               type="button"
               size="sm"
               onClick={onCreateClick}
-              className="h-11 gap-1.5 px-3 text-xs md:h-9"
-              aria-label="Create new"
+              className="size-11 gap-1.5 p-0 text-xs sm:h-9 sm:w-auto sm:px-3"
+              aria-label="Create Task"
             >
-              <Plus className="size-3.5" aria-hidden="true" />
+              <Plus className="size-4 sm:size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Create</span>
             </Button>
           )}

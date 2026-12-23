@@ -58,8 +58,9 @@ export function AuthLayout({
           className={cn(
             "relative isolate flex min-h-0 flex-col justify-between overflow-hidden bg-[#071229] text-white",
             "lg:min-h-screen lg:supports-[height:100dvh]:min-h-dvh",
-            "pb-5 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))]",
-            "sm:pb-8 sm:pt-[max(2rem,env(safe-area-inset-top,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))]",
+            "pb-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))]",
+            "[@media(max-height:500px)]:pb-3 [@media(max-height:500px)]:pt-[max(0.75rem,env(safe-area-inset-top,0px))]",
+            "sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))]",
             "lg:pb-14 lg:pt-[max(3.5rem,env(safe-area-inset-top,0px))] lg:pl-[max(3.5rem,env(safe-area-inset-left,0px))] lg:pr-14",
           )}
         >
@@ -100,7 +101,7 @@ export function AuthLayout({
             initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="flex items-center pr-14 lg:pr-0"
+            className="flex items-center pr-16 lg:pr-0"
           >
             <BrandLogo
               size="md"
@@ -111,7 +112,7 @@ export function AuthLayout({
           </motion.div>
 
           {/* Hero copy */}
-          <div className="my-3 max-w-md sm:my-6 lg:my-0">
+          <div className="my-3 max-w-md [@media(max-height:500px)]:hidden lg:my-0 lg:block">
             <motion.p
               initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -124,7 +125,7 @@ export function AuthLayout({
               initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.1 }}
-              className="mt-1.5 text-xl font-bold leading-tight tracking-tight sm:mt-2 sm:text-3xl lg:text-4xl lg:leading-[1.08]"
+              className="mt-1.5 text-xl font-bold leading-tight tracking-tight lg:mt-2 lg:text-4xl lg:leading-[1.08]"
             >
               {heroTitle}
             </motion.h1>
@@ -132,18 +133,18 @@ export function AuthLayout({
               initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.15 }}
-              className="mt-3 hidden max-w-md text-sm leading-relaxed text-white/90 sm:block sm:text-base"
+              className="mt-3 hidden max-w-md text-base leading-relaxed text-white/90 lg:block"
             >
               {heroSubtitle}
             </motion.p>
           </div>
 
-          {/* Feature bullets — visible from tablet upwards */}
+          {/* Feature bullets — visible on desktop split layout */}
           <motion.ul
             initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.25 }}
-            className="hidden space-y-3 text-sm sm:block lg:max-w-md"
+            className="hidden space-y-3 text-sm lg:block lg:max-w-md"
           >
             {features.map(({ icon: Icon, label }) => (
               <li

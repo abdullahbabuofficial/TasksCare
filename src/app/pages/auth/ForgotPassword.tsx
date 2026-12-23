@@ -38,12 +38,14 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
 
     if (!normalizedEmail) {
       setEmailError("Email is required");
-      emailInputRef.current?.focus();
+      emailInputRef.current?.scrollIntoView({ block: "center" });
+      emailInputRef.current?.focus({ preventScroll: true });
       return;
     }
     if (!isValidEmail(normalizedEmail)) {
       setEmailError("Please enter a valid email address");
-      emailInputRef.current?.focus();
+      emailInputRef.current?.scrollIntoView({ block: "center" });
+      emailInputRef.current?.focus({ preventScroll: true });
       return;
     }
 
@@ -110,21 +112,21 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
       </header>
 
       <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
-        <Card className="w-full max-w-md p-5 sm:p-8">
+        <Card className="w-full max-w-md gap-4 p-4 sm:gap-6 sm:p-7">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onBack}
-            className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+            className="self-start -ml-2 min-h-11 gap-2 [@media(pointer:fine)]:min-h-9"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to Login
           </Button>
 
-          <div className="mb-8 text-center">
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-              <Mail className="size-8 text-primary" aria-hidden="true" />
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 sm:size-14 [@media(max-height:500px)]:hidden">
+              <Mail className="size-6 text-primary sm:size-7" aria-hidden="true" />
             </div>
             <h1 className="text-2xl font-semibold">Forgot Password?</h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -150,6 +152,7 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
                   <Input
                     ref={emailInputRef}
                     id="email"
+                    name="email"
                     type="email"
                     autoComplete="email"
                     inputMode="email"

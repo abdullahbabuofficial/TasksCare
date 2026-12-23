@@ -82,6 +82,17 @@ export function TicketSidebar({
 
   const content = (
     <>
+      {embedded && (
+        <div className="p-4 border-b border-slate-800 lg:hidden">
+          <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-1">
+            Subject
+          </div>
+          <div className="text-sm font-medium text-slate-100 break-words">
+            {ticket.subject}
+          </div>
+        </div>
+      )}
+
       {/* Customer block */}
       <div className="p-4 border-b border-slate-800">
         <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-2">Customer</div>
@@ -178,7 +189,7 @@ export function TicketSidebar({
                 type="button"
                 disabled={busy !== null || opt.value === ticket.status}
                 onClick={() => void handleStatus(opt.value)}
-                className="min-h-10 sm:min-h-8 text-xs px-2 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-200 ring-1 ring-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                className="min-h-11 [@media(pointer:fine)]:min-h-8 text-xs px-2 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-200 ring-1 ring-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
               >
                 {opt.label}
               </button>
@@ -199,7 +210,7 @@ export function TicketSidebar({
               type="button"
               disabled={busy !== null}
               onClick={() => void handleAssign()}
-              className="w-full min-h-11 sm:min-h-9 text-xs font-medium px-3 py-2 rounded-md bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-white inline-flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+              className="w-full min-h-11 [@media(pointer:fine)]:min-h-9 text-xs font-medium px-3 py-2 rounded-md bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-white inline-flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
             >
               {busy === "assign" ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -246,7 +257,7 @@ export function TicketSidebar({
 
   if (embedded) {
     return (
-      <div className={cn("flex-1 overflow-y-auto bg-slate-950", className)}>
+      <div className={cn("flex-1 min-h-0 overflow-y-auto overscroll-contain bg-slate-950", className)}>
         {content}
       </div>
     );

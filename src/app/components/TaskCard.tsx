@@ -96,9 +96,9 @@ export const TaskCard = React.memo(function TaskCard({
   return (
     <Card
       className={cn(
-        "group overflow-hidden transition-all",
+        "group gap-0 overflow-hidden transition-all",
         onClick &&
-          "cursor-pointer hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          "cursor-pointer touch-manipulation hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       )}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -114,7 +114,7 @@ export const TaskCard = React.memo(function TaskCard({
           : undefined
       }
     >
-      <div className="p-4">
+      <div className="p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">

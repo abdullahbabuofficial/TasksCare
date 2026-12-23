@@ -1,13 +1,23 @@
-import { useId, useState } from "react";
-import { ImageOff, Upload, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { ImageOff, RefreshCw, Upload, X } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { Icon3D } from "./ui/icon-3d";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-const ACCEPT_IMAGE_ATTR = "image/png,image/jpeg,image/webp";
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/gif",
+  "image/avif",
+]);
+const ALLOWED_IMAGE_EXTENSIONS = /\.(png|jpe?g|webp|heic|heif|gif|avif)$/i;
+const ACCEPT_IMAGE_ATTR =
+  "image/png,image/jpeg,image/webp,image/heic,image/heif,image/*";
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB in bytes
 
 interface UploadProofProps {
@@ -20,6 +30,7 @@ interface UploadProofProps {
   description?: string;
   dropLabel?: string;
   objectFit?: "cover" | "contain";
+  capture?: "environment" | "user";
 }
 
 export function UploadProof({
@@ -30,12 +41,14 @@ export function UploadProof({
   previewAlt,
   title = "Upload Screenshot",
   description = "PNG, JPG, or WebP up to 10MB",
-  dropLabel = "Drag & drop or click to browse",
+  dropLabel,
   objectFit = "contain",
+  capture,
 }: UploadProofProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [failedPreview, setFailedPreview] = useState<string | null>(null);
   const generatedId = useId();
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const resolvedInputId = inputId ?? generatedId;
   const previewError = preview != null && failedPreview === preview;
 
@@ -51,8 +64,16 @@ export function UploadProof({
   };
 
   const validateFile = (file: File): boolean => {
-    if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
-      toast.error("Please upload a PNG, JPG, or WebP image file.");
+    const mime = file.type.trim().toLowerCase();
+    const isSvg = mime === "image/svg+xml" || /\.svg$/i.test(file.name);
+    const hasAllowedMime =
+      ALLOWED_IMAGE_TYPES.has(mime) ||
+      (mime.startsWith("image/") && ALLOWED_IMAGE_EXTENSIONS.test(file.name));
+    const hasFallbackExt =
+      mime.length === 0 && ALLOWED_IMAGE_EXTENSIONS.test(file.name);
+
+    if (isSvg || (!hasAllowedMime && !hasFallbackExt)) {
+      toast.error("Please upload a PNG, JPG, WebP, or HEIC image file.");
       return false;
     }
 
@@ -89,11 +110,11 @@ export function UploadProof({
 
   if (preview) {
     return (
-      <Card className="relative overflow-hidden bg-muted/30">
+      <Card className="relative gap-0 overflow-hidden bg-muted/30">
         {previewError ? (
           <div
             role="alert"
-            className="flex h-64 w-full flex-col items-center justify-center gap-2 px-6 text-center"
+            className="flex h-44 w-full flex-col items-center justify-center gap-2 px-6 text-center sm:h-56"
           >
             <ImageOff className="size-8 text-muted-foreground" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">Preview unavailable</p>
@@ -106,7 +127,7 @@ export function UploadProof({
             src={preview}
             alt={previewAlt ?? "Uploaded image preview"}
             className={cn(
-              "h-64 w-full",
+              "h-44 w-full sm:h-56",
               objectFit === "cover" ? "object-cover" : "object-contain",
             )}
             onError={() => {
@@ -115,16 +136,42 @@ export function UploadProof({
             }}
           />
         )}
-        <Button
-          type="button"
-          variant="destructive"
-          size="icon"
-          aria-label="Remove uploaded image"
-          className="absolute right-2 top-2"
-          onClick={onRemove}
-        >
-          <X className="size-4" aria-hidden="true" />
-        </Button>
+        <div className="absolute right-2 top-2 flex items-center gap-1.5">
+          {onUpload && (
+            <>
+              <input
+                ref={replaceInputRef}
+                id={resolvedInputId}
+                type="file"
+                className="sr-only"
+                accept={ACCEPT_IMAGE_ATTR}
+                capture={capture}
+                onChange={handleFileInput}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-label="Replace uploaded image"
+                className="h-11 gap-1.5 bg-background/90 px-3 shadow-sm backdrop-blur-sm [@media(pointer:fine)]:h-9"
+                onClick={() => replaceInputRef.current?.click()}
+              >
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>Replace</span>
+              </Button>
+            </>
+          )}
+          <Button
+            type="button"
+            variant="destructive"
+            size="icon"
+            aria-label="Remove uploaded image"
+            className="size-11 shadow-sm [@media(pointer:fine)]:size-9"
+            onClick={onRemove}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
       </Card>
     );
   }
@@ -132,7 +179,7 @@ export function UploadProof({
   return (
     <Card
       className={cn(
-        "group rounded-2xl border-2 border-dashed bg-muted/20 transition-[border-color,background-color,box-shadow] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15 hover:border-primary/45 hover:bg-primary/[0.03] dark:bg-white/[0.02]",
+        "group gap-0 rounded-2xl border-2 border-dashed bg-muted/20 transition-[border-color,background-color,box-shadow] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15 hover:border-primary/45 hover:bg-primary/[0.03] dark:bg-white/[0.02]",
         isDragging ? "border-primary bg-primary/[0.06]" : "border-border",
       )}
       onDragOver={handleDragOver}
@@ -141,18 +188,25 @@ export function UploadProof({
     >
       <label
         htmlFor={resolvedInputId}
-        className="flex cursor-pointer flex-col items-center justify-center px-5 py-7 text-center sm:p-8"
+        className="flex cursor-pointer touch-manipulation flex-col items-center justify-center px-4 py-6 text-center sm:p-8"
       >
         <Icon3D
           icon={Upload}
           variant="primary"
           size="xl"
           interactive
-          className="size-14 rounded-2xl"
-          iconClassName="size-6"
+          className="size-12 rounded-2xl sm:size-14"
+          iconClassName="size-5 sm:size-6"
         />
-        <p className="mt-4 text-sm font-semibold tracking-tight text-foreground sm:text-base">{title}</p>
-        <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{dropLabel}</p>
+        <p className="mt-3.5 text-sm font-semibold tracking-tight text-foreground sm:mt-4 sm:text-base">{title}</p>
+        {dropLabel ? (
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{dropLabel}</p>
+        ) : (
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+            <span className="[@media(pointer:fine)]:hidden">Tap to upload a photo</span>
+            <span className="hidden [@media(pointer:fine)]:inline">Drag &amp; drop or click to browse</span>
+          </p>
+        )}
         <p className="mt-2 rounded-full border border-border/70 bg-card px-3 py-0.5 text-[11px] font-medium text-muted-foreground">
           {description}
         </p>
@@ -161,6 +215,7 @@ export function UploadProof({
           type="file"
           className="sr-only"
           accept={ACCEPT_IMAGE_ATTR}
+          capture={capture}
           onChange={handleFileInput}
         />
       </label>

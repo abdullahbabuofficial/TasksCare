@@ -38,9 +38,9 @@ export function ListRow({
       type={interactive ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl",
+        "group flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl sm:px-4",
         interactive &&
-          "cursor-pointer hover:bg-muted/40 focus:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+          "min-h-11 cursor-pointer touch-manipulation hover:bg-muted/40 focus:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
         className,
       )}
     >

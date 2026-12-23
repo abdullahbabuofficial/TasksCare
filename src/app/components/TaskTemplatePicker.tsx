@@ -152,11 +152,18 @@ function TemplateGallery({
       <Tabs
         value={activeCategory}
         onValueChange={(v) => onCategoryChange(v as TaskTemplateCategory)}
-        className="mt-4"
+        className="mt-4 min-w-0"
       >
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-lg bg-muted/50 p-1">
+        <TabsList
+          variant="scrollable"
+          className="h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-lg bg-muted/50 p-1"
+        >
           {CATEGORY_ORDER.map((cat) => (
-            <TabsTrigger key={cat} value={cat} className="text-xs sm:text-sm">
+            <TabsTrigger
+              key={cat}
+              value={cat}
+              className="flex-none shrink-0 px-3 text-xs sm:text-sm"
+            >
               {CATEGORY_LABELS[cat]}
             </TabsTrigger>
           ))}
@@ -241,7 +248,7 @@ function TemplateForm({
         <button
           type="button"
           onClick={onBack}
-          className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          className="mb-1 -ml-1 inline-flex w-fit touch-manipulation items-center gap-1.5 rounded-md px-1 py-1 text-xs font-medium text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:min-h-11"
         >
           <ArrowLeft className="size-3.5" />
           Back to templates

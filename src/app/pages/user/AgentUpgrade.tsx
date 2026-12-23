@@ -100,6 +100,7 @@ export function AgentUpgrade() {
   const [submitted, setSubmitted] = useState(false);
   const businessRef = useRef<HTMLInputElement>(null);
   const contactRef = useRef<HTMLInputElement>(null);
+  const kycContainerRef = useRef<HTMLDivElement>(null);
 
   const handleSubmit = async () => {
     const errors: Partial<Record<UpgradeFieldErrorKey, string>> = {};
@@ -111,6 +112,9 @@ export function AgentUpgrade() {
       setFieldErrors(errors);
       if (errors.businessName) businessRef.current?.focus();
       else if (errors.contactNumber) contactRef.current?.focus();
+      else if (errors.kycDocument) {
+        kycContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
       toast.error("Please fill all required fields and upload your KYC document");
       return;
     }
@@ -147,7 +151,7 @@ export function AgentUpgrade() {
   if (submitted) {
     return (
       <PageContainer variant="form">
-        <Card className="rounded-2xl border-success/30 bg-gradient-to-b from-success/[0.08] via-card to-card p-8 text-center shadow-sm sm:p-10">
+        <Card className="gap-0 rounded-2xl border-success/30 bg-gradient-to-b from-success/[0.08] via-card to-card p-6 text-center shadow-sm sm:p-10">
           <div className="mx-auto mb-5 flex justify-center">
             <Icon3D icon={CheckCircle2} variant="success" size="xl" />
           </div>
@@ -236,7 +240,7 @@ export function AgentUpgrade() {
       </Card>
 
       {/* Application Form */}
-      <Card className="rounded-2xl border-border/70 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6 dark:border-white/[0.08]">
+      <Card className="gap-0 rounded-2xl border-border/70 p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6 dark:border-white/[0.08]">
         <form
           noValidate
           className="space-y-6"
@@ -272,7 +276,7 @@ export function AgentUpgrade() {
                         setFieldErrors((p) => ({ ...p, businessName: undefined }));
                       }
                     }}
-                    className="h-10 rounded-xl pl-9"
+                    className="h-11 rounded-xl pl-9 sm:h-10"
                     autoComplete="organization"
                     enterKeyHint="next"
                     required
@@ -310,7 +314,7 @@ export function AgentUpgrade() {
                         setFieldErrors((p) => ({ ...p, contactNumber: undefined }));
                       }
                     }}
-                    className="h-10 rounded-xl pl-9 tabular-nums"
+                    className="h-11 rounded-xl pl-9 tabular-nums sm:h-10"
                     autoComplete="tel"
                     enterKeyHint="next"
                     required
@@ -339,10 +343,11 @@ export function AgentUpgrade() {
                   id="email"
                   name="email"
                   type="email"
+                  inputMode="email"
                   placeholder="business@example.com"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="h-10 rounded-xl pl-9"
+                  className="h-11 rounded-xl pl-9 sm:h-10"
                   autoComplete="email"
                   autoCorrect="off"
                   autoCapitalize="none"
@@ -402,7 +407,7 @@ export function AgentUpgrade() {
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div ref={kycContainerRef} className="space-y-1.5">
                 <Label className="text-xs font-medium text-foreground/90">
                   KYC document <span className="text-destructive-text" aria-hidden="true">*</span>
                 </Label>
@@ -446,7 +451,7 @@ export function AgentUpgrade() {
       </Card>
 
       {/* Requirements */}
-      <Card className="rounded-2xl border-border/70 p-4 sm:p-5 dark:border-white/[0.08]">
+      <Card className="gap-0 rounded-2xl border-border/70 p-4 sm:p-5 dark:border-white/[0.08]">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Eligibility requirements
         </p>

@@ -312,7 +312,7 @@
 
   html {
     font-size: var(--font-size);
-    scroll-padding-top: 5rem;
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
     scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
   }
 
@@ -409,6 +409,30 @@
 
 /* Z-index ladder: --z-fab: 30; --z-nav: 40; --z-overlay: 50; --z-toast: 60; --z-skip: 70; */
 
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade-reveal-start {
+  to {
+    --fade-start: var(--fade-size, 1.5rem);
+  }
+}
+
+@keyframes scroll-fade-hide-end {
+  from {
+    --fade-end: var(--fade-size, 1.5rem);
+  }
+}
+
 @layer utilities {
   .safe-pt {
     padding-top: env(safe-area-inset-top, 0px);
@@ -421,6 +445,36 @@
   .safe-px {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scroll-fade-x {
+    --fade-size: 1.5rem;
+    scroll-padding-inline: var(--fade-size);
+  }
+
+  @supports (animation-timeline: scroll(self inline)) {
+    .scroll-fade-x {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--fade-start),
+        #000 calc(100% - var(--fade-end)),
+        transparent
+      );
+      animation:
+        scroll-fade-reveal-start linear both,
+        scroll-fade-hide-end linear both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+    }
   }
 }
 

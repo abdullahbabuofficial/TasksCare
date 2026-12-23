@@ -15,6 +15,24 @@ import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Cart
 import { toast } from "sonner";
 import type { Submission } from "@/lib/models";
 
+const CHART_SERIES_PALETTE = [
+  { color: "var(--chart-1)", dotClass: "bg-chart-1" },
+  { color: "var(--chart-2)", dotClass: "bg-chart-2" },
+  { color: "var(--chart-3)", dotClass: "bg-chart-3" },
+  { color: "var(--chart-4)", dotClass: "bg-chart-4" },
+  { color: "var(--chart-5)", dotClass: "bg-chart-5" },
+  { color: "var(--info)", dotClass: "bg-info" },
+  { color: "var(--warning)", dotClass: "bg-warning" },
+  { color: "var(--destructive)", dotClass: "bg-destructive" },
+] as const;
+
+function formatCompactTick(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${+(value / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${+(value / 1_000).toFixed(1)}k`;
+  return `${value}`;
+}
+
 function isTaskHoldingUnspentBudget(task: {
   status: string;
   slotsAvailable: number;
@@ -94,13 +112,29 @@ export function AgentReports() {
     acc[t.type] = (acc[t.type] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
-  const taskTypeData = agentTasks.length > 0
-    ? Object.entries(typeCounts).map(([name, value]) => ({
-      name: name.replace(/_/g, " "),
-      value,
-      color: "var(--primary)",
-    }))
-    : [{ name: "No tasks", value: 1, color: "var(--muted)" }];
+  const totalTaskCount = agentTasks.length;
+  const taskTypeData = totalTaskCount > 0
+    ? Object.entries(typeCounts)
+        .sort(([, a], [, b]) => b - a)
+        .map(([name, value], index) => {
+          const swatch = CHART_SERIES_PALETTE[index % CHART_SERIES_PALETTE.length];
+          return {
+            name: name.replace(/_/g, " "),
+            value,
+            percent: Math.round((value / totalTaskCount) * 100),
+            color: swatch.color,
+            dotClass: swatch.dotClass,
+          };
+        })
+    : [
+        {
+          name: "No tasks",
+          value: 1,
+          percent: 0,
+          color: "var(--muted)",
+          dotClass: "bg-muted",
+        },
+      ];
 
   const handleDateRange = (range: string) => {
     setDateRange(range);
@@ -118,10 +152,10 @@ export function AgentReports() {
   };
 
   const submissionData = [
-    { status: "Approved", count: approvedCount, color: "var(--success)" },
-    { status: "Pending", count: pendingCount, color: "var(--warning)" },
+    { status: "Approved", count: approvedCount, color: "var(--chart-2)" },
+    { status: "Pending", count: pendingCount, color: "var(--chart-3)" },
     { status: "Rejected", count: rejectedCount, color: "var(--destructive)" },
-    { status: "Flagged", count: flaggedCount, color: "hsl(24 95% 53%)" },
+    { status: "Flagged", count: flaggedCount, color: "var(--chart-4)" },
   ];
 
   return (
@@ -131,11 +165,11 @@ export function AgentReports() {
         title="Agent Reports"
         description="Campaign estimates from tasks and submissions"
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-between">
             <div
               role="group"
               aria-label="Date range"
-              className="inline-flex h-9 items-center rounded-lg border bg-muted/50 p-1"
+              className="grid w-full grid-cols-2 items-center rounded-lg border bg-muted/50 p-1 sm:inline-flex sm:w-auto"
             >
               {(["7d", "30d"] as const).map((range) => {
                 const active = dateRange === range;
@@ -145,104 +179,149 @@ export function AgentReports() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleDateRange(range)}
-                    className={`inline-flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+                    className={`inline-flex min-h-9 [@media(pointer:coarse)]:min-h-10 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
                       active
                         ? "bg-card text-foreground shadow-sm dark:shadow-none"
                         : "text-muted-foreground hover:bg-background/50 hover:text-foreground"
                     }`}
                   >
-                    <Calendar className="size-3.5" aria-hidden="true" />
+                    <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
                     {range === "7d" ? "7 Days" : "30 Days"}
                   </button>
                 );
               })}
             </div>
-            <Button variant="outline" size="default" className="h-9 gap-2" onClick={handleExport}>
-              <Download className="size-4" aria-hidden="true" />Export
+            <Button variant="outline" size="default" className="w-full gap-2 sm:w-auto" onClick={handleExport}>
+              <Download className="size-4" aria-hidden="true" />
+              Export
             </Button>
           </div>
         }
       />
 
       {showInitialLoading ? (
-        <div className="space-y-6" role="status" aria-label="Loading agent reports">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-4 sm:space-y-6" role="status" aria-label="Loading agent reports">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
           </div>
-          <Card className="p-4" aria-hidden="true">
+          <Card className="gap-0 p-3.5 sm:p-4" aria-hidden="true">
             <Skeleton className="mb-4 h-5 w-44" />
-            <Skeleton className="h-[300px] w-full rounded-lg" />
+            <Skeleton className="h-[260px] w-full rounded-lg sm:h-[300px]" />
           </Card>
-          <div className="grid gap-6 lg:grid-cols-2" aria-hidden="true">
-            <Card className="p-4">
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-6" aria-hidden="true">
+            <Card className="gap-0 p-3.5 sm:p-4">
               <Skeleton className="mb-4 h-5 w-36" />
-              <Skeleton className="h-[250px] w-full rounded-lg" />
+              <Skeleton className="h-[240px] w-full rounded-lg" />
             </Card>
-            <Card className="p-4">
+            <Card className="gap-0 p-3.5 sm:p-4">
               <Skeleton className="mb-4 h-5 w-36" />
-              <Skeleton className="h-[250px] w-full rounded-lg" />
+              <Skeleton className="h-[240px] w-full rounded-lg" />
             </Card>
           </div>
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCard icon={TrendingUp} label="Approved Payouts" value={fmt(approvedPayoutsUSD)} iconColor="text-primary" iconBgColor="bg-primary/10" />
             <StatCard icon={Briefcase} label="Locked Unspent" value={fmt(lockedUnspentUSD)} iconColor="text-info" iconBgColor="bg-info/10" />
             <StatCard icon={CheckCircle} label="Approved" value={approvedCount.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
             <StatCard icon={XCircle} label="Rejected" value={rejectedCount.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
           </div>
 
-          <Card className="p-4">
-            <h2 className="mb-4 font-medium">Approved Payout Trend</h2>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={performanceData}>
+          <Card className="gap-0 p-3.5 sm:p-4">
+            <h2 className="mb-3 font-medium sm:mb-4">Approved Payout Trend</h2>
+            <ResponsiveContainer width="100%" height={isMobile ? 250 : 300}>
+              <LineChart data={performanceData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} minTickGap={16} />
+                <YAxis
+                  width={36}
+                  tickFormatter={formatCompactTick}
+                  stroke="var(--muted-foreground)"
+                  fontSize={11}
+                />
                 <Tooltip contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }} />
-                <Legend />
-                <Line key="line-spent" type="monotone" dataKey="spent" stroke="var(--primary)" strokeWidth={2} name="Approved payouts ($)" />
-                <Line key="line-completed" type="monotone" dataKey="completed" stroke="var(--success)" strokeWidth={2} name="Approved submissions" />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
+                <Line key="line-spent" type="monotone" dataKey="spent" stroke="var(--chart-1)" strokeWidth={2} name="Approved payouts ($)" />
+                <Line key="line-completed" type="monotone" dataKey="completed" stroke="var(--chart-2)" strokeWidth={2} name="Approved submissions" />
               </LineChart>
             </ResponsiveContainer>
           </Card>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card className="p-4">
-              <h2 className="mb-4 font-medium">Task Distribution</h2>
-              <ResponsiveContainer width="100%" height={250}>
-                <PieChart>
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+            <Card className="gap-0 p-3.5 sm:p-4">
+              <h2 className="mb-3 font-medium sm:mb-4">Task Distribution</h2>
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
                   <Pie
                     data={taskTypeData}
                     cx="50%"
                     cy="50%"
                     labelLine={false}
-                    label={isMobile ? false : ({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    outerRadius={80}
+                    label={isMobile || totalTaskCount === 0 ? false : ({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    outerRadius={76}
                     dataKey="value"
                   >
-                    {taskTypeData.map((entry, index) => <Cell key={`ar-cell-type-${index}`} fill={entry.color} />)}
+                    {taskTypeData.map((entry, index) => (
+                      <Cell key={`ar-cell-type-${index}`} fill={entry.color} />
+                    ))}
                   </Pie>
                   <Tooltip contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }} />
-                  <Legend />
                 </PieChart>
               </ResponsiveContainer>
+              {totalTaskCount > 0 ? (
+                <ul
+                  aria-label="Task distribution breakdown"
+                  className="mt-3 grid grid-cols-1 gap-2 border-t border-border/60 pt-3 sm:grid-cols-2"
+                >
+                  {taskTypeData.map((entry) => (
+                    <li
+                      key={entry.name}
+                      className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className={`size-2.5 shrink-0 rounded-full ${entry.dotClass}`}
+                        />
+                        <span className="truncate font-medium capitalize text-foreground">
+                          {entry.name}
+                        </span>
+                      </span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
+                        {entry.value} ({entry.percent}%)
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-center text-xs text-muted-foreground">
+                  Create tasks to see category distribution.
+                </p>
+              )}
             </Card>
 
-            <Card className="p-4">
-              <h2 className="mb-4 font-medium">Submission Status</h2>
+            <Card className="gap-0 p-3.5 sm:p-4">
+              <h2 className="mb-3 font-medium sm:mb-4">Submission Status</h2>
               <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={submissionData}>
+                <BarChart data={submissionData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="status" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                  <XAxis dataKey="status" stroke="var(--muted-foreground)" fontSize={11} />
+                  <YAxis
+                    width={36}
+                    allowDecimals={false}
+                    tickFormatter={formatCompactTick}
+                    stroke="var(--muted-foreground)"
+                    fontSize={11}
+                  />
                   <Tooltip contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }} />
                   <Bar key="bar-count" dataKey="count" name="Submissions" radius={[8, 8, 0, 0]}>
-                    {submissionData.map((entry, index) => <Cell key={`ar-cell-sub-${index}`} fill={entry.color} />)}
+                    {submissionData.map((entry, index) => (
+                      <Cell key={`ar-cell-sub-${index}`} fill={entry.color} />
+                    ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>

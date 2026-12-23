@@ -49,6 +49,20 @@ const tooltipStyle = {
   },
 };
 
+const formatCompactAxis = (v: number): string => {
+  const abs = Math.abs(v);
+  if (abs >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${(v / 1_000).toFixed(0)}k`;
+  return String(v);
+};
+
+const formatCompactCurrencyAxis = (v: number): string => {
+  const abs = Math.abs(v);
+  if (abs >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `$${(v / 1_000).toFixed(0)}k`;
+  return `$${v}`;
+};
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function AdminReports() {
@@ -271,7 +285,7 @@ export function AdminReports() {
           title="Platform Analytics & Reports"
           description="Comprehensive performance insights and metrics"
         />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <StatCardSkeleton key={i} />
           ))}
@@ -312,7 +326,7 @@ export function AdminReports() {
       />
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           icon={DollarSign}
           label="Gross Revenue"
@@ -383,8 +397,8 @@ export function AdminReports() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
+                <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactAxis} />
                 <Tooltip {...tooltipStyle} />
                 <Legend />
                 <Area key="rp-a-users" type="monotone" dataKey="users" name="New Users" stroke="var(--primary)" strokeWidth={2} fill="url(#rp-users)" />
@@ -462,8 +476,8 @@ export function AdminReports() {
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={revenueData} barGap={4}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={11} />
+                <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactCurrencyAxis} />
                 <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
                 <Legend />
                 <Bar key="rp-bar-withdrawals" dataKey="withdrawals" name="Withdrawals" fill="var(--warning)" radius={[4, 4, 0, 0]} />
@@ -482,27 +496,58 @@ export function AdminReports() {
             {revenueData.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">No data available yet.</p>
             ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
-                <thead className="bg-muted/50">
-                  <tr>
-                    {["Month", "Withdrawals", "Task Payouts", "Net Revenue"].map((h) => (
-                      <th key={h} className="p-3 text-left font-medium text-muted-foreground">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {revenueData.map((row, i) => (
-                    <tr key={`fin-row-${i}`} className="border-t transition-colors hover:bg-muted/30">
-                      <td className="p-3 font-medium">{row.month}</td>
-                      <td className="p-3 tabular-nums text-warning-text">${row.withdrawals.toLocaleString()}</td>
-                      <td className="p-3 tabular-nums text-primary">${row.taskPayouts.toLocaleString()}</td>
-                      <td className="p-3 font-semibold tabular-nums">${row.netRevenue.toLocaleString()}</td>
+            <>
+              {/* Mobile cards */}
+              <div className="divide-y md:hidden">
+                {revenueData.map((row, i) => (
+                  <div key={`fin-card-${i}`} className="space-y-2 p-4">
+                    <div className="flex items-center justify-between">
+                      <p className="font-semibold">{row.month}</p>
+                      <span className="text-sm font-semibold tabular-nums">
+                        Net: ${row.netRevenue.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                      <div className="rounded-lg bg-muted/50 p-2">
+                        <p className="text-muted-foreground">Withdrawals</p>
+                        <p className="font-semibold text-warning-text">${row.withdrawals.toLocaleString()}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/50 p-2">
+                        <p className="text-muted-foreground">Task Payouts</p>
+                        <p className="font-semibold text-primary">${row.taskPayouts.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {/* Desktop & tablet table */}
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Monthly financial summary table"
+                className="hidden overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 md:block"
+              >
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50">
+                    <tr>
+                      {["Month", "Withdrawals", "Task Payouts", "Net Revenue"].map((h) => (
+                        <th key={h} className="p-3 text-left font-medium text-muted-foreground">{h}</th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {revenueData.map((row, i) => (
+                      <tr key={`fin-row-${i}`} className="border-t transition-colors hover:bg-muted/30">
+                        <td className="p-3 font-medium">{row.month}</td>
+                        <td className="p-3 tabular-nums text-warning-text">${row.withdrawals.toLocaleString()}</td>
+                        <td className="p-3 tabular-nums text-primary">${row.taskPayouts.toLocaleString()}</td>
+                        <td className="p-3 font-semibold tabular-nums">${row.netRevenue.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
             )}
           </Card>
         </TabsContent>
@@ -550,14 +595,21 @@ export function AdminReports() {
                   <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
                 </RechartsPieChart>
               </ResponsiveContainer>
-              <div className="mt-2 grid gap-1 sm:grid-cols-2">
-                {taskTypeData.map((item, i) => (
-                  <div key={`tt-lg-${i}`} className="flex items-center gap-1.5 text-xs">
-                    <div className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="truncate text-muted-foreground">{item.name}</span>
-                    <span className="ml-auto font-medium tabular-nums">${item.revenue}</span>
-                  </div>
-                ))}
+              <div className="mt-3 space-y-1.5 sm:grid sm:grid-cols-2 sm:gap-2 sm:space-y-0">
+                {(() => {
+                  const totalTaskRev = taskTypeData.reduce((sum, entry) => sum + entry.revenue, 0);
+                  return taskTypeData.map((item, i) => {
+                    const share = totalTaskRev > 0 ? Math.round((item.revenue / totalTaskRev) * 100) : 0;
+                    return (
+                      <div key={`tt-lg-${i}`} className="flex items-center gap-2 rounded-md bg-muted/40 px-2.5 py-1.5 text-xs">
+                        <div className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.name}</span>
+                        <span className="shrink-0 font-medium tabular-nums">${item.revenue}</span>
+                        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">({share}%)</span>
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             </Card>
           </div>
@@ -625,7 +677,7 @@ export function AdminReports() {
               <BarChart data={agentPerformance} barGap={6}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactAxis} />
                 <Tooltip {...tooltipStyle} />
                 <Legend />
                 <Bar key="rp-agent-tasks" dataKey="tasksCreated" name="Tasks Created" fill="var(--primary)" radius={[4, 4, 0, 0]} />
@@ -676,7 +728,7 @@ export function AdminReports() {
               <BarChart data={agentPerformance}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactCurrencyAxis} />
                 <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
                 <Legend />
                 <Bar key="rp-budget" dataKey="budget" name="Total Budget" fill="var(--muted-foreground)" radius={[4, 4, 0, 0]} opacity={0.4} />
@@ -716,8 +768,8 @@ export function AdminReports() {
               <ResponsiveContainer width="100%" height={240}>
                 <LineChart data={dailyData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                  <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
+                  <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactAxis} />
                   <Tooltip {...tooltipStyle} />
                   <Legend />
                   <Line key="rp-new-users" type="monotone" dataKey="users" name="New Users" stroke="var(--primary)" strokeWidth={2.5} dot={{ fill: "var(--primary)", r: 4 }} />

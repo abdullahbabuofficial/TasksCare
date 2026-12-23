@@ -204,7 +204,7 @@ export function PublicPrivacy({ onNavigate }: PublicPrivacyProps) {
             </div>
           </nav>
 
-          <Card className="rounded-2xl border-border/60 p-6 sm:p-8 lg:col-span-8">
+          <Card className="gap-0 rounded-2xl border-border/60 p-6 sm:p-8 lg:col-span-8">
             <div className="space-y-8">
               {sections.map((s) => (
                 <div key={s.id}>

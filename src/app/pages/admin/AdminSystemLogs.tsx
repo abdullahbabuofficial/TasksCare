@@ -82,7 +82,7 @@ const levelConfig: Record<LogLevel, { icon: LucideIcon; label: string; color: st
   info:     { icon: Info,          label: "Info",     color: "text-info",             bg: "bg-info/10",        badgeClass: "text-info border-info/30" },
   warning:  { icon: AlertTriangle, label: "Warning",  color: "text-warning-text",     bg: "bg-warning/10",     badgeClass: "text-warning-text border-warning/30" },
   error:    { icon: XCircle,       label: "Error",    color: "text-destructive-text", bg: "bg-destructive/10", badgeClass: "text-destructive-text border-destructive/30" },
-  security: { icon: Lock,          label: "Security", color: "text-success-text",     bg: "bg-success/10",     badgeClass: "text-success-text border-success/30" },
+  security: { icon: Lock,          label: "Security", color: "text-destructive-text", bg: "bg-destructive/10", badgeClass: "text-destructive-text border-destructive/30" },
 };
 
 const categoryConfig: Record<LogCategory, { icon: LucideIcon; color: string }> = {
@@ -131,7 +131,7 @@ function LogRow({ log }: { log: SystemLog }) {
   const CatIcon = catCfg.icon;
 
   return (
-    <div className={`border-b last:border-0 transition-colors hover:bg-muted/30 ${log.level === "error" ? "bg-destructive/5" : log.level === "security" ? "bg-success/5" : ""}`}>
+    <div className={`border-b last:border-0 transition-colors hover:bg-muted/30 ${log.level === "error" || log.level === "security" ? "bg-destructive/5" : ""}`}>
       <button
         type="button"
         aria-expanded={expanded}
@@ -143,23 +143,23 @@ function LogRow({ log }: { log: SystemLog }) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium">{log.action}</p>
+            <p className="break-words text-sm font-medium">{log.action}</p>
             <Badge variant="outline" className={`text-xs capitalize ${cfg.badgeClass}`}>{cfg.label}</Badge>
             <Badge variant="outline" className={`text-xs capitalize ${roleColors[log.actorRole]}`}>{log.actorRole}</Badge>
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">{log.details}</p>
+          <p className="mt-0.5 break-words text-xs text-muted-foreground line-clamp-2">{log.details}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <User className="size-3" />{log.actor}
+            <span className="flex min-w-0 items-center gap-1 break-all">
+              <User className="size-3 shrink-0" />{log.actor}
             </span>
-            <span className="flex items-center gap-1">
-              <Globe className="size-3" />{log.ip}
+            <span className="flex items-center gap-1 break-all font-mono">
+              <Globe className="size-3 shrink-0" />{log.ip}
             </span>
-            <span className="flex items-center gap-1">
-              <Clock className="size-3" />{log.timestamp}
+            <span className="flex items-center gap-1 tabular-nums">
+              <Clock className="size-3 shrink-0" />{log.timestamp}
             </span>
             <div className={`flex items-center gap-1 capitalize ${catCfg.color}`}>
-              <CatIcon className="size-3" />{log.category}
+              <CatIcon className="size-3 shrink-0" />{log.category}
             </div>
           </div>
         </div>
@@ -171,11 +171,11 @@ function LogRow({ log }: { log: SystemLog }) {
       {expanded && log.metadata && (
         <div className="mx-4 mb-4 rounded-lg border bg-muted/30 p-3">
           <p className="mb-2 text-xs font-medium text-muted-foreground">Metadata</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(log.metadata).map(([key, val]) => (
-              <div key={key} className="rounded-md bg-background p-2">
+              <div key={key} className="min-w-0 rounded-md bg-background p-2">
                 <p className="text-xs text-muted-foreground capitalize">{key.replace(/([A-Z])/g, " $1")}</p>
-                <p className="text-xs font-mono font-medium">{String(val)}</p>
+                <p className="break-all font-mono text-xs font-medium">{String(val)}</p>
               </div>
             ))}
           </div>
@@ -306,8 +306,8 @@ export function AdminSystemLogs() {
         </div>
 
         {/* Filters */}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <div className="relative flex-1 min-w-48">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+          <div className="relative sm:col-span-2 lg:min-w-48 lg:flex-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search logs..."
@@ -317,7 +317,7 @@ export function AdminSystemLogs() {
             />
           </div>
           <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1); }}>
-            <SelectTrigger aria-label="Filter logs by category" className="w-36"><SelectValue placeholder="Category" /></SelectTrigger>
+            <SelectTrigger aria-label="Filter logs by category" className="w-full lg:w-40"><SelectValue placeholder="Category" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Categories</SelectItem>
               <SelectItem value="auth">Auth</SelectItem>
@@ -329,7 +329,7 @@ export function AdminSystemLogs() {
             </SelectContent>
           </Select>
           <Select value={actorFilter} onValueChange={(v) => { setActorFilter(v); setPage(1); }}>
-            <SelectTrigger aria-label="Filter logs by actor role" className="w-32"><SelectValue placeholder="Actor" /></SelectTrigger>
+            <SelectTrigger aria-label="Filter logs by actor role" className="w-full lg:w-36"><SelectValue placeholder="Actor" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Actors</SelectItem>
               <SelectItem value="admin">Admin</SelectItem>
@@ -339,7 +339,7 @@ export function AdminSystemLogs() {
             </SelectContent>
           </Select>
           {(searchQuery || levelFilter !== "all" || categoryFilter !== "all" || actorFilter !== "all") && (
-            <Button variant="ghost" size="sm" className="gap-1.5" onClick={handleClearFilters}>
+            <Button variant="ghost" size="sm" className="gap-1.5 sm:col-span-2 lg:col-span-1" onClick={handleClearFilters}>
               <X className="size-3.5" />Clear
             </Button>
           )}
@@ -374,47 +374,73 @@ export function AdminSystemLogs() {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page === 1}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  Previous
-                </Button>
-                <nav aria-label="Pagination" className="flex items-center gap-1">
-                  {getPaginationItems(page, totalPages).map((item, idx) =>
-                    item === "ellipsis" ? (
-                      <span
-                        key={`ellipsis-${idx}`}
-                        aria-hidden="true"
-                        className="px-1 text-sm text-muted-foreground"
-                      >
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={`page-${item}`}
-                        type="button"
-                        aria-label={`Page ${item}`}
-                        aria-current={page === item ? "page" : undefined}
-                        onClick={() => setPage(item)}
-                        className={`flex size-10 items-center justify-center rounded-lg text-sm tabular-nums transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8 ${page === item ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-                      >
-                        {item}
-                      </button>
-                    ),
-                  )}
-                </nav>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page === totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
+              <div className="border-t px-4 py-3">
+                {/* Mobile compact pagination */}
+                <div className="flex items-center justify-between gap-2 sm:hidden">
+                  <Button
+                    variant="outline"
+                    className="min-h-11 px-3"
+                    disabled={page === 1}
+                    onClick={() => setPage((p) => p - 1)}
+                  >
+                    Prev
+                  </Button>
+                  <span className="text-sm font-medium tabular-nums text-muted-foreground">
+                    Page {page} of {totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    className="min-h-11 px-3"
+                    disabled={page === totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+
+                {/* Tablet & desktop numbered pagination */}
+                <div className="hidden flex-wrap items-center justify-between gap-2 sm:flex">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page === 1}
+                    onClick={() => setPage((p) => p - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <nav aria-label="Pagination" className="flex items-center gap-1">
+                    {getPaginationItems(page, totalPages).map((item, idx) =>
+                      item === "ellipsis" ? (
+                        <span
+                          key={`ellipsis-${idx}`}
+                          aria-hidden="true"
+                          className="px-1 text-sm text-muted-foreground"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={`page-${item}`}
+                          type="button"
+                          aria-label={`Page ${item}`}
+                          aria-current={page === item ? "page" : undefined}
+                          onClick={() => setPage(item)}
+                          className={`flex size-10 items-center justify-center rounded-lg text-sm tabular-nums transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8 ${page === item ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                        >
+                          {item}
+                        </button>
+                      ),
+                    )}
+                  </nav>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page === totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
               </div>
             )}
           </Card>

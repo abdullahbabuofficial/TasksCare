@@ -158,11 +158,11 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               verified escrow-funded payouts, typically reviewed within 24 hours.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Button
                 asChild
                 size="lg"
-                className="group h-12 gap-2 px-6 text-sm font-semibold shadow-md"
+                className="group h-12 w-full gap-2 px-6 text-sm font-semibold shadow-md sm:w-auto"
               >
                 <a href={buildFullPath("/sign-up")}>
                   Get started — it&apos;s free
@@ -176,7 +176,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                 asChild
                 variant="outline"
                 size="lg"
-                className="h-12 px-6 text-sm font-semibold"
+                className="h-12 w-full px-6 text-sm font-semibold sm:w-auto"
               >
                 <a href={buildFullPath("/sign-in")}>Sign in</a>
               </Button>
@@ -292,7 +292,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
           {FEATURE_CARDS.map((f) => {
             const Icon = f.icon;
             return (
-              <Card key={f.title} className="rounded-2xl border-border/60 p-6">
+              <Card key={f.title} className="gap-0 rounded-2xl border-border/60 p-6">
                 <span
                   className={`inline-flex size-11 items-center justify-center rounded-xl ${f.accent}`}
                 >
@@ -369,9 +369,9 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                 {PAYMENT_METHODS.map((m) => (
                   <div
                     key={m.id}
-                    className="flex w-[calc(50%-0.3125rem)] flex-col items-center gap-2 rounded-xl border border-border/60 bg-card px-2 py-3 sm:w-[152px] sm:p-4"
+                    className="flex w-[calc(50%-0.3125rem)] flex-col items-center gap-2 rounded-xl bg-muted/40 px-2 py-3 sm:w-[152px] sm:p-4"
                   >
-                    <PaymentMethodIcon method={m} className="size-11 sm:size-12" />
+                    <PaymentMethodIcon method={m} hideBadge className="size-11 sm:size-12" />
                     <p className="text-center text-[11px] font-medium leading-tight sm:text-xs">{m.label}</p>
                   </div>
                 ))}
@@ -383,9 +383,9 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
 
       {/* ─────────────── Prize milestones teaser ────────── */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-20">
-        <Card className="overflow-hidden rounded-3xl border-border/60 p-0">
+        <Card className="gap-0 overflow-hidden rounded-3xl border-border/60 p-0">
           <div className="grid items-center gap-6 bg-gradient-to-br from-violet-800 via-fuchsia-800 to-rose-700 p-5 text-white sm:p-10 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-6">
               <Badge
                 variant="outline"
                 className="border-white/30 bg-white/10 text-[11px] font-semibold uppercase tracking-wider text-white"
@@ -405,7 +405,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                   asChild
                   size="lg"
                   variant="outline"
-                  className="h-11 gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                  className="h-11 w-full gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white sm:w-auto"
                 >
                   <a href={buildFullPath("/sign-up")}>
                     Start earning prizes
@@ -414,7 +414,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                 </Button>
               </div>
             </div>
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-6">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
                 {[
                   { count: "50", label: "Voucher" },
@@ -425,10 +425,10 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                     key={p.label}
                     className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/30 bg-white/10 px-3.5 py-3 backdrop-blur-sm sm:flex-col sm:items-start sm:gap-1"
                   >
-                    <p className="text-xs font-semibold uppercase tracking-wider tabular-nums text-white/95">
+                    <p className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider tabular-nums text-white/95">
                       {p.count} tasks
                     </p>
-                    <p className="break-words text-sm font-semibold text-white">{p.label}</p>
+                    <p className="whitespace-nowrap text-sm font-semibold text-white">{p.label}</p>
                   </div>
                 ))}
               </div>
@@ -540,11 +540,11 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             Sign up in under a minute. No credit card required. Most submissions are typically
             reviewed within 24 hours.
           </p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
             <Button
               asChild
               size="lg"
-              className="group h-12 gap-2 px-6 text-sm font-semibold shadow-md"
+              className="group h-12 w-full gap-2 px-6 text-sm font-semibold shadow-md sm:w-auto"
             >
               <a href={buildFullPath("/sign-up")}>
                 Create my free account
@@ -558,7 +558,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               asChild
               variant="outline"
               size="lg"
-              className="h-12 px-6 text-sm font-semibold"
+              className="h-12 w-full px-6 text-sm font-semibold sm:w-auto"
             >
               <a
                 href={buildFullPath("/blogs")}

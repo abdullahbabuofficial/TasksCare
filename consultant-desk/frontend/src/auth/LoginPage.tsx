@@ -34,10 +34,10 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950">
+    <div className="min-h-dvh bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[max(0.5rem,env(safe-area-inset-top,0px))] focus:left-[max(0.5rem,env(safe-area-inset-left,0px))] focus:z-50 focus:rounded-md focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
       >
         Skip to main content
       </a>
@@ -90,7 +90,7 @@ export function LoginPage() {
               }}
               aria-invalid={error ? "true" : undefined}
               aria-describedby={error ? "login-error" : undefined}
-              className="w-full min-h-11 bg-slate-950 border border-slate-700 hover:border-slate-600 focus:border-indigo-500 rounded-lg px-3 py-2.5 text-slate-100 placeholder:text-slate-400 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40 mb-4"
+              className="w-full h-11 bg-slate-950 border border-slate-700 hover:border-slate-600 focus:border-indigo-500 rounded-lg px-3 py-2 text-base lg:text-sm [@media(pointer:coarse)]:text-base text-slate-100 placeholder:text-slate-400 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40 mb-4"
               placeholder="you@taskscare.com"
             />
 
@@ -109,7 +109,7 @@ export function LoginPage() {
               }}
               aria-invalid={error ? "true" : undefined}
               aria-describedby={error ? "login-error" : undefined}
-              className="w-full min-h-11 bg-slate-950 border border-slate-700 hover:border-slate-600 focus:border-indigo-500 rounded-lg px-3 py-2.5 text-slate-100 placeholder:text-slate-400 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40 mb-5"
+              className="w-full h-11 bg-slate-950 border border-slate-700 hover:border-slate-600 focus:border-indigo-500 rounded-lg px-3 py-2 text-base lg:text-sm [@media(pointer:coarse)]:text-base text-slate-100 placeholder:text-slate-400 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40 mb-5"
               placeholder="••••••••"
             />
 

@@ -565,7 +565,7 @@ export function UserSettings() {
     <PageContainer variant="dashboard">
       <h1 className="sr-only">Settings</h1>
       {/* ── Identity hero ─────────────────────────────────────────────── */}
-      <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
+      <Card className="gap-0 overflow-hidden rounded-2xl border-border/60 p-0">
         <div className="relative bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06] p-5 sm:p-6">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,color-mix(in_srgb,var(--primary)_10%,transparent),transparent)]" />
           <div className="relative flex items-center gap-4">
@@ -614,7 +614,7 @@ export function UserSettings() {
           <SectionTitle icon={Sparkles} accent="accent">
             Appearance
           </SectionTitle>
-          <Card className="rounded-xl border-border/60 p-4">
+          <Card className="gap-0 rounded-xl border-border/60 p-4">
             <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Theme
             </p>
@@ -922,7 +922,7 @@ export function UserSettings() {
       </div>
 
       {/* ── Danger zone ──────────────────────────────────────────────── */}
-      <Card className="rounded-xl border-destructive/30 bg-destructive/[0.04] p-4">
+      <Card className="gap-0 rounded-xl border-destructive/30 bg-destructive/[0.04] p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-destructive-text">Danger zone</p>
@@ -1011,7 +1011,9 @@ export function UserSettings() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className="mt-2"
-              inputMode="numeric"
+              inputMode="tel"
+              autoComplete="tel"
+              enterKeyHint="done"
             />
           </div>
           <DialogFooter>
@@ -1109,7 +1111,7 @@ export function UserSettings() {
                     }
                     className={cn(
                       "mt-2",
-                      activeMethodMeta.kind === "crypto" && "font-mono text-xs",
+                      activeMethodMeta.kind === "crypto" && "font-mono text-base sm:text-xs",
                       methodForm.accountError && "border-destructive",
                     )}
                     autoCapitalize="off"
@@ -1129,29 +1131,27 @@ export function UserSettings() {
                 </div>
               )}
 
-              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-                <div>
-                  {methodValue(activeMethodId) && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5 text-destructive-text hover:bg-destructive/10"
-                      disabled={busy}
-                      onClick={() => void onRemoveMethod(activeMethodId)}
-                    >
-                      <Trash2 className="size-3.5" /> Remove
-                    </Button>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={close} disabled={busy}>
+              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                {methodValue(activeMethodId) ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1.5 text-destructive-text hover:bg-destructive/10 sm:mr-auto"
+                    disabled={busy}
+                    onClick={() => void onRemoveMethod(activeMethodId)}
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" /> Remove
+                  </Button>
+                ) : null}
+                <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+                  <Button variant="outline" className="flex-1 sm:flex-none" onClick={close} disabled={busy}>
                     Cancel
                   </Button>
-                  <Button onClick={() => void onSaveMethod(activeMethodId)} disabled={busy}>
+                  <Button className="flex-1 sm:flex-none" onClick={() => void onSaveMethod(activeMethodId)} disabled={busy}>
                     {busy ? (
-                      <Loader2 className="mr-1 size-3.5 animate-spin" />
+                      <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
                     ) : (
-                      <Save className="mr-1 size-3.5" />
+                      <Save className="mr-1 size-3.5" aria-hidden="true" />
                     )}
                     Save
                   </Button>
@@ -1186,17 +1186,17 @@ export function UserSettings() {
                   <div
                     key={s.id}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl border p-3",
+                      "flex items-center gap-2.5 rounded-xl border p-3 sm:gap-3",
                       isCurrent ? "border-success/40 bg-success/[0.04]" : "border-border/60",
                     )}
                   >
                     <span
                       className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                        "hidden sm:flex size-9 shrink-0 items-center justify-center rounded-lg",
                         isCurrent ? "bg-success/15 text-success-text" : "bg-muted text-muted-foreground",
                       )}
                     >
-                      <Smartphone className="size-4" />
+                      <Smartphone className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
@@ -1208,14 +1208,14 @@ export function UserSettings() {
                       </p>
                     </div>
                     {isCurrent ? (
-                      <Badge variant="outline" className="bg-success/10 text-[11px] text-success-text">
+                      <Badge variant="outline" className="shrink-0 bg-success/10 text-[11px] text-success-text">
                         This device
                       </Badge>
                     ) : (
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-destructive-text hover:bg-destructive/10"
+                        className="shrink-0 text-destructive-text hover:bg-destructive/10"
                         disabled={busy}
                         onClick={() => void onRevokeSession(s.id)}
                       >

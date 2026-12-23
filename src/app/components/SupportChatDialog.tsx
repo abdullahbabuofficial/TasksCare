@@ -134,35 +134,35 @@ export function SupportChatDialog({ open, onOpenChange }: SupportChatDialogProps
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "sm:max-w-lg p-0 gap-0 overflow-hidden",
-          "h-[85dvh] max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:h-[640px] sm:max-h-[min(640px,calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))]",
+          "inset-0 top-0 left-0 translate-x-0 translate-y-0 h-dvh max-h-dvh w-screen max-w-none rounded-none border-0 p-0 gap-0 overflow-hidden pt-[env(safe-area-inset-top,0px)] [&>button:last-child]:top-[calc(0.75rem+env(safe-area-inset-top,0px))]",
+          "sm:inset-auto sm:top-[50%] sm:left-[50%] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:h-[min(640px,calc(100dvh-2rem))] sm:max-h-[min(640px,calc(100dvh-2rem))] sm:w-full sm:max-w-lg sm:rounded-2xl sm:border sm:pt-0 sm:[&>button:last-child]:top-3",
           "flex flex-col",
         )}
       >
-        <DialogHeader className="px-4 py-3 pr-14 md:pr-12 border-b flex flex-row items-center gap-2 space-y-0">
+        <DialogHeader className="px-4 py-3 pr-14 sm:pr-12 border-b flex flex-row items-center gap-2 space-y-0 text-left">
           {view.kind !== "list" && (
             <button
               onClick={() => setView({ kind: "list" })}
-              className="-ml-1 inline-flex size-8 items-center justify-center rounded-md hover:bg-muted/60"
+              className="-ml-1.5 inline-flex size-11 [@media(pointer:fine)]:size-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-md hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Back"
               type="button"
             >
-              <ArrowLeft className="size-4" />
+              <ArrowLeft className="size-4" aria-hidden="true" />
             </button>
           )}
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <MessageCircle className="size-4" strokeWidth={2.25} />
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <MessageCircle className="size-4" strokeWidth={2.25} aria-hidden="true" />
             </span>
-            <div className="min-w-0">
-              <DialogTitle className="text-sm font-semibold leading-tight">
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="truncate text-sm font-semibold leading-tight">
                 {view.kind === "thread"
                   ? "Conversation"
                   : view.kind === "new"
                     ? "New conversation"
                     : "Live Chat Support"}
               </DialogTitle>
-              <DialogDescription className="text-[11px] text-muted-foreground leading-tight">
+              <DialogDescription className="truncate text-[11px] text-muted-foreground leading-tight">
                 {view.kind === "thread"
                   ? "Replies arrive here automatically."
                   : "We typically reply within a few hours."}
@@ -476,7 +476,7 @@ function NewTicketForm({
           </p>
         </div>
       </div>
-      <div className="border-t px-4 py-3 flex items-center justify-end gap-2">
+      <div className="border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] flex items-center justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
@@ -812,7 +812,7 @@ function ChatThread({
         )}
       </div>
 
-      <div className="border-t bg-background p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] flex flex-col gap-2">
+      <div className="border-t bg-background p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] flex flex-col gap-2">
         {(pendingFile || fileError) && (
           <div
             role={fileError ? "alert" : undefined}
@@ -823,7 +823,7 @@ function ChatThread({
                 : "bg-muted ring-border text-foreground",
             )}
           >
-            <Paperclip className="size-3.5 shrink-0 opacity-70" />
+            <Paperclip className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
             <span className="truncate flex-1">
               {fileError ?? `${pendingFile!.name} · ${(pendingFile!.size / 1024).toFixed(0)} KB`}
             </span>
@@ -835,9 +835,9 @@ function ChatThread({
                   setPendingFile(null);
                   if (fileInputRef.current) fileInputRef.current.value = "";
                 }}
-                className="text-muted-foreground hover:text-foreground"
+                className="-my-1.5 -mr-1.5 inline-flex size-11 [@media(pointer:fine)]:size-7 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-3.5" />
+                <X className="size-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -857,36 +857,46 @@ function ChatThread({
             aria-label="Attach file"
             title="Attach a file (PNG, JPG, GIF, WEBP, or PDF — max 5 MB)"
             className={cn(
-              "size-9 shrink-0 inline-flex items-center justify-center rounded-md",
-              "border border-input bg-background hover:bg-muted/50",
+              "size-11 [@media(pointer:fine)]:size-9 shrink-0 inline-flex cursor-pointer touch-manipulation items-center justify-center rounded-md",
+              "border border-input bg-background hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               "disabled:cursor-not-allowed disabled:opacity-50",
             )}
           >
-            <Paperclip className="size-4 text-muted-foreground" />
+            <Paperclip className="size-4 text-muted-foreground" aria-hidden="true" />
           </button>
           <Textarea
-            rows={2}
+            rows={1}
             maxLength={10_000}
             aria-label="Message reply"
             disabled={sending || closed}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+              if (
+                e.key === "Enter" &&
+                !e.nativeEvent.isComposing &&
+                !e.shiftKey &&
+                !e.altKey &&
+                !e.metaKey &&
+                !e.ctrlKey &&
+                typeof window !== "undefined" &&
+                window.matchMedia("(pointer: fine)").matches
+              ) {
                 e.preventDefault();
                 void send();
               }
             }}
             placeholder={closed ? "This conversation is closed." : "Type a message…"}
-            className="flex-1 min-w-0 w-auto resize-none max-h-36"
+            className="flex-1 min-w-0 w-auto resize-none min-h-11 [@media(pointer:fine)]:min-h-9 max-h-28 text-base sm:text-sm"
           />
           <Button
             size="icon"
+            className="size-11 [@media(pointer:fine)]:size-9 shrink-0"
             onClick={() => void send()}
             disabled={sending || closed || (!draft.trim() && !pendingFile)}
             aria-label="Send message"
           >
-            {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            {sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
           </Button>
         </div>
       </div>
@@ -922,7 +932,7 @@ function Bubble({
     <div className={cn("flex w-full", mine ? "justify-end" : "justify-start")}>
       <div
         className={cn(
-          "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-sm",
+          "max-w-[85%] min-w-0 rounded-2xl px-3.5 py-2 text-sm shadow-sm",
           mine
             ? "bg-primary text-primary-foreground rounded-br-md"
             : "bg-muted text-foreground rounded-bl-md",
@@ -934,7 +944,7 @@ function Bubble({
           </div>
         )}
         {hasBody && (
-          <div className="leading-relaxed whitespace-pre-wrap break-words">{message.body}</div>
+          <div className="leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.body}</div>
         )}
         {hasAttachment && (
           <SupportAttachmentBlock

@@ -70,7 +70,18 @@ export function UserEarnings() {
   const filteredEarnings =
     activeFilter === "all" ? earnings : earnings.filter((e) => e.type === activeFilter);
 
-  const formatChartTick = (value: number) => fmt(value);
+  const formatChartTick = (usd: number) => {
+    const val = currency === "USD" ? usd : convertCurrency(usd, "USD", "BDT");
+    const sym = currency === "USD" ? "$" : "৳";
+    const abs = Math.abs(val);
+    if (abs >= 1_000_000) {
+      return `${sym}${Number((val / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1))}M`;
+    }
+    if (abs >= 1_000) {
+      return `${sym}${Number((val / 1_000).toFixed(abs >= 10_000 ? 0 : 1))}k`;
+    }
+    return `${sym}${Number(val.toFixed(abs > 0 && abs < 10 ? 1 : 0))}`;
+  };
 
   // Initial-load skeleton only (don't flash during background refreshes).
   if (remoteDataEnabled && isDataLoading && transactions.length === 0) {
@@ -91,17 +102,17 @@ export function UserEarnings() {
     <PageContainer variant="dashboard">
       <h1 className="sr-only">Earnings</h1>
       {/* Hero earnings card is the visual top */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
-        <Card className="rounded-2xl border-border/60 bg-gradient-to-br from-success/15 via-card to-card p-5 lg:col-span-1">
-          <div className="flex items-center justify-between">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-success/20 text-success-text">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Card className="gap-0 rounded-2xl border-border/60 bg-gradient-to-br from-success/15 via-card to-card p-4 sm:p-5 lg:col-span-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-success/20 text-success-text sm:size-9">
               <TrendingUp className="size-4" strokeWidth={2.25} aria-hidden="true" />
             </span>
             <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Total
             </p>
           </div>
-          <p className="mt-3 text-3xl font-semibold tabular-nums tracking-tight text-success-text">
+          <p className="mt-2.5 truncate text-xl font-semibold tabular-nums tracking-tight text-success-text sm:mt-3 sm:text-3xl">
             {fmt(totalEarnings)}
           </p>
         </Card>
@@ -112,14 +123,14 @@ export function UserEarnings() {
 
       {/* Charts row */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
-        <Card className="rounded-xl border-border/60 p-4 sm:p-5">
+        <Card className="gap-0 rounded-xl border-border/60 p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <TrendingUp className="size-4 text-success-text" aria-hidden="true" />
             <h2 className="text-sm font-semibold">7 days</h2>
           </div>
           <div className="mt-4">
             <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={earningsData} margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
+              <AreaChart data={earningsData} margin={{ top: 5, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="ue-colorTotal" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.35} />
@@ -129,6 +140,7 @@ export function UserEarnings() {
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis
+                  width={48}
                   stroke="var(--muted-foreground)"
                   fontSize={11}
                   tickLine={false}
@@ -157,17 +169,18 @@ export function UserEarnings() {
           </div>
         </Card>
 
-        <Card className="rounded-xl border-border/60 p-4 sm:p-5">
+        <Card className="gap-0 rounded-xl border-border/60 p-4 sm:p-5">
           <div className="flex items-center gap-2">
-            <Users className="size-4 text-accent-text" />
+            <Users className="size-4 text-accent-text" aria-hidden="true" />
             <h2 className="text-sm font-semibold">Tasks vs Referrals</h2>
           </div>
           <div className="mt-4">
             <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={earningsData} margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
+              <BarChart data={earningsData} margin={{ top: 5, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis
+                  width={48}
                   stroke="var(--muted-foreground)"
                   fontSize={11}
                   tickLine={false}
@@ -205,7 +218,7 @@ export function UserEarnings() {
         </FilterChipGroup>
 
         {filteredEarnings.length === 0 ? (
-          <Card className="p-8 text-center">
+          <Card className="gap-0 p-6 text-center sm:p-8">
             <Sparkles className="mx-auto size-8 text-muted-foreground/60" />
             <p className="mt-3 text-sm font-medium text-muted-foreground">No earnings yet</p>
           </Card>

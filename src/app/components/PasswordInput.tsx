@@ -44,7 +44,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
           aria-label={show ? "Hide password" : "Show password"}
           aria-pressed={show}
           onClick={() => setShow((prev) => !prev)}
-          className="absolute right-0 top-1/2 size-11 -translate-y-1/2 text-muted-foreground hover:bg-transparent hover:text-foreground md:size-9"
+          className="absolute right-0 top-1/2 size-11 -translate-y-1/2 touch-manipulation text-muted-foreground hover:bg-transparent hover:text-foreground [@media(pointer:fine)]:size-9"
         >
           {show ? (
             <EyeOff className="size-4" aria-hidden="true" />

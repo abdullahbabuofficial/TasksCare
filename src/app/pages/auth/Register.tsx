@@ -123,6 +123,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
   const hasSubmittedRef = useRef(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const inviteCodeInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const confirmPasswordInputRef = useRef<HTMLInputElement>(null);
   const termsContainerRef = useRef<HTMLDivElement>(null);
@@ -200,19 +201,18 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
     });
 
     if (nameError || emailError || passwordError || confirmPasswordError || agreeTermsError) {
-      if (nameError) {
-        nameInputRef.current?.focus();
-      } else if (emailError) {
-        emailInputRef.current?.focus();
-      } else if (passwordError) {
-        passwordInputRef.current?.focus();
-      } else if (confirmPasswordError) {
-        confirmPasswordInputRef.current?.focus();
-      } else if (agreeTermsError) {
-        termsContainerRef.current
-          ?.querySelector<HTMLButtonElement>('[role="checkbox"]')
-          ?.focus();
-      }
+      const target: HTMLElement | null = nameError
+        ? nameInputRef.current
+        : emailError
+          ? emailInputRef.current
+          : passwordError
+            ? passwordInputRef.current
+            : confirmPasswordError
+              ? confirmPasswordInputRef.current
+              : (termsContainerRef.current?.querySelector<HTMLButtonElement>('[role="checkbox"]') ??
+                null);
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
       toast.error(
         nameError || emailError || passwordError || confirmPasswordError
           ? "Please fix the errors before continuing"
@@ -302,6 +302,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
               <Input
                 ref={nameInputRef}
                 id="name"
+                name="name"
                 autoComplete="name"
                 autoCapitalize="words"
                 enterKeyHint="next"
@@ -313,6 +314,12 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                   const value = e.target.value;
                   setFormData((prev) => ({ ...prev, name: value }));
                   if (errors.name) setErrors((prev) => ({ ...prev, name: validateName(value) }));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    emailInputRef.current?.focus();
+                  }
                 }}
                 onBlur={() => setErrors((prev) => ({ ...prev, name: validateName(formData.name) }))}
                 className={`h-11 pl-10 ${errors.name ? "border-destructive" : ""}`}
@@ -337,6 +344,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
               <Input
                 ref={emailInputRef}
                 id="email"
+                name="email"
                 type="email"
                 inputMode="email"
                 autoComplete="email"
@@ -352,6 +360,12 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                   const value = e.target.value;
                   setFormData((prev) => ({ ...prev, email: value }));
                   if (errors.email) setErrors((prev) => ({ ...prev, email: validateEmail(value) }));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    inviteCodeInputRef.current?.focus();
+                  }
                 }}
                 onBlur={() =>
                   setErrors((prev) => ({ ...prev, email: validateEmail(formData.email) }))
@@ -377,10 +391,18 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                 aria-hidden="true"
               />
               <Input
+                ref={inviteCodeInputRef}
                 id="inviteCode"
+                name="inviteCode"
                 placeholder="From a friend's invite link"
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    passwordInputRef.current?.focus();
+                  }
+                }}
                 autoComplete="off"
                 autoCapitalize="characters"
                 autoCorrect="off"
@@ -391,7 +413,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-4">
             <div>
               <Label htmlFor="password" className="text-sm font-medium">
                 Password
@@ -404,6 +426,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                 <PasswordInput
                   ref={passwordInputRef}
                   id="password"
+                  name="password"
                   autoComplete="new-password"
                   enterKeyHint="next"
                   placeholder="••••••••"
@@ -420,6 +443,12 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                         ? { confirmPassword: validateConfirmPassword(formData.confirmPassword, value) }
                         : {}),
                     }));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      confirmPasswordInputRef.current?.focus();
+                    }
                   }}
                   onBlur={() =>
                     setErrors((prev) => ({
@@ -453,8 +482,9 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                 <PasswordInput
                   ref={confirmPasswordInputRef}
                   id="confirmPassword"
+                  name="confirmPassword"
                   autoComplete="new-password"
-                  enterKeyHint="go"
+                  enterKeyHint={formData.agreeTerms ? "go" : "done"}
                   placeholder="••••••••"
                   value={formData.confirmPassword}
                   aria-invalid={Boolean(errors.confirmPassword)}
@@ -537,7 +567,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
           )}
 
           <div>
-            <div ref={termsContainerRef} className="flex min-h-10 items-start gap-2.5 pt-1">
+            <div ref={termsContainerRef} className="flex min-h-11 items-start gap-2.5 pt-1">
               <Checkbox
                 id="terms"
                 checked={formData.agreeTerms}
@@ -561,7 +591,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                     href={buildFullPath("/terms")}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9"
+                    className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:fine)]:min-h-9"
                   >
                     Read Terms of Service
                     <span className="sr-only"> (opens in a new tab)</span>
@@ -570,7 +600,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
                     href={buildFullPath("/privacy")}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9"
+                    className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:fine)]:min-h-9"
                   >
                     Read Privacy Policy
                     <span className="sr-only"> (opens in a new tab)</span>
@@ -612,7 +642,7 @@ export function Register({ onRegister, onNavigateToLogin }: RegisterProps) {
           <Button
             type="button"
             variant="link"
-            className="inline-flex h-auto min-h-11 items-center px-1 text-sm font-semibold md:min-h-9"
+            className="inline-flex h-auto min-h-11 items-center px-1 text-sm font-semibold [@media(pointer:fine)]:min-h-9"
             disabled={isSubmitting}
             onClick={() => onNavigateToLogin?.()}
           >

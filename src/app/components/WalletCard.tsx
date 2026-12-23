@@ -29,11 +29,11 @@ export function WalletCard({
 }: WalletCardProps) {
   if (variant === "compact") {
     return (
-      <Card className="bg-gradient-to-br from-primary to-primary-dark p-4 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white">
+      <Card className="gap-0 bg-gradient-to-br from-primary to-primary-dark p-4 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs opacity-90">Total Balance</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
+            <p className="mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight">
               {formatCurrency(totalBalance, currency)}
             </p>
           </div>
@@ -104,15 +104,15 @@ export function WalletCard({
       </div>
 
       {showActions && (
-        <div className="flex gap-2.5 border-t border-border/40 bg-muted/20 p-3 sm:gap-3 sm:p-4">
+        <div className="flex flex-wrap gap-2.5 border-t border-border/40 bg-muted/20 p-3 sm:flex-nowrap sm:gap-3 sm:p-4">
           {onDeposit && (
-            <Button onClick={onDeposit} className="flex-1 gap-2 rounded-xl font-semibold shadow-sm">
+            <Button onClick={onDeposit} className="min-w-0 flex-1 gap-2 rounded-xl font-semibold shadow-sm">
               <ArrowDownRight className="size-4" aria-hidden="true" />
               Deposit
             </Button>
           )}
           {onWithdraw && (
-            <Button onClick={onWithdraw} variant="outline" className="flex-1 gap-2 rounded-xl border-border/80 font-semibold shadow-sm">
+            <Button onClick={onWithdraw} variant="outline" className="min-w-0 flex-1 gap-2 rounded-xl border-border/80 font-semibold shadow-sm">
               <ArrowUpRight className="size-4" aria-hidden="true" />
               Withdraw
             </Button>

@@ -269,18 +269,18 @@ export function AdminSettings() {
 
   return (
     <PageContainer variant="feed">
-      <Card className="p-6">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="p-4 sm:p-6">
+        <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-2 text-primary">
+            <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
               <Shield className="size-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-xl font-semibold">Super Admin Control Center</h1>
               <p className="text-sm text-muted-foreground">Critical platform health and credential operations</p>
             </div>
           </div>
-          <Badge variant={isSuperAdmin ? "default" : "outline"} className={isSuperAdmin ? "bg-success text-success-foreground" : ""}>
+          <Badge variant={isSuperAdmin ? "default" : "outline"} className={`w-fit ${isSuperAdmin ? "bg-success text-success-foreground" : ""}`}>
             {isSuperAdmin ? "Unlocked" : "Locked"}
           </Badge>
         </div>
@@ -289,23 +289,23 @@ export function AdminSettings() {
           <Alert>
             <Lock className="size-4" />
             <AlertTitle>Super Admin only</AlertTitle>
-            <AlertDescription>
-              Current Super Admin: {superAdminEmail}. Normal Admin accounts cannot view health internals or rotate credentials.
+            <AlertDescription className="break-words">
+              Current Super Admin: <span className="break-all font-medium">{superAdminEmail}</span>. Normal Admin accounts cannot view health internals or rotate credentials.
             </AlertDescription>
           </Alert>
         ) : (
-          <div className="space-y-6">
-            <div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+          <div className="space-y-5 sm:space-y-6">
+            <div className="flex flex-col gap-3 rounded-lg border p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+              <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium">
-                  <Activity className="size-4 text-primary" />
+                  <Activity className="size-4 shrink-0 text-primary" />
                   Platform Health
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Status: {health?.status ?? "not loaded"} · Latency: {health?.server.latencyMs ?? 0}ms
                 </p>
               </div>
-              <Button variant="outline" className="gap-2" onClick={refreshSuperAdminConsole} disabled={isLoadingConsole}>
+              <Button variant="outline" className="w-full gap-2 sm:w-auto" onClick={refreshSuperAdminConsole} disabled={isLoadingConsole}>
                 <RefreshCw className={`size-4 ${isLoadingConsole ? "animate-spin" : ""}`} />
                 Refresh
               </Button>
@@ -313,39 +313,39 @@ export function AdminSettings() {
 
             {health && (
               <div className="grid gap-4 lg:grid-cols-2">
-                <div className="rounded-lg border p-4">
+                <div className="rounded-lg border p-3.5 sm:p-4">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-medium">
                     <Server className="size-4 text-primary" />
                     Server Info
                   </h3>
                   <dl className="grid gap-2 text-sm">
                     <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Project</dt>
-                      <dd className="font-mono text-xs">{health.server.projectRef ?? "unknown"}</dd>
+                      <dt className="shrink-0 text-muted-foreground">Project</dt>
+                      <dd className="min-w-0 break-all text-right font-mono text-xs">{health.server.projectRef ?? "unknown"}</dd>
                     </div>
                     <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Region</dt>
-                      <dd className="font-mono text-xs">{health.server.region}</dd>
+                      <dt className="shrink-0 text-muted-foreground">Region</dt>
+                      <dd className="min-w-0 break-all text-right font-mono text-xs">{health.server.region}</dd>
                     </div>
                     <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Deployment</dt>
-                      <dd className="max-w-48 truncate font-mono text-xs">{health.server.deploymentId}</dd>
+                      <dt className="shrink-0 text-muted-foreground">Deployment</dt>
+                      <dd className="min-w-0 break-all text-right font-mono text-xs">{health.server.deploymentId}</dd>
                     </div>
                     <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Server Time</dt>
-                      <dd className="font-mono text-xs">{new Date(health.server.serverTime).toLocaleString()}</dd>
+                      <dt className="shrink-0 text-muted-foreground">Server Time</dt>
+                      <dd className="min-w-0 text-right font-mono text-xs">{new Date(health.server.serverTime).toLocaleString()}</dd>
                     </div>
                   </dl>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="rounded-lg border p-3.5 sm:p-4">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-medium">
                     <Database className="size-4 text-primary" />
                     DB Health
                   </h3>
                   <div className="grid grid-cols-2 gap-2">
                     {metricItems.map(([label, value]) => (
-                      <div key={label} className="rounded-md bg-muted/50 p-3">
+                      <div key={label} className="rounded-md bg-muted/50 p-2.5 sm:p-3">
                         <p className="text-xs text-muted-foreground">{label}</p>
                         <p className="text-lg font-semibold tabular-nums">{value}</p>
                       </div>
@@ -356,16 +356,16 @@ export function AdminSettings() {
             )}
 
             {health && (
-              <div className="rounded-lg border p-4">
+              <div className="rounded-lg border p-3.5 sm:p-4">
                 <h3 className="mb-3 text-sm font-medium">Database Checks</h3>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {health.database.checks.map((check) => (
                     <div key={check.name} className="flex items-center justify-between gap-3 rounded-md border p-3">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-sm font-medium">{check.name}</p>
-                        <p className="text-xs text-muted-foreground">{check.message}</p>
+                        <p className="break-words text-xs text-muted-foreground">{check.message}</p>
                       </div>
-                      <Badge variant={check.status === "ok" ? "default" : "destructive"} className={check.status === "ok" ? "bg-success text-success-foreground" : ""}>
+                      <Badge variant={check.status === "ok" ? "default" : "destructive"} className={`shrink-0 ${check.status === "ok" ? "bg-success text-success-foreground" : ""}`}>
                         {check.status}
                       </Badge>
                     </div>
@@ -374,7 +374,7 @@ export function AdminSettings() {
               </div>
             )}
 
-            <div className="rounded-lg border p-4">
+            <div className="rounded-lg border p-3.5 sm:p-4">
               <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-medium">
@@ -459,39 +459,39 @@ export function AdminSettings() {
         )}
       </Card>
 
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-2 text-primary">
+            <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
               <Headset className="size-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="font-semibold">Consultant Desk</h2>
               <p className="text-sm text-muted-foreground">
                 Open the consultant frontend carrying your current session
               </p>
             </div>
           </div>
-          <Button variant="outline" className="gap-2" onClick={() => { void openConsultantDesk(); }}>
+          <Button variant="outline" className="w-full gap-2 sm:w-auto" onClick={() => { void openConsultantDesk(); }}>
             <Headset className="size-4" />
             Open Consultant Desk
           </Button>
         </div>
       </Card>
 
-      <Card className="p-6">
-        <div className="mb-6 flex items-center justify-between">
+      <Card className="p-4 sm:p-6">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 sm:mb-6">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-2 text-primary">
+            <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
               <Settings className="size-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="font-semibold">System Settings</h2>
               <p className="text-sm text-muted-foreground">Configure platform-wide settings</p>
             </div>
           </div>
           {hasChanges && (
-            <span className="text-xs text-warning-text font-medium px-2 py-1 rounded-full bg-warning/10">
+            <span className="rounded-full bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning-text">
               Unsaved changes
             </span>
           )}
@@ -511,9 +511,11 @@ export function AdminSettings() {
                   <Input
                     id="minWithdraw"
                     type="number"
+                    inputMode="decimal"
+                    step="0.01"
                     value={settings.minWithdraw}
                     onChange={(e) => update("minWithdraw", e.target.value)}
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
                 <div>
@@ -521,9 +523,11 @@ export function AdminSettings() {
                   <Input
                     id="maxWithdraw"
                     type="number"
+                    inputMode="decimal"
+                    step="0.01"
                     value={settings.maxWithdraw}
                     onChange={(e) => update("maxWithdraw", e.target.value)}
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
                 <div>
@@ -531,9 +535,11 @@ export function AdminSettings() {
                   <Input
                     id="withdrawalFee"
                     type="number"
+                    inputMode="decimal"
+                    step="0.01"
                     value={settings.withdrawalFee}
                     onChange={(e) => update("withdrawalFee", e.target.value)}
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
                 <div>
@@ -541,9 +547,11 @@ export function AdminSettings() {
                   <Input
                     id="minDeposit"
                     type="number"
+                    inputMode="decimal"
+                    step="0.01"
                     value={settings.minDeposit}
                     onChange={(e) => update("minDeposit", e.target.value)}
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
               </div>
@@ -562,7 +570,7 @@ export function AdminSettings() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="baseCurrency">Base Currency</Label>
-                  <Input id="baseCurrency" value="USD" disabled className="mt-2 opacity-60" />
+                  <Input id="baseCurrency" value="USD" disabled className="mt-2 opacity-60 text-base lg:text-sm" />
                 </div>
                 <div>
                   <Label htmlFor="displayCurrency">Display Currency</Label>
@@ -570,7 +578,7 @@ export function AdminSettings() {
                     id="displayCurrency"
                     value={settings.displayCurrency}
                     onChange={(e) => update("displayCurrency", e.target.value)}
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
                 <div>
@@ -578,13 +586,15 @@ export function AdminSettings() {
                   <Input
                     id="exchangeRate"
                     type="number"
+                    inputMode="decimal"
+                    step="0.01"
                     value={settings.exchangeRate}
                     onChange={(e) => update("exchangeRate", e.target.value)}
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                  <div className="min-w-0">
                     <p className="text-sm font-medium">Auto Update Rate</p>
                     <p className="text-xs text-muted-foreground">Fetch rate from API daily</p>
                   </div>
@@ -606,32 +616,36 @@ export function AdminSettings() {
               Task Settings
             </h3>
             <div className="space-y-3">
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <div>
-                  <p className="text-sm font-medium">Max Daily Tasks per User</p>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 sm:flex-nowrap">
+                <div className="min-w-0">
+                  <Label htmlFor="maxDailyTasks" className="text-sm font-medium">Max Daily Tasks per User</Label>
                   <p className="text-xs text-muted-foreground">Tasks a user can complete per day</p>
                 </div>
                 <Input
+                  id="maxDailyTasks"
                   type="number"
+                  inputMode="numeric"
                   value={settings.maxDailyTasks}
                   onChange={(e) => update("maxDailyTasks", e.target.value)}
-                  className="w-24"
+                  className="w-24 shrink-0 text-base lg:text-sm"
                 />
               </div>
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <div>
-                  <p className="text-sm font-medium">Task Review Period (hrs)</p>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 sm:flex-nowrap">
+                <div className="min-w-0">
+                  <Label htmlFor="reviewPeriod" className="text-sm font-medium">Task Review Period (hrs)</Label>
                   <p className="text-xs text-muted-foreground">Hours before auto-approve</p>
                 </div>
                 <Input
+                  id="reviewPeriod"
                   type="number"
+                  inputMode="numeric"
                   value={settings.reviewPeriod}
                   onChange={(e) => update("reviewPeriod", e.target.value)}
-                  className="w-24"
+                  className="w-24 shrink-0 text-base lg:text-sm"
                 />
               </div>
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <div>
+              <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0">
                   <p className="text-sm font-medium">Allow User Task Creation</p>
                   <p className="text-xs text-muted-foreground">Users can post their own tasks</p>
                 </div>
@@ -649,8 +663,8 @@ export function AdminSettings() {
           <div>
             <h3 className="mb-4 font-medium">System Status</h3>
             <div className="space-y-3">
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <div>
+              <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0">
                   <p className="text-sm font-medium">Maintenance Mode</p>
                   <p className="text-xs text-muted-foreground">Disable all user access</p>
                 </div>
@@ -659,8 +673,8 @@ export function AdminSettings() {
                   onCheckedChange={(v) => update("maintenanceMode", v)}
                 />
               </div>
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <div>
+              <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0">
                   <p className="text-sm font-medium">New User Registration</p>
                   <p className="text-xs text-muted-foreground">Allow new user signups</p>
                 </div>
@@ -669,8 +683,8 @@ export function AdminSettings() {
                   onCheckedChange={(v) => update("newUserRegistration", v)}
                 />
               </div>
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <div>
+              <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0">
                   <p className="text-sm font-medium">Agent Upgrade Requests</p>
                   <p className="text-xs text-muted-foreground">Accept new agent applications</p>
                 </div>
@@ -683,12 +697,12 @@ export function AdminSettings() {
           </div>
 
           {/* ── Action Buttons ── */}
-          <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-            <Button variant="outline" className="flex-1 gap-2" onClick={handleReset}>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:gap-3">
+            <Button variant="outline" className="w-full gap-2 sm:flex-1" onClick={handleReset}>
               <RotateCcw className="size-4" />
               Reset to Default
             </Button>
-            <Button className="flex-1 gap-2" onClick={handleSave} disabled={isSaving}>
+            <Button className="w-full gap-2 sm:flex-1" onClick={handleSave} disabled={isSaving}>
               <Save className="size-4" />
               {isSaving ? "Saving…" : "Save Changes"}
             </Button>
@@ -702,7 +716,7 @@ export function AdminSettings() {
               <Shield className="size-5 text-primary" />
               Admin Password Reset
             </h3>
-            <Card className="border-destructive/20 bg-destructive/5 p-4">
+            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3.5 sm:p-4">
               <p className="mb-4 text-sm text-muted-foreground">
                 This action directly updates a user password through a protected admin endpoint.
               </p>
@@ -715,7 +729,7 @@ export function AdminSettings() {
                     value={targetEmail}
                     onChange={(e) => setTargetEmail(e.target.value)}
                     placeholder="user@example.com"
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
                 <div>
@@ -726,7 +740,7 @@ export function AdminSettings() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="At least 8 characters"
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
                 <div>
@@ -737,20 +751,21 @@ export function AdminSettings() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="mt-2"
+                    className="mt-2 text-base lg:text-sm"
                   />
                 </div>
               </div>
               <div className="mt-4 flex justify-end">
                 <Button
                   variant="destructive"
+                  className="w-full sm:w-auto"
                   onClick={handleAdminPasswordReset}
                   disabled={isResettingPassword}
                 >
                   {isResettingPassword ? "Resetting..." : "Reset User Password"}
                 </Button>
               </div>
-            </Card>
+            </div>
           </div>
         </div>
       </Card>

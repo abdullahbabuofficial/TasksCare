@@ -235,9 +235,14 @@ export function AdminAgents() {
         {/* Agent Roster Tab */}
         <TabsContent value="agents" className="mt-4">
           {/* Desktop Table */}
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
             <Card className="overflow-hidden">
-              <div className="overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Agents table"
+                className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
                 <table className="w-full min-w-[820px]">
                   <thead className="border-b bg-muted/50">
                     <tr>
@@ -248,7 +253,7 @@ export function AdminAgents() {
                       <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Fill Rate</th>
                       <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</th>
                       <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Joined</th>
-                      <th className="w-16 px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">Actions</th>
+                      <th className="sticky right-0 z-10 w-16 bg-muted/95 px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -298,7 +303,7 @@ export function AdminAgents() {
                               </Badge>
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-3 text-sm tabular-nums text-muted-foreground">{agent.joinedDate}</td>
-                            <td className="px-3 py-3 text-right">
+                            <td className="sticky right-0 z-10 bg-card/95 px-3 py-3 text-right backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <Button variant="ghost" size="icon-sm" aria-label="Agent actions"><MoreVertical className="size-4" /></Button>
@@ -324,8 +329,8 @@ export function AdminAgents() {
             </Card>
           </div>
 
-          {/* Mobile Cards */}
-          <div className="space-y-3 md:hidden">
+          {/* Mobile & Tablet Cards */}
+          <div className="space-y-3 lg:hidden">
             {filteredAgents.length === 0 ? (
               <Card className="p-4">
                 <EmptyState
@@ -354,21 +359,25 @@ export function AdminAgents() {
                           <Button variant="ghost" size="icon" aria-label="Agent actions" className="shrink-0"><MoreVertical className="size-4" /></Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}><Eye className="mr-2 size-4" />View</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleViewAgent(agent.id)}><Eye className="mr-2 size-4" />View Details</DropdownMenuItem>
                           <DropdownMenuItem className="text-destructive-text" onClick={() => setSuspendTarget(agent)}><Ban className="mr-2 size-4" />Suspend</DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-3 tabular-nums">
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4 tabular-nums">
                       <div className="rounded-lg bg-muted/50 p-2">
-                        <p className="text-sm font-semibold">{m.activeTasks}</p>
-                        <p className="text-xs text-muted-foreground">Live Tasks</p>
+                        <p className="text-sm font-semibold">{formatCurrency(currency === "USD" ? agent.walletUSD : agent.walletBDT, currency)}</p>
+                        <p className="text-xs text-muted-foreground">Balance</p>
                       </div>
                       <div className="rounded-lg bg-muted/50 p-2">
                         <p className="text-sm font-semibold text-success-text">${m.totalDeposited.toFixed(0)}</p>
                         <p className="text-xs text-muted-foreground">Deposited</p>
                       </div>
-                      <div className="col-span-2 rounded-lg bg-muted/50 p-2 sm:col-span-1">
+                      <div className="rounded-lg bg-muted/50 p-2">
+                        <p className="text-sm font-semibold">{m.activeTasks}/{m.tasks}</p>
+                        <p className="text-xs text-muted-foreground">Live Tasks</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/50 p-2">
                         <p className="text-sm font-semibold">{m.successRate}%</p>
                         <p className="text-xs text-muted-foreground">Fill Rate</p>
                       </div>
@@ -408,8 +417,8 @@ export function AdminAgents() {
             const displayName = request.profiles?.full_name ?? request.email;
             return (
               <Card key={request.id} className="border-l-4 border-l-warning p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-3">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning/10 font-semibold text-warning-text">
                       {displayName.charAt(0).toUpperCase()}
                     </div>
@@ -419,14 +428,14 @@ export function AdminAgents() {
                         <Badge variant="outline" className="border-warning/30 text-xs text-warning-text">New Request</Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">{request.business_name}</p>
-                      <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1"><Clock className="size-3" />{new Date(request.created_at).toLocaleDateString()}</span>
-                        <span className="flex items-center gap-1"><Mail className="size-3" />{request.email}</span>
-                        <span className="flex items-center gap-1"><Phone className="size-3" />{request.contact_number}</span>
+                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1"><Clock className="size-3 shrink-0" />{new Date(request.created_at).toLocaleDateString()}</span>
+                        <span className="flex min-w-0 items-center gap-1 break-all"><Mail className="size-3 shrink-0" />{request.email}</span>
+                        <span className="flex items-center gap-1"><Phone className="size-3 shrink-0" />{request.contact_number}</span>
                       </div>
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
+                  <div className="grid grid-cols-2 gap-2 lg:flex lg:shrink-0 lg:flex-col">
                     <Button size="sm" variant="success" onClick={() => setApproveTarget({ id: request.id, userId: request.user_id, name: displayName })}>
                       <CheckCircle className="size-3.5" />Approve
                     </Button>
@@ -610,9 +619,9 @@ export function AdminAgents() {
                     ].map((item, i) => {
                       const Icon = item.icon;
                       return (
-                        <div key={`account-${i}-${item.label}`} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="flex items-center gap-2"><Icon className="size-4 text-muted-foreground" /><span className="text-sm">{item.label}</span></div>
-                          <span className="text-sm text-muted-foreground">{item.val}</span>
+                        <div key={`account-${i}-${item.label}`} className="flex flex-col gap-1.5 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                          <div className="flex shrink-0 items-center gap-2"><Icon className="size-4 text-muted-foreground" /><span className="text-sm">{item.label}</span></div>
+                          <span className="min-w-0 break-all text-sm text-muted-foreground sm:text-right">{item.val}</span>
                         </div>
                       );
                     })}

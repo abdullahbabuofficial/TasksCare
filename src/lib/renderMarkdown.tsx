@@ -435,12 +435,12 @@ export function renderMarkdown(
       nodes.push(
         <div
           key={blockKey}
-          className="my-4 w-full overflow-x-auto rounded-lg border"
+          className="my-6 w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border"
           role="region"
-          aria-label="Article table"
+          aria-label="Article data table"
           tabIndex={0}
         >
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full min-w-max border-collapse text-sm [overflow-wrap:normal]">
             <thead className="bg-muted/60">
               <tr className="border-b">
                 {headers.map((cell, ci) => (
@@ -460,7 +460,7 @@ export function renderMarkdown(
                   {headers.map((_, ci) => (
                     <td
                       key={ci}
-                      className={`px-3 py-2 align-top break-words ${alignClass(alignments[ci])}`}
+                      className={`px-3 py-2 align-top ${alignClass(alignments[ci])}`}
                     >
                       {renderInline(row[ci] ?? "")}
                     </td>

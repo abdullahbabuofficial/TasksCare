@@ -355,10 +355,10 @@ export function UserActivity() {
       </div>
 
       {/* Filters Row */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
         <Select value={period} onValueChange={(v) => setPeriod(v as PeriodFilter)}>
-          <SelectTrigger aria-label="Filter by time period" className="h-9 min-w-[6.5rem] flex-1 text-xs sm:w-32 sm:flex-none">
-            <Calendar className="mr-1.5 size-3.5" aria-hidden="true" />
+          <SelectTrigger aria-label="Filter by time period" className="h-11 w-full text-xs sm:h-9 sm:w-36 sm:flex-none">
+            <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -369,8 +369,8 @@ export function UserActivity() {
         </Select>
 
         <Select value={filterType} onValueChange={(v) => setFilterType(v as ActivityFilter)}>
-          <SelectTrigger aria-label="Filter by activity type" className="h-9 min-w-[6.5rem] flex-1 text-xs sm:w-32 sm:flex-none">
-            <Filter className="mr-1.5 size-3.5" aria-hidden="true" />
+          <SelectTrigger aria-label="Filter by activity type" className="h-11 w-full text-xs sm:h-9 sm:w-36 sm:flex-none">
+            <Filter className="size-3.5 shrink-0" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -384,12 +384,12 @@ export function UserActivity() {
         <Button
           variant="outline"
           size="sm"
-          className="ml-auto h-9 shrink-0 gap-1.5 px-3"
+          className="col-span-2 h-11 w-full gap-1.5 px-3 sm:col-span-1 sm:ml-auto sm:h-9 sm:w-auto sm:shrink-0"
           onClick={handleExport}
           aria-label="Export activity CSV"
         >
-          <Download className="size-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Export</span>
+          <Download className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Export</span>
         </Button>
       </div>
 
@@ -419,7 +419,7 @@ export function UserActivity() {
 
       {/* Timeline */}
       {filtered.length === 0 ? (
-        <Card className="rounded-2xl border-border/70 bg-gradient-to-b from-card to-muted/25 p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.08] dark:from-card dark:to-white/[0.015]">
+        <Card className="gap-0 rounded-2xl border-border/70 bg-gradient-to-b from-card to-muted/25 p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.08] dark:from-card dark:to-white/[0.015]">
           <EmptyState
             icon={Clock}
             compact

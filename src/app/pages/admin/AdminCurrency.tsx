@@ -156,23 +156,23 @@ export function AdminCurrency() {
         title="Currency"
         description="Manage the USD↔BDT exchange rate and platform-wide currency display preferences."
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-xs text-muted-foreground">Current Rate</p>
-              <p className="mt-2 text-2xl font-semibold">{exchangeRate}</p>
+              <p className="mt-2 text-2xl font-semibold tabular-nums">{exchangeRate}</p>
               <p className="text-xs text-muted-foreground">USD to BDT</p>
             </div>
-            <Globe className="size-8 text-primary" />
+            <Globe className="size-7 shrink-0 text-primary sm:size-8" />
           </div>
         </Card>
         <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-xs text-muted-foreground">24h Change</p>
               <p
-                className={`mt-2 text-2xl font-semibold ${
+                className={`mt-2 text-2xl font-semibold tabular-nums ${
                   !hasChange ? "" : change24h >= 0 ? "text-success" : "text-destructive"
                 }`}
               >
@@ -182,22 +182,22 @@ export function AdminCurrency() {
                 {hasChange ? `${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%` : "No prior data"}
               </p>
             </div>
-            <TrendingUp className={`size-8 ${change24h >= 0 ? "text-success" : "text-destructive"}`} />
+            <TrendingUp className={`size-7 shrink-0 sm:size-8 ${change24h >= 0 ? "text-success" : "text-destructive"}`} />
           </div>
         </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
+        <Card className="col-span-2 p-4 sm:col-span-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-xs text-muted-foreground">Last Updated</p>
               <p className="mt-2 text-sm font-semibold">{lastUpdated}</p>
               <p className="text-xs text-muted-foreground">Manual update</p>
             </div>
-            <RefreshCw className="size-8 text-info" />
+            <RefreshCw className="size-7 shrink-0 text-info sm:size-8" />
           </div>
         </Card>
       </div>
 
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <div className="mb-6">
           <h3 className="font-medium">Exchange Rate Configuration</h3>
           <p className="text-sm text-muted-foreground">
@@ -246,9 +246,11 @@ export function AdminCurrency() {
               <Input
                 id="exchangeRate"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 value={exchangeRate}
                 onChange={(e) => setExchangeRate(e.target.value)}
+                className="text-base lg:text-sm"
               />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -256,8 +258,8 @@ export function AdminCurrency() {
             </p>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-dashed p-4 opacity-70">
-            <div>
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed p-3.5 opacity-70 sm:p-4">
+            <div className="min-w-0">
               <p className="font-medium">Automatic rate updates</p>
               <p className="text-sm text-muted-foreground">
                 Live FX-provider integration is not connected. The rate stays as set above until changed manually.
@@ -268,7 +270,7 @@ export function AdminCurrency() {
         </div>
       </Card>
 
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <div className="mb-4">
           <h3 className="font-medium">Rate History</h3>
           <p className="text-sm text-muted-foreground">
@@ -277,15 +279,15 @@ export function AdminCurrency() {
         </div>
 
         {rateHistory.length === 0 ? (
-          <div className="flex h-[200px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
+          <div className="flex h-[200px] items-center justify-center rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
             No rate changes recorded yet. Save a new exchange rate to start tracking history.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={rateHistory}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
-              <YAxis domain={rateDomain} stroke="var(--muted-foreground)" fontSize={12} />
+              <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
+              <YAxis width={40} domain={rateDomain} stroke="var(--muted-foreground)" fontSize={11} />
               <Tooltip
                 contentStyle={{
                   backgroundColor: "var(--card)",
@@ -299,7 +301,7 @@ export function AdminCurrency() {
         )}
       </Card>
 
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <div className="mb-4">
           <h3 className="font-medium">Supported Currencies</h3>
         </div>
@@ -334,11 +336,11 @@ export function AdminCurrency() {
         </div>
       </Card>
 
-      <div className="flex gap-3">
-        <Button variant="outline" className="flex-1" onClick={handleReset}>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
+        <Button variant="outline" className="w-full sm:w-auto sm:flex-1" onClick={handleReset}>
           Reset to Default
         </Button>
-        <Button className="flex-1 gap-2" onClick={handleSave} disabled={isSaving}>
+        <Button className="w-full gap-2 sm:w-auto sm:flex-1" onClick={handleSave} disabled={isSaving}>
           <Save className="size-4" />
           {isSaving ? "Saving..." : "Save Settings"}
         </Button>

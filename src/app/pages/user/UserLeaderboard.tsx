@@ -40,11 +40,11 @@ function LeaderRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 px-4 py-3 transition-colors",
+        "flex items-center gap-2 px-3 py-3 transition-colors sm:gap-3 sm:px-4",
         isCurrentUser && "bg-primary/5",
       )}
     >
-      <div className="flex w-8 shrink-0 items-center justify-center">
+      <div className="flex min-w-7 w-auto shrink-0 items-center justify-center sm:min-w-8">
         {rank <= 3 && RankIcon ? (
           <Icon3D
             icon={RankIcon}
@@ -53,16 +53,16 @@ function LeaderRow({
             className="rounded-full"
           />
         ) : (
-          <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+          <span className="text-xs font-semibold tabular-nums text-muted-foreground sm:text-sm">
             #{rank}
           </span>
         )}
       </div>
 
-      <Avatar className="size-9 shrink-0">
+      <Avatar className="size-8 shrink-0 sm:size-9">
         <AvatarFallback
           className={cn(
-            "text-sm font-semibold",
+            "text-xs font-semibold sm:text-sm",
             isCurrentUser ? "bg-primary text-primary-foreground" : "bg-muted",
           )}
         >
@@ -71,10 +71,10 @@ function LeaderRow({
       </Avatar>
 
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          <span className="truncate">{name}</span>
+        <p className="flex flex-nowrap items-center gap-1.5 text-sm font-medium">
+          <span className="min-w-0 truncate">{name}</span>
           {isCurrentUser && (
-            <Badge variant="outline" className="border-primary/40 py-0 text-[11px] text-primary">
+            <Badge variant="outline" className="shrink-0 border-primary/40 py-0 text-[11px] text-primary">
               You
             </Badge>
           )}
@@ -160,24 +160,24 @@ export function UserLeaderboard() {
 
       {/* Leaderboard Tabs */}
       <Tabs defaultValue="earners">
-        <TabsList variant="scrollable" className="gap-1 md:grid md:grid-cols-3">
-          <TabsTrigger value="earners" className="gap-2 whitespace-nowrap">
-            <TrendingUp className="size-4" />
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="earners" className="gap-1 px-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm">
+            <TrendingUp className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
             Earners
           </TabsTrigger>
-          <TabsTrigger value="referrers" className="gap-2 whitespace-nowrap">
-            <Users className="size-4" />
+          <TabsTrigger value="referrers" className="gap-1 px-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm">
+            <Users className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
             Referrers
           </TabsTrigger>
-          <TabsTrigger value="completers" className="gap-2 whitespace-nowrap">
-            <Briefcase className="size-4" />
+          <TabsTrigger value="completers" className="gap-1 px-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm">
+            <Briefcase className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
             Tasks
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="earners" className="mt-4">
           {leaderboard.topEarners.length === 0 ? (
-            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <Card className="gap-0 p-6 text-center text-sm text-muted-foreground">No data yet</Card>
           ) : (
             <ListSurface>
               {leaderboard.topEarners.map((u) => (
@@ -196,7 +196,7 @@ export function UserLeaderboard() {
 
         <TabsContent value="referrers" className="mt-4">
           {leaderboard.topReferrers.length === 0 ? (
-            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <Card className="gap-0 p-6 text-center text-sm text-muted-foreground">No data yet</Card>
           ) : (
             <ListSurface>
               {leaderboard.topReferrers.map((u) => (
@@ -215,7 +215,7 @@ export function UserLeaderboard() {
 
         <TabsContent value="completers" className="mt-4">
           {leaderboard.topCompleters.length === 0 ? (
-            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <Card className="gap-0 p-6 text-center text-sm text-muted-foreground">No data yet</Card>
           ) : (
             <ListSurface>
               {leaderboard.topCompleters.map((u) => (

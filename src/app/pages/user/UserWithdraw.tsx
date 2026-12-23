@@ -257,8 +257,8 @@ export function UserWithdraw() {
     <PageContainer variant="form">
       <h1 className="sr-only">Withdraw Funds</h1>
       {/* Balance hero */}
-      <Card className="overflow-hidden rounded-2xl border-border/70 p-0 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] dark:border-white/[0.08]">
-        <div className="flex items-center justify-between gap-4 bg-gradient-to-br from-success/[0.14] via-card to-primary/[0.08] p-5 sm:p-6 dark:from-success/[0.18] dark:via-card dark:to-primary/[0.12]">
+      <Card className="gap-0 overflow-hidden rounded-2xl border-border/70 p-0 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] dark:border-white/[0.08]">
+        <div className="flex items-center justify-between gap-4 bg-gradient-to-br from-success/[0.14] via-card to-primary/[0.08] p-4 sm:p-6 dark:from-success/[0.18] dark:via-card dark:to-primary/[0.12]">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
               Available balance
@@ -295,7 +295,7 @@ export function UserWithdraw() {
         </Alert>
       )}
 
-      <Card className="rounded-2xl border-border/70 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6 dark:border-white/[0.08]">
+      <Card className="gap-0 rounded-2xl border-border/70 p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6 dark:border-white/[0.08]">
         <form
           noValidate
           className="space-y-6"
@@ -319,7 +319,7 @@ export function UserWithdraw() {
                     setAmount(val);
                     validateAmount(val);
                   }}
-                  className="cursor-pointer rounded-sm text-xs font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+                  className="-my-2 -mr-2 inline-flex min-h-11 [@media(pointer:fine)]:min-h-7 cursor-pointer touch-manipulation items-center rounded-md px-2 text-xs font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
                 >
                   Use max
                 </button>
@@ -337,6 +337,7 @@ export function UserWithdraw() {
                 id="amount"
                 name="amount"
                 type="number"
+                step="any"
                 inputMode="decimal"
                 placeholder={`Min ${minDisplay}`}
                 value={amount}
@@ -381,7 +382,7 @@ export function UserWithdraw() {
                       validateAmount(val);
                     }}
                     className={cn(
-                      "cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition-[background-color,border-color,color,transform] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+                      "inline-flex min-h-11 [@media(pointer:fine)]:min-h-7 cursor-pointer touch-manipulation items-center rounded-full border px-3.5 py-1.5 [@media(pointer:fine)]:px-3 [@media(pointer:fine)]:py-1 text-xs font-semibold tabular-nums transition-[background-color,border-color,color,transform] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
                       isSelected
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border/70 bg-muted/40 text-muted-foreground hover:border-border hover:text-foreground",
@@ -478,7 +479,7 @@ export function UserWithdraw() {
                     aria-describedby={accountError ? "account-error" : isCrypto ? "crypto-hint" : undefined}
                     className={cn(
                       "h-10 rounded-xl pl-9",
-                      isCrypto ? "font-mono text-xs" : "tabular-nums",
+                      isCrypto ? "font-mono text-base sm:text-xs" : "tabular-nums",
                     )}
                     disabled={withdrawalsBlocked}
                   />

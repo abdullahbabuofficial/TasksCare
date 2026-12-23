@@ -108,8 +108,8 @@ export function AgentDeposit() {
 
   return (
     <PageContainer variant="form">
-      <Card className="p-6">
-        <div className="mb-6">
+      <Card className="gap-0 p-4 sm:p-6">
+        <div className="mb-5 sm:mb-6">
           <h1 className="text-xl font-semibold tracking-tight">Deposit Funds</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Add funds to your agent wallet to create tasks
@@ -118,7 +118,7 @@ export function AgentDeposit() {
 
         <form
           noValidate
-          className="space-y-6"
+          className="space-y-5 sm:space-y-6"
           onSubmit={(e) => {
             e.preventDefault();
             void handleSubmit();
@@ -137,6 +137,9 @@ export function AgentDeposit() {
             <Input
               id="deposit-amount"
               type="number"
+              inputMode="decimal"
+              step="0.01"
+              min={currency === "USD" ? MIN_DEPOSIT_USD : undefined}
               placeholder={currency === "USD" ? "Enter amount in USD" : "Enter amount in BDT"}
               value={amount}
               onChange={(e) => {
@@ -193,7 +196,7 @@ export function AgentDeposit() {
               placeholder={isCrypto ? "0x… or T…" : "e.g. 8N7A2XB3K1"}
               value={transactionId}
               onChange={(e) => setTransactionId(e.target.value)}
-              className={cn("mt-2", isCrypto && "font-mono text-xs")}
+              className={cn("mt-2 text-base sm:text-sm", isCrypto && "font-mono")}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
@@ -228,7 +231,7 @@ export function AgentDeposit() {
         </form>
       </Card>
 
-      <Card className="p-4">
+      <Card className="gap-0 p-4">
         <h2 className="mb-3 font-medium">Deposit Instructions — {activeMeta.label}</h2>
         <div className="space-y-2 text-sm text-muted-foreground">
           {activeMeta.kind === "mobile_wallet" && (
@@ -261,7 +264,7 @@ export function AgentDeposit() {
         </div>
       </Card>
 
-      <Card className="p-4">
+      <Card className="gap-0 p-4">
         <h2 className="mb-3 font-medium">Recent Deposits</h2>
         <div className="space-y-3">
           {recentDeposits.length === 0 ? (

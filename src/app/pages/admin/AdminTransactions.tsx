@@ -182,7 +182,7 @@ export function AdminTransactions() {
           <Badge variant="outline" className={`text-xs ${sc.color}`}>{sc.label}</Badge>
         </td>
         <td className="p-3 text-sm text-muted-foreground whitespace-nowrap">{txData.date}</td>
-        <td className="p-3">
+        <td className="sticky right-0 z-10 bg-card/95 p-3 text-right backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
           <IconActionButton
             label="View transaction"
             size="icon-sm"
@@ -288,7 +288,7 @@ export function AdminTransactions() {
       />
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard icon={ArrowDownRight} label="Total Deposits" value={fmt(totalDepositsUSD)} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <StatCard icon={ArrowUpRight} label="Total Withdrawals" value={fmt(totalWithdrawalsUSD)} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
         <StatCard icon={DollarSign} label="Task Payouts" value={fmt(totalPayoutsUSD)} iconColor="text-primary" iconBgColor="bg-primary/10" />
@@ -316,7 +316,12 @@ export function AdminTransactions() {
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
-            <YAxis stroke="var(--muted-foreground)" fontSize={11} />
+            <YAxis
+              width={40}
+              stroke="var(--muted-foreground)"
+              fontSize={11}
+              tickFormatter={(v: number) => (v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`)}
+            />
             <Tooltip
               contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }}
               formatter={(value: number) => [`$${value}`, undefined]}
@@ -372,9 +377,14 @@ export function AdminTransactions() {
       <p className="text-sm text-muted-foreground">{filteredTx.length} transactions found</p>
 
       {/* Desktop Table */}
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Transactions table"
+            className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
             <table className="w-full min-w-[760px]">
               <thead className="border-b bg-muted/50">
                 <tr>
@@ -383,7 +393,7 @@ export function AdminTransactions() {
                   <th className="p-3 text-left text-sm font-medium">Amount</th>
                   <th className="p-3 text-left text-sm font-medium">Status</th>
                   <th className="p-3 text-left text-sm font-medium">Date</th>
-                  <th className="p-3 text-left text-sm font-medium">View</th>
+                  <th className="sticky right-0 z-10 w-16 bg-muted/95 p-3 text-right text-sm font-medium backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">View</th>
                 </tr>
               </thead>
               <tbody>
@@ -398,8 +408,8 @@ export function AdminTransactions() {
         </Card>
       </div>
 
-      {/* Mobile Cards */}
-      <div className="space-y-2 md:hidden">
+      {/* Mobile & Tablet Cards */}
+      <div className="space-y-2 lg:hidden">
         {filteredTx.length === 0 ? (
           <Card className="p-8 text-center">
             <BarChart2 className="mx-auto size-10 text-muted-foreground" />
@@ -442,18 +452,18 @@ export function AdminTransactions() {
                     <p className="text-xs text-muted-foreground">Amount (BDT)</p>
                     <p className="font-semibold tabular-nums">{tc.sign}৳{convertCurrency(selectedTx.amountUSD, "USD", "BDT").toFixed(0)}</p>
                   </div>
-                  <div className="rounded-lg border p-3">
+                  <div className="min-w-0 rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">User</p>
-                    <p className="font-medium">{selectedTx.userName}</p>
+                    <p className="break-words font-medium">{selectedTx.userName}</p>
                   </div>
-                  <div className="rounded-lg border p-3">
+                  <div className="min-w-0 rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">Transaction ID</p>
-                    <p className="font-mono text-xs">{selectedTx.id}</p>
+                    <p className="break-all font-mono text-xs">{selectedTx.id}</p>
                   </div>
                 </div>
-                <div className="rounded-lg border p-3 text-sm">
+                <div className="min-w-0 rounded-lg border p-3 text-sm">
                   <p className="text-xs text-muted-foreground mb-1">Description</p>
-                  <p>{selectedTx.description}</p>
+                  <p className="break-words">{selectedTx.description}</p>
                 </div>
               </div>
             );

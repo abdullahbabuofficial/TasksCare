@@ -86,12 +86,12 @@ export const TransactionItem = React.memo(function TransactionItem({
       className={cn(
         "flex items-center gap-3 transition-colors",
         flat
-          ? "px-4 py-3"
+          ? "px-3.5 py-3 sm:px-4"
           : "rounded-lg border bg-card p-3",
         onClick &&
           (flat
-            ? "cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
-            : "cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"),
+            ? "min-h-11 cursor-pointer touch-manipulation hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
+            : "min-h-11 cursor-pointer touch-manipulation hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"),
       )}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -116,16 +116,21 @@ export const TransactionItem = React.memo(function TransactionItem({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-medium">{config.label}</p>
-          <StatusBadge status={status} />
+          <span className="hidden shrink-0 sm:inline-flex">
+            <StatusBadge status={status} />
+          </span>
         </div>
         <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{description}</p>
         <p className="mt-0.5 text-[11px] text-muted-foreground">{date}</p>
       </div>
-      <div className="shrink-0 text-right">
+      <div className="flex shrink-0 flex-col items-end gap-1 text-right">
         <p className={cn("text-sm font-semibold tabular-nums", isPositive ? "text-success-text" : "text-foreground")}>
           {isPositive ? "+" : "-"}
           {formatCurrency(amount, currency)}
         </p>
+        <span className="inline-flex sm:hidden">
+          <StatusBadge status={status} />
+        </span>
       </div>
     </div>
   );

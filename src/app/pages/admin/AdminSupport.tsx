@@ -322,54 +322,90 @@ export function AdminSupport() {
             No consultant activity in this window.
           </p>
         ) : (
-          <div className="overflow-x-auto -mx-4">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead>
-                <tr className="text-left border-b border-border">
-                  <th className="px-4 py-2 text-xs font-semibold text-muted-foreground">
-                    Consultant
-                  </th>
-                  <th className="px-2 py-2 text-xs font-semibold text-muted-foreground text-right">
-                    Assigned
-                  </th>
-                  <th className="px-2 py-2 text-xs font-semibold text-muted-foreground text-right">
-                    Resolved
-                  </th>
-                  <th className="px-4 py-2 text-xs font-semibold text-muted-foreground text-right">
-                    Avg first reply
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {consultants.map((c) => (
-                  <tr key={c.consultant_id} className="border-b border-border/60 last:border-0">
-                    <td className="px-4 py-2.5">
-                      <div className="font-medium truncate">{c.full_name ?? "—"}</div>
-                      <div className="text-[11px] text-muted-foreground truncate">
-                        {c.email ?? c.consultant_id}
-                      </div>
-                    </td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">{c.assigned_count}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">
-                      <span
-                        className={cn(
-                          "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
-                          c.resolved_count > 0
-                            ? "bg-success/10 text-success-text"
-                            : "bg-muted text-muted-foreground",
-                        )}
-                      >
+          <>
+            {/* Mobile consultant cards */}
+            <div className="space-y-2.5 md:hidden">
+              {consultants.map((c) => (
+                <div key={c.consultant_id} className="space-y-2 rounded-lg border border-border/60 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{c.full_name ?? "—"}</p>
+                    <p className="break-all text-xs text-muted-foreground">{c.email ?? c.consultant_id}</p>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
+                    <div className="rounded-md bg-muted/50 p-2">
+                      <p className="font-semibold">{c.assigned_count}</p>
+                      <p className="text-[11px] text-muted-foreground">Assigned</p>
+                    </div>
+                    <div className="rounded-md bg-muted/50 p-2">
+                      <p className={cn("font-semibold", c.resolved_count > 0 && "text-success-text")}>
                         {c.resolved_count}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {fmtDuration(c.avg_first_response_secs)}
-                    </td>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">Resolved</p>
+                    </div>
+                    <div className="rounded-md bg-muted/50 p-2">
+                      <p className="font-semibold">{fmtDuration(c.avg_first_response_secs)}</p>
+                      <p className="text-[11px] text-muted-foreground">1st Reply</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tablet & desktop consultants table */}
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Top consultants table"
+              className="hidden overflow-x-auto overscroll-x-contain -mx-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 md:block"
+            >
+              <table className="w-full min-w-[560px] text-sm">
+                <thead>
+                  <tr className="text-left border-b border-border">
+                    <th className="px-4 py-2 text-xs font-semibold text-muted-foreground">
+                      Consultant
+                    </th>
+                    <th className="px-2 py-2 text-xs font-semibold text-muted-foreground text-right">
+                      Assigned
+                    </th>
+                    <th className="px-2 py-2 text-xs font-semibold text-muted-foreground text-right">
+                      Resolved
+                    </th>
+                    <th className="px-4 py-2 text-xs font-semibold text-muted-foreground text-right">
+                      Avg first reply
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {consultants.map((c) => (
+                    <tr key={c.consultant_id} className="border-b border-border/60 last:border-0">
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium truncate">{c.full_name ?? "—"}</div>
+                        <div className="text-[11px] text-muted-foreground truncate">
+                          {c.email ?? c.consultant_id}
+                        </div>
+                      </td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{c.assigned_count}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">
+                        <span
+                          className={cn(
+                            "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
+                            c.resolved_count > 0
+                              ? "bg-success/10 text-success-text"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {c.resolved_count}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {fmtDuration(c.avg_first_response_secs)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 
@@ -386,13 +422,13 @@ export function AdminSupport() {
         ) : (
           <ul className="divide-y divide-border/60">
             {openTickets.slice(0, 20).map((t) => (
-              <li key={t.id} className="py-2.5 flex items-start gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium truncate">{t.subject}</span>
+              <li key={t.id} className="py-3">
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <p className="min-w-0 flex-1 break-words text-sm font-medium sm:truncate">{t.subject}</p>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     <span
                       className={cn(
-                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
+                        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
                         STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
                       )}
                     >
@@ -400,16 +436,16 @@ export function AdminSupport() {
                     </span>
                     <span
                       className={cn(
-                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-wider",
+                        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider",
                         PRIORITY_TONE[t.priority] ?? "bg-muted text-muted-foreground",
                       )}
                     >
                       {t.priority}
                     </span>
                   </div>
-                  <div className="text-[11px] text-muted-foreground truncate mt-0.5">
-                    {t.assignee_id ? "Assigned" : "Unassigned"} · {fmtRelative(t.last_message_at)}
-                  </div>
+                </div>
+                <div className="mt-1 truncate text-[11px] text-muted-foreground">
+                  {t.assignee_id ? "Assigned" : "Unassigned"} · {fmtRelative(t.last_message_at)}
                 </div>
               </li>
             ))}

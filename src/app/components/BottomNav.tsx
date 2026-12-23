@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Icon3DVariant } from "./ui/icon-3d";
+import { resolveBottomNavActiveTab } from "./navSections";
 
 export type UserRole = "user" | "agent" | "admin";
 
@@ -93,16 +94,17 @@ const adminNavItems: NavItem[] = [
 export function BottomNav({ role, activeTab, onTabChange }: BottomNavProps) {
   const navItems =
     role === "user" ? userNavItems : role === "agent" ? agentNavItems : adminNavItems;
+  const resolvedActiveTab = resolveBottomNavActiveTab(role, activeTab);
 
   return (
     <nav
       aria-label="Primary mobile navigation"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] [@media(max-height:440px)]:hidden md:hidden"
     >
       <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[22px] border border-slate-900/[0.07] bg-white/82 p-1.5 backdrop-blur-xl shadow-[0_14px_34px_-10px_rgba(15,23,42,0.22),0_2px_8px_-2px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.92)] dark:border-white/[0.11] dark:bg-[#0f1729]/86 dark:shadow-[0_16px_38px_-10px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.09)]">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id;
+          const isActive = resolvedActiveTab === item.id;
           return (
             <button
               key={item.id}

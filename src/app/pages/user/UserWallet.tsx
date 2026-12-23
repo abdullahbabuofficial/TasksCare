@@ -10,6 +10,7 @@ import { Button } from "../../components/ui/button";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
+import { FilterChip, FilterChipGroup } from "../../components/ui/filter-chip";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency, formatMoney } from "@/lib/money";
 import { buildCsv, downloadCsv } from "@/lib/csv";
@@ -171,39 +172,17 @@ export function UserWallet() {
         </div>
 
         {/* Full-width scrollable filter pills */}
-        <div className="relative">
-          <div
-            className="flex gap-2 overflow-x-auto pb-1 pr-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            role="group"
-            aria-label="Filter transactions by type"
-          >
-            {FILTERS.map((f) => {
-              const Icon = f.icon;
-              const isActive = activeFilter === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => setActiveFilter(f.id)}
-                  className={cn(
-                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:min-h-8 sm:px-3",
-                    isActive
-                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                      : "border-border/60 bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent sm:hidden"
-          />
-        </div>
+        <FilterChipGroup label="Filter transactions by type">
+          {FILTERS.map((f) => (
+            <FilterChip
+              key={f.id}
+              active={activeFilter === f.id}
+              icon={f.icon}
+              label={f.label}
+              onClick={() => setActiveFilter(f.id)}
+            />
+          ))}
+        </FilterChipGroup>
 
         {remoteDataEnabled && isDataLoading && userTransactions.length === 0 ? (
           <div className="space-y-2.5">

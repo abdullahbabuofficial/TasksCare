@@ -2,7 +2,6 @@ import { useCallback, useState, useEffect } from "react";
 import { BookOpen, Calendar, ArrowRight, X, Clock, Share2 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
 import { SearchInput } from "../../components/ui/filter-bar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { PageContainer } from "../../components/ui/page-container";
@@ -72,16 +71,16 @@ export function UserBlog() {
       />
 
       {isLoading ? (
-        <Card className="p-12 text-center text-sm text-muted-foreground">Loading…</Card>
+        <Card className="gap-0 p-10 text-center text-sm text-muted-foreground sm:p-12">Loading…</Card>
       ) : loadError ? (
-        <Card className="border-warning/40 bg-warning/10 p-8 text-center">
+        <Card className="gap-0 border-warning/40 bg-warning/10 p-6 text-center sm:p-8">
           <p className="text-sm text-warning-text">{loadError}</p>
           <Button className="mt-4" variant="outline" onClick={() => void loadPosts()}>
             Retry
           </Button>
         </Card>
       ) : filtered.length === 0 ? (
-        <Card className="border-dashed p-12 text-center">
+        <Card className="gap-0 border-dashed p-10 text-center sm:p-12">
           <BookOpen className="mx-auto mb-3 size-10 text-muted-foreground/40" />
           <p className="text-sm text-muted-foreground">
             {searchQuery ? "No matches" : "No posts yet"}
@@ -102,7 +101,7 @@ export function UserBlog() {
                 key={post.id}
                 role="button"
                 tabIndex={0}
-                className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border-border/60 p-0 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="group flex cursor-pointer flex-col gap-0 overflow-hidden rounded-2xl border-border/60 p-0 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 onClick={() => setOpenPost(post)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -154,8 +153,8 @@ export function UserBlog() {
       {/* Post reader dialog */}
       <Dialog open={!!openPost} onOpenChange={(open) => { if (!open) setOpenPost(null); }}>
         <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold tracking-tight">
+          <DialogHeader className="pr-10 text-left">
+            <DialogTitle className="text-lg font-semibold leading-snug tracking-tight sm:text-xl">
               {openPost?.title}
             </DialogTitle>
             <DialogDescription className="sr-only">Blog article details</DialogDescription>
@@ -166,27 +165,27 @@ export function UserBlog() {
                 <img
                   src={openPost.cover_image_url}
                   alt={openPost.title}
-                  className="max-h-[280px] w-full rounded-xl object-cover"
+                  className="max-h-[200px] w-full rounded-xl object-cover sm:max-h-[280px]"
                 />
               )}
               <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <span className="flex items-center gap-1">
-                    <Calendar className="size-3" />
+                    <Calendar className="size-3" aria-hidden="true" />
                     {new Date(openPost.created_at).toLocaleDateString()}
                   </span>
                   <span className="flex items-center gap-1">
-                    <Clock className="size-3" />
+                    <Clock className="size-3" aria-hidden="true" />
                     {estimateReadingTime(openPost.content)} min read
                   </span>
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-10 gap-1 px-2 text-xs md:h-8"
+                  className="h-10 shrink-0 gap-1 px-2 text-xs md:h-8"
                   onClick={() => handleShare(openPost)}
                 >
-                  <Share2 className="size-3" />
+                  <Share2 className="size-3" aria-hidden="true" />
                   {copied ? "Copied!" : "Share"}
                 </Button>
               </div>
@@ -195,9 +194,6 @@ export function UserBlog() {
                   {openPost.excerpt}
                 </p>
               )}
-              <Badge variant="outline" className="text-[11px]">
-                {new Date(openPost.created_at).toLocaleDateString()}
-              </Badge>
               <div className="text-base leading-relaxed">
                 {renderMarkdown(openPost.content)}
               </div>

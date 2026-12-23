@@ -101,15 +101,15 @@ export function AgentWallet() {
     return (
       <PageContainer variant="dashboard">
         <h1 className="sr-only">Agent Wallet</h1>
-        <div className="space-y-6" role="status" aria-label="Loading agent wallet">
+        <div className="space-y-4 sm:space-y-6" role="status" aria-label="Loading agent wallet">
           <WalletCardSkeleton />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
           </div>
-          <Card className="space-y-2 p-4">
+          <Card className="gap-0 space-y-2 p-3.5 sm:p-4">
             <TransactionItemSkeleton />
             <TransactionItemSkeleton />
             <TransactionItemSkeleton />
@@ -131,46 +131,46 @@ export function AgentWallet() {
         variant="default"
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Available Wallet</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{fmt(availableUSD)}</p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Card className="gap-0 p-3 sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">Available Wallet</p>
+              <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmt(availableUSD)}</p>
             </div>
-            <ArrowDownRight className="size-8 shrink-0 text-primary" aria-hidden="true" />
+            <ArrowDownRight className="size-5 shrink-0 text-primary sm:size-7" aria-hidden="true" />
           </div>
         </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Locked Unspent</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{fmt(lockedUnspentUSD)}</p>
+        <Card className="gap-0 p-3 sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">Locked Unspent</p>
+              <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmt(lockedUnspentUSD)}</p>
             </div>
-            <ArrowUpRight className="size-8 shrink-0 text-warning-text" aria-hidden="true" />
+            <ArrowUpRight className="size-5 shrink-0 text-warning-text sm:size-7" aria-hidden="true" />
           </div>
         </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Approved Payouts</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{fmt(approvedPayoutsUSD)}</p>
+        <Card className="gap-0 p-3 sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">Approved Payouts</p>
+              <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmt(approvedPayoutsUSD)}</p>
             </div>
-            <ArrowUpRight className="size-8 shrink-0 text-info" aria-hidden="true" />
+            <ArrowUpRight className="size-5 shrink-0 text-info sm:size-7" aria-hidden="true" />
           </div>
         </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Refunded Budget</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{fmt(refundedUSD)}</p>
+        <Card className="gap-0 p-3 sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">Refunded Budget</p>
+              <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmt(refundedUSD)}</p>
             </div>
-            <ArrowDownRight className="size-8 shrink-0 text-success-text" aria-hidden="true" />
+            <ArrowDownRight className="size-5 shrink-0 text-success-text sm:size-7" aria-hidden="true" />
           </div>
         </Card>
       </div>
 
-      <Card className="p-4">
+      <Card className="gap-0 p-3.5 sm:p-4">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <h2 className="font-medium">Wallet Activity</h2>

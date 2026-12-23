@@ -56,6 +56,11 @@ body {
   background: #334155;
 }
 
+/* Auto-sizing chat composer textarea (progressive enhancement; JS fallback handles older browsers) */
+.composer-textarea {
+  field-sizing: content;
+}
+
 /* Sonner toast styling without inline style attributes (CSP style-src-attr 'none') */
 [data-sonner-toast] {
   background-color: #0f172a;

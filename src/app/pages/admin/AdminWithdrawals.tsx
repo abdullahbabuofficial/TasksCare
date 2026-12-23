@@ -277,89 +277,97 @@ export function AdminWithdrawals() {
       ? Math.min(100, Math.max(0, (w.amountUSD / w.walletBalance) * 100))
       : 0;
     return (
-      <Card className="p-4 border-l-4 border-l-border">
-        <div className="flex items-start gap-3">
-          {showCheckbox && (
-            <Checkbox
-              checked={selected.includes(w.id)}
-              onCheckedChange={(chk) =>
-                setSelected(chk ? [...selected, w.id] : selected.filter((id) => id !== w.id))
-              }
-              aria-label={`Select withdrawal for ${w.userName} (${fmt(w.amountUSD)})`}
-              className="mt-1"
-            />
-          )}
-          <Avatar className="size-10">
-            <AvatarFallback className="bg-primary/10 text-primary">{w.userAvatar}</AvatarFallback>
-          </Avatar>
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-medium">{w.userName}</p>
-                  <Badge
-                    variant="outline"
-                    className={w.fraudRisk === "high"
-                      ? "border-destructive/30 bg-destructive/10 text-destructive-text"
-                      : w.fraudRisk === "medium"
-                        ? "border-warning/30 bg-warning/10 text-warning-text"
-                        : "border-success/30 bg-success/10 text-success-text"}
-                  >
-                    <AlertTriangle className="mr-1 size-3" />
-                    <span className="tabular-nums">{w.fraudRisk} risk {w.riskScore > 0 ? `(${w.riskScore})` : ""}</span>
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground truncate">{w.userEmail}</p>
-                <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
-                  <PaymentMethodIcon method={w.method} className="size-5 rounded-md" hideBadge />
-                  <span>{w.method}</span>
-                  <span className="tabular-nums">{w.accountNumber}</span>
-                </div>
-                {w.completedTasksCount !== undefined && (
-                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">{w.completedTasksCount} tasks completed</p>
-                )}
-                {hasBalance && (
-                  <div className="mt-2">
-                    <div className="flex items-center justify-between text-xs tabular-nums text-muted-foreground mb-1">
-                      <span>Withdrawing {Math.round(pct)}% of balance</span>
-                      <span>Bal: {fmt(w.walletBalance)}</span>
-                    </div>
-                    <Progress value={pct} className="h-1.5" />
-                  </div>
-                )}
-                <p className="mt-2 text-xs tabular-nums text-muted-foreground">{w.submittedAt}</p>
-                {w.adminNote && (
-                  <div className={`mt-2 rounded-lg px-3 py-1.5 text-xs ${w.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive-text" : "bg-info/5 border border-info/20 text-info"}`}>
-                    {w.adminNote}
-                  </div>
-                )}
-              </div>
-              <div className="shrink-0 text-left sm:text-right">
-                <p className="text-lg font-semibold tabular-nums">{fmt(w.amountUSD)}</p>
-                <p className="text-xs tabular-nums text-muted-foreground mt-0.5">
-                  {currency === "USD" ? `≈ ৳${convertCurrency(w.amountUSD, "USD", "BDT").toFixed(0)}` : `≈ $${w.amountUSD.toFixed(2)}`}
-                </p>
-              </div>
+      <Card className="space-y-3 border-l-4 border-l-border p-4">
+        {/* Top row: checkbox + avatar + identity + amount */}
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            {showCheckbox && (
+              <Checkbox
+                checked={selected.includes(w.id)}
+                onCheckedChange={(chk) =>
+                  setSelected(chk ? [...selected, w.id] : selected.filter((id) => id !== w.id))
+                }
+                aria-label={`Select withdrawal for ${w.userName} (${fmt(w.amountUSD)})`}
+                className="mt-1 shrink-0"
+              />
+            )}
+            <Avatar className="size-10 shrink-0">
+              <AvatarFallback className="bg-primary/10 text-primary">{w.userAvatar}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{w.userName}</p>
+              <p className="truncate text-xs text-muted-foreground">{w.userEmail}</p>
             </div>
-
-            {w.status === "pending" && (
-              <div className="mt-3 flex gap-2 flex-wrap">
-                <Button size="sm" variant="outline" onClick={() => setSelectedW(w)}>
-                  <Eye className="size-3.5" /> Details
-                </Button>
-                <Button size="sm" variant="success" onClick={() => { setSelectedW(w); setReviewAction("approve"); }}>
-                  <CheckCircle className="size-3.5" /> Approve
-                </Button>
-                <Button size="sm" variant="destructive" onClick={() => { setSelectedW(w); setReviewAction("reject"); }}>
-                  <XCircle className="size-3.5" /> Reject
-                </Button>
-              </div>
-            )}
-            {w.processedAt && w.status !== "pending" && (
-              <p className="mt-2 text-xs tabular-nums text-muted-foreground capitalize">{w.status === "completed" ? "Completed" : w.status === "processing" ? "Processing since" : "Rejected"}: {w.processedAt}</p>
-            )}
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-base font-semibold tabular-nums sm:text-lg">{fmt(w.amountUSD)}</p>
+            <p className="text-xs tabular-nums text-muted-foreground">
+              {currency === "USD" ? `≈ ৳${convertCurrency(w.amountUSD, "USD", "BDT").toFixed(0)}` : `≈ $${w.amountUSD.toFixed(2)}`}
+            </p>
           </div>
         </div>
+
+        {/* Full-width body */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="outline"
+              className={w.fraudRisk === "high"
+                ? "border-destructive/30 bg-destructive/10 text-destructive-text"
+                : w.fraudRisk === "medium"
+                  ? "border-warning/30 bg-warning/10 text-warning-text"
+                  : "border-success/30 bg-success/10 text-success-text"}
+            >
+              <AlertTriangle className="mr-1 size-3" />
+              <span className="tabular-nums">{w.fraudRisk} risk {w.riskScore > 0 ? `(${w.riskScore})` : ""}</span>
+            </Badge>
+            <span className="text-xs tabular-nums text-muted-foreground">{w.submittedAt}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+            <PaymentMethodIcon method={w.method} className="size-5 shrink-0 rounded-md" hideBadge />
+            <span>{w.method}</span>
+            <span className="break-all font-mono tabular-nums">{w.accountNumber}</span>
+          </div>
+
+          {w.completedTasksCount !== undefined && (
+            <p className="text-xs tabular-nums text-muted-foreground">{w.completedTasksCount} tasks completed</p>
+          )}
+
+          {hasBalance && (
+            <div>
+              <div className="mb-1 flex items-center justify-between text-xs tabular-nums text-muted-foreground">
+                <span>Withdrawing {Math.round(pct)}% of balance</span>
+                <span>Bal: {fmt(w.walletBalance)}</span>
+              </div>
+              <Progress value={pct} className="h-1.5" />
+            </div>
+          )}
+
+          {w.adminNote && (
+            <div className={`rounded-lg px-3 py-1.5 text-xs break-words ${w.status === "rejected" ? "bg-destructive/5 border border-destructive/20 text-destructive-text" : "bg-info/5 border border-info/20 text-info"}`}>
+              {w.adminNote}
+            </div>
+          )}
+        </div>
+
+        {/* Full-width action footer */}
+        {w.status === "pending" && (
+          <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:flex-wrap">
+            <Button size="sm" variant="outline" className="col-span-2 sm:col-span-1" onClick={() => setSelectedW(w)}>
+              <Eye className="size-3.5" /> Details
+            </Button>
+            <Button size="sm" variant="success" onClick={() => { setSelectedW(w); setReviewAction("approve"); }}>
+              <CheckCircle className="size-3.5" /> Approve
+            </Button>
+            <Button size="sm" variant="destructive" onClick={() => { setSelectedW(w); setReviewAction("reject"); }}>
+              <XCircle className="size-3.5" /> Reject
+            </Button>
+          </div>
+        )}
+        {w.processedAt && w.status !== "pending" && (
+          <p className="text-xs tabular-nums text-muted-foreground capitalize">{w.status === "completed" ? "Completed" : w.status === "processing" ? "Processing since" : "Rejected"}: {w.processedAt}</p>
+        )}
       </Card>
     );
   };
@@ -443,6 +451,18 @@ export function AdminWithdrawals() {
         </TabsList>
 
         <TabsContent value="pending" className="mt-4 space-y-3">
+          {pending.length > 0 && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium tabular-nums">
+                <Checkbox
+                  checked={pending.length > 0 && pending.every((w) => selected.includes(w.id))}
+                  onCheckedChange={(chk) => setSelected(chk ? pending.map((w) => w.id) : [])}
+                  aria-label="Select all pending withdrawals"
+                />
+                <span>Select all pending ({pending.length})</span>
+              </label>
+            </div>
+          )}
           {pending.length === 0 ? (
             <Card className="p-4">
               <EmptyState
@@ -509,18 +529,18 @@ export function AdminWithdrawals() {
           {selectedW && (
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <Avatar className="size-12"><AvatarFallback className="text-lg">{selectedW.userAvatar}</AvatarFallback></Avatar>
-                <div className="min-w-0">
-                  <p className="font-semibold">{selectedW.userName}</p>
-                  <p className="truncate text-sm text-muted-foreground">{selectedW.userEmail}</p>
+                <Avatar className="size-12 shrink-0"><AvatarFallback className="text-lg">{selectedW.userAvatar}</AvatarFallback></Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-semibold">{selectedW.userName}</p>
+                  <p className="break-all text-sm text-muted-foreground">{selectedW.userEmail}</p>
                 </div>
               </div>
               <div className="grid gap-3 text-sm sm:grid-cols-2 tabular-nums">
-                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Amount</p><p className="font-semibold">{fmt(selectedW.amountUSD)}</p></div>
-                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wallet Balance</p><p className="font-semibold">{fmt(selectedW.walletBalance)}</p></div>
-                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Method</p><p className="font-medium flex items-center gap-2"><PaymentMethodIcon method={selectedW.method} className="size-5 rounded-md" hideBadge />{selectedW.method}</p></div>
-                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Account</p><p className="font-mono text-sm break-all">{selectedW.accountNumber}</p></div>
-                <div className="rounded-lg border p-3 sm:col-span-2">
+                <div className="min-w-0 rounded-lg border p-3"><p className="text-xs text-muted-foreground">Amount</p><p className="font-semibold">{fmt(selectedW.amountUSD)}</p></div>
+                <div className="min-w-0 rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wallet Balance</p><p className="font-semibold">{fmt(selectedW.walletBalance)}</p></div>
+                <div className="min-w-0 rounded-lg border p-3"><p className="text-xs text-muted-foreground">Method</p><p className="font-medium flex items-center gap-2"><PaymentMethodIcon method={selectedW.method} className="size-5 shrink-0 rounded-md" hideBadge />{selectedW.method}</p></div>
+                <div className="min-w-0 rounded-lg border p-3"><p className="text-xs text-muted-foreground">Account</p><p className="font-mono text-sm break-all">{selectedW.accountNumber}</p></div>
+                <div className="min-w-0 rounded-lg border p-3 sm:col-span-2">
                   <p className="text-xs text-muted-foreground">Fraud Risk</p>
                   <p className="font-medium capitalize">{selectedW.fraudRisk} {selectedW.riskScore > 0 ? `(${selectedW.riskScore})` : ""}</p>
                 </div>
@@ -551,10 +571,10 @@ export function AdminWithdrawals() {
           <div className="space-y-4">
             {reviewAction === "approve" ? (
               <div className="rounded-xl border border-success/30 bg-success/5 p-4 space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">User</span><span className="font-medium">{selectedW?.userName}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold tabular-nums text-success-text">{fmt(selectedW?.amountUSD ?? 0)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Method</span><span>{selectedW?.method}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Account</span><span className="font-mono">{selectedW?.accountNumber}</span></div>
+                <div className="flex justify-between gap-3"><span className="shrink-0 text-muted-foreground">User</span><span className="min-w-0 break-words text-right font-medium">{selectedW?.userName}</span></div>
+                <div className="flex justify-between gap-3"><span className="shrink-0 text-muted-foreground">Amount</span><span className="font-semibold tabular-nums text-success-text">{fmt(selectedW?.amountUSD ?? 0)}</span></div>
+                <div className="flex justify-between gap-3"><span className="shrink-0 text-muted-foreground">Method</span><span className="text-right">{selectedW?.method}</span></div>
+                <div className="flex justify-between gap-3"><span className="shrink-0 text-muted-foreground">Account</span><span className="min-w-0 break-all text-right font-mono text-xs">{selectedW?.accountNumber}</span></div>
               </div>
             ) : (
               <div>

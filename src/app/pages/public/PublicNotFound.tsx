@@ -39,7 +39,7 @@ export function PublicNotFound({ onNavigate }: PublicNotFoundProps) {
       </p>
 
       <div className="mt-8 flex w-full max-w-md flex-col gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:justify-center">
-        <Button asChild className="min-h-11 gap-2 px-5">
+        <Button asChild className="min-h-11 w-full gap-2 px-5 sm:w-auto">
           <a
             href={buildFullPath("/")}
             onClick={(e) => handleInternalClick(e, "/")}
@@ -49,7 +49,7 @@ export function PublicNotFound({ onNavigate }: PublicNotFoundProps) {
           </a>
         </Button>
 
-        <Button asChild variant="outline" className="min-h-11 gap-2 px-5">
+        <Button asChild variant="outline" className="min-h-11 w-full gap-2 px-5 sm:w-auto">
           <a
             href={buildFullPath("/blogs")}
             onClick={(e) => handleInternalClick(e, "/blogs")}
@@ -59,7 +59,7 @@ export function PublicNotFound({ onNavigate }: PublicNotFoundProps) {
           </a>
         </Button>
 
-        <Button asChild variant="outline" className="min-h-11 gap-2 px-5">
+        <Button asChild variant="outline" className="min-h-11 w-full gap-2 px-5 sm:w-auto">
           <a
             href={buildFullPath("/contact")}
             onClick={(e) => handleInternalClick(e, "/contact")}
@@ -69,7 +69,7 @@ export function PublicNotFound({ onNavigate }: PublicNotFoundProps) {
           </a>
         </Button>
 
-        <Button asChild variant="ghost" className="min-h-11 gap-2 px-5">
+        <Button asChild variant="ghost" className="min-h-11 w-full gap-2 px-5 sm:w-auto">
           <a href={buildFullPath("/sign-in")}>
             <LogIn className="size-4" aria-hidden="true" />
             Sign in

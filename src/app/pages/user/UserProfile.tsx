@@ -326,8 +326,8 @@ export function UserProfile() {
   return (
     <PageContainer variant="dashboard">
       {/* Profile hero card is the visual top */}
-      <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
-        <div className="relative overflow-hidden bg-gradient-to-br from-primary/[0.08] via-card to-secondary/[0.06] p-5 sm:p-6">
+      <Card className="gap-0 overflow-hidden rounded-2xl border-border/60 p-0">
+        <div className="relative overflow-hidden bg-gradient-to-br from-primary/[0.08] via-card to-secondary/[0.06] p-4 sm:p-6">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,color-mix(in_srgb,var(--primary)_10%,transparent),transparent)]" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-4">
@@ -381,17 +381,17 @@ export function UserProfile() {
           </div>
 
           {/* Level progress strip */}
-          <div className="relative mt-5 flex items-center gap-3 rounded-xl border border-border/60 bg-card/80 px-4 py-3 backdrop-blur">
-            <Trophy className="size-4 shrink-0 text-primary" />
+          <div className="relative mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-card/80 px-3.5 py-3 backdrop-blur sm:flex-nowrap sm:gap-3 sm:px-4">
+            <Trophy className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-medium">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                <span className="truncate font-medium">
                   Lv {curLvl.level} · {curLvl.label}
                 </span>
-                <span className="font-semibold text-primary tabular-nums">{levelProgress}%</span>
+                <span className="shrink-0 font-semibold text-primary tabular-nums">{levelProgress}%</span>
               </div>
               <Progress value={levelProgress} className="h-1.5" />
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
+              <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
                 {nextLvl
                   ? `${Math.max(0, nextLvl.minTasks - ct)} tasks to Lv ${nextLvl.level}`
                   : "Max level reached"}
@@ -450,10 +450,10 @@ export function UserProfile() {
             />
           </ListSurface>
 
-          <Card className="rounded-xl border-border/60 p-4 sm:p-5">
+          <Card className="gap-0 rounded-xl border-border/60 p-4 sm:p-5">
               <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
                     Earned
                   </p>
                   <p className="mt-1 truncate text-sm font-semibold tabular-nums text-success-text sm:text-lg">
@@ -461,7 +461,7 @@ export function UserProfile() {
                   </p>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
                     Withdrawn
                   </p>
                   <p className="mt-1 truncate text-sm font-semibold tabular-nums text-warning-text sm:text-lg">
@@ -469,7 +469,7 @@ export function UserProfile() {
                   </p>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
                     Balance
                   </p>
                   <p className="mt-1 truncate text-sm font-semibold tabular-nums text-primary sm:text-lg">
@@ -482,7 +482,7 @@ export function UserProfile() {
 
         {/* Right column — Achievements + Preferences + Footer */}
         <div className="space-y-4 md:space-y-6 lg:col-span-1">
-          <Card className="rounded-xl border-border/60 p-4">
+          <Card className="gap-0 rounded-xl border-border/60 p-4">
             <div className="grid grid-cols-3 gap-2">
               {[
                 { emoji: "🎯", label: "First", unlocked: completedTaskCount >= 1 },
@@ -524,7 +524,7 @@ export function UserProfile() {
             />
           </ListSurface>
 
-          <Card className="flex items-center gap-2 rounded-xl border-border/60 px-4 py-3 text-xs text-muted-foreground">
+          <Card className="flex-row items-center gap-2 rounded-xl border-border/60 px-4 py-3 text-xs text-muted-foreground">
             <Calendar className="size-3.5 shrink-0" />
             <span>Member since {user.joinedDate}</span>
           </Card>
@@ -586,7 +586,13 @@ export function UserProfile() {
                   accept="image/jpeg,image/png,image/gif,image/webp"
                   onChange={handleAvatarFileChange}
                 />
-                <div className="flex shrink-0 items-center gap-1.5 pl-16 sm:pl-0">
+                <div
+                  className={
+                    user.avatar && useSupabaseRemoteData
+                      ? "grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center"
+                      : "grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center"
+                  }
+                >
                   <Button
                     type="button"
                     variant="outline"
@@ -1010,8 +1016,8 @@ export function UserProfile() {
               { key: "referralAlerts", label: "Referral Alerts", desc: "New referral notifications" },
               { key: "emailNotifications", label: "Email Notifications", desc: "Receive updates via email" },
             ].map((item) => (
-              <div key={item.key} className="flex items-center justify-between">
-                <div>
+              <div key={item.key} className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <p className="font-medium">{item.label}</p>
                   <p className="text-sm text-muted-foreground">{item.desc}</p>
                 </div>
@@ -1039,15 +1045,16 @@ export function UserProfile() {
           </DialogHeader>
           <div className="space-y-4">
             {[
-              { id: "current", label: "Current Password", field: "current" as const },
-              { id: "new", label: "New Password", field: "new" as const },
-              { id: "confirm", label: "Confirm New Password", field: "confirm" as const },
+              { id: "current", label: "Current Password", field: "current" as const, autoComplete: "current-password" },
+              { id: "new", label: "New Password", field: "new" as const, autoComplete: "new-password" },
+              { id: "confirm", label: "Confirm New Password", field: "confirm" as const, autoComplete: "new-password" },
             ].map((item) => (
               <div key={item.id}>
                 <Label htmlFor={item.id}>{item.label}</Label>
                 <Input
                   id={item.id}
                   type="password"
+                  autoComplete={item.autoComplete}
                   value={passwordForm[item.field]}
                   onChange={(e) => setPasswordForm({ ...passwordForm, [item.field]: e.target.value })}
                   className="mt-2"

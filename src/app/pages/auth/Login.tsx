@@ -81,11 +81,9 @@ export function Login({
     const isPasswordValid = validatePassword(password);
 
     if (!isEmailValid || !isPasswordValid) {
-      if (!isEmailValid) {
-        emailInputRef.current?.focus();
-      } else {
-        passwordInputRef.current?.focus();
-      }
+      const target = !isEmailValid ? emailInputRef.current : passwordInputRef.current;
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
       toast.error("Please fix the errors before continuing");
       return;
     }
@@ -186,6 +184,7 @@ export function Login({
               <Input
                 ref={emailInputRef}
                 id="email"
+                name="email"
                 type="email"
                 inputMode="email"
                 autoComplete="email"
@@ -200,6 +199,12 @@ export function Login({
                 onChange={(e) => {
                   setEmail(e.target.value);
                   if (emailError) validateEmail(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    passwordInputRef.current?.focus();
+                  }
                 }}
                 onBlur={() => validateEmail(email)}
                 className={`h-11 pl-10 ${emailError ? "border-destructive" : ""}`}
@@ -221,7 +226,7 @@ export function Login({
                 <Button
                   type="button"
                   variant="link"
-                  className="inline-flex h-auto min-h-11 items-center px-1 text-xs font-medium md:min-h-9"
+                  className="inline-flex h-auto min-h-11 items-center px-1 text-xs font-medium [@media(pointer:fine)]:min-h-9"
                   disabled={isLoading}
                   onClick={() => onNavigateToForgotPassword?.()}
                 >
@@ -237,6 +242,7 @@ export function Login({
               <PasswordInput
                 ref={passwordInputRef}
                 id="password"
+                name="password"
                 autoComplete="current-password"
                 enterKeyHint="go"
                 placeholder="••••••••"
@@ -258,7 +264,7 @@ export function Login({
             )}
           </div>
 
-          <div className="flex min-h-10 items-center gap-2.5 py-2">
+          <div className="flex min-h-11 items-center gap-2.5 py-2">
             <Checkbox
               id="remember"
               checked={rememberMe}
@@ -306,7 +312,7 @@ export function Login({
             <Button
               type="button"
               variant="link"
-              className="inline-flex h-auto min-h-11 items-center px-1 text-sm font-semibold md:min-h-9"
+              className="inline-flex h-auto min-h-11 items-center px-1 text-sm font-semibold [@media(pointer:fine)]:min-h-9"
               disabled={isLoading}
               onClick={() => onNavigateToRegister?.()}
             >

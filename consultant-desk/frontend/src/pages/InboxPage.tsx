@@ -257,11 +257,11 @@ export function InboxPage({
     <section
       aria-label="Ticket inbox"
       className={cn(
-        "w-full lg:w-[340px] xl:w-[360px] shrink-0 lg:border-r border-slate-800 bg-slate-950 flex-col min-h-0",
+        "w-full lg:w-[340px] xl:w-[360px] shrink-0 lg:border-r border-slate-800 bg-slate-950 flex-col min-h-0 pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] lg:pr-0",
         hiddenOnMobile ? "hidden lg:flex" : "flex",
       )}
     >
-      <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
+      <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-slate-200 min-w-0">
           <Inbox className="w-4 h-4 text-indigo-300 shrink-0" aria-hidden="true" />
           {!selectedId ? (
@@ -283,7 +283,7 @@ export function InboxPage({
           aria-label="Refresh tickets"
           onClick={() => void reload()}
           disabled={refreshing}
-          className="inline-flex items-center justify-center min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          className="inline-flex items-center justify-center min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
           title="Refresh tickets"
         >
           {refreshing ? (
@@ -309,22 +309,22 @@ export function InboxPage({
             aria-label="Search tickets"
             placeholder="Search subject, user, ticket ID…"
             autoComplete="off"
-            className="w-full min-h-10 sm:min-h-8 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 focus:border-indigo-500 pl-8 pr-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+            className="w-full min-h-11 [@media(pointer:fine)]:min-h-8 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 focus:border-indigo-500 pl-8 pr-2 py-1.5 text-base sm:text-xs [@media(pointer:coarse)]:text-base text-slate-200 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
           />
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
         {loadError && tickets.length > 0 && (
           <div
             role="alert"
-            className="mx-4 sm:mx-3 mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2"
+            className="mx-4 sm:mx-3 mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 flex items-center justify-between gap-2"
           >
             <span className="min-w-0 truncate">{loadError}</span>
             <button
               type="button"
               onClick={() => void reload()}
-              className="shrink-0 rounded px-2 py-1 font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+              className="shrink-0 min-h-11 [@media(pointer:fine)]:min-h-8 rounded px-3 [@media(pointer:fine)]:px-2 py-1 font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
             >
               Retry
             </button>

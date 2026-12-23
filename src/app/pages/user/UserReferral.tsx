@@ -132,7 +132,7 @@ export function UserReferral() {
     <PageContainer variant="dashboard">
       <h1 className="sr-only">Referral Program</h1>
       {(dataLoadError || settingsError) && (
-        <Card className="border-warning/40 bg-warning/10 p-4">
+        <Card className="gap-0 border-warning/40 bg-warning/10 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-warning-text">
               {settingsError || dataLoadError}
@@ -153,8 +153,8 @@ export function UserReferral() {
         </Card>
       )}
       {/* Hero share card — the visual top, no text band above */}
-      <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
-        <div className="relative bg-gradient-to-br from-primary via-primary to-primary-dark px-5 py-5 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white sm:px-7 sm:py-6">
+      <Card className="gap-0 overflow-hidden rounded-2xl border-border/60 p-0">
+        <div className="relative bg-gradient-to-br from-primary via-primary to-primary-dark px-3 py-4 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white sm:px-7 sm:py-6">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_90%_80%_at_50%_-30%,rgba(255,255,255,0.18),transparent)]" />
           <div className="relative grid grid-cols-3 gap-2 sm:gap-3">
             {[
@@ -164,12 +164,12 @@ export function UserReferral() {
             ].map((tier) => (
               <div
                 key={tier.label}
-                className="rounded-xl border border-white/15 bg-white/10 p-3 text-center backdrop-blur"
+                className="rounded-xl border border-white/15 bg-white/10 p-2.5 text-center backdrop-blur sm:p-3"
               >
                 <p className="text-[11px] font-semibold uppercase tracking-wider opacity-85">
                   {tier.label}
                 </p>
-                <p className="mt-1 text-2xl font-bold tabular-nums">{tier.pct}%</p>
+                <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{tier.pct}%</p>
                 <p className="text-[11px] opacity-85 tabular-nums">
                   {settingsLoading ? "..." : tier.count}
                 </p>
@@ -179,12 +179,12 @@ export function UserReferral() {
         </div>
 
         <div className="border-t border-border/50 bg-muted/25 p-3 sm:p-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               aria-label="Your referral link"
               value={hasReferralLink ? referralLink : ""}
               readOnly
-              className="h-11 flex-1 rounded-xl border-border/80 bg-background font-mono text-xs shadow-inner sm:text-sm"
+              className="h-11 w-full rounded-xl border-border/80 bg-background font-mono text-base shadow-inner sm:flex-1 sm:text-sm"
               placeholder={
                 settingsLoading
                   ? "Loading referral settings"
@@ -193,38 +193,40 @@ export function UserReferral() {
                     : "Sign in for link"
               }
             />
-            <Button
-              onClick={handleCopy}
-              size="icon"
-              className="size-11 shrink-0 rounded-xl shadow-sm"
-              disabled={!hasReferralLink}
-              aria-label="Copy link"
-              title="Copy link"
-            >
-              <Copy className="size-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-11 shrink-0 rounded-xl border-border/80 bg-background shadow-sm"
-              onClick={() => setShowQR(true)}
-              disabled={!hasReferralLink}
-              aria-label="Show QR code"
-              title="QR code"
-            >
-              <QrCode className="size-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-11 shrink-0 rounded-xl border-border/80 bg-background shadow-sm"
-              onClick={handleShare}
-              disabled={!hasReferralLink}
-              aria-label="Share"
-              title="Share"
-            >
-              <Share2 className="size-4" />
-            </Button>
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0">
+              <Button
+                onClick={handleCopy}
+                className="h-11 gap-1.5 rounded-xl px-2.5 text-xs font-medium shadow-sm sm:size-11 sm:px-0"
+                disabled={!hasReferralLink}
+                aria-label="Copy link"
+                title="Copy link"
+              >
+                <Copy className="size-4 shrink-0" aria-hidden="true" />
+                <span className="sm:sr-only">Copy</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-11 gap-1.5 rounded-xl border-border/80 bg-background px-2.5 text-xs font-medium shadow-sm sm:size-11 sm:px-0"
+                onClick={() => setShowQR(true)}
+                disabled={!hasReferralLink}
+                aria-label="Show QR code"
+                title="QR code"
+              >
+                <QrCode className="size-4 shrink-0" aria-hidden="true" />
+                <span className="sm:sr-only">QR</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-11 gap-1.5 rounded-xl border-border/80 bg-background px-2.5 text-xs font-medium shadow-sm sm:size-11 sm:px-0"
+                onClick={handleShare}
+                disabled={!hasReferralLink}
+                aria-label="Share"
+                title="Share"
+              >
+                <Share2 className="size-4 shrink-0" aria-hidden="true" />
+                <span className="sm:sr-only">Share</span>
+              </Button>
+            </div>
           </div>
         </div>
       </Card>
@@ -291,7 +293,7 @@ export function UserReferral() {
           })}
 
           {totalReferrals === 0 && (
-            <Card className="p-8 text-center">
+            <Card className="gap-0 p-6 text-center sm:p-8">
               <Users className="mx-auto size-12 text-muted-foreground/60" />
               <p className="mt-4 text-sm font-medium text-muted-foreground">
                 {isDataLoading ? "Loading referral network..." : "No referrals yet"}
@@ -306,7 +308,7 @@ export function UserReferral() {
 
         <TabsContent value="history" className="mt-4 space-y-3">
           {referralCommissions.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-muted-foreground">
+            <Card className="gap-0 p-6 text-center text-sm text-muted-foreground sm:p-8">
               No commissions yet
             </Card>
           ) : (

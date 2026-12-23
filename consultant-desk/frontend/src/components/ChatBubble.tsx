@@ -77,14 +77,16 @@ export function ChatBubble({
         )}
         <div
           className={cn(
-            "mt-1 flex items-center justify-end gap-2 text-[11px]",
+            "mt-1 min-w-0 flex items-center justify-end gap-1.5 text-[11px]",
             isConsultant && !message.internal ? "text-indigo-200/80" : "text-slate-400",
           )}
           title={fullTime(message.created_at)}
         >
-          <span>{authorName ?? (isConsultant ? "You" : "User")}</span>
-          <span>·</span>
-          <span>{relativeTime(message.created_at)}</span>
+          <span className="min-w-0 truncate">
+            {authorName ?? (isConsultant ? "You" : "User")}
+          </span>
+          <span className="shrink-0" aria-hidden="true">·</span>
+          <span className="shrink-0">{relativeTime(message.created_at)}</span>
         </div>
       </div>
     </div>

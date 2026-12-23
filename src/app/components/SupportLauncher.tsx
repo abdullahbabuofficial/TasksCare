@@ -48,8 +48,8 @@ export function SupportLauncher({ hideOnTabs }: SupportLauncherProps = {}) {
         }
         onClick={() => setOpen(true)}
         className={cn(
-          "group fixed z-30 right-4 md:right-6",
-          "bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] md:bottom-6",
+          "group fixed z-30 right-[max(1rem,env(safe-area-inset-right,0px))] md:right-[max(1.5rem,env(safe-area-inset-right,0px))]",
+          "bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] [@media(max-height:440px)]:bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] md:bottom-[max(1.5rem,env(safe-area-inset-bottom,0px))]",
           "flex items-center justify-center",
           "size-12 md:size-13 rounded-full cursor-pointer",
           "transition-[transform,filter] duration-150 hover:-translate-y-0.5 hover:scale-[1.04] active:scale-[0.96]",

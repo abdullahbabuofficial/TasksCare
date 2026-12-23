@@ -140,7 +140,7 @@ export function AdminHome() {
           title="Dashboard"
           description="Action items and recent activity at a glance."
         />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <StatCardSkeleton key={i} />
           ))}
@@ -172,7 +172,7 @@ export function AdminHome() {
       />
 
       {/* ── KPI Stats Row ── */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           icon={Users}
           label="Total Users"
@@ -208,18 +208,18 @@ export function AdminHome() {
       {/* ── Platform Health + Action Items ── */}
       <div className="grid gap-5 lg:grid-cols-3">
         {/* Activity Snapshot (heuristic score) */}
-        <Card className="p-5">
+        <Card className="p-4 sm:p-5">
           <div className="mb-4 flex items-center gap-2">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
               <Activity className="size-5 text-primary" />
             </div>
-            <div>
-              <p className="font-medium">Activity Snapshot</p>
-              <p className="text-xs text-muted-foreground">Heuristic activity score</p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">Activity Snapshot</p>
+              <p className="truncate text-xs text-muted-foreground">Heuristic activity score</p>
             </div>
             <Badge
               variant="outline"
-              className={`ml-auto text-xs font-semibold ${healthScore >= 80 ? "text-success-text border-success/30" :
+              className={`ml-auto shrink-0 text-xs font-semibold ${healthScore >= 80 ? "text-success-text border-success/30" :
                   healthScore >= 60 ? "text-warning-text border-warning/30" :
                     "text-destructive-text border-destructive/30"
                 }`}
@@ -255,15 +255,15 @@ export function AdminHome() {
         </Card>
 
         {/* Action Required Items */}
-        <Card className="p-5 lg:col-span-2">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="p-4 sm:p-5 lg:col-span-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-warning/10">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning/10">
                 <Zap className="size-5 text-warning-text" />
               </div>
               <p className="font-medium">Action Required</p>
             </div>
-            <Badge variant="outline" className="text-xs text-destructive-text border-destructive/30">
+            <Badge variant="outline" className="w-fit text-xs text-destructive-text border-destructive/30">
               {pendingDeposits + pendingWithdrawals + pendingSubmissions + pendingKYC + pendingAgentUpgrades} pending
             </Badge>
           </div>
@@ -317,11 +317,11 @@ export function AdminHome() {
                   <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.iconColor}`}>
                     <Icon className="size-4" aria-hidden="true" />
                   </div>
-                  <span className="flex-1 text-sm font-medium">{item.label}</span>
-                  <Badge variant="outline" className="font-semibold">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.label}</span>
+                  <Badge variant="outline" className="shrink-0 font-semibold tabular-nums">
                     {item.count}
                   </Badge>
-                  <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               );
             })}
@@ -354,8 +354,13 @@ export function AdminHome() {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
-            <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+            <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
+            <YAxis
+              width={40}
+              stroke="var(--muted-foreground)"
+              fontSize={11}
+              tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : `${v}`)}
+            />
             <Tooltip
               contentStyle={{
                 backgroundColor: "var(--card)",

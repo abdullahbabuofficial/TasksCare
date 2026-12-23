@@ -190,7 +190,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Form */}
           <div className="lg:col-span-7">
-            <Card className="rounded-2xl border-border/60 p-6 sm:p-8">
+            <Card className="gap-0 rounded-2xl border-border/60 p-6 sm:p-8">
               <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
                 Send us a message
               </h2>
@@ -256,6 +256,12 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                             setName(e.target.value);
                             if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
                           }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              emailInputRef.current?.focus();
+                            }
+                          }}
                           className={cn("mt-2 h-11", errors.name && "border-destructive")}
                         />
                         <div className="mt-1 min-h-4">
@@ -292,6 +298,12 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                             setEmail(e.target.value);
                             if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
                           }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              messageInputRef.current?.focus();
+                            }
+                          }}
                           className={cn("mt-2 h-11", errors.email && "border-destructive")}
                         />
                         <div className="mt-1 min-h-4">
@@ -315,10 +327,9 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                       <Textarea
                         ref={messageInputRef}
                         id="contact-message"
-                        enterKeyHint="send"
                         maxLength={MESSAGE_MAX_LENGTH}
                         placeholder="Tell us a bit about what you need…"
-                        rows={6}
+                        rows={4}
                         aria-invalid={Boolean(errors.message)}
                         aria-describedby={
                           errors.message ? "contact-message-error" : "contact-message-hint"
@@ -330,7 +341,10 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                             setErrors((prev) => ({ ...prev, message: undefined }));
                           }
                         }}
-                        className={cn("mt-2 resize-none", errors.message && "border-destructive")}
+                        className={cn(
+                          "mt-2 min-h-24 resize-none sm:min-h-32",
+                          errors.message && "border-destructive",
+                        )}
                       />
                       <div className="mt-1 flex min-h-4 items-start justify-between gap-3 text-xs">
                         {errors.message ? (
@@ -397,7 +411,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
 
           {/* Side info */}
           <div className="space-y-4 lg:col-span-5">
-            <Card className="rounded-2xl border-border/60 p-6">
+            <Card className="gap-0 rounded-2xl border-border/60 p-6">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Direct contact
               </p>
@@ -477,7 +491,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
               </ul>
             </Card>
 
-            <Card className="rounded-2xl border-border/60 p-6">
+            <Card className="gap-0 rounded-2xl border-border/60 p-6">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Response times
               </p>

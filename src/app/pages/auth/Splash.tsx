@@ -42,7 +42,7 @@ export function Splash({ onComplete }: SplashProps) {
   return (
     <main
       id="main-content"
-      className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-primary-dark via-primary to-success px-6 py-10 text-white dark:from-[#0f172a] dark:via-[#1e40af] dark:to-[#065f46] supports-[min-height:100dvh]:min-h-dvh"
+      className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-primary-dark via-primary to-success pt-[max(2.5rem,env(safe-area-inset-top,0px))] pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] pl-[max(1.5rem,env(safe-area-inset-left,0px))] pr-[max(1.5rem,env(safe-area-inset-right,0px))] text-white dark:from-[#0f172a] dark:via-[#1e40af] dark:to-[#065f46] supports-[min-height:100dvh]:min-h-dvh"
     >
       <h1 className="sr-only">TasksCare</h1>
       <motion.div

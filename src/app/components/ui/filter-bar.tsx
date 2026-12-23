@@ -81,8 +81,8 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           placeholder={placeholder}
           aria-label={ariaLabel ?? placeholder}
           className={cn(
-            "h-9 pl-8.5 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
-            hasValue && !disabled && "pr-9",
+            "h-9 [@media(pointer:coarse)]:min-h-11 pl-8.5 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
+            hasValue && !disabled && "pr-9 [@media(pointer:coarse)]:pr-11",
             inputClassName,
           )}
           {...props}
@@ -92,7 +92,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             type="button"
             onClick={handleClear}
             aria-label="Clear search"
-            className="absolute right-0 top-1/2 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="absolute inset-y-0 right-0 flex w-9 [@media(pointer:coarse)]:w-11 cursor-pointer touch-manipulation items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <X className="size-3.5" strokeWidth={2} aria-hidden="true" />
           </button>

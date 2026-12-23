@@ -121,24 +121,26 @@ const faqs = [
 function FAQItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <button
-      type="button"
-      aria-expanded={open}
-      className="group w-full px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
-      onClick={() => setOpen(!open)}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="flex-1 text-sm font-medium">{q}</p>
+    <div className="w-full">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="group flex min-h-11 w-full cursor-pointer touch-manipulation items-start justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="flex-1 text-sm font-medium">{q}</span>
         {open ? (
           <ChevronUp className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         ) : (
           <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         )}
-      </div>
+      </button>
       {open && (
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{a}</p>
+        <div className="px-4 pb-4 pt-0.5 text-sm leading-relaxed text-muted-foreground select-text">
+          {a}
+        </div>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -171,7 +173,7 @@ export function UserHelp() {
       {searchQuery && filteredFAQs && (
         <>
           {filteredFAQs.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-muted-foreground">
+            <Card className="gap-0 p-8 text-center text-sm text-muted-foreground">
               No matches
             </Card>
           ) : (
@@ -186,26 +188,26 @@ export function UserHelp() {
 
       {/* FAQ Tabs */}
       {!searchQuery && (
-        <Tabs defaultValue="getting-started">
+        <Tabs defaultValue="basics-pay">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="getting-started">
-              <BookOpen className="mr-1.5 size-4" />
-              Basics
+            <TabsTrigger value="basics-pay" className="gap-1.5 px-2 text-xs sm:text-sm">
+              <BookOpen className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
+              <span className="truncate">Basics &amp; Pay</span>
             </TabsTrigger>
-            <TabsTrigger value="earnings">
-              <DollarSign className="mr-1.5 size-4" />
-              Earnings
+            <TabsTrigger value="referrals-account" className="gap-1.5 px-2 text-xs sm:text-sm">
+              <Shield className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
+              <span className="truncate">Refer &amp; Account</span>
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="getting-started" className="mt-5 space-y-5">
+          <TabsContent value="basics-pay" className="mt-5 space-y-5">
             {faqs.slice(0, 2).map((cat) => {
               const Icon = cat.icon;
               return (
                 <div key={cat.category} className="space-y-2">
                   <div className="flex items-center gap-2">
                     <span className={cn("flex size-7 items-center justify-center rounded-lg", cat.color)}>
-                      <Icon className="size-3.5" strokeWidth={2.25} />
+                      <Icon className="size-3.5" strokeWidth={2.25} aria-hidden="true" />
                     </span>
                     <h2 className="text-sm font-semibold">{cat.category}</h2>
                   </div>
@@ -219,20 +221,20 @@ export function UserHelp() {
             })}
           </TabsContent>
 
-          <TabsContent value="earnings" className="mt-5 space-y-5">
+          <TabsContent value="referrals-account" className="mt-5 space-y-5">
             {faqs.slice(2).map((cat) => {
               const Icon = cat.icon;
               return (
                 <div key={cat.category} className="space-y-2">
                   <div className="flex items-center gap-2">
                     <span className={cn("flex size-7 items-center justify-center rounded-lg", cat.color)}>
-                      <Icon className="size-3.5" strokeWidth={2.25} />
+                      <Icon className="size-3.5" strokeWidth={2.25} aria-hidden="true" />
                     </span>
                     <h2 className="text-sm font-semibold">{cat.category}</h2>
                   </div>
                   <ListSurface>
                     {cat.items.map((item, i) => (
-                      <FAQItem key={`earning-${i}-${item.q.substring(0, 30)}`} q={item.q} a={item.a} />
+                      <FAQItem key={`refer-sec-${i}-${item.q.substring(0, 30)}`} q={item.q} a={item.a} />
                     ))}
                   </ListSurface>
                 </div>

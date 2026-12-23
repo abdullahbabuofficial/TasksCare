@@ -49,6 +49,7 @@ export function OTPVerification({
   const inFlightRef = useRef(false);
   const verifyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const otpContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -119,16 +120,21 @@ export function OTPVerification({
     void sendInitialOTP();
   }, [sendInitialOTP]);
 
-  const handleVerify = async () => {
+  const handleVerify = async (codeOverride?: string) => {
     if (inFlightRef.current || verified) return;
+
+    const code = codeOverride ?? otp;
 
     if (!normalizedEmail) {
       toast.error("Please start registration again to receive a verification code");
       return;
     }
 
-    if (otp.length !== OTP_LENGTH) {
+    if (code.length !== OTP_LENGTH) {
       toast.error(`Please enter complete ${OTP_LENGTH}-digit code`);
+      const input = otpContainerRef.current?.querySelector<HTMLInputElement>("input");
+      input?.scrollIntoView({ block: "center" });
+      input?.focus({ preventScroll: true });
       return;
     }
 
@@ -141,7 +147,7 @@ export function OTPVerification({
         {
           method: "POST",
           headers: { ...authFetchHeaders },
-          body: JSON.stringify({ email: normalizedEmail, otp, purpose }),
+          body: JSON.stringify({ email: normalizedEmail, otp: code, purpose }),
         },
       );
 
@@ -281,61 +287,68 @@ export function OTPVerification({
       </header>
 
       <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
-        <Card className="w-full max-w-md p-5 sm:p-8">
+        <Card className="w-full max-w-md gap-4 p-4 sm:gap-6 sm:p-7">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onBack}
-            className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+            className="self-start -ml-2 min-h-11 gap-2 [@media(pointer:fine)]:min-h-9"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back
           </Button>
 
-          <div className="mb-8 text-center">
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-              <Shield className="size-8 text-primary" aria-hidden="true" />
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 sm:size-14 [@media(max-height:500px)]:hidden">
+              <Shield className="size-6 text-primary sm:size-7" aria-hidden="true" />
             </div>
             <h1 className="text-2xl font-semibold">Verify Your Account</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {hasEmail ? (
-              <>
-                Enter the 6-digit code sent to
-                <br />
-                <strong className="break-all text-foreground">{normalizedEmail}</strong>
-              </>
-            ) : (
-              "Start registration to receive a verification code"
-            )}
-          </p>
-        </div>
-
-        {!hasEmail && (
-          <div className="mb-6">
-            <Button asChild className="h-11 w-full">
-              <a href={buildFullPath("/sign-up")}>Go to Sign Up</a>
-            </Button>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {hasEmail ? (
+                <>
+                  Enter the 6-digit code sent to
+                  <br />
+                  <strong className="break-all text-foreground">{normalizedEmail}</strong>
+                </>
+              ) : (
+                "Start registration to receive a verification code"
+              )}
+            </p>
           </div>
-        )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleVerify();
-          }}
-          noValidate
-          className="space-y-6"
-        >
-          <div className="flex justify-center">
-            <InputOTP
-              maxLength={OTP_LENGTH}
-              value={otp}
-              onChange={setOtp}
-              pattern={REGEXP_ONLY_DIGITS}
-              aria-label="6-digit verification code"
-              disabled={!hasEmail || isBusy || verified}
-            >
+          {!hasEmail && (
+            <div>
+              <Button asChild className="h-11 w-full">
+                <a href={buildFullPath("/sign-up")}>Go to Sign Up</a>
+              </Button>
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleVerify();
+            }}
+            noValidate
+            className="space-y-5"
+          >
+            <div ref={otpContainerRef} className="flex justify-center">
+              <InputOTP
+                maxLength={OTP_LENGTH}
+                value={otp}
+                onChange={setOtp}
+                onComplete={(value) => {
+                  if (document.activeElement instanceof HTMLElement) {
+                    document.activeElement.blur();
+                  }
+                  void handleVerify(value);
+                }}
+                enterKeyHint="go"
+                pattern={REGEXP_ONLY_DIGITS}
+                aria-label="6-digit verification code"
+                disabled={!hasEmail || isBusy || verified}
+              >
               <InputOTPGroup>
                 <InputOTPSlot index={0} />
                 <InputOTPSlot index={1} />

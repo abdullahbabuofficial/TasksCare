@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Archive,
+  ArrowLeft,
   CheckCircle2,
   Download,
   FileText,
@@ -126,6 +127,7 @@ function matchesSearch(message: MailboxMessage, query: string): boolean {
 export function AdminMailbox() {
   const [messages, setMessages] = useState<MailboxMessage[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
   const [statusFilter, setStatusFilter] = useState<MailboxStatus | "all">("all");
   const [sourceFilter, setSourceFilter] = useState<MailboxSource | "all">("all");
   const [recipientFilter, setRecipientFilter] = useState<string | "all">("all");
@@ -358,12 +360,12 @@ export function AdminMailbox() {
         </div>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(380px,1.1fr)]">
-        <Card className="overflow-hidden">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <Card className={cn("overflow-hidden", mobileShowDetail && selectedMessage && "hidden lg:block")}>
           <div className="border-b px-4 py-3">
             <h2 className="text-sm font-semibold">Messages</h2>
           </div>
-          <div className="max-h-[680px] overflow-y-auto">
+          <div className="lg:max-h-[680px] lg:overflow-y-auto">
             {loading ? (
               <div className="space-y-3 p-4">
                 {[1, 2, 3, 4].map((item) => (
@@ -385,7 +387,10 @@ export function AdminMailbox() {
                     <button
                       key={message.id}
                       type="button"
-                      onClick={() => setSelectedId(message.id)}
+                      onClick={() => {
+                        setSelectedId(message.id);
+                        setMobileShowDetail(true);
+                      }}
                       className={cn(
                         "flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-muted/40 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                         selected && "bg-primary/5",
@@ -409,7 +414,7 @@ export function AdminMailbox() {
                         <Badge variant="secondary" className="text-[11px]">
                           {SOURCE_LABEL[message.source]}
                         </Badge>
-                        <span>{message.recipient_email}</span>
+                        <span className="break-all">{message.recipient_email}</span>
                         <span>{formatDate(message.received_at)}</span>
                         {attachments.length > 0 && (
                           <span className="inline-flex items-center gap-1">
@@ -426,9 +431,24 @@ export function AdminMailbox() {
           </div>
         </Card>
 
-        <Card className="min-h-[520px] overflow-hidden">
+        <Card className={cn("min-h-[420px] overflow-hidden lg:min-h-[520px]", (!mobileShowDetail || !selectedMessage) && "hidden lg:block")}>
           {selectedMessage ? (
             <div className="flex h-full flex-col">
+              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur-xs lg:hidden">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 gap-1.5 px-2"
+                  onClick={() => setMobileShowDetail(false)}
+                >
+                  <ArrowLeft className="size-4" aria-hidden="true" />
+                  Back to Inbox
+                </Button>
+                <Badge variant="outline" className={cn("text-[11px]", STATUS_TONE[selectedMessage.status])}>
+                  {selectedMessage.status}
+                </Badge>
+              </div>
               <div className="border-b p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">

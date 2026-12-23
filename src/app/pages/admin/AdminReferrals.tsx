@@ -230,7 +230,7 @@ export function AdminReferrals() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Card className="p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -276,8 +276,8 @@ export function AdminReferrals() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-6">
-          <Card className="p-6">
+        <div className="min-w-0 space-y-6">
+          <Card className="p-4 sm:p-6">
             <div className="mb-6">
               <h3 className="font-medium">Commission Structure</h3>
               <p className="text-sm text-muted-foreground">Changes are validated by the database and written to the audit log.</p>
@@ -290,18 +290,19 @@ export function AdminReferrals() {
               ]).map(({ key, label, desc }) => (
                 <div key={key}>
                   <div className="flex items-center justify-between gap-4">
-                    <div>
+                    <div className="min-w-0">
                       <Label htmlFor={key}>{label}</Label>
                       <p className="text-xs text-muted-foreground">{desc}</p>
                     </div>
                     <Input
                       id={key}
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       max="100"
                       value={commissions[key]}
                       onChange={(e) => setCommissions({ ...commissions, [key]: e.target.value })}
-                      className="w-24"
+                      className="w-24 shrink-0 text-base lg:text-sm"
                     />
                   </div>
                   <Progress value={Number.parseFloat(commissions[key]) || 0} className="mt-2" />
@@ -310,7 +311,7 @@ export function AdminReferrals() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <div className="mb-6">
               <h3 className="font-medium">Referral Settings</h3>
             </div>
@@ -322,7 +323,7 @@ export function AdminReferrals() {
                 { key: "fraudDetection" as const, label: "Fraud Detection", desc: "Keep fraud controls enabled for referral monitoring" },
               ]).map((item) => (
                 <div key={item.label} className="flex items-center justify-between gap-4">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-medium">{item.label}</p>
                     <p className="text-sm text-muted-foreground">{item.desc}</p>
                   </div>
@@ -335,9 +336,9 @@ export function AdminReferrals() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-medium">Referral Directory</h3>
                 <p className="text-sm text-muted-foreground">Search referred users or referrers by name or email.</p>
               </div>
@@ -359,7 +360,7 @@ export function AdminReferrals() {
             ) : (
               <div className="divide-y rounded-lg border">
                 {directory.map((row) => (
-                  <div key={row.referralId} className="grid gap-3 p-4 md:grid-cols-[1fr_auto_1fr_auto] md:items-center">
+                  <div key={row.referralId} className="grid gap-3 p-4 lg:grid-cols-[1fr_auto_1fr_auto] lg:items-center">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{row.userName}</p>
                       <p className="truncate text-xs text-muted-foreground">{row.userEmail || row.userId}</p>
@@ -371,7 +372,7 @@ export function AdminReferrals() {
                       <p className="truncate text-sm font-medium">{row.referrerName}</p>
                       <p className="truncate text-xs text-muted-foreground">{row.referrerEmail || row.referrerId}</p>
                     </div>
-                    <div className="text-left md:text-right">
+                    <div className="text-left lg:text-right">
                       <p className="text-sm font-semibold tabular-nums text-success-text">{usd(row.commissionsPaid)}</p>
                       <p className="text-xs text-muted-foreground">{usd(row.earningsFromUser)} earned</p>
                     </div>
@@ -382,8 +383,8 @@ export function AdminReferrals() {
           </Card>
         </div>
 
-        <div className="space-y-6">
-          <Card className="p-6">
+        <div className="min-w-0 space-y-6">
+          <Card className="p-4 sm:p-6">
             <div className="mb-4">
               <h3 className="font-medium">Integrity Health</h3>
               <p className="text-sm text-muted-foreground">Backfill and uniqueness protection status.</p>
@@ -414,7 +415,7 @@ export function AdminReferrals() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <div className="mb-4">
               <h3 className="font-medium">Level Mix</h3>
             </div>
@@ -435,7 +436,7 @@ export function AdminReferrals() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <div className="mb-4">
               <h3 className="font-medium">Top Referrers</h3>
             </div>
@@ -478,11 +479,11 @@ export function AdminReferrals() {
         onConfirm={handleConfirmReset}
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button variant="outline" className="flex-1" onClick={() => setShowResetConfirm(true)} disabled={isSaving}>
+      <div className="flex flex-col-reverse gap-3 sm:flex-row">
+        <Button variant="outline" className="w-full sm:flex-1" onClick={() => setShowResetConfirm(true)} disabled={isSaving}>
           Reset to Default
         </Button>
-        <Button className="flex-1 gap-2" onClick={handleSave} disabled={isSaving}>
+        <Button className="w-full gap-2 sm:flex-1" onClick={handleSave} disabled={isSaving}>
           <Save className="size-4" />
           {isSaving ? "Saving..." : "Save Settings"}
         </Button>

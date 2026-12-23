@@ -41,7 +41,10 @@ export const ThemeToggleButton = React.forwardRef<
           size={size}
           disabled
           aria-label="Toggle theme"
-          className={cn("shrink-0", className)}
+          className={cn(
+            "size-11 shrink-0 touch-manipulation [@media(pointer:fine)]:size-9",
+            className,
+          )}
           {...props}
         >
           <span className="size-4" aria-hidden="true" />
@@ -62,7 +65,10 @@ export const ThemeToggleButton = React.forwardRef<
         aria-label={label}
         aria-pressed={isDark}
         title={title ?? label}
-        className={cn("shrink-0", className)}
+        className={cn(
+          "size-11 shrink-0 touch-manipulation [@media(pointer:fine)]:size-9",
+          className,
+        )}
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) {

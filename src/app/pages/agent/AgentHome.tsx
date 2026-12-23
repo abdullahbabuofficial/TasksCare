@@ -115,9 +115,9 @@ export function AgentHome() {
     return (
       <PageContainer variant="dashboard">
         <h1 className="sr-only">Agent Dashboard</h1>
-        <div className="space-y-6" role="status" aria-label="Loading agent dashboard">
+        <div className="space-y-4 sm:space-y-6" role="status" aria-label="Loading agent dashboard">
           <WalletCardSkeleton />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
@@ -153,7 +153,7 @@ export function AgentHome() {
       />
 
       {/* ── Stats Grid ── */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard
           icon={Briefcase}
           label="Active Tasks"
@@ -186,13 +186,13 @@ export function AgentHome() {
       </div>
 
       {/* ── Performance Overview ── */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary/5 via-card to-secondary/5 p-5">
+      <Card className="gap-0 overflow-hidden">
+        <div className="bg-gradient-to-br from-primary/5 via-card to-secondary/5 p-3.5 sm:p-5">
           <div className="mb-4 flex items-center gap-2.5">
-            <Icon3D icon={BarChart2} variant="primary" size="md" />
-            <div>
-              <h2 className="font-medium">Campaign Performance</h2>
-              <p className="text-xs text-muted-foreground">Real-time analytics from your tasks</p>
+            <Icon3D icon={BarChart2} variant="primary" size="md" className="shrink-0" />
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate font-medium">Campaign Performance</h2>
+              <p className="truncate text-xs text-muted-foreground">Real-time analytics from your tasks</p>
             </div>
             <Badge
               variant="outline"
@@ -204,22 +204,22 @@ export function AgentHome() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             {/* Budget Utilization */}
-            <div className="rounded-xl border bg-card/70 p-4 backdrop-blur">
+            <div className="rounded-xl border bg-card/70 p-3.5 backdrop-blur sm:p-4">
               <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="text-muted-foreground">Approved Payout Utilization</span>
+                <span className="min-w-0 truncate text-muted-foreground">Approved Payout Utilization</span>
                 <span className="shrink-0 font-medium tabular-nums">{budgetUtilPct}%</span>
               </div>
               <Progress value={budgetUtilPct} className="mt-2 h-2" />
-              <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs tabular-nums text-muted-foreground">
+              <div className="mt-2 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
                 <span>Approved: {fmt(approvedPayoutsUSD)}</span>
                 <span>Reserved: {fmt(totalBudgetAllocated)}</span>
               </div>
             </div>
 
             {/* Approval Rate */}
-            <div className="rounded-xl border bg-card/70 p-4 backdrop-blur">
+            <div className="rounded-xl border bg-card/70 p-3.5 backdrop-blur sm:p-4">
               <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="text-muted-foreground">Approval Rate</span>
+                <span className="min-w-0 truncate text-muted-foreground">Approval Rate</span>
                 <span className={`shrink-0 font-medium tabular-nums ${approvalRate >= 70 ? "text-success-text" : approvalRate >= 50 ? "text-warning-text" : "text-destructive-text"}`}>
                   {approvalRate}%
                 </span>
@@ -228,7 +228,7 @@ export function AgentHome() {
                 value={approvalRate}
                 className={`mt-2 h-2 ${approvalRate >= 70 ? "[&>div]:bg-success" : approvalRate >= 50 ? "[&>div]:bg-warning" : "[&>div]:bg-destructive"}`}
               />
-              <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs tabular-nums text-muted-foreground">
+              <div className="mt-2 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="size-3.5 text-success-text" aria-hidden="true" />
                   {approvedSubmissions.length} approved
@@ -252,7 +252,7 @@ export function AgentHome() {
               <button
                 key={item.label}
                 type="button"
-                className={`cursor-pointer rounded-xl border ${item.bg} p-3 text-center transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`}
+                className={`min-h-11 cursor-pointer touch-manipulation rounded-xl border ${item.bg} p-3 text-center transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`}
                 onClick={() => setActiveTab("reviews")}
               >
                 <p className={`text-lg font-semibold tabular-nums ${item.color}`}>{item.count}</p>
@@ -265,40 +265,33 @@ export function AgentHome() {
 
       {/* ── Pending Submissions Quick Review ── */}
       {pendingSubmissions.length > 0 && (
-        <Card className="p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-warning-text" aria-hidden="true" />
-              <h2 className="font-medium">Pending Reviews ({pendingSubmissions.length})</h2>
+        <Card className="gap-0 p-3.5 sm:p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <AlertTriangle className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
+              <h2 className="truncate font-medium">Pending Reviews ({pendingSubmissions.length})</h2>
             </div>
-            <Button size="sm" variant="outline" onClick={() => setActiveTab("reviews")}>
+            <Button size="sm" variant="outline" className="shrink-0" onClick={() => setActiveTab("reviews")}>
               Review All
               <ArrowRight className="ml-1 size-3.5" aria-hidden="true" />
             </Button>
           </div>
           <div className="space-y-2">
             {pendingSubmissions.slice(0, 3).map((sub) => (
-              <div
+              <button
                 key={sub.id}
-                role="button"
-                tabIndex={0}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                type="button"
+                className="flex w-full cursor-pointer touch-manipulation items-center gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 onClick={() => setActiveTab("reviews")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setActiveTab("reviews");
-                  }
-                }}
               >
                 <Avatar className="size-9 shrink-0">
-                  <AvatarFallback className="bg-primary/10 text-primary text-sm">
+                  <AvatarFallback className="bg-primary/10 text-sm text-primary">
                     {sub.userAvatar}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{sub.userName}</p>
-                  <p className="text-xs text-muted-foreground truncate">{sub.taskTitle}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{sub.userName}</p>
+                  <p className="truncate text-xs text-muted-foreground">{sub.taskTitle}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-sm font-semibold tabular-nums text-success-text">{fmt(sub.rewardUSD)}</p>
@@ -309,17 +302,17 @@ export function AgentHome() {
                     {sub.fraudRisk} risk
                   </Badge>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </Card>
       )}
 
       {/* ── Active Tasks ── */}
-      <Card className="p-4">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-medium">My Active Tasks</h2>
-          <Button size="sm" variant="ghost" onClick={() => setActiveTab("tasks")}>
+      <Card className="gap-0 p-3.5 sm:p-4">
+        <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
+          <h2 className="truncate font-medium">My Active Tasks</h2>
+          <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setActiveTab("tasks")}>
             View All <ArrowRight className="ml-1 size-3.5" aria-hidden="true" />
           </Button>
         </div>
@@ -346,7 +339,7 @@ export function AgentHome() {
       </Card>
 
       {/* ── Quick Actions ── */}
-      <Card className="p-4">
+      <Card className="gap-0 p-3.5 sm:p-4">
         <h2 className="mb-3 font-medium">Quick Actions</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(
@@ -366,7 +359,7 @@ export function AgentHome() {
               key={action.tab}
               type="button"
               onClick={() => setActiveTab(action.tab)}
-              className="group flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all hover:border-primary/20 hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="group flex min-h-11 cursor-pointer touch-manipulation flex-col items-center gap-2 rounded-xl border p-3.5 text-center transition-all hover:border-primary/20 hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:p-4"
             >
               <Icon3D
                 icon={action.icon}
@@ -384,10 +377,10 @@ export function AgentHome() {
 
       {/* ── Recent Deposits ── */}
       {agentDeposits.length > 0 && (
-        <Card className="p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-medium">Recent Deposits</h2>
-            <Button size="sm" variant="ghost" onClick={() => setActiveTab("wallet")}>
+        <Card className="gap-0 p-3.5 sm:p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="truncate font-medium">Recent Deposits</h2>
+            <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setActiveTab("wallet")}>
               View All
             </Button>
           </div>

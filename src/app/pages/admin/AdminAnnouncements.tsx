@@ -388,23 +388,23 @@ export function AdminAnnouncements() {
 
       {/* Create/Edit Dialog */}
       <Dialog open={showForm} onOpenChange={(o) => { if (!o) setShowForm(false); }}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b px-4 py-4 sm:px-6">
             <DialogTitle>{editingId ? "Edit Announcement" : "Create New Announcement"}</DialogTitle>
             <DialogDescription>
               {editingId ? "Update announcement content and settings" : "Broadcast a message to platform users"}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-5">
+          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6">
             {/* Live Preview */}
             {form.title && (
               <div className={`flex items-start gap-3 rounded-xl border p-3 ${typeConfig[form.type].bg}`}>
                 {(() => { const Icon = typeConfig[form.type].icon; return <Icon className={`size-5 mt-0.5 shrink-0 ${typeConfig[form.type].color}`} />; })()}
-                <div className="flex-1">
-                  <p className={`text-sm font-medium ${typeConfig[form.type].color}`}>{form.title || "Title preview"}</p>
-                  <p className="text-xs opacity-80 mt-0.5">{form.message || "Message preview..."}</p>
+                <div className="min-w-0 flex-1">
+                  <p className={`break-words text-sm font-medium ${typeConfig[form.type].color}`}>{form.title || "Title preview"}</p>
+                  <p className="mt-0.5 break-words text-xs opacity-80">{form.message || "Message preview..."}</p>
                   {form.actionLabel && (
-                    <p className={`text-xs mt-1 underline ${typeConfig[form.type].color}`}>{form.actionLabel} →</p>
+                    <p className={`mt-1 text-xs underline ${typeConfig[form.type].color}`}>{form.actionLabel} →</p>
                   )}
                 </div>
               </div>
@@ -443,7 +443,7 @@ export function AdminAnnouncements() {
                 placeholder="e.g., 🎉 New Bonus Tasks Available!"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="mt-2"
+                className="mt-2 text-base lg:text-sm"
               />
               <p className="mt-1 text-xs text-muted-foreground">{form.title.length}/80 chars — emojis recommended</p>
             </div>
@@ -455,8 +455,8 @@ export function AdminAnnouncements() {
                 placeholder="Detailed announcement message..."
                 value={form.message}
                 onChange={(e) => setForm({ ...form, message: e.target.value })}
-                className="mt-2"
-                rows={3}
+                className="mt-2 text-base lg:text-sm"
+                rows={4}
               />
             </div>
 
@@ -468,7 +468,7 @@ export function AdminAnnouncements() {
                   placeholder="e.g., View Tasks"
                   value={form.actionLabel}
                   onChange={(e) => setForm({ ...form, actionLabel: e.target.value })}
-                  className="mt-2"
+                  className="mt-2 text-base lg:text-sm"
                 />
               </div>
               <div>
@@ -495,8 +495,8 @@ export function AdminAnnouncements() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div>
+            <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="min-w-0">
                 <p className="font-medium">Active & Visible</p>
                 <p className="text-sm text-muted-foreground">Show this announcement to users immediately</p>
               </div>
@@ -504,7 +504,7 @@ export function AdminAnnouncements() {
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0 gap-2 border-t bg-card px-4 py-3 sm:px-6">
             <Button variant="outline" onClick={() => setShowForm(false)}>
               <X className="mr-1 size-3.5" />
               Cancel

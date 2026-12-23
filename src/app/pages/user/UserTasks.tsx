@@ -152,7 +152,7 @@ export function UserTasks() {
   return (
     <PageContainer variant="dashboard">
       <h1 className="sr-only">Tasks</h1>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div className="hidden sm:grid sm:grid-cols-4 sm:gap-4">
         <KpiCard label="Available" value={stats.available.toString()} icon={Briefcase} accent="primary" />
         <KpiCard label="Submitted" value={stats.submitted.toString()} icon={Clock} accent="warning" />
         <KpiCard label="Approved" value={stats.approved.toString()} icon={CheckCircle} accent="success" />
@@ -174,6 +174,7 @@ export function UserTasks() {
             key={p.id}
             active={activeFilter === p.id}
             label={p.label}
+            count={stats[p.id]}
             onClick={() => setActiveFilter(p.id)}
           />
         ))}
@@ -225,7 +226,7 @@ export function UserTasks() {
                 : convertCurrency(submission.rewardUSD, "USD", "BDT");
 
             return (
-              <Card key={submission.id} className="p-4">
+              <Card key={submission.id} className="gap-0 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="line-clamp-2 font-medium">{submission.taskTitle}</h3>

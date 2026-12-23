@@ -411,3 +411,114 @@ test.describe("consultant desk live smoke checks", () => {
     });
   }
 });
+
+test.describe("mobile-first matrix, touch targets, landscape & zoom ergonomics", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  const MOBILE_MATRIX: readonly ViewportSpec[] = [
+    { name: "320x568", width: 320, height: 568 },
+    { name: "360x640", width: 360, height: 640 },
+    { name: "375x667", width: 375, height: 667 },
+    { name: "390x844", width: 390, height: 844 },
+    { name: "393x852", width: 393, height: 852 },
+    { name: "412x915", width: 412, height: 915 },
+    { name: "428x926", width: 428, height: 926 },
+    { name: "430x932", width: 430, height: 932 },
+    { name: "landscape-667x375", width: 667, height: 375 },
+    { name: "bp-639x800", width: 639, height: 800 },
+    { name: "bp-640x800", width: 640, height: 800 },
+    { name: "bp-767x800", width: 767, height: 800 },
+    { name: "tablet-768x1024", width: 768, height: 1024 },
+    { name: "bp-1023x800", width: 1023, height: 800 },
+    { name: "bp-1024x800", width: 1024, height: 800 },
+  ];
+
+  test("zero overflow & >=44px coarse touch targets across 8 portrait widths, landscape, tablet & breakpoints", async ({
+    page,
+  }) => {
+    await installCspObserver(page);
+    await mockSyntheticSupabaseIfNeeded(page);
+
+    for (const vp of MOBILE_MATRIX) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      for (const route of ["/", "/sign-in", "/contact"] as const) {
+        const label = `mobile-matrix ${route}@${vp.name}`;
+        await page.goto(resolveTargetUrl(PUBLIC_URL, route), { waitUntil: "domcontentloaded" });
+        await assertNoHorizontalOverflow(page, label);
+
+        const smallControls = await page.evaluate(() => {
+          const els = Array.from(
+            document.querySelectorAll(
+              "button, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select",
+            ),
+          );
+          const bad: string[] = [];
+          for (const el of els) {
+            const st = window.getComputedStyle(el);
+            if (st.display === "none" || st.visibility === "hidden" || el.closest(".sr-only")) {
+              continue;
+            }
+            if (el.getAttribute("role") === "checkbox" || el.getAttribute("role") === "switch") {
+              continue;
+            }
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            if (r.height < 43) {
+              const name = (el.getAttribute("aria-label") || el.textContent || el.tagName)
+                .trim()
+                .slice(0, 32);
+              bad.push(`${el.tagName.toLowerCase()}[${name}]:${Math.round(r.width)}x${Math.round(r.height)}`);
+            }
+          }
+          return bad;
+        });
+
+        expect(smallControls, `${label}: coarse touch targets must be >= 44px tall`).toEqual([]);
+      }
+    }
+  });
+
+  test("sign-in form stays immediately visible in 667x375 landscape and under virtual-keyboard resize", async ({
+    page,
+  }) => {
+    await installCspObserver(page);
+    await mockSyntheticSupabaseIfNeeded(page);
+
+    // Mobile landscape: hero copy must collapse so email input is visible near the fold
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.goto(resolveTargetUrl(PUBLIC_URL, "/sign-in"), { waitUntil: "domcontentloaded" });
+    const emailInput = page.locator('input[type="email"]').first();
+    await expect(emailInput).toBeVisible();
+    const emailTopLandscape = await emailInput.evaluate((el) => el.getBoundingClientRect().top);
+    expect(emailTopLandscape, "sign-in email input should not be buried below fold in landscape").toBeLessThan(340);
+
+    // Virtual keyboard resize simulation (390x844 -> 390x420)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await emailInput.focus();
+    await page.setViewportSize({ width: 390, height: 420 });
+    await assertNoHorizontalOverflow(page, "sign-in@keyboard-390x420");
+    const submitBtn = page.locator('button[type="submit"]').first();
+    await submitBtn.scrollIntoViewIfNeeded();
+    await expect(submitBtn).toBeVisible();
+  });
+
+  test("200% text scaling preserves zero horizontal overflow on public & sign-in", async ({
+    page,
+  }) => {
+    await installCspObserver(page);
+    await mockSyntheticSupabaseIfNeeded(page);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of ["/", "/sign-in"] as const) {
+      await page.goto(resolveTargetUrl(PUBLIC_URL, route), { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      await page.waitForTimeout(150);
+      const overflow = await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      );
+      expect(overflow, `${route}@200% zoom overflow`).toBeLessThanOrEqual(2);
+    }
+  });
+});

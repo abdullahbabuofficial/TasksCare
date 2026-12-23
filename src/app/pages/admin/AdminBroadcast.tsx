@@ -283,7 +283,7 @@ export function AdminBroadcast() {
         </div>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           icon={Send}
           label="Total Broadcasts"
@@ -298,13 +298,15 @@ export function AdminBroadcast() {
           iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
-        <StatCard
-          icon={Clock}
-          label="Provider-Gated"
-          value="Push + SMS"
-          iconColor="text-warning-text"
-          iconBgColor="bg-warning/10"
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            icon={Clock}
+            label="Provider-Gated"
+            value="Push + SMS"
+            iconColor="text-warning-text"
+            iconBgColor="bg-warning/10"
+          />
+        </div>
       </div>
 
       <Tabs defaultValue="compose">
@@ -326,10 +328,10 @@ export function AdminBroadcast() {
             </div>
           </Card>
 
-          <Card className="space-y-5 p-5">
+          <Card className="space-y-5 p-4 sm:p-5">
             <div>
               <Label>Target Audience</Label>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
                 {(Object.entries(audienceConfig) as [TargetAudience, (typeof audienceConfig)[TargetAudience]][]).map(
                   ([key, cfg]) => {
                     const Icon = cfg.icon;
@@ -340,7 +342,7 @@ export function AdminBroadcast() {
                         type="button"
                         aria-pressed={isActive}
                         onClick={() => setTarget(key)}
-                        className={`flex items-center gap-2 rounded-lg border p-3 text-left text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 ${isActive ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
+                        className={`flex min-h-12 items-center gap-2.5 rounded-lg border p-3 text-left text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 ${isActive ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
                       >
                         <Icon className={`size-4 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
                         <div className="min-w-0 flex-1">
@@ -441,12 +443,12 @@ export function AdminBroadcast() {
               </div>
             )}
 
-            <div className="flex gap-3">
-              <Button variant="outline" className="flex-1 gap-2" onClick={() => setPreviewOpen(true)}>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
+              <Button variant="outline" className="w-full gap-2 sm:flex-1" onClick={() => setPreviewOpen(true)}>
                 <Eye className="size-4" />
                 Preview
               </Button>
-              <Button className="flex-1 gap-2" onClick={handleSend}>
+              <Button className="w-full gap-2 sm:flex-1" onClick={handleSend}>
                 <Send className="size-4" />
                 Send Now
               </Button>

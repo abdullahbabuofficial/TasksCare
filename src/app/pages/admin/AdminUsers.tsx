@@ -385,9 +385,14 @@ export function AdminUsers() {
       </BulkActionBar>
 
       {/* Desktop Table */}
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Users table"
+            className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
             <table className="w-full min-w-[820px]">
               <thead className="border-b bg-muted/50">
                 <tr>
@@ -405,7 +410,7 @@ export function AdminUsers() {
                   <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</th>
                   <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">KYC</th>
                   <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Joined</th>
-                  <th className="w-16 px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">Actions</th>
+                  <th className="sticky right-0 z-10 w-16 bg-muted/95 px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -468,7 +473,7 @@ export function AdminUsers() {
                         <Badge variant="outline" className={kycClass(user.kycStatus)}>{user.kycStatus}</Badge>
                       </td>
                       <td className="whitespace-nowrap px-2.5 py-3 text-sm tabular-nums text-muted-foreground">{user.joinedDate}</td>
-                      <td className="px-3 py-3 text-right">
+                      <td className="sticky right-0 z-10 bg-card/95 px-3 py-3 text-right backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon-sm" aria-label="User actions"><MoreVertical className="size-4" /></Button>
@@ -513,8 +518,23 @@ export function AdminUsers() {
         </Card>
       </div>
 
-      {/* Mobile Cards */}
-      <div className="space-y-3 md:hidden">
+      {/* Mobile & Tablet Cards */}
+      <div className="space-y-3 lg:hidden">
+        {filteredUsers.length > 0 && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2.5">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium">
+              <Checkbox
+                checked={selectedIds.length === filteredUsers.length && filteredUsers.length > 0}
+                onCheckedChange={handleSelectAll}
+                aria-label="Select all users"
+              />
+              <span className="tabular-nums">Select all ({filteredUsers.length})</span>
+            </label>
+            <Button variant="ghost" size="sm" onClick={() => exportUsers("all")}>
+              <Download className="size-3.5" />Export All
+            </Button>
+          </div>
+        )}
         {filteredUsers.length === 0 ? (
           <Card className="p-4">
             <EmptyState
@@ -547,6 +567,11 @@ export function AdminUsers() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => handleViewUser(user.id)}><Eye className="mr-2 size-4" />View Profile</DropdownMenuItem>
+                    {user.kycStatus === "pending" && (
+                      <DropdownMenuItem onClick={() => setActiveTab("kyc-review")}>
+                        <ScanLine className="mr-2 size-4" />Review KYC
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onClick={() => { setResetTarget(user); setResetPwd(""); }}>
                       <Lock className="mr-2 size-4" />Reset password
                     </DropdownMenuItem>
@@ -673,12 +698,12 @@ export function AdminUsers() {
             <div className="space-y-5">
               {/* Avatar + Info */}
               <div className="flex items-center gap-4">
-                <Avatar className="size-16">
+                <Avatar className="size-16 shrink-0">
                   <AvatarFallback className="text-xl bg-primary/10 text-primary">{selectedUser.name.charAt(0)}</AvatarFallback>
                 </Avatar>
-                <div className="flex-1">
-                  <h3 className="font-semibold">{selectedUser.name}</h3>
-                  <p className="text-sm text-muted-foreground">{selectedUser.email}</p>
+                <div className="min-w-0 flex-1">
+                  <h3 className="break-words font-semibold">{selectedUser.name}</h3>
+                  <p className="break-all text-sm text-muted-foreground">{selectedUser.email}</p>
                   <div className="mt-2 flex items-center gap-2 flex-wrap">
 	                    <Badge variant="outline" className={selectedUser.status === "active" ? "bg-success/10 text-success-text border-success/30" : "bg-destructive/10 text-destructive-text border-destructive/30"}>
 	                      {selectedUser.status}
@@ -741,9 +766,9 @@ export function AdminUsers() {
                   ].map((item, i) => {
                     const Icon = item.icon;
                     return (
-                      <div key={`detail-${i}-${item.label}`} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2"><Icon className="size-4 text-muted-foreground" /><span className="text-sm">{item.label}</span></div>
-                        <span className="text-sm text-muted-foreground">{item.val}</span>
+                      <div key={`detail-${i}-${item.label}`} className="flex flex-col gap-1.5 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                        <div className="flex shrink-0 items-center gap-2"><Icon className="size-4 text-muted-foreground" /><span className="text-sm">{item.label}</span></div>
+                        <span className="min-w-0 break-all text-sm text-muted-foreground sm:text-right">{item.val}</span>
                       </div>
                     );
                   })}
@@ -944,9 +969,9 @@ export function AdminUsers() {
                 <div className="mt-2 space-y-2">
                   {transactions.filter((transaction) => transaction.userId === selectedUser.id).slice(0, 4).map((tx) => (
                     <div key={tx.id} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium capitalize">{tx.type}</p>
-                        <p className="text-xs text-muted-foreground truncate max-w-[200px]">{tx.description}</p>
+                        <p className="break-words text-xs text-muted-foreground line-clamp-2">{tx.description}</p>
                         <p className="text-xs text-muted-foreground">{tx.date}</p>
                       </div>
                       <div className="shrink-0 text-left sm:text-right">
@@ -1010,7 +1035,7 @@ export function AdminUsers() {
           <DialogHeader>
             <DialogTitle>Reset password</DialogTitle>
             <DialogDescription>
-              Set a new password for <span className="font-medium">{resetTarget?.email}</span>. The user
+              Set a new password for <span className="break-all font-medium">{resetTarget?.email}</span>. The user
               will be able to sign in with this password immediately. Share it through a secure
               channel and ask them to change it after their next login.
             </DialogDescription>

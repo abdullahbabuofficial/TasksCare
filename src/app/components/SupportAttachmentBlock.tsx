@@ -59,7 +59,7 @@ export function SupportAttachmentBlock({
     };
   }, [path]);
 
-  const removeBtn =
+  const renderRemoveBtn = (layout: "overlay" | "sibling") =>
     onRemove != null ? (
       <button
         type="button"
@@ -72,47 +72,49 @@ export function SupportAttachmentBlock({
           onRemove();
         }}
         className={cn(
-          "absolute top-1.5 right-1.5 z-10 inline-flex size-7 items-center justify-center rounded-md ring-1 backdrop-blur-sm",
+          "inline-flex size-11 [@media(pointer:fine)]:size-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-md ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50",
+          layout === "overlay" && "absolute top-1.5 right-1.5 z-10 backdrop-blur-sm",
           side === "mine"
-            ? "bg-black/35 ring-primary-foreground/25 text-primary-foreground hover:bg-destructive/90 hover:ring-destructive hover:text-destructive-foreground"
+            ? layout === "overlay"
+              ? "bg-black/45 ring-primary-foreground/25 text-primary-foreground hover:bg-destructive/90 hover:ring-destructive hover:text-destructive-foreground"
+              : "bg-primary-foreground/10 ring-primary-foreground/20 text-primary-foreground hover:bg-destructive/90 hover:ring-destructive hover:text-destructive-foreground"
             : "bg-background/90 ring-border text-foreground hover:bg-destructive/15 hover:ring-destructive/50",
-          "disabled:opacity-50",
         )}
       >
         {removing ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
         ) : (
-          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <Trash2 className="size-3.5" aria-hidden="true" />
         )}
       </button>
     ) : null;
 
   if (isImage) {
     return (
-      <div className="relative mt-2 max-w-xs">
-        {removeBtn}
+      <div className="relative mt-2 w-full max-w-[min(20rem,100%)]">
+        {renderRemoveBtn("overlay")}
         <a
           href={url ?? "#"}
           target="_blank"
           rel="noreferrer"
           className={cn(
-            "block rounded-lg overflow-hidden ring-1",
+            "block overflow-hidden rounded-lg ring-1",
             side === "mine" ? "ring-primary-foreground/20" : "ring-border",
           )}
         >
           {loading ? (
-            <div className="flex items-center justify-center w-full h-32 text-xs text-muted-foreground">
-              <Loader2 className="w-3.5 h-3.5 animate-spin mr-2" /> Loading image…
+            <div className="flex h-32 w-full items-center justify-center text-xs text-muted-foreground">
+              <Loader2 className="mr-2 size-3.5 animate-spin" aria-hidden="true" /> Loading image…
             </div>
           ) : url ? (
             <img
               src={url}
               alt={name}
-              className="block w-full h-auto max-h-72 object-contain"
+              className="block h-auto max-h-72 w-full object-contain"
               loading="lazy"
             />
           ) : (
-            <div className="text-destructive-text text-xs p-3">Image unavailable</div>
+            <div className="p-3 text-xs text-destructive-text">Image unavailable</div>
           )}
         </a>
       </div>
@@ -120,32 +122,32 @@ export function SupportAttachmentBlock({
   }
 
   return (
-    <div className="relative mt-2 inline-block max-w-xs">
-      {removeBtn}
+    <div className="mt-2 flex w-full max-w-[min(20rem,100%)] items-center gap-1.5">
       <a
         href={url ?? "#"}
         target="_blank"
         rel="noreferrer"
         className={cn(
-          "inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 ring-1 transition",
+          "inline-flex min-h-11 [@media(pointer:fine)]:min-h-0 min-w-0 flex-1 touch-manipulation items-center gap-2 rounded-lg px-3 py-2 ring-1 transition",
           side === "mine"
             ? "bg-primary-foreground/10 ring-primary-foreground/20 text-primary-foreground hover:bg-primary-foreground/15"
             : "bg-background ring-border hover:bg-muted/40",
         )}
       >
-      <FileText className="w-4 h-4 shrink-0 opacity-70" />
-      <div className="min-w-0">
-        <div className="text-xs font-medium truncate">{name}</div>
-        <div className="text-[11px] opacity-75">
-          {mime || "file"} · {formatSize(size)}
+        <FileText className="size-4 shrink-0 opacity-70" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs font-medium">{name}</div>
+          <div className="truncate text-[11px] opacity-75">
+            {mime || "file"} · {formatSize(size)}
+          </div>
         </div>
-      </div>
-      {loading ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin opacity-70" />
-      ) : (
-        <Download className="w-3.5 h-3.5 opacity-70" />
-      )}
+        {loading ? (
+          <Loader2 className="size-3.5 shrink-0 animate-spin opacity-70" aria-hidden="true" />
+        ) : (
+          <Download className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+        )}
       </a>
+      {renderRemoveBtn("sibling")}
     </div>
   );
 }

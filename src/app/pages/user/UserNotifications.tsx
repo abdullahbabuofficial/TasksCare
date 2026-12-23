@@ -126,7 +126,7 @@ export function UserNotifications() {
       >
         <button
           type="button"
-          className="flex min-w-0 flex-1 gap-3 px-4 py-3 text-left"
+          className="flex min-w-0 flex-1 gap-2.5 px-3 py-3 text-left sm:gap-3 sm:px-4"
           onClick={() => {
             if (!notif.read) handleMarkRead(notif.id);
             if (notif.actionTab) setActiveTab(notif.actionTab);
@@ -167,12 +167,12 @@ export function UserNotifications() {
             </div>
           </div>
         </button>
-        {/* Real, focusable actions. Always visible on touch; hover/focus-revealed on desktop. */}
-        <div className="flex shrink-0 items-start gap-1 px-2 py-3 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+        {/* Real, focusable actions. Stacked vertically on < sm so content keeps horizontal width; hover/focus-revealed on desktop. */}
+        <div className="flex shrink-0 flex-col items-center justify-center gap-1 py-1.5 pr-1.5 opacity-100 transition-opacity sm:flex-row sm:items-start sm:px-2 sm:py-3 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
           {!notif.read && (
             <button
               type="button"
-              className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
+              className="flex size-10 touch-manipulation items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
               onClick={() => handleMarkRead(notif.id)}
               aria-label="Mark read"
             >
@@ -181,7 +181,7 @@ export function UserNotifications() {
           )}
           <button
             type="button"
-            className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
+            className="flex size-10 touch-manipulation items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
             onClick={() => setDeleteTarget(notif.id)}
             aria-label="Remove"
           >
@@ -277,7 +277,7 @@ export function UserNotifications() {
 
       {/* Notifications list */}
       {filtered.length === 0 ? (
-        <Card className="p-10 text-center">
+        <Card className="gap-0 p-8 text-center sm:p-10">
           <empty.icon className="mx-auto size-10 text-muted-foreground/60" />
           <p className="mt-3 text-sm font-medium text-muted-foreground">{empty.title}</p>
         </Card>

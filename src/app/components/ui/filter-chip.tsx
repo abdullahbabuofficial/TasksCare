@@ -31,7 +31,7 @@ const FilterChip = React.forwardRef<HTMLButtonElement, FilterChipProps>(
         type={type}
         aria-pressed={active}
         className={cn(
-          "relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']",
+          "relative inline-flex h-8 [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2 shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors [@media(pointer:fine)]:before:absolute [@media(pointer:fine)]:before:-inset-y-1.5 [@media(pointer:fine)]:before:inset-x-0 [@media(pointer:fine)]:before:content-['']",
           "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
           active

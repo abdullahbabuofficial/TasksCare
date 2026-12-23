@@ -54,6 +54,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
 
   const inFlightRef = useRef(false);
   const mountedRef = useRef(true);
+  const otpContainerRef = useRef<HTMLDivElement>(null);
   const newPasswordRef = useRef<HTMLInputElement>(null);
   const confirmPasswordRef = useRef<HTMLInputElement>(null);
 
@@ -87,11 +88,16 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     return "";
   };
 
-  const handleVerifyOtp = async () => {
+  const handleVerifyOtp = async (codeOverride?: string) => {
     if (inFlightRef.current) return;
 
-    if (otp.length !== OTP_LENGTH) {
+    const code = codeOverride ?? otp;
+
+    if (code.length !== OTP_LENGTH) {
       toast.error(`Please enter the complete ${OTP_LENGTH}-digit code`);
+      const input = otpContainerRef.current?.querySelector<HTMLInputElement>("input");
+      input?.scrollIntoView({ block: "center" });
+      input?.focus({ preventScroll: true });
       return;
     }
 
@@ -104,7 +110,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
         {
           method: "POST",
           headers: { ...authFetchHeaders },
-          body: JSON.stringify({ email: normalizedEmail, otp, purpose: "password-reset" }),
+          body: JSON.stringify({ email: normalizedEmail, otp: code, purpose: "password-reset" }),
         },
       );
 
@@ -219,11 +225,11 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     setConfirmPasswordError(nextConfirmPasswordError);
 
     if (nextPasswordError || nextConfirmPasswordError) {
-      if (nextPasswordError) {
-        newPasswordRef.current?.focus();
-      } else {
-        confirmPasswordRef.current?.focus();
-      }
+      const target = nextPasswordError
+        ? newPasswordRef.current
+        : confirmPasswordRef.current;
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
       toast.error("Please fix the password issues before continuing");
       return;
     }
@@ -271,21 +277,21 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
 
   const content =
     step === "otp" ? (
-      <Card className="w-full max-w-md p-5 sm:p-8">
+      <Card className="w-full max-w-md gap-4 p-4 sm:gap-6 sm:p-7">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onBack}
-          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+          className="self-start -ml-2 min-h-11 gap-2 [@media(pointer:fine)]:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back
         </Button>
 
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-            <KeyRound className="size-8 text-primary" aria-hidden="true" />
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 sm:size-14 [@media(max-height:500px)]:hidden">
+            <KeyRound className="size-6 text-primary sm:size-7" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-semibold">Enter Reset Code</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -300,13 +306,20 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
             void handleVerifyOtp();
           }}
           noValidate
-          className="space-y-6"
+          className="space-y-5"
         >
-          <div className="flex justify-center">
+          <div ref={otpContainerRef} className="flex justify-center">
             <InputOTP
               maxLength={OTP_LENGTH}
               value={otp}
               onChange={setOtp}
+              onComplete={(value) => {
+                if (document.activeElement instanceof HTMLElement) {
+                  document.activeElement.blur();
+                }
+                void handleVerifyOtp(value);
+              }}
+              enterKeyHint="go"
               pattern={REGEXP_ONLY_DIGITS}
               aria-label="6-digit reset verification code"
               disabled={isVerifying || isResending}
@@ -382,21 +395,21 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
         </form>
       </Card>
     ) : (
-      <Card className="w-full max-w-md p-5 sm:p-8">
+      <Card className="w-full max-w-md gap-4 p-4 sm:gap-6 sm:p-7">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onBack}
-          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+          className="self-start -ml-2 min-h-11 gap-2 [@media(pointer:fine)]:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back
         </Button>
 
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-            <Lock className="size-8 text-primary" aria-hidden="true" />
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 sm:size-14 [@media(max-height:500px)]:hidden">
+            <Lock className="size-6 text-primary sm:size-7" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-semibold">Set New Password</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -422,6 +435,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                 <PasswordInput
                   ref={newPasswordRef}
                   id="new-password"
+                  name="password"
                   autoComplete="new-password"
                   enterKeyHint="next"
                   placeholder="Create a new password"
@@ -431,6 +445,12 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                     if (passwordError) setPasswordError(validatePassword(e.target.value));
                     if (confirmPasswordError && confirmPassword) {
                       setConfirmPasswordError(validateConfirmPassword(confirmPassword, e.target.value));
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      confirmPasswordRef.current?.focus();
                     }
                   }}
                   onBlur={() => setPasswordError(validatePassword(newPassword))}
@@ -456,6 +476,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                 <PasswordInput
                   ref={confirmPasswordRef}
                   id="confirm-password"
+                  name="confirmPassword"
                   autoComplete="new-password"
                   enterKeyHint="go"
                   placeholder="Re-enter your new password"

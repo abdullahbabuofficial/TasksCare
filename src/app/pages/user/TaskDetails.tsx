@@ -77,7 +77,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           </Button>
           <h1 className="text-lg font-semibold">Task</h1>
         </div>
-        <Card className="p-8 text-center text-muted-foreground">
+        <Card className="gap-0 p-6 text-center text-muted-foreground sm:p-8">
           {loadingSelected ? (
             <p className="text-sm">Loading task...</p>
           ) : (
@@ -145,21 +145,21 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
     <>
       <PageContainer variant="feed">
         {/* Back row */}
-        <div className="flex items-center gap-3 pt-1">
-          <Button variant="ghost" size="icon" onClick={onBack} aria-label="Go back">
+        <div className="flex items-start gap-2.5 pt-1 sm:items-center sm:gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} aria-label="Go back" className="shrink-0">
             <ArrowLeft className="size-5" />
           </Button>
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold sm:text-lg">{task.title}</h1>
-            <p className="truncate text-xs capitalize text-muted-foreground">
+          <div className="min-w-0 flex-1">
+            <h1 className="line-clamp-2 text-base font-semibold leading-snug sm:text-lg">{task.title}</h1>
+            <p className="mt-0.5 truncate text-xs capitalize text-muted-foreground">
               {task.type.replace(/_/g, " ")}
             </p>
           </div>
         </div>
 
         {/* Reward strip — single tight card */}
-        <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
-          <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-accent/15 via-card to-card p-5">
+        <Card className="gap-0 overflow-hidden rounded-2xl border-border/60 p-0">
+          <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-accent/15 via-card to-card p-4 sm:p-5">
             <div className="flex items-baseline gap-2">
               <Zap className="size-5 fill-accent text-accent-text" aria-hidden="true" />
               <span className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
@@ -170,25 +170,25 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           </div>
 
           <div className="grid grid-cols-3 divide-x divide-border/60 border-t border-border/60">
-            <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Clock className="size-4" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col items-start gap-1.5 p-2.5 sm:flex-row sm:items-center sm:gap-2.5 sm:px-4 sm:py-3">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:size-8">
+                <Clock className="size-3.5 sm:size-4" aria-hidden="true" />
               </span>
-              <p className="truncate text-sm font-semibold">{task.timeLeft}</p>
+              <p className="max-w-full truncate text-xs font-semibold sm:text-sm">{task.timeLeft}</p>
             </div>
-            <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success-text">
-                <Users className="size-4" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col items-start gap-1.5 p-2.5 sm:flex-row sm:items-center sm:gap-2.5 sm:px-4 sm:py-3">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success-text sm:size-8">
+                <Users className="size-3.5 sm:size-4" aria-hidden="true" />
               </span>
-              <p className="truncate text-sm font-semibold tabular-nums">
+              <p className="max-w-full truncate text-xs font-semibold tabular-nums sm:text-sm">
                 {task.slotsAvailable}/{task.totalSlots}
               </p>
             </div>
-            <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
-              <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", DIFFICULTY_TINT[task.difficulty] ?? "bg-muted")}>
-                <Calendar className="size-4" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col items-start gap-1.5 p-2.5 sm:flex-row sm:items-center sm:gap-2.5 sm:px-4 sm:py-3">
+              <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg sm:size-8", DIFFICULTY_TINT[task.difficulty] ?? "bg-muted")}>
+                <Calendar className="size-3.5 sm:size-4" aria-hidden="true" />
               </span>
-              <p className="truncate text-sm font-semibold capitalize">{task.difficulty}</p>
+              <p className="max-w-full truncate text-xs font-semibold capitalize sm:text-sm">{task.difficulty}</p>
             </div>
           </div>
 
@@ -197,11 +197,11 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           </div>
         </Card>
 
-        <Card className="rounded-2xl border-border/60 p-5">
+        <Card className="gap-0 rounded-2xl border-border/60 p-4 sm:p-5">
           <p className="text-sm leading-relaxed text-muted-foreground">{task.description}</p>
         </Card>
 
-        <Card className="rounded-2xl border-border/60 p-5">
+        <Card className="gap-0 rounded-2xl border-border/60 p-4 sm:p-5">
           <ol className="space-y-3">
             {(task.requirements ?? []).map((req, idx) => (
               <li key={`req-${idx}-${req.substring(0, 30)}`} className="flex gap-3">
@@ -214,13 +214,13 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           </ol>
         </Card>
 
-        <Card className="flex items-start gap-3 rounded-2xl border-border/60 bg-primary/[0.04] p-4">
-          <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
+        <Card className="flex-row items-start gap-3 rounded-2xl border-border/60 bg-primary/[0.04] p-4">
+          <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           <p className="text-sm leading-relaxed text-muted-foreground">{instructions}</p>
         </Card>
 
         {!canSubmitProof && (
-          <Card className="rounded-2xl border-warning/30 bg-warning/10 p-4">
+          <Card className="gap-0 rounded-2xl border-warning/30 bg-warning/10 p-4">
             <p className="text-sm font-medium text-warning-text">Task unavailable</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {unavailableReason || "This task is not accepting submissions right now."}
@@ -229,7 +229,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
         )}
 
         {canSubmitProof && (
-          <Card className="rounded-2xl border-border/60 p-5 sm:p-6">
+          <Card className="gap-0 rounded-2xl border-border/60 p-4 sm:p-6">
             <div className="space-y-4">
               <div>
                 <Label htmlFor="task-proof-upload" className="text-xs font-medium text-muted-foreground">
@@ -265,24 +265,24 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           </Card>
         )}
 
-        {/* Spacer so fixed action bar doesn't cover content */}
-        <div className="h-28 md:h-0" aria-hidden="true" />
-      </PageContainer>
+        {/* Spacer so fixed portrait action bar doesn't cover content */}
+        <div className="h-24 [@media(max-height:440px)]:hidden md:hidden" aria-hidden="true" />
 
-      {/* Fixed action bar — clears the floating BottomNav + safe-area */}
-      <div className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 border-t bg-card/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
-        <div className="mx-auto w-full max-w-4xl">
-          <Button
-            className="h-11 w-full gap-2 shadow-sm"
-            size="lg"
-            onClick={() => void handleSubmitProof()}
-            disabled={!proofFile || isSubmitting || !canSubmitProof}
-          >
-            <Upload className="size-5" />
-            {isSubmitting ? "Submitting..." : canSubmitProof ? "Submit Proof" : "Task Unavailable"}
-          </Button>
+        {/* Action bar — floats cleanly above BottomNav on portrait mobile; inline in landscape & desktop */}
+        <div className="fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] z-30 border-t bg-card/95 py-3 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] backdrop-blur [@media(max-height:440px)]:static [@media(max-height:440px)]:border-0 [@media(max-height:440px)]:bg-transparent [@media(max-height:440px)]:p-0 md:static md:border-0 md:bg-transparent md:p-0">
+          <div className="mx-auto w-full max-w-4xl">
+            <Button
+              className="h-11 w-full gap-2 shadow-sm"
+              size="lg"
+              onClick={() => void handleSubmitProof()}
+              disabled={!proofFile || isSubmitting || !canSubmitProof}
+            >
+              <Upload className="size-5" aria-hidden="true" />
+              {isSubmitting ? "Submitting..." : canSubmitProof ? "Submit Proof" : "Task Unavailable"}
+            </Button>
+          </div>
         </div>
-      </div>
+      </PageContainer>
     </>
   );
 }

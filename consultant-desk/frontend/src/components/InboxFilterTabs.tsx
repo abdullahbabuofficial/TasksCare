@@ -18,9 +18,9 @@ export function InboxFilterTabs({
 }) {
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label="Filter tickets"
-      className="flex flex-wrap items-center gap-1 px-4 sm:px-3 py-2 border-b border-slate-800 bg-slate-950/80"
+      className="flex items-center gap-1 px-3 py-2 border-b border-slate-800 bg-slate-950/80 overflow-x-auto"
     >
       {TABS.map((tab) => {
         const active = tab.id === value;
@@ -28,20 +28,19 @@ export function InboxFilterTabs({
           <button
             key={tab.id}
             type="button"
-            role="tab"
-            aria-selected={active}
+            aria-pressed={active}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "min-h-10 sm:min-h-8 px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400",
+              "shrink-0 min-h-11 [@media(pointer:fine)]:min-h-9 px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400",
               active
                 ? "bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-400/40"
                 : "text-slate-400 hover:text-slate-200 hover:bg-slate-900",
             )}
           >
-            {tab.label}
+            <span>{tab.label}</span>
             <span
               className={cn(
-                "min-w-[20px] text-center text-[11px] px-1.5 rounded-full",
+                "shrink-0 min-w-[20px] text-center text-[11px] px-1.5 rounded-full",
                 active ? "bg-indigo-500/30 text-indigo-100" : "bg-slate-800 text-slate-300",
               )}
             >

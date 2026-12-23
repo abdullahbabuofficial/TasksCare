@@ -268,6 +268,7 @@ function NewsletterSignup() {
             type="button"
             variant="outline"
             size="sm"
+            className="[@media(pointer:coarse)]:min-h-11"
             onClick={() => {
               setSubmitted(false);
               setError("");
@@ -304,9 +305,13 @@ function NewsletterSignup() {
                 setEmail(event.target.value);
                 if (error) setError("");
               }}
-              className={error ? "min-w-0 flex-1 border-destructive" : "min-w-0 flex-1"}
+              className={error ? "h-11 min-w-0 flex-1 border-destructive" : "h-11 min-w-0 flex-1"}
             />
-            <Button type="submit" loading={submitting} className="shrink-0">
+            <Button
+              type="submit"
+              loading={submitting}
+              className="h-11 w-full shrink-0 sm:w-auto"
+            >
               {!submitting && <Mail className="size-4" aria-hidden="true" />}
               {submitting ? "Subscribing…" : "Subscribe"}
             </Button>
@@ -523,7 +528,7 @@ function PostList({
           type="search"
           aria-label="Search blog posts"
           enterKeyHint="search"
-          className="pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden"
+          className="h-11 pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden"
           placeholder="Search posts…"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -540,7 +545,7 @@ function PostList({
             variant="ghost"
             size="icon"
             aria-label="Clear search"
-            className="absolute right-0.5 top-1/2 size-10 -translate-y-1/2 md:size-8"
+            className="absolute inset-y-0 right-0 h-full w-11 rounded-l-none"
             onClick={clearSearch}
           >
             <X className="size-4" aria-hidden="true" />
@@ -614,6 +619,7 @@ function PostList({
               <Button
                 type="button"
                 variant="outline"
+                className="w-full sm:w-auto [@media(pointer:coarse)]:min-h-11"
                 onClick={() => setVisibleCount((prev) => prev + POSTS_PER_PAGE)}
               >
                 Show more articles
@@ -836,7 +842,12 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
 
       <article ref={articleRef} className="mx-auto max-w-2xl space-y-6">
         {/* Back */}
-        <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="-ml-2 gap-1.5 [@media(pointer:coarse)]:min-h-11"
+        >
           <a href={blogsHref} onClick={handleBackClick}>
             <ArrowLeft className="size-4" aria-hidden="true" />
             All posts
@@ -958,14 +969,23 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
         {/* Footer CTA */}
         <div className="rounded-xl border bg-muted/30 p-5 text-center">
           <p className="mb-3 text-sm font-medium">Want to earn with TasksCare?</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button asChild size="sm">
+          <div className="flex flex-col justify-center gap-2 sm:flex-row sm:flex-wrap">
+            <Button
+              asChild
+              size="sm"
+              className="w-full sm:w-auto [@media(pointer:coarse)]:min-h-11"
+            >
               <a href={signUpHref}>
                 <UserPlus className="size-3.5" aria-hidden="true" />
                 Create Account
               </a>
             </Button>
-            <Button asChild variant="outline" size="sm">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="w-full sm:w-auto [@media(pointer:coarse)]:min-h-11"
+            >
               <a href={signInHref}>
                 <LogIn className="size-3.5" aria-hidden="true" />
                 Sign In
@@ -975,7 +995,12 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
         </div>
 
         {/* Back bottom */}
-        <Button asChild variant="outline" size="sm" className="w-full gap-2">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="w-full gap-2 [@media(pointer:coarse)]:min-h-11"
+        >
           <a href={blogsHref} onClick={handleBackClick}>
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to all posts

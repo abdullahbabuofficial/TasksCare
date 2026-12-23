@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -23,6 +24,7 @@ import {
 import { getProfile } from "@/api/profiles";
 import { getSupabase } from "@/lib/supabase";
 import { makeOptimisticId, mergeMessage } from "@/lib/chat";
+import { cn } from "@/lib/cn";
 import { useStickyScroll } from "@/lib/useStickyScroll";
 import type { ProfileLite, SupportMessage, SupportTicket } from "@/types/support";
 import { ChatComposer } from "@/components/ChatComposer";
@@ -30,6 +32,14 @@ import { TicketSidebar } from "@/components/TicketSidebar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PriorityBadge } from "@/components/PriorityBadge";
 import { MessageList } from "@/components/MessageList";
+
+const STATUS_DOT: Record<string, { cls: string; label: string }> = {
+  open: { cls: "bg-blue-400", label: "Open" },
+  pending_user: { cls: "bg-amber-400", label: "Awaiting user" },
+  pending_staff: { cls: "bg-violet-400", label: "Awaiting staff" },
+  resolved: { cls: "bg-emerald-400", label: "Resolved" },
+  closed: { cls: "bg-slate-400", label: "Closed" },
+};
 
 interface Props {
   ticketId: string;
@@ -50,8 +60,6 @@ export function TicketPage({ ticketId, onBack }: Props) {
 
   const channelRef = useRef<RealtimeChannel | null>(null);
   const requestSeqRef = useRef(0);
-  const detailsTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const closeDrawerRef = useRef<HTMLButtonElement | null>(null);
   const { ref: scrollRef, stick } = useStickyScroll<HTMLDivElement>();
 
   const reloadTicketOnly = useCallback(async () => {
@@ -111,23 +119,15 @@ export function TicketPage({ ticketId, onBack }: Props) {
     };
   }, [loadAll]);
 
-  // Close mobile/tablet details drawer on Escape and manage focus.
   useEffect(() => {
-    if (!detailsOpen) return;
-    queueMicrotask(() => closeDrawerRef.current?.focus());
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setDetailsOpen(false);
-        queueMicrotask(() => detailsTriggerRef.current?.focus());
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [detailsOpen]);
-
-  const closeDetailsDrawer = useCallback(() => {
-    setDetailsOpen(false);
-    queueMicrotask(() => detailsTriggerRef.current?.focus());
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(min-width: 1280px)");
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setDetailsOpen(false);
+    };
+    if (mq.matches) setDetailsOpen(false);
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
   }, []);
 
   useEffect(() => {
@@ -268,13 +268,15 @@ export function TicketPage({ ticketId, onBack }: Props) {
   if (loading) {
     return (
       <div className="flex-1 min-w-0 flex flex-col bg-slate-950">
-        <div className="lg:hidden px-4 py-2 border-b border-slate-800">
+        <div className="lg:hidden py-1.5 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] border-b border-slate-800 flex items-center">
           <button
             type="button"
             onClick={onBack}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            aria-label="Back to inbox"
+            className="min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
           >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to inbox
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Back to inbox</span>
           </button>
         </div>
         <div
@@ -306,14 +308,14 @@ export function TicketPage({ ticketId, onBack }: Props) {
             <button
               type="button"
               onClick={() => void loadAll()}
-              className="min-h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+              className="min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
             >
               <RefreshCcw className="w-4 h-4" aria-hidden="true" /> Retry
             </button>
             <button
               type="button"
               onClick={onBack}
-              className="min-h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-medium text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-medium text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to inbox
             </button>
@@ -337,7 +339,7 @@ export function TicketPage({ ticketId, onBack }: Props) {
           <button
             type="button"
             onClick={onBack}
-            className="mt-5 min-h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+            className="mt-5 min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to inbox
           </button>
@@ -346,106 +348,118 @@ export function TicketPage({ ticketId, onBack }: Props) {
     );
   }
 
+  const statusMeta = STATUS_DOT[ticket.status] ?? {
+    cls: "bg-slate-400",
+    label: ticket.status,
+  };
+
   return (
-    <div className="flex-1 min-w-0 flex min-h-0">
-      <div className="flex-1 min-w-0 flex flex-col min-h-0">
-        <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-slate-800 bg-slate-950">
-          <div className="flex items-center justify-between gap-2 mb-2 xl:hidden">
+    <Dialog.Root open={detailsOpen} onOpenChange={setDetailsOpen}>
+      <div className="flex-1 min-w-0 flex min-h-0">
+        <div className="flex-1 min-w-0 flex flex-col min-h-0">
+          <div className="shrink-0 py-1.5 lg:py-3 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] lg:px-5 border-b border-slate-800 bg-slate-950 flex items-center lg:items-start justify-between gap-2">
             <button
               type="button"
               onClick={onBack}
-              className="lg:hidden min-h-11 inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              aria-label="Back to inbox"
+              title="Back to inbox"
+              className="lg:hidden shrink-0 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 inline-flex items-center justify-center rounded-md text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
             >
-              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" /> Back to inbox
+              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
-            <div className="hidden lg:flex items-center gap-2 text-[11px] text-slate-400">
-              <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" /> Ticket
+
+            <div className="min-w-0 flex-1">
+              <div className="hidden lg:flex items-center gap-2 text-[11px] text-slate-400 mb-1">
+                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" /> Ticket
+              </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  aria-hidden="true"
+                  title={statusMeta.label}
+                  className={cn("lg:hidden w-2.5 h-2.5 rounded-full shrink-0", statusMeta.cls)}
+                />
+                <span className="sr-only lg:hidden">Status: {statusMeta.label}.</span>
+                <h1
+                  className="min-w-0 text-sm lg:text-base font-semibold text-slate-100 truncate"
+                  title={ticket.subject}
+                >
+                  {ticket.subject}
+                </h1>
+              </div>
+              <div className="hidden lg:flex flex-wrap items-center gap-1.5 mt-1.5">
+                <StatusBadge status={ticket.status} />
+                <PriorityBadge priority={ticket.priority} />
+                {ticket.category && (
+                  <span className="text-[11px] uppercase tracking-wider text-slate-400">
+                    {ticket.category}
+                  </span>
+                )}
+              </div>
             </div>
-            <button
-              ref={detailsTriggerRef}
-              type="button"
-              onClick={() => setDetailsOpen(true)}
-              aria-expanded={detailsOpen}
-              aria-controls="ticket-details-drawer"
-              className="min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
-            >
-              <PanelRight className="w-4 h-4 shrink-0" aria-hidden="true" /> Details
-            </button>
-          </div>
 
-          <div className="min-w-0">
-            <div className="hidden xl:flex items-center gap-2 text-[11px] text-slate-400 mb-1">
-              <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" /> Ticket
-            </div>
-            <h1 className="text-base font-semibold text-slate-100 break-words sm:truncate">
-              {ticket.subject}
-            </h1>
-            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-              <StatusBadge status={ticket.status} />
-              <PriorityBadge priority={ticket.priority} />
-              {ticket.category && (
-                <span className="text-[11px] uppercase tracking-wider text-slate-400">
-                  {ticket.category}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div
-          ref={scrollRef}
-          className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 bg-slate-950"
-        >
-          <MessageList
-            messages={messages}
-            meId={meId}
-            customerName={user?.full_name ?? user?.email}
-            onRemoveAttachment={handleRemoveAttachment}
-            removingAttachmentId={removingAttachmentId}
-          />
-        </div>
-
-        <ChatComposer
-          onSubmit={handleSend}
-          customerName={user?.full_name ?? user?.email}
-          ticketSubject={ticket.subject}
-        />
-      </div>
-
-      {/* Inline sidebar on >= xl */}
-      <TicketSidebar
-        ticket={ticket}
-        user={user}
-        meId={meId}
-        onChanged={() => void reloadTicketOnly()}
-      />
-
-      {/* Slide-over Details Drawer on < xl */}
-      {detailsOpen && (
-        <div className="xl:hidden fixed inset-0 z-50 flex justify-end">
-          <div
-            aria-hidden="true"
-            onClick={closeDetailsDrawer}
-            className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs"
-          />
-          <div
-            id="ticket-details-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Ticket details"
-            className="relative z-10 w-full max-w-sm h-full bg-slate-950 border-l border-slate-800 shadow-2xl flex flex-col"
-          >
-            <div className="shrink-0 h-14 px-4 border-b border-slate-800 flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-100">Ticket details</h2>
+            <Dialog.Trigger asChild>
               <button
-                ref={closeDrawerRef}
                 type="button"
-                aria-label="Close ticket details"
-                onClick={closeDetailsDrawer}
-                className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                aria-label="Ticket details"
+                title="Ticket details"
+                className="xl:hidden shrink-0 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 inline-flex items-center justify-center gap-1.5 rounded-md lg:px-3 text-xs font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
               >
-                <X className="w-5 h-5" aria-hidden="true" />
+                <PanelRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden lg:inline">Details</span>
               </button>
+            </Dialog.Trigger>
+          </div>
+
+          <div
+            ref={scrollRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.25rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.25rem,env(safe-area-inset-right,0px))] bg-slate-950"
+          >
+            <MessageList
+              messages={messages}
+              meId={meId}
+              customerName={user?.full_name ?? user?.email}
+              onRemoveAttachment={handleRemoveAttachment}
+              removingAttachmentId={removingAttachmentId}
+            />
+          </div>
+
+          <ChatComposer
+            onSubmit={handleSend}
+            customerName={user?.full_name ?? user?.email}
+            ticketSubject={ticket.subject}
+          />
+        </div>
+
+        {/* Inline sidebar on >= xl */}
+        <TicketSidebar
+          ticket={ticket}
+          user={user}
+          meId={meId}
+          onChanged={() => void reloadTicketOnly()}
+        />
+
+        {/* Slide-over Details Dialog on < xl */}
+        <Dialog.Portal>
+          <Dialog.Overlay className="xl:hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs" />
+          <Dialog.Content
+            className="xl:hidden fixed inset-y-0 right-0 z-50 w-[min(24rem,calc(100vw-2.5rem))] h-dvh bg-slate-950 border-l border-slate-800 shadow-2xl flex flex-col overscroll-contain pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pr-[env(safe-area-inset-right,0px)] focus:outline-none"
+          >
+            <div className="shrink-0 min-h-14 px-4 py-1.5 border-b border-slate-800 flex items-center justify-between gap-2">
+              <Dialog.Title className="text-sm font-semibold text-slate-100">
+                Ticket details
+              </Dialog.Title>
+              <Dialog.Description className="sr-only">
+                Customer profile, ticket status, assignment, and ticket metadata.
+              </Dialog.Description>
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  aria-label="Close ticket details"
+                  className="inline-flex items-center justify-center min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </Dialog.Close>
             </div>
             <TicketSidebar
               ticket={ticket}
@@ -454,9 +468,9 @@ export function TicketPage({ ticketId, onBack }: Props) {
               onChanged={() => void reloadTicketOnly()}
               embedded
             />
-          </div>
-        </div>
-      )}
-    </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </div>
+    </Dialog.Root>
   );
 }
