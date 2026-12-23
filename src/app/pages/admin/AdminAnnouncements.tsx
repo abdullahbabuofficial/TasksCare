@@ -25,6 +25,8 @@ import {
 } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
+import { StatCard } from "../../components/StatCard";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { IconActionButton } from "../../components/ui/icon-action-button";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
@@ -217,7 +219,7 @@ export function AdminAnnouncements() {
     const cfg = typeConfig[ann.type];
     const Icon = cfg.icon;
     return (
-      <Card className={`border-l-4 p-4 ${ann.type === "warning" ? "border-l-warning" : ann.type === "success" ? "border-l-success" : ann.type === "promotion" ? "border-l-primary" : "border-l-info"}`}>
+      <Card className={`gap-0 border-l-4 p-4 ${ann.type === "warning" ? "border-l-warning" : ann.type === "success" ? "border-l-success" : ann.type === "promotion" ? "border-l-primary" : "border-l-info"}`}>
         <div className="flex items-start gap-3">
           <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${cfg.bg}`}>
             <Icon className={`size-5 ${cfg.color}`} />
@@ -303,42 +305,37 @@ export function AdminAnnouncements() {
         )}
       />
 
-      {isLoading && (
-        <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-          Loading announcements…
-        </div>
-      )}
-
-      {/* Header Banner */}
-      <Card className="gap-0 overflow-hidden">
-        <div className="bg-gradient-to-br from-primary via-primary to-primary-dark p-5 text-white dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554]">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <Megaphone className="size-6" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Platform Announcements</h2>
-                <p className="text-sm opacity-90">Reach users and agents with targeted updates</p>
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:grid-cols-3">
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold tabular-nums">{activeCount}</p>
-              <p className="text-xs opacity-80">Active</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold tabular-nums">{totalViews.toLocaleString()}</p>
-              <p className="text-xs opacity-80">Views</p>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3 text-center sm:bg-transparent sm:p-0">
-              <p className="text-lg font-semibold tabular-nums">{dismissRate}%</p>
-              <p className="text-xs opacity-80">Dismiss Rate</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+      {/* Summary KPIs */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 tabular-nums">
+        <StatCard
+          icon={Megaphone}
+          label="Total Announcements"
+          value={announcements.length.toString()}
+          iconColor="text-primary"
+          iconBgColor="bg-primary/10"
+        />
+        <StatCard
+          icon={CheckCircle}
+          label="Active"
+          value={activeCount.toString()}
+          iconColor="text-success-text"
+          iconBgColor="bg-success/10"
+        />
+        <StatCard
+          icon={Eye}
+          label="Total Views"
+          value={totalViews.toLocaleString()}
+          iconColor="text-info"
+          iconBgColor="bg-info/10"
+        />
+        <StatCard
+          icon={Info}
+          label="Dismiss Rate"
+          value={`${dismissRate}%`}
+          iconColor="text-warning-text"
+          iconBgColor="bg-warning/10"
+        />
+      </div>
 
       {/* Type Stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -346,9 +343,9 @@ export function AdminAnnouncements() {
           const Icon = cfg.icon;
           const count = announcements.filter((a) => a.type === type).length;
           return (
-            <Card key={type} className={`border p-4 ${cfg.bg}`}>
+            <Card key={type} className={`gap-0 border p-4 ${cfg.bg}`}>
               <div className="flex items-center gap-3">
-                <Icon className={`size-6 ${cfg.color}`} />
+                <Icon className={`size-6 ${cfg.color}`} aria-hidden="true" />
                 <div>
                   <p className={`text-xs font-medium ${cfg.color}`}>{cfg.label}</p>
                   <p className="text-xl font-semibold tabular-nums">{count}</p>
@@ -358,6 +355,14 @@ export function AdminAnnouncements() {
           );
         })}
       </div>
+
+      {isLoading && (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <TaskCardSkeleton key={i} />
+          ))}
+        </div>
+      )}
 
       {/* Announcements List */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -370,9 +375,10 @@ export function AdminAnnouncements() {
         </TabsList>
 
         <TabsContent value={activeTab} className="mt-4 space-y-3">
-          {filtered.length === 0 ? (
-            <Card className="px-4">
+          {!isLoading && filtered.length === 0 ? (
+            <Card className="gap-0 px-4">
               <EmptyState
+                compact
                 icon={Megaphone}
                 title="No announcements"
                 description="Create your first announcement"
@@ -440,12 +446,12 @@ export function AdminAnnouncements() {
               <Label htmlFor="ann-title">Title <span className="text-destructive-text">*</span></Label>
               <Input
                 id="ann-title"
-                placeholder="e.g., 🎉 New Bonus Tasks Available!"
+                placeholder="e.g., New Bonus Tasks Available!"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 className="mt-2 text-base lg:text-sm"
               />
-              <p className="mt-1 text-xs text-muted-foreground">{form.title.length}/80 chars — emojis recommended</p>
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">{form.title.length}/80 characters</p>
             </div>
 
             <div>
@@ -497,10 +503,15 @@ export function AdminAnnouncements() {
 
             <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
               <div className="min-w-0">
-                <p className="font-medium">Active & Visible</p>
+                <Label htmlFor="ann-active" className="cursor-pointer font-medium">Active &amp; Visible</Label>
                 <p className="text-sm text-muted-foreground">Show this announcement to users immediately</p>
               </div>
-              <Switch checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: v })} />
+              <Switch
+                id="ann-active"
+                aria-label="Active and visible"
+                checked={form.isActive}
+                onCheckedChange={(v) => setForm({ ...form, isActive: v })}
+              />
             </div>
           </div>
 

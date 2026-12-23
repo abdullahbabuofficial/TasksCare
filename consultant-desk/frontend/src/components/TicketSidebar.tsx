@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Loader2, ShieldCheck, ShieldX, UserCheck, Wallet } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Loader2, ShieldCheck, ShieldX, UserCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { fullTime, joinedOn, money, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -46,7 +46,29 @@ export function TicketSidebar({
   embedded = false,
 }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const isMine = ticket.assignee_id === meId;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  async function handleCopyId() {
+    try {
+      await navigator.clipboard.writeText(ticket.id);
+      setCopiedId(true);
+      toast.success("Ticket ID copied.");
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      toast.error("Couldn't copy ticket ID.");
+    }
+  }
 
   async function handleAssign() {
     setBusy("assign");
@@ -83,7 +105,7 @@ export function TicketSidebar({
   const content = (
     <>
       {embedded && (
-        <div className="p-4 border-b border-slate-800 lg:hidden">
+        <div className="p-4 border-b border-[#1c2541] lg:hidden">
           <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-1">
             Subject
           </div>
@@ -94,8 +116,8 @@ export function TicketSidebar({
       )}
 
       {/* Customer block */}
-      <div className="p-4 border-b border-slate-800">
-        <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-2">Customer</div>
+      <div className="p-4 border-b border-[#1c2541]">
+        <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-2.5">Customer</div>
         <div className="flex items-center gap-3">
           <Avatar
             name={user?.full_name}
@@ -103,11 +125,18 @@ export function TicketSidebar({
             src={user?.avatar_url}
             size={44}
           />
-          <div className="min-w-0">
-            <div className="text-sm font-medium text-slate-100 truncate">
-              {user?.full_name || "Unknown user"}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="text-sm font-medium text-slate-100 truncate">
+                {user?.full_name || "Unknown user"}
+              </div>
+              {user?.level !== undefined && (
+                <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-full text-[11px] leading-none font-semibold tabular-nums bg-blue-500/15 text-blue-200 ring-1 ring-blue-400/35">
+                  Lv.{user.level}
+                </span>
+              )}
             </div>
-            <div className="text-xs text-slate-400 truncate">{user?.email ?? "—"}</div>
+            <div className="text-xs text-slate-400 truncate mt-0.5">{user?.email ?? "—"}</div>
             <div className="text-[11px] uppercase tracking-wider text-slate-400 mt-0.5">
               {user?.role ?? "—"} · joined {joinedOn(user?.created_at)}
             </div>
@@ -115,14 +144,14 @@ export function TicketSidebar({
         </div>
 
         {/* Account + KYC chips */}
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
           <div>
             <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-1">
               Account
             </div>
             <span
               className={cn(
-                "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ring-1",
+                "inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] leading-none font-medium ring-1",
                 ACCOUNT_TONE[account] ?? "bg-slate-500/15 text-slate-300 ring-slate-500/40",
               )}
             >
@@ -138,7 +167,7 @@ export function TicketSidebar({
             <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-1">KYC</div>
             <span
               className={cn(
-                "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ring-1",
+                "inline-flex items-center h-5 px-2 rounded-full text-[11px] leading-none font-medium ring-1",
                 KYC_TONE[kyc] ?? "bg-slate-500/15 text-slate-300 ring-slate-500/40",
               )}
             >
@@ -148,26 +177,21 @@ export function TicketSidebar({
         </div>
 
         {/* Wallet */}
-        <div className="mt-3 flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
+        <div className="mt-3 flex items-center justify-between rounded-xl border border-[#1c2541] bg-[#131d33] px-3 py-2.5">
           <div className="flex items-center gap-2">
             <Wallet className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
             <span className="text-[11px] uppercase tracking-wider text-slate-400">
               Wallet
             </span>
           </div>
-          <span className="text-sm font-medium text-slate-100">
+          <span className="text-sm font-semibold tabular-nums text-slate-100">
             {money(balance, currency)}
           </span>
         </div>
-        {user?.level !== undefined && (
-          <div className="mt-1.5 text-[11px] text-slate-400">
-            Level {user.level}
-          </div>
-        )}
       </div>
 
       {/* Ticket controls */}
-      <div className="p-4 border-b border-slate-800 space-y-3">
+      <div className="p-4 border-b border-[#1c2541] space-y-3.5">
         <div>
           <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-1.5">
             Status
@@ -183,17 +207,27 @@ export function TicketSidebar({
             Change status
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {STATUS_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                disabled={busy !== null || opt.value === ticket.status}
-                onClick={() => void handleStatus(opt.value)}
-                className="min-h-11 [@media(pointer:fine)]:min-h-8 text-xs px-2 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-200 ring-1 ring-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
-              >
-                {opt.label}
-              </button>
-            ))}
+            {STATUS_OPTIONS.map((opt) => {
+              const active = opt.value === ticket.status;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={busy !== null}
+                  onClick={() => void handleStatus(opt.value)}
+                  className={cn(
+                    "min-h-11 [@media(pointer:fine)]:min-h-8 text-xs px-2.5 py-1.5 rounded-lg ring-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400",
+                    opt.value === "closed" && "col-span-2",
+                    active
+                      ? "bg-blue-500/15 text-blue-200 ring-blue-400/40 font-medium"
+                      : "bg-[#131d33] hover:bg-[#1a2440] text-slate-200 ring-[#2d3b5e]",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -202,7 +236,7 @@ export function TicketSidebar({
             Assignment
           </div>
           {isMine ? (
-            <div className="text-xs text-emerald-300 inline-flex items-center gap-1.5">
+            <div className="text-xs font-medium text-emerald-300 inline-flex items-center gap-1.5">
               <UserCheck className="w-3.5 h-3.5" aria-hidden="true" /> Assigned to you
             </div>
           ) : (
@@ -210,7 +244,7 @@ export function TicketSidebar({
               type="button"
               disabled={busy !== null}
               onClick={() => void handleAssign()}
-              className="w-full min-h-11 [@media(pointer:fine)]:min-h-9 text-xs font-medium px-3 py-2 rounded-md bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-white inline-flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+              className="w-full min-h-11 [@media(pointer:fine)]:min-h-9 text-xs font-medium px-3 py-2 rounded-lg bg-[#0057d9] hover:bg-[#1a6ef0] disabled:opacity-50 text-white inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
             >
               {busy === "assign" ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -224,30 +258,52 @@ export function TicketSidebar({
       </div>
 
       {/* Ticket meta */}
-      <div className="p-4 space-y-2 text-xs text-slate-400">
+      <div className="p-4 space-y-2.5 text-xs text-slate-400">
         <div>
-          <span className="text-slate-400">Ticket id</span>
-          <div className="font-mono text-[11px] text-slate-300 break-all">{ticket.id}</div>
+          <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-1">
+            Ticket ID
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleCopyId()}
+            aria-label="Copy ticket ID"
+            title="Copy ticket ID"
+            className="group w-full min-h-11 [@media(pointer:fine)]:min-h-8 flex items-center justify-between gap-2 rounded-lg border border-[#1c2541] bg-[#131d33] hover:bg-[#1a2440] hover:border-[#2d3b5e] px-2.5 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+          >
+            <span className="font-mono text-[11px] text-slate-200 break-all">{ticket.id}</span>
+            {copiedId ? (
+              <Check className="w-3.5 h-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+            ) : (
+              <Copy
+                className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-slate-200"
+                aria-hidden="true"
+              />
+            )}
+          </button>
         </div>
         <div>
-          <span className="text-slate-400">Source</span>
-          <div className="text-slate-300">{ticket.source}</div>
+          <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-0.5">Source</div>
+          <div className="text-slate-200">{ticket.source}</div>
         </div>
         {ticket.category && (
           <div>
-            <span className="text-slate-400">Category</span>
-            <div className="text-slate-300">{ticket.category}</div>
+            <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-0.5">
+              Category
+            </div>
+            <div className="text-slate-200">{ticket.category}</div>
           </div>
         )}
         <div>
-          <span className="text-slate-400">Created</span>
-          <div className="text-slate-300" title={fullTime(ticket.created_at)}>
+          <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-0.5">Created</div>
+          <div className="text-slate-200 tabular-nums" title={fullTime(ticket.created_at)}>
             {relativeTime(ticket.created_at)}
           </div>
         </div>
         <div>
-          <span className="text-slate-400">Last message</span>
-          <div className="text-slate-300" title={fullTime(ticket.last_message_at)}>
+          <div className="text-[11px] uppercase tracking-widest text-slate-400 mb-0.5">
+            Last message
+          </div>
+          <div className="text-slate-200 tabular-nums" title={fullTime(ticket.last_message_at)}>
             {relativeTime(ticket.last_message_at)}
           </div>
         </div>
@@ -257,7 +313,12 @@ export function TicketSidebar({
 
   if (embedded) {
     return (
-      <div className={cn("flex-1 min-h-0 overflow-y-auto overscroll-contain bg-slate-950", className)}>
+      <div
+        className={cn(
+          "flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#0f1729]",
+          className,
+        )}
+      >
         {content}
       </div>
     );
@@ -267,7 +328,7 @@ export function TicketSidebar({
     <aside
       aria-label="Ticket details"
       className={cn(
-        "hidden xl:flex xl:flex-col w-80 shrink-0 border-l border-slate-800 bg-slate-950 overflow-y-auto",
+        "hidden xl:flex xl:flex-col w-80 shrink-0 border-l border-[#1c2541] bg-[#0f1729] overflow-y-auto",
         className,
       )}
     >

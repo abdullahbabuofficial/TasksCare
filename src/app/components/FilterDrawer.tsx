@@ -133,8 +133,7 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
       <SheetTrigger asChild>
         <Button
           variant="outline"
-          size="icon"
-          className="relative shrink-0"
+          className="relative h-9 w-9 shrink-0 gap-1.5 border-input/80 px-0 sm:w-auto sm:px-3 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
           aria-label={
             activeFilterCount > 0
               ? `Open filters, ${activeFilterCount} active`
@@ -142,6 +141,7 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
           }
         >
           <Filter className="size-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Filters</span>
           {activeFilterCount > 0 && (
             <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-primary-foreground tabular-nums ring-2 ring-background">
               {activeFilterCount > 9 ? "9+" : activeFilterCount}

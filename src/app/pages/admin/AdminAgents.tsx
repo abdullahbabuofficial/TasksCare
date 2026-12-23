@@ -9,6 +9,7 @@ import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { StatCard } from "../../components/StatCard";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
@@ -29,6 +30,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
+import { formatMoney } from "@/lib/money";
 import { toast } from "sonner";
 import {
   banUserRemote,
@@ -204,7 +206,7 @@ export function AdminAgents() {
         <StatCard icon={Award} label="Total Agents" value={totalAgents.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <StatCard icon={CheckCircle} label="Active Agents" value={activeAgents.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <StatCard icon={Briefcase} label="Active Tasks" value={totalActiveTasks.toString()} iconColor="text-primary" iconBgColor="bg-primary/10" />
-        <StatCard icon={DollarSign} label="Total Deposits" value={`$${totalDeposited.toFixed(0)}`} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={DollarSign} label="Total Deposits" value={formatMoney(totalDeposited, currency)} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
       </div>
 
       {/* Search & Filter */}
@@ -236,24 +238,24 @@ export function AdminAgents() {
         <TabsContent value="agents" className="mt-4">
           {/* Desktop Table */}
           <div className="hidden lg:block">
-            <Card className="overflow-hidden">
+            <Card className="gap-0 overflow-hidden">
               <div
                 tabIndex={0}
                 role="region"
                 aria-label="Agents table"
                 className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               >
-                <table className="w-full min-w-[820px]">
-                  <thead className="border-b bg-muted/50">
+                <table className="w-full min-w-[820px] border-separate border-spacing-0">
+                  <thead className="bg-muted">
                     <tr>
-                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Agent</th>
-                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Balance</th>
-                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Deposited</th>
-                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Tasks</th>
-                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Fill Rate</th>
-                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</th>
-                      <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Joined</th>
-                      <th className="sticky right-0 z-10 w-16 bg-muted/95 px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">Actions</th>
+                      <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Agent</th>
+                      <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Balance</th>
+                      <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Deposited</th>
+                      <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Tasks</th>
+                      <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Fill Rate</th>
+                      <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</th>
+                      <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Joined</th>
+                      <th className="sticky right-0 z-10 w-16 border-b border-l border-border/60 border-b-border bg-muted px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -271,8 +273,8 @@ export function AdminAgents() {
                       filteredAgents.map((agent) => {
                         const m = getAgentMetrics(agent.id);
                         return (
-                          <tr key={agent.id} className="border-b transition-colors hover:bg-muted/50">
-                            <td className="px-2.5 py-3">
+                          <tr key={agent.id} className="group transition-colors hover:bg-muted">
+                            <td className="border-b border-border px-2.5 py-3 group-last:border-b-0">
                               <div className="flex items-center gap-2.5">
                                 <Avatar className="size-9 shrink-0">
                                   <AvatarFallback className="bg-primary/10 text-primary">{agent.name.charAt(0)}</AvatarFallback>
@@ -283,27 +285,27 @@ export function AdminAgents() {
                                 </div>
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-3 text-sm font-medium tabular-nums">
+                            <td className="whitespace-nowrap border-b border-border px-2.5 py-3 text-sm font-medium tabular-nums group-last:border-b-0">
                               {formatCurrency(currency === "USD" ? agent.walletUSD : agent.walletBDT, currency)}
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-3 text-sm font-medium tabular-nums text-success-text">${m.totalDeposited.toFixed(0)}</td>
-                            <td className="whitespace-nowrap px-2.5 py-3 text-sm tabular-nums">
+                            <td className="whitespace-nowrap border-b border-border px-2.5 py-3 text-sm font-medium tabular-nums text-success-text group-last:border-b-0">{formatMoney(m.totalDeposited, currency)}</td>
+                            <td className="whitespace-nowrap border-b border-border px-2.5 py-3 text-sm tabular-nums group-last:border-b-0">
                               <span className="font-medium">{m.activeTasks}</span>
                               <span className="text-muted-foreground">/{m.tasks}</span>
                             </td>
-                            <td className="px-2.5 py-3">
+                            <td className="border-b border-border px-2.5 py-3 group-last:border-b-0">
                               <div className="flex items-center gap-2">
                                 <Progress value={m.successRate} className="h-1.5 w-16" />
                                 <span className="text-xs tabular-nums text-muted-foreground">{m.successRate}%</span>
                               </div>
                             </td>
-                            <td className="px-2.5 py-3">
+                            <td className="border-b border-border px-2.5 py-3 group-last:border-b-0">
                               <Badge variant="outline" className={agent.status === "active" ? "bg-success/10 text-success-text border-success/30" : "bg-destructive/10 text-destructive-text border-destructive/30"}>
                                 {agent.status}
                               </Badge>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-3 text-sm tabular-nums text-muted-foreground">{agent.joinedDate}</td>
-                            <td className="sticky right-0 z-10 bg-card/95 px-3 py-3 text-right backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
+                            <td className="whitespace-nowrap border-b border-border px-2.5 py-3 text-sm tabular-nums text-muted-foreground group-last:border-b-0">{agent.joinedDate}</td>
+                            <td className="sticky right-0 z-10 border-b border-l border-border/60 border-b-border bg-card px-3 py-3 text-right transition-colors group-hover:bg-muted group-last:border-b-0">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <Button variant="ghost" size="icon-sm" aria-label="Agent actions"><MoreVertical className="size-4" /></Button>
@@ -332,7 +334,7 @@ export function AdminAgents() {
           {/* Mobile & Tablet Cards */}
           <div className="space-y-3 lg:hidden">
             {filteredAgents.length === 0 ? (
-              <Card className="p-4">
+              <Card className="gap-0 p-4">
                 <EmptyState
                   icon={Award}
                   title="No agents found"
@@ -343,7 +345,7 @@ export function AdminAgents() {
               filteredAgents.map((agent) => {
                 const m = getAgentMetrics(agent.id);
                 return (
-                  <Card key={agent.id} className="p-4">
+                  <Card key={agent.id} className="gap-0 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar className="shrink-0">
@@ -370,7 +372,7 @@ export function AdminAgents() {
                         <p className="text-xs text-muted-foreground">Balance</p>
                       </div>
                       <div className="rounded-lg bg-muted/50 p-2">
-                        <p className="text-sm font-semibold text-success-text">${m.totalDeposited.toFixed(0)}</p>
+                        <p className="text-sm font-semibold text-success-text">{formatMoney(m.totalDeposited, currency)}</p>
                         <p className="text-xs text-muted-foreground">Deposited</p>
                       </div>
                       <div className="rounded-lg bg-muted/50 p-2">
@@ -398,7 +400,11 @@ export function AdminAgents() {
         {/* Upgrade Requests Tab */}
         <TabsContent value="upgrades" className="mt-4 space-y-3">
           {upgradeLoading && (
-            <p className="py-6 text-center text-sm text-muted-foreground">Loading upgrade requests…</p>
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <TaskCardSkeleton key={i} />
+              ))}
+            </div>
           )}
           {!upgradeLoading && upgradeError && (
             <div className="flex flex-col items-center gap-3 py-4 text-center">
@@ -416,7 +422,7 @@ export function AdminAgents() {
           {!upgradeLoading && !upgradeError && upgradeRequests.map((request) => {
             const displayName = request.profiles?.full_name ?? request.email;
             return (
-              <Card key={request.id} className="border-l-4 border-l-warning p-4">
+              <Card key={request.id} className="gap-0 border-l-4 border-l-warning p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning/10 font-semibold text-warning-text">
@@ -452,7 +458,7 @@ export function AdminAgents() {
             );
           })}
           {!upgradeLoading && !upgradeError && upgradeRequests.length === 0 && (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="No pending upgrade requests"
@@ -582,8 +588,8 @@ export function AdminAgents() {
                     {[
                       { label: "Tasks Created", val: m.tasks, icon: Briefcase, color: "text-primary" },
                       { label: "Active Tasks", val: m.activeTasks, icon: TrendingUp, color: "text-success-text" },
-                      { label: "Total Deposited", val: `$${m.totalDeposited.toFixed(0)}`, icon: DollarSign, color: "text-warning-text" },
-                      { label: "Task Payouts", val: `$${m.totalPayout.toFixed(1)}`, icon: BarChart2, color: "text-foreground" },
+                      { label: "Total Deposited", val: formatMoney(m.totalDeposited, currency), icon: DollarSign, color: "text-warning-text" },
+                      { label: "Task Payouts", val: formatMoney(m.totalPayout, currency), icon: BarChart2, color: "text-foreground" },
                     ].map((item, i) => {
                       const Icon = item.icon;
                       return (
@@ -598,7 +604,7 @@ export function AdminAgents() {
                 </div>
 
                 {/* Task Fill Rate */}
-                <Card className="p-4">
+                <Card className="gap-0 p-4">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm font-medium">Task Fill Rate</p>
                     <span className="text-sm font-semibold tabular-nums text-success-text">{m.successRate}%</span>
@@ -650,7 +656,7 @@ export function AdminAgents() {
 	                      <p className="text-xs text-muted-foreground">Campaign Budget Limit</p>
 	                      <p className="mt-1 text-sm font-medium">
 	                        {typeof selectedAgent.platformSettings?.campaignBudgetLimitUsd === "number"
-	                          ? `$${selectedAgent.platformSettings.campaignBudgetLimitUsd.toFixed(2)}`
+	                          ? formatMoney(selectedAgent.platformSettings.campaignBudgetLimitUsd, currency)
 	                          : "No custom limit"}
 	                      </p>
 	                    </div>
@@ -678,7 +684,7 @@ export function AdminAgents() {
                         <div key={task.id} className="rounded-lg border p-3">
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-sm font-medium">{task.title}</p>
-                            <span className="shrink-0 text-sm font-semibold tabular-nums text-success-text">${task.rewardUSD.toFixed(2)}</span>
+                            <span className="shrink-0 text-sm font-semibold tabular-nums text-success-text">{formatMoney(task.rewardUSD, currency)}</span>
                           </div>
                           <div className="mt-1.5 flex items-center gap-2">
                             <Progress value={fillPct} className="h-1.5 flex-1" />
@@ -705,7 +711,7 @@ export function AdminAgents() {
                           <p className="text-xs text-muted-foreground">{tx.date}</p>
                         </div>
                         <div className="text-left sm:text-right">
-                          <p className="font-semibold tabular-nums text-success-text">${tx.amountUSD.toFixed(2)}</p>
+                          <p className="font-semibold tabular-nums text-success-text">{formatMoney(tx.amountUSD, currency)}</p>
                           <Badge variant="outline" className="mt-1 text-xs capitalize">{tx.status}</Badge>
                         </div>
                       </div>

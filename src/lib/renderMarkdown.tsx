@@ -327,7 +327,7 @@ function renderInline(text: string): React.ReactNode {
             href={checked.href}
             target={checked.external ? "_blank" : undefined}
             rel={checked.external ? "noopener noreferrer" : undefined}
-            className="text-primary underline underline-offset-2 hover:opacity-80 [overflow-wrap:anywhere]"
+            className="rounded-sm text-primary underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [overflow-wrap:anywhere]"
           >
             {match[8]}
           </a>

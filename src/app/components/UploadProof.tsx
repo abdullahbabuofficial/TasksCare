@@ -31,6 +31,7 @@ interface UploadProofProps {
   dropLabel?: string;
   objectFit?: "cover" | "contain";
   capture?: "environment" | "user";
+  invalid?: boolean;
 }
 
 export function UploadProof({
@@ -44,6 +45,7 @@ export function UploadProof({
   dropLabel,
   objectFit = "contain",
   capture,
+  invalid = false,
 }: UploadProofProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [failedPreview, setFailedPreview] = useState<string | null>(null);
@@ -179,8 +181,12 @@ export function UploadProof({
   return (
     <Card
       className={cn(
-        "group gap-0 rounded-2xl border-2 border-dashed bg-muted/20 transition-[border-color,background-color,box-shadow] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15 hover:border-primary/45 hover:bg-primary/[0.03] dark:bg-white/[0.02]",
-        isDragging ? "border-primary bg-primary/[0.06]" : "border-border",
+        "group gap-0 rounded-2xl border-2 border-dashed bg-muted/20 transition-[border-color,background-color,box-shadow] focus-within:ring-[3px] dark:bg-white/[0.02]",
+        invalid
+          ? "border-destructive bg-destructive/[0.03] focus-within:border-destructive focus-within:ring-destructive/15 hover:border-destructive/80 hover:bg-destructive/[0.05] dark:focus-within:ring-destructive/30"
+          : isDragging
+            ? "border-primary bg-primary/[0.06] focus-within:border-primary focus-within:ring-primary/15"
+            : "border-border focus-within:border-primary focus-within:ring-primary/15 hover:border-primary/45 hover:bg-primary/[0.03]",
       )}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -216,6 +222,7 @@ export function UploadProof({
           className="sr-only"
           accept={ACCEPT_IMAGE_ATTR}
           capture={capture}
+          aria-invalid={invalid || undefined}
           onChange={handleFileInput}
         />
       </label>

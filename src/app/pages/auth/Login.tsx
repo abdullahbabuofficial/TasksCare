@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { motion } from "motion/react";
-import { Mail, Lock, ArrowRight } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { Mail, Lock, ArrowRight, AlertCircle } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -22,7 +22,11 @@ interface LoginProps {
   onNavigateToForgotPassword?: () => void;
   hideRegister?: boolean;
   hideForgotPassword?: boolean;
+  hideGoogleSignIn?: boolean;
   registrationEnabled?: boolean;
+  eyebrow?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
   title?: string;
   subtitle?: string;
 }
@@ -33,15 +37,21 @@ export function Login({
   onNavigateToForgotPassword,
   hideRegister = false,
   hideForgotPassword = false,
+  hideGoogleSignIn = false,
   registrationEnabled,
+  eyebrow = "Welcome",
+  heroTitle = "Work Smart. Earn More. Grow Without Limits.",
+  heroSubtitle = "Join a trusted platform where freelancers complete simple tasks, earn real rewards, and build a steady income stream — all in one place.",
   title = "Welcome back",
   subtitle = "Sign in to keep earning on TasksCare.",
 }: LoginProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [rememberMe, setRememberMe] = useState<boolean>(() => getRememberMePreference());
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const inFlightRef = useRef(false);
@@ -89,6 +99,7 @@ export function Login({
     }
 
     const normalizedEmail = email.trim();
+    setSubmitError("");
     inFlightRef.current = true;
     setIsLoading(true);
 
@@ -101,7 +112,9 @@ export function Login({
       });
 
       if (error) {
-        toast.error(error.message || "Unable to sign in with those credentials");
+        const message = error.message || "Unable to sign in with those credentials";
+        setSubmitError(message);
+        toast.error(message);
         return;
       }
 
@@ -118,13 +131,17 @@ export function Login({
             console.error("Error verifying account status:", profileError);
           }
           await supabase.auth.signOut().catch(() => undefined);
-          toast.error("Unable to verify your account status. Please try again.");
+          const message = "Unable to verify your account status. Please try again.";
+          setSubmitError(message);
+          toast.error(message);
           return;
         }
 
         if (profile.status === "suspended") {
           await supabase.auth.signOut().catch(() => undefined);
-          toast.error("Your account is suspended. Contact support.");
+          const message = "Your account is suspended. Contact support.";
+          setSubmitError(message);
+          toast.error(message);
           return;
         }
       }
@@ -132,10 +149,13 @@ export function Login({
       toast.success("Signed in successfully");
       setEmail("");
       setPassword("");
+      setSubmitError("");
       onLogin?.();
     } catch (error) {
       console.error("Error signing in:", error);
-      toast.error("Failed to sign in. Please try again.");
+      const message = "Failed to sign in. Please try again.";
+      setSubmitError(message);
+      toast.error(message);
     } finally {
       inFlightRef.current = false;
       setIsLoading(false);
@@ -147,21 +167,21 @@ export function Login({
 
   return (
     <AuthLayout
-      eyebrow="Welcome"
-      heroTitle="Work Smart. Earn More. Grow Without Limits."
-      heroSubtitle="Join a trusted platform where freelancers complete simple tasks, earn real rewards, and build a steady income stream — all in one place."
+      eyebrow={eyebrow}
+      heroTitle={heroTitle}
+      heroSubtitle={heroSubtitle}
     >
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
       >
-        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
       </motion.div>
 
       <motion.form
-        initial={{ opacity: 0, y: 16 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.05 }}
         onSubmit={(e) => {
@@ -169,9 +189,19 @@ export function Login({
           void handleLogin();
         }}
         noValidate
-        className="mt-7 space-y-4"
+        className="mt-7 flex flex-col gap-4"
       >
-        <fieldset disabled={isLoading} className="m-0 min-w-0 space-y-4 border-0 p-0">
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive-text"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
+        <fieldset disabled={isLoading} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           <div>
             <Label htmlFor="email" className="text-sm font-medium">
               Email Address
@@ -198,6 +228,7 @@ export function Login({
                 aria-describedby={emailError ? "login-email-error" : undefined}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  if (submitError) setSubmitError("");
                   if (emailError) validateEmail(e.target.value);
                 }}
                 onKeyDown={(e) => {
@@ -226,7 +257,7 @@ export function Login({
                 <Button
                   type="button"
                   variant="link"
-                  className="inline-flex h-auto min-h-11 items-center px-1 text-xs font-medium [@media(pointer:fine)]:min-h-9"
+                  className="-my-2.5 -mr-1 inline-flex h-auto min-h-11 items-center px-1 text-xs font-medium [@media(pointer:fine)]:-my-2 [@media(pointer:fine)]:min-h-9"
                   disabled={isLoading}
                   onClick={() => onNavigateToForgotPassword?.()}
                 >
@@ -234,7 +265,7 @@ export function Login({
                 </Button>
               )}
             </div>
-            <div className="relative mt-1">
+            <div className="relative mt-2">
               <Lock
                 className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -251,6 +282,7 @@ export function Login({
                 aria-describedby={passwordError ? "login-password-error" : undefined}
                 onChange={(e) => {
                   setPassword(e.target.value);
+                  if (submitError) setSubmitError("");
                   if (passwordError) validatePassword(e.target.value);
                 }}
                 onBlur={() => validatePassword(password)}
@@ -267,10 +299,12 @@ export function Login({
           <div className="flex min-h-11 items-center gap-2.5 py-2">
             <Checkbox
               id="remember"
+              aria-labelledby="remember-label"
               checked={rememberMe}
               onCheckedChange={(v) => setRememberMe(v === true)}
             />
             <label
+              id="remember-label"
               htmlFor="remember"
               className="cursor-pointer select-none text-sm text-muted-foreground"
             >
@@ -298,7 +332,9 @@ export function Login({
           </Button>
         </fieldset>
 
-        <GoogleSignInButton label="Continue with Google" disabled={isLoading} />
+        {!hideGoogleSignIn && (
+          <GoogleSignInButton label="Continue with Google" disabled={isLoading} />
+        )}
 
         {hideRegister ? (
           showSignUpsPausedNote && (
@@ -312,7 +348,7 @@ export function Login({
             <Button
               type="button"
               variant="link"
-              className="inline-flex h-auto min-h-11 items-center px-1 text-sm font-semibold [@media(pointer:fine)]:min-h-9"
+              className="inline-flex h-auto min-h-11 items-center px-0 text-sm font-semibold [@media(pointer:fine)]:min-h-9"
               disabled={isLoading}
               onClick={() => onNavigateToRegister?.()}
             >

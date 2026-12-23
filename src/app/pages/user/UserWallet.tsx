@@ -132,10 +132,10 @@ export function UserWallet() {
       />
 
       {/* KPI strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 sm:gap-4">
         <KpiCard label="Earned" value={fmt(totalEarnedUSD)} icon={TrendingUp} accent="success" />
         <KpiCard label="Commission" value={fmt(totalCommissionUSD)} icon={Gift} accent="accent" />
-        <div className="col-span-2 sm:col-span-1">
+        <div className="col-span-2 lg:col-span-1">
           <KpiCard label="Withdrawn" value={fmt(totalWithdrawnUSD)} icon={TrendingDown} accent="warning" />
         </div>
       </div>
@@ -149,24 +149,24 @@ export function UserWallet() {
               type="button"
               variant="outline"
               size="icon"
-              className="size-11 md:size-9 shrink-0"
+              className="shrink-0"
               onClick={() => void refreshWallet()}
               aria-label="Refresh balance"
               title={walletError ? walletError : "Refresh balance"}
               disabled={walletLoading}
             >
-              <RefreshCw className={cn("size-4 md:size-3.5", walletLoading && "animate-spin")} aria-hidden="true" />
+              <RefreshCw className={cn("size-4", walletLoading && "animate-spin")} aria-hidden="true" />
             </Button>
             <Button
               type="button"
               variant="outline"
               size="icon"
-              className="size-11 md:size-9 shrink-0"
+              className="shrink-0"
               onClick={handleExport}
               aria-label="Export CSV"
               title="Export CSV"
             >
-              <Download className="size-4 md:size-3.5" aria-hidden="true" />
+              <Download className="size-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
@@ -192,6 +192,7 @@ export function UserWallet() {
           </div>
         ) : filteredTx.length === 0 ? (
           <EmptyState
+            bordered
             icon={WalletIcon}
             title="No transactions yet"
             description={
@@ -199,6 +200,8 @@ export function UserWallet() {
                 ? "Your transaction history will appear here"
                 : `No ${activeFilter} transactions yet`
             }
+            actionLabel="Browse Tasks"
+            onAction={() => setActiveTab("tasks")}
           />
         ) : (
           <ListSurface>

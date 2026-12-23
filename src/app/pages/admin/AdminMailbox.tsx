@@ -13,7 +13,6 @@ import {
   Paperclip,
   RefreshCw,
   RotateCcw,
-  Search,
   ShieldAlert,
   UserRound,
 } from "lucide-react";
@@ -22,9 +21,11 @@ import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
+import { SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import {
   Select,
   SelectContent,
@@ -260,6 +261,8 @@ export function AdminMailbox() {
   return (
     <PageContainer variant="dashboard">
       <PageHeader
+        eyebrow="Admin"
+        icon={Mail}
         title="Mailbox"
         description="Inbound company messages, contact form submissions, blog subscriptions, and applications."
       />
@@ -278,12 +281,11 @@ export function AdminMailbox() {
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Inbox} label="Visible" value={loading ? "..." : counts.total} presentation="kpi" />
+        <StatCard icon={Inbox} label="Visible" value={loading ? "..." : counts.total} />
         <StatCard
           icon={Mail}
           label="New"
           value={loading ? "..." : counts.new}
-          presentation="kpi"
           iconColor="text-primary"
           iconBgColor="bg-primary/10"
         />
@@ -291,7 +293,6 @@ export function AdminMailbox() {
           icon={UserRound}
           label="Inbound"
           value={loading ? "..." : counts.email}
-          presentation="kpi"
           iconColor="text-info"
           iconBgColor="bg-info/10"
         />
@@ -299,23 +300,19 @@ export function AdminMailbox() {
           icon={CheckCircle2}
           label="Blog news"
           value={loading ? "..." : counts.subscribers}
-          presentation="kpi"
           iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
       </div>
 
-      <Card className="p-3">
+      <Card className="gap-0 p-3">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_170px_170px_220px_auto]">
-          <div className="relative sm:col-span-2 xl:col-span-1">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search mailbox"
-              className="pl-9"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            placeholder="Search mailbox..."
+            className="sm:col-span-2 xl:col-span-1"
+          />
           <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as MailboxStatus | "all")}>
             <SelectTrigger aria-label="Filter messages by status">
               <SelectValue />
@@ -361,7 +358,7 @@ export function AdminMailbox() {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <Card className={cn("overflow-hidden", mobileShowDetail && selectedMessage && "hidden lg:block")}>
+        <Card className={cn("gap-0 overflow-hidden", mobileShowDetail && selectedMessage && "hidden lg:block")}>
           <div className="border-b px-4 py-3">
             <h2 className="text-sm font-semibold">Messages</h2>
           </div>
@@ -373,11 +370,12 @@ export function AdminMailbox() {
                 ))}
               </div>
             ) : filteredMessages.length === 0 ? (
-              <div className="px-4 py-16 text-center">
-                <Inbox className="mx-auto mb-3 size-10 text-muted-foreground/40" />
-                <p className="text-sm font-medium">No mailbox messages</p>
-                <p className="mt-1 text-xs text-muted-foreground">Try another filter or refresh the inbox.</p>
-              </div>
+              <EmptyState
+                compact
+                icon={Inbox}
+                title="No mailbox messages"
+                description="Try another filter or refresh the inbox."
+              />
             ) : (
               <div className="divide-y">
                 {filteredMessages.map((message) => {
@@ -431,7 +429,7 @@ export function AdminMailbox() {
           </div>
         </Card>
 
-        <Card className={cn("min-h-[420px] overflow-hidden lg:min-h-[520px]", (!mobileShowDetail || !selectedMessage) && "hidden lg:block")}>
+        <Card className={cn("min-h-[380px] gap-0 overflow-hidden lg:min-h-[420px]", (!mobileShowDetail || !selectedMessage) && "hidden lg:block")}>
           {selectedMessage ? (
             <div className="flex h-full flex-col">
               <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur-xs lg:hidden">
@@ -540,10 +538,14 @@ export function AdminMailbox() {
                 )}
 
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Label
+                    htmlFor="mailbox-admin-note"
+                    className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                  >
                     Internal note
-                  </p>
+                  </Label>
                   <Textarea
+                    id="mailbox-admin-note"
                     value={noteDraft}
                     onChange={(event) => setNoteDraft(event.target.value)}
                     rows={4}
@@ -582,12 +584,18 @@ export function AdminMailbox() {
               </div>
             </div>
           ) : (
-            <div className="flex min-h-[520px] flex-col items-center justify-center p-8 text-center">
-              <Mail className="mb-3 size-10 text-muted-foreground/40" />
-              <p className="text-sm font-medium">Select a message</p>
-              <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                New company emails and public form activity will appear here after the backend is deployed.
-              </p>
+            <div className="flex h-full flex-col">
+              <div className="border-b px-4 py-3">
+                <h2 className="text-sm font-semibold">Message Details</h2>
+              </div>
+              <div className="flex flex-1 items-center justify-center p-4">
+                <EmptyState
+                  compact
+                  icon={Mail}
+                  title="Select a message"
+                  description="Select a message from the list to view full content, attachments, and internal notes."
+                />
+              </div>
             </div>
           )}
         </Card>

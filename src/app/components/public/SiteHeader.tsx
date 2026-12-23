@@ -95,7 +95,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
                   onClick={(e) => handleInternalClick(e, item.href)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-2 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11 lg:px-3",
+                    "inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11 lg:px-3",
                     isActive
                       ? "bg-primary/10 font-semibold text-primary"
                       : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -112,15 +112,15 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
             <Button
               asChild
               variant="ghost"
-              size="sm"
-              className="whitespace-nowrap px-2.5 text-sm font-medium lg:px-3"
+              size="default"
+              className="whitespace-nowrap px-3 text-sm font-medium"
             >
               <a href={buildFullPath("/sign-in")}>Sign in</a>
             </Button>
             <Button
               asChild
-              size="sm"
-              className="gap-1.5 whitespace-nowrap px-2.5 text-sm font-semibold shadow-sm lg:px-3"
+              size="default"
+              className="gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold shadow-sm"
             >
               <a href={buildFullPath("/sign-up")}>
                 Get started
@@ -129,14 +129,14 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
             </Button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 md:hidden">
-            <ThemeToggleButton />
+          <div className="flex shrink-0 items-center gap-1 md:hidden">
+            <ThemeToggleButton className="size-11 [@media(pointer:fine)]:size-11 [&_svg]:size-5" />
             <SheetTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11"
+                className="-mr-2.5 size-11"
                 aria-label="Open menu"
               >
                 <Menu className="size-5" aria-hidden="true" />

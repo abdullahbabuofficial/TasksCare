@@ -160,7 +160,7 @@ export function PublicPrivacy({ onNavigate }: PublicPrivacyProps) {
 
   return (
     <div>
-      <section className="border-b border-border/60 bg-card/50">
+      <section className="border-b border-border/60 bg-gradient-to-br from-primary/[0.08] via-card to-secondary/[0.05]">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
           <Badge
             variant="outline"
@@ -168,7 +168,7 @@ export function PublicPrivacy({ onNavigate }: PublicPrivacyProps) {
           >
             Legal
           </Badge>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="mt-3 text-3xl font-bold leading-[1.12] tracking-tight sm:text-4xl">
             Privacy policy
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">
@@ -179,22 +179,22 @@ export function PublicPrivacy({ onNavigate }: PublicPrivacyProps) {
 
       <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          <details className="group rounded-2xl border border-border/60 bg-card print:hidden lg:hidden">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <details className="group rounded-2xl border border-border/80 bg-card shadow-xs print:hidden lg:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-6 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
               <span>On this page</span>
               <ChevronDown
                 className="size-4 shrink-0 transition-transform group-open:rotate-180"
                 aria-hidden="true"
               />
             </summary>
-            <nav aria-label="On this page" className="border-t border-border/60 px-3 py-3">
+            <nav aria-label="On this page" className="border-t border-border/60 px-4 py-3">
               <TocList sections={sections} />
             </nav>
           </details>
 
           <nav
             aria-label="On this page"
-            className="hidden rounded-2xl border border-border/60 bg-card p-5 print:hidden lg:sticky lg:top-20 lg:col-span-4 lg:block"
+            className="hidden rounded-2xl border border-border/80 bg-card p-6 shadow-xs print:hidden lg:sticky lg:top-20 lg:col-span-4 lg:block"
           >
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               On this page
@@ -204,13 +204,13 @@ export function PublicPrivacy({ onNavigate }: PublicPrivacyProps) {
             </div>
           </nav>
 
-          <Card className="gap-0 rounded-2xl border-border/60 p-6 sm:p-8 lg:col-span-8">
-            <div className="space-y-8">
+          <Card className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs lg:col-span-8">
+            <div className="divide-y divide-border/50">
               {sections.map((s) => (
-                <div key={s.id}>
+                <div key={s.id} className="py-6 first:pt-0 last:pb-0">
                   <h2
                     id={s.id}
-                    className="scroll-mt-20 text-base font-semibold tracking-tight"
+                    className="scroll-mt-20 text-lg font-semibold tracking-tight"
                   >
                     {s.title}
                   </h2>

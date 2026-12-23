@@ -141,8 +141,17 @@ export function AgentTaskList() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-medium break-words">{task.title}</h2>
-              <Badge variant="outline" className={task.status === "available" ? "border-success/20 bg-success/10 text-success-text" : task.status === "paused" ? "bg-muted text-muted-foreground" : "border-primary/20 bg-primary/10 text-primary"}>
-                {task.status}
+              <Badge
+                variant="outline"
+                className={
+                  task.status === "available"
+                    ? "border-success/20 bg-success/10 capitalize text-success-text"
+                    : task.status === "paused" || task.status === "expired"
+                      ? "bg-muted capitalize text-muted-foreground"
+                      : "border-primary/20 bg-primary/10 capitalize text-primary"
+                }
+              >
+                {task.status.replace(/_/g, " ")}
               </Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground capitalize">{task.type.replace(/_/g, " ")}</p>
@@ -380,7 +389,7 @@ export function AgentTaskList() {
             <div className="space-y-4">
               <div>
                 <h3 className="font-semibold">{selectedTask.title}</h3>
-                <p className="text-sm text-muted-foreground capitalize">{selectedTask.type.replace("_", " ")}</p>
+                <p className="text-sm text-muted-foreground capitalize">{selectedTask.type.replace(/_/g, " ")}</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border p-3">
@@ -444,12 +453,12 @@ export function AgentTaskList() {
                 aria-describedby="edit-reward-help"
                 className="mt-2 tabular-nums"
               />
-              <p id="edit-reward-help" className="mt-1 text-xs text-muted-foreground">
-                Reward per slot is locked after budget escrow
-              </p>
             </div>
-            <div className="rounded-lg bg-warning/10 p-3 text-sm text-warning-text">
-              Reward per slot is locked after budget escrow. Slot count and difficulty cannot be changed after creation.
+            <div
+              id="edit-reward-help"
+              className="rounded-lg bg-warning/10 p-3 text-sm text-warning-text"
+            >
+              Reward per slot, slot count, and difficulty are locked after budget escrow and cannot be changed.
             </div>
           </div>
           <DialogFooter>

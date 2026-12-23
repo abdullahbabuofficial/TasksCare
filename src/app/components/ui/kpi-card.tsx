@@ -36,14 +36,14 @@ export function KpiCard({
       type={interactive ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex min-w-0 flex-col gap-1.5 sm:gap-2 rounded-xl border border-border/60 bg-card p-3 sm:p-4 text-left transition-shadow",
+        "flex h-full min-w-0 flex-col gap-1.5 sm:gap-2 rounded-xl border border-border/70 bg-card p-3 sm:p-4 text-left transition-shadow dark:border-white/[0.09]",
         interactive &&
           "group cursor-pointer touch-manipulation hover:shadow-sm focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         className,
       )}
     >
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <p className="min-w-0 line-clamp-2 text-[11px] font-medium uppercase leading-tight tracking-normal text-muted-foreground sm:tracking-wider">
+        <p className="min-w-0 truncate break-normal text-[11px] font-semibold uppercase leading-tight tracking-[0.04em] text-muted-foreground">
           {label}
         </p>
         {Icon && (

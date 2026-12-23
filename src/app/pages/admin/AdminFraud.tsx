@@ -6,6 +6,9 @@ import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { StatCard } from "../../components/StatCard";
+import { EmptyState } from "../../components/EmptyState";
+import { SearchInput } from "../../components/ui/filter-bar";
 import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { Skeleton } from "../../components/ui/skeleton";
 import { PageContainer } from "../../components/ui/page-container";
@@ -46,6 +49,7 @@ export function AdminFraud() {
   const [fraudAlerts, setFraudAlerts] = useState<FraudAlert[]>([]);
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [banTarget, setBanTarget] = useState<{ names: string[]; ids: string[] } | null>(null);
 
   const loadAlerts = useCallback(async () => {
@@ -65,11 +69,22 @@ export function AdminFraud() {
     void loadAlerts();
   }, [loadAlerts]);
 
-  const activeAlerts = fraudAlerts.filter(a => a.status === "active");
-  const resolvedAlerts = fraudAlerts.filter(a => a.status === "resolved");
+  const matchesQuery = (alert: FraudAlert) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      alert.details.toLowerCase().includes(q) ||
+      alert.users.some((u) => u.toLowerCase().includes(q)) ||
+      alert.severity.toLowerCase().includes(q)
+    );
+  };
 
-  const highRiskCount = activeAlerts.filter(a => a.severity === "high").length;
-  const mediumRiskCount = activeAlerts.filter(a => a.severity === "medium").length;
+  const activeAlerts = fraudAlerts.filter((a) => a.status === "active" && matchesQuery(a));
+  const resolvedAlerts = fraudAlerts.filter((a) => a.status === "resolved" && matchesQuery(a));
+
+  const highRiskCount = fraudAlerts.filter((a) => a.status === "active" && a.severity === "high").length;
+  const mediumRiskCount = fraudAlerts.filter((a) => a.status === "active" && a.severity === "medium").length;
+  const totalResolvedCount = fraudAlerts.filter((a) => a.status === "resolved").length;
 
   const handleConfirmBan = async () => {
     if (!banTarget) return;
@@ -147,15 +162,16 @@ export function AdminFraud() {
       <PageContainer variant="dashboard">
         <PageHeader
           eyebrow="Admin"
-          title="Fraud monitor"
+          icon={AlertTriangle}
+          title="Fraud Monitor"
           description="Review high-risk users, flagged submissions, and platform anti-fraud signals."
         />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           {Array.from({ length: 3 }).map((_, i) => (
             <StatCardSkeleton key={i} />
           ))}
         </div>
-        <Card className="p-4 space-y-3">
+        <Card className="gap-3 p-4">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-20 w-full rounded-xl" />
           ))}
@@ -168,7 +184,8 @@ export function AdminFraud() {
     <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
-        title="Fraud monitor"
+        icon={AlertTriangle}
+        title="Fraud Monitor"
         description="Review high-risk users, flagged submissions, and platform anti-fraud signals."
       />
       {loadError && (
@@ -183,27 +200,37 @@ export function AdminFraud() {
           </AlertDescription>
         </Alert>
       )}
-      {/* ✅ FIX #25: Dynamic stat counts */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <Card className="gap-0 border-destructive/50 bg-destructive/5 p-3.5 sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0"><p className="text-sm text-muted-foreground">High Risk</p><p className="mt-1 text-2xl font-semibold tabular-nums text-destructive-text">{highRiskCount}</p></div>
-            <AlertTriangle className="size-7 shrink-0 text-destructive-text sm:size-8" />
-          </div>
-        </Card>
-        <Card className="gap-0 border-warning/50 bg-warning/5 p-3.5 sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0"><p className="text-sm text-muted-foreground">Medium Risk</p><p className="mt-1 text-2xl font-semibold tabular-nums text-warning-text">{mediumRiskCount}</p></div>
-            <AlertTriangle className="size-7 shrink-0 text-warning-text sm:size-8" />
-          </div>
-        </Card>
-        <Card className="col-span-2 gap-0 border-success/50 bg-success/5 p-3.5 sm:col-span-1 sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0"><p className="text-sm text-muted-foreground">Resolved</p><p className="mt-1 text-2xl font-semibold tabular-nums text-success-text">{resolvedAlerts.length}</p></div>
-            <CheckCircle className="size-7 shrink-0 text-success-text sm:size-8" />
-          </div>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
+        <StatCard
+          icon={AlertTriangle}
+          label="High Risk"
+          value={highRiskCount.toString()}
+          iconColor="text-destructive-text"
+          iconBgColor="bg-destructive/10"
+        />
+        <StatCard
+          icon={AlertTriangle}
+          label="Medium Risk"
+          value={mediumRiskCount.toString()}
+          iconColor="text-warning-text"
+          iconBgColor="bg-warning/10"
+        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            icon={CheckCircle}
+            label="Resolved"
+            value={totalResolvedCount.toString()}
+            iconColor="text-success-text"
+            iconBgColor="bg-success/10"
+          />
+        </div>
       </div>
+
+      <SearchInput
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+        placeholder="Search alerts by user or details..."
+      />
 
       <Tabs defaultValue="active">
         <TabsList className="grid w-full grid-cols-2">
@@ -213,7 +240,18 @@ export function AdminFraud() {
 
         <TabsContent value="active" className="mt-4 space-y-3">
           {activeAlerts.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-muted-foreground">No active alerts</Card>
+            <Card className="gap-0 p-4">
+              <EmptyState
+                compact
+                icon={CheckCircle}
+                title={searchQuery ? "No matching alerts" : "No active alerts"}
+                description={
+                  searchQuery
+                    ? "Try a different user name or keyword."
+                    : "Flagged submissions and suspicious activity will appear here."
+                }
+              />
+            </Card>
           ) : (
             activeAlerts.map((alert) => <AlertCard key={alert.id} alert={alert} showActions />)
           )}
@@ -221,7 +259,18 @@ export function AdminFraud() {
 
         <TabsContent value="resolved" className="mt-4 space-y-3">
           {resolvedAlerts.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-muted-foreground">No resolved cases</Card>
+            <Card className="gap-0 p-4">
+              <EmptyState
+                compact
+                icon={CheckCircle}
+                title={searchQuery ? "No matching resolved cases" : "No resolved cases"}
+                description={
+                  searchQuery
+                    ? "Try a different user name or keyword."
+                    : "Resolved fraud alerts will appear here."
+                }
+              />
+            </Card>
           ) : (
             resolvedAlerts.map((alert) => (
               <Card key={alert.id} className="gap-0 border-l-4 border-l-success p-3.5 sm:p-4">
@@ -243,7 +292,7 @@ export function AdminFraud() {
       </Tabs>
 
       <Card className="gap-0 p-4 sm:p-6">
-        <h3 className="mb-2 font-medium">Fraud Detection Rules</h3>
+        <h2 className="mb-2 text-base font-medium">Fraud Detection Rules</h2>
         <p className="text-sm text-muted-foreground">Automated checks run server-side. Rule configuration is managed at the backend level and is not editable here.</p>
       </Card>
 

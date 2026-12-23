@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Filter, CheckCircle, XCircle, Eye, Pause, DollarSign, Users, Clock, Search } from "lucide-react";
+import { Filter, CheckCircle, XCircle, Eye, Pause, DollarSign, Users, Clock, Search, Briefcase } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
@@ -242,7 +242,7 @@ export function AdminTasks() {
   const TaskCardItem = ({ task }: { task: Task }) => {
     const completionRate = task.totalSlots > 0 ? ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100 : 0;
     return (
-      <Card key={task.id} className="space-y-3 p-4">
+      <Card key={task.id} className="gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-start gap-2.5">
             <Checkbox
@@ -292,6 +292,7 @@ export function AdminTasks() {
     <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
+        icon={Briefcase}
         title="Tasks"
         description="Approve agent submissions, moderate live campaigns, and review the entire task queue."
       />
@@ -345,7 +346,7 @@ export function AdminTasks() {
             </div>
           )}
           {filteredTasks.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={Search}
                 title="No tasks match your search"
@@ -359,7 +360,7 @@ export function AdminTasks() {
 
         <TabsContent value="pending" className="mt-4 space-y-3">
           {pendingReviewTasks.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="No tasks waiting for approval"
@@ -368,7 +369,7 @@ export function AdminTasks() {
             </Card>
           ) : (
             pendingReviewTasks.map((task) => (
-              <Card key={task.id} className="p-4 border-l-4 border-l-warning">
+              <Card key={task.id} className="gap-0 border-l-4 border-l-warning p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -403,7 +404,7 @@ export function AdminTasks() {
 
         <TabsContent value="active" className="mt-4 space-y-3">
           {activeTasks.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="No active tasks"
@@ -414,7 +415,7 @@ export function AdminTasks() {
             activeTasks.map((task) => {
               const completionRate = task.totalSlots > 0 ? ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100 : 0;
               return (
-                <Card key={task.id} className="p-4">
+                <Card key={task.id} className="gap-0 p-4">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 flex-1">
                       <h3 className="break-words font-medium">{task.title}</h3>
@@ -448,7 +449,7 @@ export function AdminTasks() {
             </div>
           )}
           {pausedTasks.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={Pause}
                 title="No paused tasks"
@@ -476,7 +477,7 @@ export function AdminTasks() {
             </div>
           )}
           {expiredTasks.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={Clock}
                 title="No expired tasks"

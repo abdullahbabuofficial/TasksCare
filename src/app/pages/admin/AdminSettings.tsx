@@ -25,6 +25,7 @@ import { Separator } from "../../components/ui/separator";
 import { Badge } from "../../components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { toast } from "sonner";
@@ -269,14 +270,21 @@ export function AdminSettings() {
 
   return (
     <PageContainer variant="feed">
-      <Card className="p-4 sm:p-6">
+      <PageHeader
+        eyebrow="Admin"
+        icon={Settings}
+        title="System Settings"
+        description="Configure platform-wide financial limits, currency defaults, availability, and Super Admin controls."
+      />
+
+      <Card className="gap-0 p-4 sm:p-6">
         <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
-              <Shield className="size-6" />
+              <Shield className="size-6" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold">Super Admin Control Center</h1>
+              <h2 className="text-lg font-semibold">Super Admin Control Center</h2>
               <p className="text-sm text-muted-foreground">Critical platform health and credential operations</p>
             </div>
           </div>
@@ -289,8 +297,15 @@ export function AdminSettings() {
           <Alert>
             <Lock className="size-4" />
             <AlertTitle>Super Admin only</AlertTitle>
-            <AlertDescription className="break-words">
-              Current Super Admin: <span className="break-all font-medium">{superAdminEmail}</span>. Normal Admin accounts cannot view health internals or rotate credentials.
+            <AlertDescription>
+              <p className="break-words">
+                {superAdminEmail ? (
+                  <>
+                    Current Super Admin: <span className="break-all font-medium">{superAdminEmail}</span>.{" "}
+                  </>
+                ) : null}
+                Normal Admin accounts cannot view health internals or rotate credentials.
+              </p>
             </AlertDescription>
           </Alert>
         ) : (
@@ -420,10 +435,15 @@ export function AdminSettings() {
                 </div>
                 <div className="flex items-end gap-3 rounded-lg border p-3">
                   <div className="flex-1">
-                    <p className="text-sm font-medium">Custom credential</p>
+                    <Label htmlFor="setting-custom-credential" className="cursor-pointer text-sm font-medium">Custom credential</Label>
                     <p className="text-xs text-muted-foreground">For future provider keys</p>
                   </div>
-                  <Switch checked={useCustomSecret} onCheckedChange={setUseCustomSecret} />
+                  <Switch
+                    id="setting-custom-credential"
+                    aria-label="Custom credential"
+                    checked={useCustomSecret}
+                    onCheckedChange={setUseCustomSecret}
+                  />
                 </div>
                 {useCustomSecret && (
                   <div className="sm:col-span-2">
@@ -459,11 +479,11 @@ export function AdminSettings() {
         )}
       </Card>
 
-      <Card className="p-4 sm:p-6">
+      <Card className="gap-0 p-4 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
-              <Headset className="size-6" />
+              <Headset className="size-6" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2 className="font-semibold">Consultant Desk</h2>
@@ -479,14 +499,14 @@ export function AdminSettings() {
         </div>
       </Card>
 
-      <Card className="p-4 sm:p-6">
+      <Card className="gap-0 p-4 sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 sm:mb-6">
           <div className="flex items-center gap-3">
             <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
-              <Settings className="size-6" />
+              <Settings className="size-6" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-semibold">System Settings</h2>
+              <h2 className="font-semibold">Platform Configuration</h2>
               <p className="text-sm text-muted-foreground">Configure platform-wide settings</p>
             </div>
           </div>
@@ -593,14 +613,16 @@ export function AdminSettings() {
                     className="mt-2 text-base lg:text-sm"
                   />
                 </div>
-                <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed p-3 opacity-75">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium">Auto Update Rate</p>
-                    <p className="text-xs text-muted-foreground">Fetch rate from API daily</p>
+                    <Label htmlFor="setting-auto-update-rate" className="text-sm font-medium">Auto Update Rate</Label>
+                    <p className="text-xs text-muted-foreground">Live FX-provider integration is not connected</p>
                   </div>
                   <Switch
-                    checked={settings.autoUpdateRate}
-                    onCheckedChange={(v) => update("autoUpdateRate", v)}
+                    id="setting-auto-update-rate"
+                    aria-label="Auto Update Rate (unavailable)"
+                    checked={false}
+                    disabled
                   />
                 </div>
               </div>
@@ -646,10 +668,12 @@ export function AdminSettings() {
               </div>
               <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">Allow User Task Creation</p>
+                  <Label htmlFor="setting-allow-user-tasks" className="cursor-pointer text-sm font-medium">Allow User Task Creation</Label>
                   <p className="text-xs text-muted-foreground">Users can post their own tasks</p>
                 </div>
                 <Switch
+                  id="setting-allow-user-tasks"
+                  aria-label="Allow User Task Creation"
                   checked={settings.allowUserTasks}
                   onCheckedChange={(v) => update("allowUserTasks", v)}
                 />
@@ -661,34 +685,43 @@ export function AdminSettings() {
 
           {/* ── System Status ── */}
           <div>
-            <h3 className="mb-4 font-medium">System Status</h3>
+            <h3 className="mb-4 flex items-center gap-2 font-medium">
+              <Server className="size-5 text-primary" aria-hidden="true" />
+              System Status
+            </h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">Maintenance Mode</p>
+                  <Label htmlFor="setting-maintenance-mode" className="cursor-pointer text-sm font-medium">Maintenance Mode</Label>
                   <p className="text-xs text-muted-foreground">Disable all user access</p>
                 </div>
                 <Switch
+                  id="setting-maintenance-mode"
+                  aria-label="Maintenance Mode"
                   checked={settings.maintenanceMode}
                   onCheckedChange={(v) => update("maintenanceMode", v)}
                 />
               </div>
               <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">New User Registration</p>
+                  <Label htmlFor="setting-new-user-registration" className="cursor-pointer text-sm font-medium">New User Registration</Label>
                   <p className="text-xs text-muted-foreground">Allow new user signups</p>
                 </div>
                 <Switch
+                  id="setting-new-user-registration"
+                  aria-label="New User Registration"
                   checked={settings.newUserRegistration}
                   onCheckedChange={(v) => update("newUserRegistration", v)}
                 />
               </div>
               <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">Agent Upgrade Requests</p>
+                  <Label htmlFor="setting-agent-upgrade-requests" className="cursor-pointer text-sm font-medium">Agent Upgrade Requests</Label>
                   <p className="text-xs text-muted-foreground">Accept new agent applications</p>
                 </div>
                 <Switch
+                  id="setting-agent-upgrade-requests"
+                  aria-label="Agent Upgrade Requests"
                   checked={settings.agentUpgradeRequests}
                   onCheckedChange={(v) => update("agentUpgradeRequests", v)}
                 />

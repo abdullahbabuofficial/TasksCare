@@ -49,11 +49,11 @@ export function TopBar({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b bg-card/95 pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1rem,env(safe-area-inset-left,0px))] sm:pr-[max(1rem,env(safe-area-inset-right,0px))] backdrop-blur supports-[backdrop-filter]:bg-card/85",
+        "sticky top-0 z-40 border-b border-border/80 bg-card/95 pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1rem,env(safe-area-inset-left,0px))] sm:pr-[max(1rem,env(safe-area-inset-right,0px))] backdrop-blur supports-[backdrop-filter]:bg-card/92",
         className,
       )}
     >
-      <div className="flex h-14 min-h-0 items-center justify-between gap-1 sm:gap-2">
+      <div className="mx-auto flex h-16 min-h-0 w-full max-w-6xl items-center justify-between gap-1 sm:gap-2">
         {/* Left: menu + mobile brand */}
         <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
           {showMenu && (
@@ -62,10 +62,10 @@ export function TopBar({
               variant="ghost"
               size="icon"
               onClick={onMenuClick}
-              className="size-11 md:size-10 md:hidden"
+              className="-ml-2.5 size-10 rounded-xl md:hidden md:size-9 [@media(pointer:coarse)]:size-11"
               aria-label="Open menu"
             >
-              <Menu className="size-5" aria-hidden="true" />
+              <Menu className="size-[18px]" aria-hidden="true" />
             </Button>
           )}
           {/* Brand visible only on mobile (desktop sidebar has it) */}
@@ -74,7 +74,7 @@ export function TopBar({
               type="button"
               onClick={onLogoClick}
               aria-label="TasksCare home"
-              className="flex min-h-11 min-w-0 items-center rounded-md px-0.5 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:hidden"
+              className="flex min-h-11 min-w-0 items-center rounded-lg px-0.5 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:hidden"
             >
               <BrandLogo
                 size="sm"
@@ -102,10 +102,10 @@ export function TopBar({
               variant="ghost"
               size="icon"
               onClick={onSearchClick}
-              className="size-11 md:size-10"
+              className="size-10 rounded-xl md:size-9 [@media(pointer:coarse)]:size-11"
               aria-label="Search"
             >
-              <Search className="size-4.5" aria-hidden="true" />
+              <Search className="size-[18px]" aria-hidden="true" />
             </Button>
           )}
           {showFilter && (
@@ -114,10 +114,10 @@ export function TopBar({
               variant="ghost"
               size="icon"
               onClick={onFilterClick}
-              className="size-11 md:size-10"
+              className="size-10 rounded-xl md:size-9 [@media(pointer:coarse)]:size-11"
               aria-label="Filter"
             >
-              <Filter className="size-4.5" aria-hidden="true" />
+              <Filter className="size-[18px]" aria-hidden="true" />
             </Button>
           )}
           {showCreate && (
@@ -125,14 +125,14 @@ export function TopBar({
               type="button"
               size="sm"
               onClick={onCreateClick}
-              className="size-11 gap-1.5 p-0 text-xs sm:h-9 sm:w-auto sm:px-3"
+              className="size-10 gap-1.5 rounded-xl p-0 text-xs sm:h-9 sm:w-auto sm:px-3 [@media(pointer:coarse)]:size-11 sm:[@media(pointer:coarse)]:h-11 sm:[@media(pointer:coarse)]:w-auto"
               aria-label="Create Task"
             >
               <Plus className="size-4 sm:size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Create</span>
             </Button>
           )}
-          <ThemeToggleButton className="hidden md:inline-flex md:size-10" />
+          <ThemeToggleButton className="hidden rounded-xl md:inline-flex md:size-9 [@media(pointer:coarse)]:size-11 [&_svg]:size-[18px]" />
           <NotificationDropdown />
           <ProfileDropdown
             userName={userName}

@@ -52,20 +52,20 @@ export function AuthLayout({
         Skip to main content
       </a>
 
-      <div className="relative mx-auto grid min-h-screen max-w-[1600px] grid-cols-1 supports-[height:100dvh]:min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="relative grid min-h-screen grid-cols-1 grid-rows-[auto_1fr] supports-[height:100dvh]:min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-1 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {/* ── Hero panel (left on desktop, compact strip on mobile) ────────── */}
         <aside
           className={cn(
-            "relative isolate flex min-h-0 flex-col justify-between overflow-hidden bg-[#071229] text-white",
+            "relative isolate flex min-h-0 flex-col gap-4 overflow-hidden bg-[#071229] text-white lg:gap-0 lg:justify-between",
             "lg:min-h-screen lg:supports-[height:100dvh]:min-h-dvh",
             "pb-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))]",
+            "sm:pb-6 sm:pt-[max(1.5rem,env(safe-area-inset-top,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))]",
             "[@media(max-height:500px)]:pb-3 [@media(max-height:500px)]:pt-[max(0.75rem,env(safe-area-inset-top,0px))]",
-            "sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))]",
             "lg:pb-14 lg:pt-[max(3.5rem,env(safe-area-inset-top,0px))] lg:pl-[max(3.5rem,env(safe-area-inset-left,0px))] lg:pr-14",
           )}
         >
           {/* Avoid downloading the desktop hero photo on mobile (< lg) with zero JS forks. */}
-          <picture className="pointer-events-none contents">
+          <picture className="pointer-events-none absolute inset-0 -z-20 hidden lg:block">
             <source
               media="(max-width: 1023px)"
               srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
@@ -78,7 +78,7 @@ export function AuthLayout({
               width={1200}
               height={800}
               decoding="async"
-              className="pointer-events-none absolute inset-0 -z-20 hidden h-full w-full object-cover object-right lg:block"
+              className="h-full w-full object-cover object-right"
             />
           </picture>
 
@@ -88,8 +88,12 @@ export function AuthLayout({
             className={cn(
               "pointer-events-none absolute inset-0 -z-10",
               "bg-gradient-to-b from-[#071229]/95 via-[#0c2357]/88 to-[#0044ad]/65",
-              "lg:bg-gradient-to-r lg:from-[#071229]/95 lg:via-[#0c2357]/82 lg:to-[#0044ad]/35",
+              "lg:bg-gradient-to-r lg:from-[#071229]/98 lg:via-[#071229]/88 lg:via-58% lg:to-[#0044ad]/40",
             )}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-10 hidden bg-gradient-to-t from-[#071229]/85 via-transparent to-transparent lg:block"
           />
           <div
             aria-hidden="true"
@@ -112,7 +116,7 @@ export function AuthLayout({
           </motion.div>
 
           {/* Hero copy */}
-          <div className="my-3 max-w-md [@media(max-height:500px)]:hidden lg:my-0 lg:block">
+          <div className="my-1 max-w-md [@media(max-height:500px)]:hidden lg:my-0 lg:block lg:max-w-[400px]">
             <motion.p
               initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -121,19 +125,19 @@ export function AuthLayout({
             >
               {eyebrow}
             </motion.p>
-            <motion.h1
+            <motion.p
               initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.1 }}
               className="mt-1.5 text-xl font-bold leading-tight tracking-tight lg:mt-2 lg:text-4xl lg:leading-[1.08]"
             >
               {heroTitle}
-            </motion.h1>
+            </motion.p>
             <motion.p
               initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.15 }}
-              className="mt-3 hidden max-w-md text-base leading-relaxed text-white/90 lg:block"
+              className="mt-3 hidden max-w-md text-base leading-relaxed text-white/90 lg:block lg:max-w-[400px]"
             >
               {heroSubtitle}
             </motion.p>
@@ -144,12 +148,12 @@ export function AuthLayout({
             initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.25 }}
-            className="hidden space-y-3 text-sm lg:block lg:max-w-md"
+            className="hidden space-y-3 text-sm lg:block lg:max-w-[400px]"
           >
             {features.map(({ icon: Icon, label }) => (
               <li
                 key={label}
-                className="flex items-start gap-3 rounded-xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur-sm"
+                className="flex items-start gap-3 rounded-xl bg-[#071229]/55 p-3 ring-1 ring-white/15 backdrop-blur-md"
               >
                 <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/20">
                   <Icon className="size-4" aria-hidden="true" />
@@ -164,7 +168,7 @@ export function AuthLayout({
         <div className="pointer-events-none absolute right-[max(1rem,env(safe-area-inset-right,0px))] top-[max(1rem,env(safe-area-inset-top,0px))] z-20 sm:right-[max(1.5rem,env(safe-area-inset-right,0px))] sm:top-[max(1.5rem,env(safe-area-inset-top,0px))] lg:right-6 lg:top-6">
           <ThemeToggleButton
             variant="outline"
-            className="pointer-events-auto border-white/25 bg-white/10 text-white backdrop-blur hover:bg-white/20 hover:text-white focus-visible:ring-white/60 dark:border-white/25 dark:bg-white/10 dark:text-white dark:hover:bg-white/20 dark:hover:text-white lg:border-border lg:bg-card/80 lg:text-foreground lg:hover:bg-muted lg:hover:text-foreground lg:focus-visible:ring-ring/50 dark:lg:border-input dark:lg:bg-input/30 dark:lg:text-foreground dark:lg:hover:bg-input/50 dark:lg:hover:text-foreground"
+            className="pointer-events-auto border-white/25 bg-white/10 text-white backdrop-blur hover:bg-white/20 hover:text-white focus-visible:ring-white/60 dark:border-white/25 dark:bg-white/10 dark:text-white dark:hover:bg-white/20 dark:hover:text-white lg:border-border lg:bg-card/80 lg:text-foreground lg:hover:bg-muted lg:hover:text-foreground lg:focus-visible:ring-ring/50 dark:lg:border-white/[0.12] dark:lg:bg-white/[0.04] dark:lg:text-foreground dark:lg:hover:border-white/[0.2] dark:lg:hover:bg-white/[0.08] dark:lg:hover:text-foreground"
           />
         </div>
 
@@ -179,7 +183,7 @@ export function AuthLayout({
             "lg:py-14 lg:pl-12 lg:pr-[max(3rem,env(safe-area-inset-right,0px))]",
           )}
         >
-          <div className="mx-auto w-full max-w-md">
+          <div className="mx-auto w-full max-w-md sm:rounded-2xl sm:border sm:border-border/80 sm:bg-card sm:p-8 sm:shadow-sm lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
             {children}
           </div>
           <p className="mx-auto mt-8 max-w-md text-center text-xs text-muted-foreground">

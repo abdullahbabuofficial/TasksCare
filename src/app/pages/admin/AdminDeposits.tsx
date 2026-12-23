@@ -26,6 +26,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../../components/ui/select";
 import { StatCard } from "../../components/StatCard";
+import { TransactionItemSkeleton } from "../../components/LoadingSkeletons";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
@@ -248,7 +249,7 @@ export function AdminDeposits() {
   };
 
   const DepositCard = ({ deposit, showCheckbox = false }: { deposit: Deposit; showCheckbox?: boolean }) => (
-    <Card className={`space-y-3 border-l-4 p-4 ${deposit.status === "pending" ? "border-l-warning" : deposit.status === "approved" ? "border-l-success" : "border-l-destructive"}`}>
+    <Card className={`gap-3 border-l-4 p-4 ${deposit.status === "pending" ? "border-l-warning" : deposit.status === "approved" ? "border-l-success" : "border-l-destructive"}`}>
       {/* Top row: checkbox + avatar + identity + amount */}
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
@@ -332,10 +333,14 @@ export function AdminDeposits() {
       />
 
       {isLoading && (
-        <p className="py-6 text-center text-sm text-muted-foreground">Loading deposits…</p>
+        <div className="space-y-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <TransactionItemSkeleton key={i} />
+          ))}
+        </div>
       )}
       {!isLoading && loadError && (
-        <Card className="p-4">
+        <Card className="gap-0 p-4">
           <div className="flex flex-col items-center gap-3 py-4 text-center">
             <p className="text-sm text-destructive-text">Failed to load deposits.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
@@ -344,10 +349,12 @@ export function AdminDeposits() {
       )}
 
       {/* Stats */}
-      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
-        <StatCard icon={Clock} label="Pending Deposits" value={pending.length.toString()} trend={{ value: fmt(totalPending), positive: true }} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
-        <StatCard icon={CheckCircle} label="Approved Total" value={fmt(totalApproved)} trend={{ value: `${approved.length} deposits`, positive: true }} iconColor="text-success-text" iconBgColor="bg-success/10" />
-        <StatCard icon={TrendingUp} label="All Time Volume" value={fmt(totalVolume)} iconColor="text-primary" iconBgColor="bg-primary/10" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
+        <StatCard icon={Clock} label="Pending Deposits" value={pending.length.toString()} subtitle={fmt(totalPending)} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={CheckCircle} label="Approved Total" value={fmt(totalApproved)} subtitle={`${approved.length} deposits`} iconColor="text-success-text" iconBgColor="bg-success/10" />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard icon={TrendingUp} label="All Time Volume" value={fmt(totalVolume)} iconColor="text-primary" iconBgColor="bg-primary/10" />
+        </div>
       </div>
 
       {/* Search & Filter */}
@@ -409,7 +416,7 @@ export function AdminDeposits() {
             </div>
           )}
           {pending.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="All clear!"
@@ -423,7 +430,7 @@ export function AdminDeposits() {
 
         <TabsContent value="approved" className="mt-4 space-y-3">
           {approved.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={Banknote}
                 title="No approved deposits"
@@ -437,7 +444,7 @@ export function AdminDeposits() {
 
         <TabsContent value="rejected" className="mt-4 space-y-3">
           {rejected.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={XCircle}
                 title="No rejected deposits"
@@ -499,7 +506,7 @@ export function AdminDeposits() {
       <Dialog open={reviewAction !== null} onOpenChange={() => { setReviewAction(null); setAdminNote(""); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{reviewAction === "approve" ? "✅ Approve Deposit" : "❌ Reject Deposit"}</DialogTitle>
+            <DialogTitle>{reviewAction === "approve" ? "Approve Deposit" : "Reject Deposit"}</DialogTitle>
             <DialogDescription>
               {reviewAction === "approve"
                 ? `Approve $${selectedDeposit?.amountUSD.toFixed(2)} from ${selectedDeposit?.agentName}? Funds will be credited to their wallet.`

@@ -47,7 +47,7 @@ export function PageHeader({
             icon={Icon}
             variant={isHero ? "hero" : "primary"}
             size="md"
-            className={isCompact ? "size-9 rounded-xl" : "size-10 rounded-xl"}
+            className={isCompact ? "size-9 rounded-[11px]" : "size-10 rounded-[12px]"}
             iconClassName={isCompact ? "size-4" : "size-5"}
           />
         )}

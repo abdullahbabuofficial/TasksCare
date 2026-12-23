@@ -7,6 +7,8 @@ import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
+import { StatCard } from "../../components/StatCard";
+import { ChartTooltip } from "@/app/components/ui/chart-tooltip";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 import { loadPlatformSettingsMap, savePlatformSettingsMap } from "@/lib/api/mutationApi";
@@ -153,53 +155,42 @@ export function AdminCurrency() {
     <PageContainer variant="feed">
       <PageHeader
         eyebrow="Admin"
+        icon={Globe}
         title="Currency"
         description="Manage the USD↔BDT exchange rate and platform-wide currency display preferences."
       />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Current Rate</p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums">{exchangeRate}</p>
-              <p className="text-xs text-muted-foreground">USD to BDT</p>
-            </div>
-            <Globe className="size-7 shrink-0 text-primary sm:size-8" />
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">24h Change</p>
-              <p
-                className={`mt-2 text-2xl font-semibold tabular-nums ${
-                  !hasChange ? "" : change24h >= 0 ? "text-success" : "text-destructive"
-                }`}
-              >
-                {hasChange ? `${change24h >= 0 ? "+" : ""}${change24h.toFixed(2)}` : "—"}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {hasChange ? `${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%` : "No prior data"}
-              </p>
-            </div>
-            <TrendingUp className={`size-7 shrink-0 sm:size-8 ${change24h >= 0 ? "text-success" : "text-destructive"}`} />
-          </div>
-        </Card>
-        <Card className="col-span-2 p-4 sm:col-span-1">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Last Updated</p>
-              <p className="mt-2 text-sm font-semibold">{lastUpdated}</p>
-              <p className="text-xs text-muted-foreground">Manual update</p>
-            </div>
-            <RefreshCw className="size-7 shrink-0 text-info sm:size-8" />
-          </div>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
+        <StatCard
+          icon={Globe}
+          label="Current Rate"
+          value={exchangeRate}
+          subtitle="USD to BDT"
+          iconColor="text-primary"
+          iconBgColor="bg-primary/10"
+        />
+        <StatCard
+          icon={TrendingUp}
+          label="24h Change"
+          value={hasChange ? `${change24h >= 0 ? "+" : ""}${change24h.toFixed(2)}` : "—"}
+          subtitle={hasChange ? `${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%` : "No prior data"}
+          iconColor={!hasChange ? "text-muted-foreground" : change24h >= 0 ? "text-success-text" : "text-destructive-text"}
+          iconBgColor={!hasChange ? "bg-muted" : change24h >= 0 ? "bg-success/10" : "bg-destructive/10"}
+        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            icon={RefreshCw}
+            label="Last Updated"
+            value={lastUpdated}
+            subtitle="Manual update"
+            iconColor="text-info"
+            iconBgColor="bg-info/10"
+          />
+        </div>
       </div>
 
-      <Card className="p-4 sm:p-6">
+      <Card className="gap-0 p-4 sm:p-6">
         <div className="mb-6">
-          <h3 className="font-medium">Exchange Rate Configuration</h3>
+          <h2 className="text-base font-medium">Exchange Rate Configuration</h2>
           <p className="text-sm text-muted-foreground">
             Configure currency conversion settings
           </p>
@@ -260,19 +251,19 @@ export function AdminCurrency() {
 
           <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed p-3.5 opacity-70 sm:p-4">
             <div className="min-w-0">
-              <p className="font-medium">Automatic rate updates</p>
+              <Label htmlFor="currency-auto-update" className="text-sm font-medium">Automatic rate updates</Label>
               <p className="text-sm text-muted-foreground">
                 Live FX-provider integration is not connected. The rate stays as set above until changed manually.
               </p>
             </div>
-            <Switch checked={false} disabled aria-label="Automatic rate updates (unavailable)" />
+            <Switch id="currency-auto-update" checked={false} disabled aria-label="Automatic rate updates (unavailable)" />
           </div>
         </div>
       </Card>
 
-      <Card className="p-4 sm:p-6">
+      <Card className="gap-0 p-4 sm:p-6">
         <div className="mb-4">
-          <h3 className="font-medium">Rate History</h3>
+          <h2 className="text-base font-medium">Rate History</h2>
           <p className="text-sm text-muted-foreground">
             Recorded automatically each time the exchange rate is changed.
           </p>
@@ -288,39 +279,39 @@ export function AdminCurrency() {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
               <YAxis width={40} domain={rateDomain} stroke="var(--muted-foreground)" fontSize={11} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--card)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "8px",
-                }}
-              />
-              <Line type="monotone" dataKey="rate" stroke="var(--primary)" strokeWidth={2} dot />
+              <Tooltip content={<ChartTooltip />} />
+              <Line type="monotone" dataKey="rate" name="USD to BDT" stroke="var(--primary)" strokeWidth={2} dot />
             </LineChart>
           </ResponsiveContainer>
         )}
       </Card>
 
-      <Card className="p-4 sm:p-6">
+      <Card className="gap-0 p-4 sm:p-6">
         <div className="mb-4">
-          <h3 className="font-medium">Supported Currencies</h3>
+          <h2 className="text-base font-medium">Supported Currencies</h2>
         </div>
 
         <div className="space-y-3">
-          {supportedCurrencies.map((currency, idx) => (
-            <div key={idx} className="flex items-center justify-between rounded-lg border p-3">
+          {supportedCurrencies.map((currency, idx) => {
+            const switchId = `currency-supported-${currency.code.toLowerCase()}`;
+            return (
+            <div key={currency.code} className="flex items-center justify-between rounded-lg border p-3">
               <div className="flex items-center gap-3">
                 <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 font-semibold text-primary">
                   {currency.symbol}
                 </div>
                 <div>
-                  <p className="font-medium">{currency.name}</p>
+                  <Label htmlFor={switchId} className={currency.locked ? "font-medium" : "cursor-pointer font-medium"}>
+                    {currency.name}
+                  </Label>
                   <p className="text-xs text-muted-foreground">{currency.code}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {currency.locked && <span className="text-xs text-muted-foreground">required</span>}
                 <Switch
+                  id={switchId}
+                  aria-label={`Enable ${currency.name} (${currency.code})`}
                   checked={currency.enabled}
                   disabled={currency.locked}
                   onCheckedChange={(checked) => {
@@ -332,7 +323,8 @@ export function AdminCurrency() {
                 />
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
 

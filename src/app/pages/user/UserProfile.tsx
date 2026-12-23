@@ -13,6 +13,10 @@ import {
   Users,
   Trophy,
   Star,
+  Target,
+  Flame,
+  DollarSign,
+  Crown,
   Loader2,
   Upload,
   Trash2,
@@ -36,6 +40,7 @@ import { Progress } from "../../components/ui/progress";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListRow, ListSurface } from "../../components/ui/list-row";
+import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
 import { useApp } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
 import { CurrencyToggle } from "../../components/CurrencyToggle";
@@ -164,6 +169,9 @@ export function UserProfile() {
   const totalWithdrawnUSD = userTransactions
     .filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed"))
     .reduce((s, t) => s + t.amountUSD, 0);
+  const pendingEarningsUSD = userTransactions
+    .filter((t) => (t.type === "earning" || t.type === "commission") && t.status === "pending")
+    .reduce((s, t) => s + t.amountUSD, 0);
   const totalCommissionsUSD = userTransactions
     .filter((t) => t.type === "commission" && t.status === "approved")
     .reduce((s, t) => s + t.amountUSD, 0);
@@ -172,6 +180,21 @@ export function UserProfile() {
 
   const ct = user.completedTasks ?? 0;
   const { current: curLvl, next: nextLvl, progress: levelProgress } = getLevelData(ct);
+
+  const achievements: Array<{
+    icon: typeof Target;
+    variant: Icon3DVariant;
+    label: string;
+    unlocked: boolean;
+  }> = [
+    { icon: Target, variant: "primary", label: "First", unlocked: completedTaskCount >= 1 },
+    { icon: Star, variant: "violet", label: "5 Tasks", unlocked: completedTaskCount >= 5 },
+    { icon: Flame, variant: "warning", label: "7-Day", unlocked: (userStreak ?? 0) >= 7 },
+    { icon: Users, variant: "info", label: "Refer", unlocked: l1Referrals >= 1 },
+    { icon: DollarSign, variant: "success", label: "$10+", unlocked: totalEarnedUSD >= 10 },
+    { icon: Crown, variant: "accent", label: "Elite", unlocked: curLvl.level >= 6 },
+  ];
+  const unlockedAchievements = achievements.filter((a) => a.unlocked).length;
 
   const handleEdit = () => {
     setEditForm({
@@ -338,7 +361,7 @@ export function UserProfile() {
                   className="size-20 ring-4 ring-card sm:size-24"
                   fallbackClassName="bg-gradient-to-br from-primary to-primary-dark text-2xl"
                 />
-                <div className="absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-warning text-[11px] font-bold text-warning-foreground shadow-md ring-2 ring-card">
+                <div className="absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-accent-foreground shadow-md ring-2 ring-card">
                   {curLvl.level}
                 </div>
               </div>
@@ -373,7 +396,7 @@ export function UserProfile() {
               </div>
             </div>
             <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:self-auto">
-              <Button variant="outline" size="sm" className="w-full gap-1.5 sm:w-auto" onClick={handleEdit}>
+              <Button variant="outline" size="sm" className="h-9 w-full gap-1.5 sm:h-8 sm:w-auto" onClick={handleEdit}>
                 <Pencil className="size-3.5" aria-hidden="true" />
                 Edit Profile
               </Button>
@@ -450,57 +473,72 @@ export function UserProfile() {
             />
           </ListSurface>
 
-          <Card className="gap-0 rounded-xl border-border/60 p-4 sm:p-5">
-              <div className="grid grid-cols-3 gap-2 sm:gap-4">
-                <div className="min-w-0">
-                  <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
-                    Earned
-                  </p>
-                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-success-text sm:text-lg">
-                    {fmt(totalEarnedUSD)}
-                  </p>
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
-                    Withdrawn
-                  </p>
-                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-warning-text sm:text-lg">
-                    {fmt(totalWithdrawnUSD)}
-                  </p>
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
-                    Balance
-                  </p>
-                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-primary sm:text-lg">
-                    {balanceFmt}
-                  </p>
-                </div>
+          <Card className="gap-3 rounded-xl border-border/70 p-4 sm:p-5 dark:border-white/[0.09]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Wallet snapshot
+            </h2>
+            <div className="grid grid-cols-3 gap-2 sm:gap-4">
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
+                  Balance
+                </p>
+                <p className="mt-1 truncate text-sm font-semibold tabular-nums text-primary sm:text-lg">
+                  {balanceFmt}
+                </p>
               </div>
-            </Card>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
+                  Withdrawn
+                </p>
+                <p className="mt-1 truncate text-sm font-semibold tabular-nums text-warning-text sm:text-lg">
+                  {fmt(totalWithdrawnUSD)}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium uppercase tracking-normal text-muted-foreground sm:tracking-wider">
+                  Pending
+                </p>
+                <p className="mt-1 truncate text-sm font-semibold tabular-nums text-success-text sm:text-lg">
+                  {fmt(pendingEarningsUSD)}
+                </p>
+              </div>
+            </div>
+          </Card>
         </div>
 
         {/* Right column — Achievements + Preferences + Footer */}
         <div className="space-y-4 md:space-y-6 lg:col-span-1">
-          <Card className="gap-0 rounded-xl border-border/60 p-4">
+          <Card className="gap-3 rounded-xl border-border/70 p-4 sm:p-5 dark:border-white/[0.09]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Achievements
+              </h2>
+              <Badge
+                variant="outline"
+                className="rounded-full border-border/70 px-2 py-0 text-[11px] font-semibold tabular-nums text-muted-foreground"
+              >
+                {unlockedAchievements} / {achievements.length}
+              </Badge>
+            </div>
             <div className="grid grid-cols-3 gap-2">
-              {[
-                { emoji: "🎯", label: "First", unlocked: completedTaskCount >= 1 },
-                { emoji: "⭐", label: "5 Tasks", unlocked: completedTaskCount >= 5 },
-                { emoji: "🔥", label: "7-Day", unlocked: (userStreak ?? 0) >= 7 },
-                { emoji: "👥", label: "Refer", unlocked: l1Referrals >= 1 },
-                { emoji: "💰", label: "$10+", unlocked: totalEarnedUSD >= 10 },
-                { emoji: "💎", label: "Elite", unlocked: curLvl.level >= 6 },
-              ].map((badge) => (
+              {achievements.map((badge) => (
                 <div
                   key={badge.label}
-                  className={`flex flex-col items-center gap-1 rounded-lg border p-2 text-center transition-colors ${
-                    badge.unlocked ? "border-success/30 bg-success/5" : "border-border/60 opacity-40"
+                  className={`flex flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-center transition-colors ${
+                    badge.unlocked
+                      ? "border-success/30 bg-success/5 text-foreground"
+                      : "border-border/60 bg-muted/30 text-muted-foreground"
                   }`}
                   title={badge.unlocked ? "Unlocked" : "Locked"}
                 >
-                  <span className="text-xl">{badge.emoji}</span>
-                  <p className="text-[11px] font-medium leading-tight">{badge.label}</p>
+                  <Icon3D
+                    icon={badge.icon}
+                    variant={badge.unlocked ? badge.variant : "muted"}
+                    size="sm"
+                  />
+                  <p className="max-w-full truncate text-[11px] font-medium leading-tight">
+                    {badge.label}
+                  </p>
                 </div>
               ))}
             </div>
@@ -920,15 +958,15 @@ export function UserProfile() {
           }
         }}
       >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <DialogHeader className="shrink-0 border-b border-border/70 px-5 pt-5 pr-14 pb-4 text-left sm:px-6">
             <DialogTitle>Resubmit KYC documents</DialogTitle>
             <DialogDescription>
               Upload a clear photo of your government-issued ID (NID/passport) and a selfie. Our
               team will review within 24–48 hours.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
             {user.kycRejectionReason && (
               <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive-text">
                 Previous rejection reason: {user.kycRejectionReason}
@@ -973,9 +1011,10 @@ export function UserProfile() {
               an admin reviews. You won&apos;t be able to edit again until the review is complete.
             </p>
           </div>
-          <DialogFooter>
+          <DialogFooter className="shrink-0 flex-row items-center gap-2.5 border-t border-border/70 bg-muted/25 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:justify-end sm:px-6 dark:border-white/[0.08] dark:bg-white/[0.02]">
             <Button
               variant="outline"
+              className="flex-1 sm:flex-none"
               onClick={() => {
                 setActiveDialog(null);
                 setKycResubmit({ submitting: false });
@@ -985,6 +1024,7 @@ export function UserProfile() {
               Cancel
             </Button>
             <Button
+              className="flex-1 sm:flex-none"
               onClick={() => void handleResubmitKyc()}
               disabled={
                 kycResubmit.submitting || !kycResubmit.nidDataUrl || !kycResubmit.selfieDataUrl

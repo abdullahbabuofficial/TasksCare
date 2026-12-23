@@ -255,11 +255,33 @@ export function AgentReviews() {
       ) : (
         <Tabs defaultValue="pending">
           <TabsList variant="scrollable">
-            <TabsTrigger value="pending">Pending ({pendingList.length})</TabsTrigger>
-            <TabsTrigger value="flagged" className="gap-1.5">
+            <TabsTrigger
+              value="pending"
+              className="gap-1.5"
+              aria-label={`Pending (${pendingList.length})`}
+            >
+              <span>Pending</span>
+              <Badge
+                variant="outline"
+                aria-hidden="true"
+                className={
+                  pendingList.length > 0
+                    ? "border-warning/30 bg-warning/10 px-1.5 py-0 text-[11px] tabular-nums text-warning-text"
+                    : "px-1.5 py-0 text-[11px] tabular-nums text-muted-foreground"
+                }
+              >
+                {pendingList.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger
+              value="flagged"
+              className="gap-1.5"
+              aria-label={`Flagged (${flaggedList.length})`}
+            >
               <span>Flagged</span>
               <Badge
                 variant="outline"
+                aria-hidden="true"
                 className={
                   flaggedList.length > 0
                     ? "border-destructive/30 bg-destructive/10 px-1.5 py-0 text-[11px] tabular-nums text-destructive-text"
@@ -269,8 +291,34 @@ export function AgentReviews() {
                 {flaggedList.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="approved">Approved ({approvedList.length})</TabsTrigger>
-            <TabsTrigger value="rejected">Rejected ({rejectedList.length})</TabsTrigger>
+            <TabsTrigger
+              value="approved"
+              className="gap-1.5"
+              aria-label={`Approved (${approvedList.length})`}
+            >
+              <span>Approved</span>
+              <Badge
+                variant="outline"
+                aria-hidden="true"
+                className="px-1.5 py-0 text-[11px] tabular-nums text-muted-foreground"
+              >
+                {approvedList.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger
+              value="rejected"
+              className="gap-1.5"
+              aria-label={`Rejected (${rejectedList.length})`}
+            >
+              <span>Rejected</span>
+              <Badge
+                variant="outline"
+                aria-hidden="true"
+                className="px-1.5 py-0 text-[11px] tabular-nums text-muted-foreground"
+              >
+                {rejectedList.length}
+              </Badge>
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="pending" className="mt-4 space-y-3">
@@ -472,9 +520,13 @@ export function AgentReviews() {
               </p>
             ) : (
               <div>
-                <Label htmlFor="reject-reason">Rejection Reason</Label>
+                <Label htmlFor="reject-reason">
+                  Rejection Reason <span className="text-destructive-text">*</span>
+                </Label>
                 <Textarea
                   id="reject-reason"
+                  aria-required="true"
+                  required
                   placeholder="Explain why this submission is rejected..."
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
@@ -497,7 +549,7 @@ export function AgentReviews() {
             <Button
               variant={reviewAction === "approve" ? "success" : "destructive"}
               onClick={handleReview}
-              disabled={isReviewing}
+              disabled={isReviewing || (reviewAction === "reject" && !rejectionReason.trim())}
             >
               {isReviewing ? "Processing…" : `Confirm ${reviewAction === "approve" ? "Approval" : "Rejection"}`}
             </Button>

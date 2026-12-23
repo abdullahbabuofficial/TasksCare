@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowUpRight, Download, Receipt } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { WalletCard } from "../../components/WalletCard";
+import { StatCard } from "../../components/StatCard";
 import { TransactionItem } from "../../components/TransactionItem";
 import {
   WalletCardSkeleton,
@@ -132,48 +133,40 @@ export function AgentWallet() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Card className="gap-0 p-3 sm:p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">Available Wallet</p>
-              <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmt(availableUSD)}</p>
-            </div>
-            <ArrowDownRight className="size-5 shrink-0 text-primary sm:size-7" aria-hidden="true" />
-          </div>
-        </Card>
-        <Card className="gap-0 p-3 sm:p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">Locked Unspent</p>
-              <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmt(lockedUnspentUSD)}</p>
-            </div>
-            <ArrowUpRight className="size-5 shrink-0 text-warning-text sm:size-7" aria-hidden="true" />
-          </div>
-        </Card>
-        <Card className="gap-0 p-3 sm:p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">Approved Payouts</p>
-              <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmt(approvedPayoutsUSD)}</p>
-            </div>
-            <ArrowUpRight className="size-5 shrink-0 text-info sm:size-7" aria-hidden="true" />
-          </div>
-        </Card>
-        <Card className="gap-0 p-3 sm:p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">Refunded Budget</p>
-              <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmt(refundedUSD)}</p>
-            </div>
-            <ArrowDownRight className="size-5 shrink-0 text-success-text sm:size-7" aria-hidden="true" />
-          </div>
-        </Card>
+        <StatCard
+          icon={ArrowDownRight}
+          label="Available Wallet"
+          value={fmt(availableUSD)}
+          iconColor="text-primary"
+          iconBgColor="bg-primary/10"
+        />
+        <StatCard
+          icon={ArrowUpRight}
+          label="Locked Unspent"
+          value={fmt(lockedUnspentUSD)}
+          iconColor="text-warning-text"
+          iconBgColor="bg-warning/10"
+        />
+        <StatCard
+          icon={ArrowUpRight}
+          label="Approved Payouts"
+          value={fmt(approvedPayoutsUSD)}
+          iconColor="text-info"
+          iconBgColor="bg-info/10"
+        />
+        <StatCard
+          icon={ArrowDownRight}
+          label="Refunded Budget"
+          value={fmt(refundedUSD)}
+          iconColor="text-success-text"
+          iconBgColor="bg-success/10"
+        />
       </div>
 
-      <Card className="gap-0 p-3.5 sm:p-4">
+      <Card className="gap-0 p-4 sm:p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h2 className="font-medium">Wallet Activity</h2>
+            <h2 className="text-base font-semibold sm:text-lg">Wallet Activity</h2>
             <p className="text-xs text-muted-foreground">
               Real deposits and budget movements. The "Approved Payouts" figure is an estimate from your approved submissions.
             </p>

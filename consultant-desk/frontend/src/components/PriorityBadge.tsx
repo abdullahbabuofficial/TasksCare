@@ -12,7 +12,7 @@ export function PriorityBadge({ priority }: { priority: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] uppercase tracking-wider font-semibold ring-1",
+        "inline-flex items-center h-5 px-2 rounded-full text-[11px] leading-none uppercase tracking-wider font-semibold ring-1",
         cls,
       )}
     >

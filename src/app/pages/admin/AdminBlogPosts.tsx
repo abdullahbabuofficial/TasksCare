@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Eye, EyeOff, BookOpen, Save, X, Globe, AlertTriangle } from "lucide-react";
+import { Plus, Edit, Trash2, Eye, EyeOff, BookOpen, Save, X, Globe, AlertTriangle, CheckCircle2, FileText } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
@@ -18,6 +18,9 @@ import {
 } from "../../components/ui/dialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
+import { StatCard } from "../../components/StatCard";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
+import { SearchInput } from "../../components/ui/filter-bar";
 import { IconActionButton } from "../../components/ui/icon-action-button";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
@@ -62,6 +65,7 @@ export function AdminBlogPosts() {
   const [previewPost, setPreviewPost] = useState<BlogPostRow | null>(null);
   const [form, setForm] = useState<BlogPostPayload>(emptyForm);
   const [activeTab, setActiveTab] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const loadPosts = async () => {
     setIsLoading(true);
@@ -167,11 +171,17 @@ export function AdminBlogPosts() {
     }
   };
 
-  const filtered = activeTab === "published"
-    ? posts.filter((p) => p.published)
-    : activeTab === "draft"
-      ? posts.filter((p) => !p.published)
-      : posts;
+  const filtered = posts.filter((p) => {
+    if (activeTab === "published" && !p.published) return false;
+    if (activeTab === "draft" && p.published) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.title.toLowerCase().includes(q) ||
+      p.slug.toLowerCase().includes(q) ||
+      (p.excerpt ?? "").toLowerCase().includes(q)
+    );
+  });
 
   return (
     <PageContainer variant="dashboard">
@@ -203,20 +213,37 @@ export function AdminBlogPosts() {
       />
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-3">
-        <Card className="p-3 text-center">
-          <p className="text-2xl font-bold tabular-nums">{posts.length}</p>
-          <p className="text-xs text-muted-foreground">Total</p>
-        </Card>
-        <Card className="p-3 text-center">
-          <p className="text-2xl font-bold tabular-nums text-success-text">{posts.filter((p) => p.published).length}</p>
-          <p className="text-xs text-muted-foreground">Published</p>
-        </Card>
-        <Card className="p-3 text-center">
-          <p className="text-2xl font-bold tabular-nums text-muted-foreground">{posts.filter((p) => !p.published).length}</p>
-          <p className="text-xs text-muted-foreground">Drafts</p>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
+        <StatCard
+          icon={BookOpen}
+          label="Total Posts"
+          value={posts.length.toString()}
+          iconColor="text-primary"
+          iconBgColor="bg-primary/10"
+        />
+        <StatCard
+          icon={CheckCircle2}
+          label="Published"
+          value={posts.filter((p) => p.published).length.toString()}
+          iconColor="text-success-text"
+          iconBgColor="bg-success/10"
+        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            icon={FileText}
+            label="Drafts"
+            value={posts.filter((p) => !p.published).length.toString()}
+            iconColor="text-muted-foreground"
+            iconBgColor="bg-muted"
+          />
+        </div>
       </div>
+
+      <SearchInput
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+        placeholder="Search posts by title, slug, or excerpt..."
+      />
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -228,7 +255,11 @@ export function AdminBlogPosts() {
 
         <TabsContent value={activeTab} className="mt-4 space-y-3">
           {isLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <TaskCardSkeleton key={i} />
+              ))}
+            </div>
           ) : loadError ? (
             <Alert variant="destructive">
               <AlertTriangle className="size-4" />
@@ -241,18 +272,23 @@ export function AdminBlogPosts() {
               </AlertDescription>
             </Alert>
           ) : filtered.length === 0 ? (
-            <Card className="border-dashed px-4">
+            <Card className="gap-0 border-dashed px-4">
               <EmptyState
+                compact
                 icon={BookOpen}
-                title="No blog posts yet"
-                description="Publish articles and platform updates to the public blog."
-                actionLabel="Create your first post"
-                onAction={openCreate}
+                title={searchQuery ? "No matching blog posts" : "No blog posts yet"}
+                description={
+                  searchQuery
+                    ? "Try a different title, slug, or keyword."
+                    : "Publish articles and platform updates to the public blog."
+                }
+                actionLabel={searchQuery ? undefined : "Create your first post"}
+                onAction={searchQuery ? undefined : openCreate}
               />
             </Card>
           ) : (
             filtered.map((post) => (
-              <Card key={post.id} className="p-4">
+              <Card key={post.id} className="gap-0 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   {post.cover_image_url && isSafeImageUrl(post.cover_image_url) && (
                     <img
@@ -391,10 +427,12 @@ export function AdminBlogPosts() {
 
             <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium">Publish</p>
+                <Label htmlFor="blog-publish" className="cursor-pointer text-sm font-medium">Publish</Label>
                 <p className="text-xs text-muted-foreground">Make this post visible on the public blog</p>
               </div>
               <Switch
+                id="blog-publish"
+                aria-label="Publish blog post"
                 checked={form.published ?? false}
                 onCheckedChange={(v) => setForm((p) => ({ ...p, published: v }))}
               />

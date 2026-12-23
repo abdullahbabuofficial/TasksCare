@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mail, ArrowLeft, Send, CheckCircle2 } from "lucide-react";
+import { Mail, ArrowLeft, Send, CheckCircle2, AlertCircle } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { BrandLogo } from "../../components/BrandLogo";
@@ -19,6 +19,7 @@ interface ForgotPasswordProps {
 export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const inFlightRef = useRef(false);
   const mountedRef = useRef(true);
@@ -50,6 +51,7 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
     }
 
     setEmailError("");
+    setSubmitError("");
     setEmail(normalizedEmail);
     inFlightRef.current = true;
     setIsLoading(true);
@@ -71,6 +73,7 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
           typeof data.error === "string" && data.error.trim()
             ? data.error
             : "Failed to send reset code";
+        setSubmitError(errorMessage);
         toast.error(errorMessage);
         return;
       }
@@ -88,6 +91,7 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
         error instanceof Error && error.message.includes("timed out")
           ? error.message
           : "Failed to send reset code. Please try again.";
+      setSubmitError(message);
       toast.error(message);
     } finally {
       inFlightRef.current = false;
@@ -142,6 +146,16 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
             noValidate
           >
             <fieldset disabled={isLoading} className="min-w-0 space-y-4">
+              {submitError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive-text"
+                >
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
               <div>
                 <Label htmlFor="email">Email Address</Label>
                 <div className="relative mt-2">
@@ -165,6 +179,7 @@ export function ForgotPassword({ onBack, onSent }: ForgotPasswordProps) {
                     onChange={(e) => {
                       setEmail(e.target.value);
                       if (emailError) setEmailError("");
+                      if (submitError) setSubmitError("");
                     }}
                     aria-invalid={Boolean(emailError)}
                     aria-describedby={emailError ? "forgot-email-error" : undefined}

@@ -16,6 +16,8 @@ import {
 } from "../../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { EmptyState } from "../../components/EmptyState";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
@@ -269,8 +271,15 @@ export function AdminEvents() {
     <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
+        icon={Trophy}
         title="Events"
         description="Schedule prize-event milestones and review claim shipping for top earners."
+        action={(
+          <Button onClick={openCreate} className="gap-2">
+            <Plus className="size-4" aria-hidden="true" />
+            New Event
+          </Button>
+        )}
       />
       {loadError && !loading && (
         <Alert variant="destructive">
@@ -300,30 +309,29 @@ export function AdminEvents() {
 
         {/* ── Events tab ── */}
         <TabsContent value="events" className="mt-4 space-y-3">
-          <div className="flex justify-end">
-            <Button onClick={openCreate} className="gap-2">
-              <Plus className="size-4" />
-              New Event
-            </Button>
-          </div>
-
           {loading ? (
-            <div className="flex justify-center py-12 text-muted-foreground">
-              <Loader2 className="size-5 animate-spin" />
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <TaskCardSkeleton key={i} />
+              ))}
             </div>
           ) : loadError ? null : events.length === 0 ? (
-            <Card className="p-10 text-center">
-              <Gift className="mx-auto size-10 text-muted-foreground/60" />
-              <p className="mt-3 text-sm text-muted-foreground">
-                No events yet. Click "New Event" to add the first one.
-              </p>
+            <Card className="gap-0 px-4">
+              <EmptyState
+                compact
+                icon={Gift}
+                title="No events yet"
+                description="Create milestone prize events for top-performing workers."
+                actionLabel="New Event"
+                onAction={openCreate}
+              />
             </Card>
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {events.map((event) => (
-                <Card key={event.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
+                <Card key={event.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
                   <div className="flex flex-1 min-w-0 items-start gap-3">
-                    <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+                    <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-muted">
                       {event.prizeImageUrl ? (
                         <img src={event.prizeImageUrl} alt={event.prizeName} className="h-full w-full object-cover" />
                       ) : (
@@ -386,12 +394,23 @@ export function AdminEvents() {
           </div>
 
           {loading ? (
-            <div className="flex justify-center py-12 text-muted-foreground">
-              <Loader2 className="size-5 animate-spin" />
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <TaskCardSkeleton key={i} />
+              ))}
             </div>
           ) : loadError ? null : filteredClaims.length === 0 ? (
-            <Card className="p-10 text-center text-sm text-muted-foreground">
-              No claims match this filter.
+            <Card className="gap-0 px-4">
+              <EmptyState
+                compact
+                icon={Trophy}
+                title="No claims found"
+                description={
+                  claimStatusFilter === "all"
+                    ? "Prize claims submitted by eligible workers will appear here."
+                    : `No ${claimStatusFilter} claims match the current filter.`
+                }
+              />
             </Card>
           ) : (
             filteredClaims.map((claim) => (
@@ -532,10 +551,15 @@ export function AdminEvents() {
             </div>
             <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
               <div className="min-w-0">
-                <Label className="cursor-pointer">Active</Label>
+                <Label htmlFor="ev-active" className="cursor-pointer">Active</Label>
                 <p className="text-xs text-muted-foreground">Hidden events stay drafted; only active events are listed for workers.</p>
               </div>
-              <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} />
+              <Switch
+                id="ev-active"
+                aria-label="Active event"
+                checked={form.active}
+                onCheckedChange={(v) => setForm({ ...form, active: v })}
+              />
             </div>
           </div>
 

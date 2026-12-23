@@ -85,7 +85,7 @@ export function AnnouncementBanner({ className }: AnnouncementBannerProps) {
       aria-label="Announcements"
       className={cn("pt-3 sm:pt-4", className)}
     >
-      <div className={cn("rounded-xl border px-3 py-3 sm:px-4", bannerStyle)}>
+      <div className={cn("mx-auto w-full max-w-6xl rounded-xl border px-3 py-3 sm:px-4", bannerStyle)}>
         <div className="flex items-start gap-2.5 sm:gap-3">
           <Icon className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1">

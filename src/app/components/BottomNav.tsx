@@ -50,14 +50,6 @@ const ACTIVE_LABEL: Record<NavAccent, string> = {
   warning: "text-warning-text",
 };
 
-const ACTIVE_DOT: Record<NavAccent, string> = {
-  primary: "bg-primary",
-  info: "bg-info",
-  success: "bg-success",
-  accent: "bg-accent-text dark:bg-accent",
-  warning: "bg-warning",
-};
-
 const ICON_3D_CLASS: Record<NavAccent, string> = {
   primary: "icon-3d icon-3d-primary",
   info: "icon-3d icon-3d-info",
@@ -99,7 +91,7 @@ export function BottomNav({ role, activeTab, onTabChange }: BottomNavProps) {
   return (
     <nav
       aria-label="Primary mobile navigation"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] [@media(max-height:440px)]:hidden md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-background/95 via-background/70 to-transparent pt-3 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] [@media(max-height:440px)]:hidden md:hidden"
     >
       <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[22px] border border-slate-900/[0.07] bg-white/82 p-1.5 backdrop-blur-xl shadow-[0_14px_34px_-10px_rgba(15,23,42,0.22),0_2px_8px_-2px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.92)] dark:border-white/[0.11] dark:bg-[#0f1729]/86 dark:shadow-[0_16px_38px_-10px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.09)]">
         {navItems.map((item) => {
@@ -143,13 +135,6 @@ export function BottomNav({ role, activeTab, onTabChange }: BottomNavProps) {
               >
                 {item.label}
               </span>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "h-0.5 rounded-full transition-all duration-200",
-                  isActive ? cn("w-3.5 opacity-100", ACTIVE_DOT[item.accent]) : "w-0 opacity-0",
-                )}
-              />
             </button>
           );
         })}

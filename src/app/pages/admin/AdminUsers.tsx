@@ -34,6 +34,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import type { User } from "@/lib/models";
 import { useApp } from "../../contexts/AppContext";
 import { formatCurrency } from "../../components/CurrencyToggle";
+import { formatMoney } from "@/lib/money";
 import { toast } from "sonner";
 import { adminResetPasswordRemote, banUserRemote, logAdminExportRemote, unbanUserRemote, updateUserAccessControlsRemote } from "@/lib/api/mutationApi";
 import { createKycSignedUrl } from "@/lib/api/auth";
@@ -130,10 +131,15 @@ export function AdminUsers() {
     return matchesSearch && matchesStatus && matchesKYC;
   });
 
-  // Stats
-  const totalUsers = overviewStats?.totalUsers ?? users.length;
-  const activeCount = overviewStats?.activeUsers30d ?? users.filter((u) => u.status === "active").length;
-  const kycPending = overviewStats?.kycPending ?? users.filter((u) => u.kycStatus === "pending").length;
+  // Stats — derive consistently from loaded users so KPIs match the table below
+  const hasLoadedUsers = users.length > 0;
+  const totalUsers = hasLoadedUsers ? users.length : (overviewStats?.totalUsers ?? 0);
+  const activeCount = hasLoadedUsers
+    ? users.filter((u) => u.status === "active").length
+    : (overviewStats?.activeUsers30d ?? 0);
+  const kycPending = hasLoadedUsers
+    ? users.filter((u) => u.kycStatus === "pending").length
+    : (overviewStats?.kycPending ?? 0);
   const suspendedCount = users.filter((u) => u.status === "suspended").length;
   const getUserApprovedEarnings = (userId: string) =>
     transactions
@@ -291,7 +297,7 @@ export function AdminUsers() {
             <StatCardSkeleton key={i} />
           ))}
         </div>
-        <Card className="overflow-hidden">
+        <Card className="gap-0 overflow-hidden">
           <table className="w-full">
             <tbody>
               {Array.from({ length: 6 }).map((_, i) => (
@@ -350,8 +356,8 @@ export function AdminUsers() {
           value={searchQuery}
           onValueChange={setSearchQuery}
         />
-        <div className="flex shrink-0 items-center gap-2">
-          <Button variant="outline" onClick={() => setShowFilter(true)}>
+        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
+          <Button variant="outline" className="flex-1 sm:flex-initial" onClick={() => setShowFilter(true)}>
             <Filter className="size-4" />
             Filter
           </Button>
@@ -386,31 +392,31 @@ export function AdminUsers() {
 
       {/* Desktop Table */}
       <div className="hidden lg:block">
-        <Card className="overflow-hidden">
+        <Card className="gap-0 overflow-hidden">
           <div
             tabIndex={0}
             role="region"
             aria-label="Users table"
             className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <table className="w-full min-w-[820px]">
-              <thead className="border-b bg-muted/50">
+            <table className="w-full min-w-[820px] border-separate border-spacing-0">
+              <thead className="bg-muted">
                 <tr>
-                  <th className="w-10 px-3 py-3">
+                  <th className="w-10 border-b border-border bg-muted px-3 py-3">
                     <Checkbox
                       checked={selectedIds.length === filteredUsers.length && filteredUsers.length > 0}
                       onCheckedChange={handleSelectAll}
                       aria-label="Select all users"
                     />
                   </th>
-                  <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">User</th>
-                  <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Wallet</th>
-                  <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Earnings</th>
-                  <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Tasks</th>
-                  <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</th>
-                  <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">KYC</th>
-                  <th className="px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Joined</th>
-                  <th className="sticky right-0 z-10 w-16 bg-muted/95 px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">Actions</th>
+                  <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">User</th>
+                  <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Wallet</th>
+                  <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Earnings</th>
+                  <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Tasks</th>
+                  <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</th>
+                  <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">KYC</th>
+                  <th className="border-b border-border bg-muted px-2.5 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Joined</th>
+                  <th className="sticky right-0 z-10 w-16 border-b border-l border-border/60 border-b-border bg-muted px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -425,19 +431,21 @@ export function AdminUsers() {
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.map((user) => (
+                  filteredUsers.map((user) => {
+                    const isSelected = selectedIds.includes(user.id);
+                    return (
                     <tr
                       key={user.id}
-                      className={`border-b transition-colors hover:bg-muted/50 ${selectedIds.includes(user.id) ? "bg-primary/5" : ""}`}
+                      className={`group transition-colors hover:bg-muted ${isSelected ? "bg-primary/5" : ""}`}
                     >
-                      <td className="px-3 py-3">
+                      <td className="border-b border-border px-3 py-3 group-last:border-b-0">
                         <Checkbox
-                          checked={selectedIds.includes(user.id)}
+                          checked={isSelected}
                           onCheckedChange={(c) => handleSelectUser(user.id, !!c)}
                           aria-label={`Select ${user.name}`}
                         />
                       </td>
-                      <td className="px-2.5 py-3">
+                      <td className="border-b border-border px-2.5 py-3 group-last:border-b-0">
                         <div className="flex items-center gap-2.5">
                           <Avatar className="size-8 shrink-0">
                             <AvatarFallback className="bg-primary/10 text-primary">{user.name.charAt(0)}</AvatarFallback>
@@ -453,14 +461,14 @@ export function AdminUsers() {
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-3 text-sm font-medium tabular-nums">
+                      <td className="whitespace-nowrap border-b border-border px-2.5 py-3 text-sm font-medium tabular-nums group-last:border-b-0">
                         {formatCurrency(currency === "USD" ? user.walletUSD : user.walletBDT, currency)}
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-3 text-sm font-medium tabular-nums text-success-text">
-                        ${getUserApprovedEarnings(user.id).toFixed(2)}
+                      <td className="whitespace-nowrap border-b border-border px-2.5 py-3 text-sm font-medium tabular-nums text-success-text group-last:border-b-0">
+                        {formatMoney(getUserApprovedEarnings(user.id), currency)}
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-3 text-sm tabular-nums">{getCompletedTasks(user.id)}</td>
-                      <td className="px-2.5 py-3">
+                      <td className="whitespace-nowrap border-b border-border px-2.5 py-3 text-sm tabular-nums group-last:border-b-0">{getCompletedTasks(user.id)}</td>
+                      <td className="border-b border-border px-2.5 py-3 group-last:border-b-0">
                         <div className="flex flex-wrap gap-1">
                           <Badge variant="outline" className={user.status === "active" ? "bg-success/10 text-success-text border-success/30" : "bg-destructive/10 text-destructive-text border-destructive/30"}>
                             {user.status}
@@ -469,11 +477,11 @@ export function AdminUsers() {
                           {user.tasksDisabled && <Badge variant="outline" className="bg-warning/10 text-warning-text border-warning/30">Tasks blocked</Badge>}
                         </div>
                       </td>
-                      <td className="px-2.5 py-3">
+                      <td className="border-b border-border px-2.5 py-3 group-last:border-b-0">
                         <Badge variant="outline" className={kycClass(user.kycStatus)}>{user.kycStatus}</Badge>
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-3 text-sm tabular-nums text-muted-foreground">{user.joinedDate}</td>
-                      <td className="sticky right-0 z-10 bg-card/95 px-3 py-3 text-right backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
+                      <td className="whitespace-nowrap border-b border-border px-2.5 py-3 text-sm tabular-nums text-muted-foreground group-last:border-b-0">{user.joinedDate}</td>
+                      <td className={`sticky right-0 z-10 border-b border-l border-border/60 border-b-border px-3 py-3 text-right transition-colors group-hover:bg-muted group-last:border-b-0 ${isSelected ? "bg-[color-mix(in_srgb,var(--primary)_5%,var(--card))]" : "bg-card"}`}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon-sm" aria-label="User actions"><MoreVertical className="size-4" /></Button>
@@ -504,16 +512,14 @@ export function AdminUsers() {
                         </DropdownMenu>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
-          <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
             <span className="tabular-nums">Showing {filteredUsers.length} of {users.length} users</span>
-            <Button variant="ghost" size="sm" onClick={() => exportUsers("all")}>
-              <Download className="size-3.5" />Export All
-            </Button>
           </div>
         </Card>
       </div>
@@ -530,13 +536,10 @@ export function AdminUsers() {
               />
               <span className="tabular-nums">Select all ({filteredUsers.length})</span>
             </label>
-            <Button variant="ghost" size="sm" onClick={() => exportUsers("all")}>
-              <Download className="size-3.5" />Export All
-            </Button>
           </div>
         )}
         {filteredUsers.length === 0 ? (
-          <Card className="p-4">
+          <Card className="gap-0 p-4">
             <EmptyState
               icon={Users}
               title="No users found"
@@ -545,7 +548,7 @@ export function AdminUsers() {
           </Card>
         ) : (
           filteredUsers.map((user) => (
-            <Card key={user.id} className={`p-4 ${selectedIds.includes(user.id) ? "border-primary/40 bg-primary/5" : ""}`}>
+            <Card key={user.id} className={`gap-0 p-4 ${selectedIds.includes(user.id) ? "border-primary/40 bg-primary/5" : ""}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-3">
                   <Checkbox
@@ -594,7 +597,7 @@ export function AdminUsers() {
                   <p className="text-xs text-muted-foreground">Balance</p>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-2">
-                  <p className="text-sm font-semibold text-success-text">${getUserApprovedEarnings(user.id).toFixed(1)}</p>
+                  <p className="text-sm font-semibold text-success-text">{formatMoney(getUserApprovedEarnings(user.id), currency)}</p>
                   <p className="text-xs text-muted-foreground">Earned</p>
                 </div>
                 <div className="col-span-2 rounded-lg bg-muted/50 p-2 sm:col-span-1">
@@ -733,7 +736,7 @@ export function AdminUsers() {
               {/* Performance Stats */}
               <div className="grid gap-3 sm:grid-cols-3 tabular-nums">
                 {[
-                  { label: "Total Earned", val: `$${getUserApprovedEarnings(selectedUser.id).toFixed(2)}`, color: "text-success-text" },
+                  { label: "Total Earned", val: formatMoney(getUserApprovedEarnings(selectedUser.id), currency), color: "text-success-text" },
                   { label: "Completed Tasks", val: getCompletedTasks(selectedUser.id), color: "text-primary" },
                   { label: "Referrals", val: selectedUser.totalReferrals ?? selectedReferralCount, color: "text-foreground" },
                 ].map((s, i) => (
@@ -796,11 +799,13 @@ export function AdminUsers() {
 	                    <div className="flex items-center gap-2">
 	                      <Lock className="size-4 text-muted-foreground" />
 	                      <div>
-	                        <p className="text-sm font-medium">Suspend login</p>
+	                        <Label htmlFor="user-access-suspend" className="cursor-pointer text-sm font-medium">Suspend login</Label>
 	                        <p className="text-xs text-muted-foreground">Suspended users are signed out and cannot use the app.</p>
 	                      </div>
 	                    </div>
 	                    <Switch
+	                      id="user-access-suspend"
+	                      aria-label="Suspend login"
 	                      checked={selectedUser.status === "suspended"}
 	                      disabled={isSavingAccess}
 	                      onCheckedChange={(checked) => void handleUpdateAccess(selectedUser, { status: checked ? "suspended" : "active" })}
@@ -808,10 +813,12 @@ export function AdminUsers() {
 	                  </div>
 	                  <div className="flex items-center justify-between gap-3">
 	                    <div>
-	                      <p className="text-sm font-medium">Disable withdrawals</p>
+	                      <Label htmlFor="user-access-withdrawals" className="cursor-pointer text-sm font-medium">Disable withdrawals</Label>
 	                      <p className="text-xs text-muted-foreground">User can log in and do tasks, but cannot request withdrawals.</p>
 	                    </div>
 	                    <Switch
+	                      id="user-access-withdrawals"
+	                      aria-label="Disable withdrawals"
 	                      checked={Boolean(selectedUser.withdrawalsDisabled)}
 	                      disabled={isSavingAccess}
 	                      onCheckedChange={(checked) => void handleUpdateAccess(selectedUser, { withdrawalsDisabled: checked })}
@@ -819,10 +826,12 @@ export function AdminUsers() {
 	                  </div>
 	                  <div className="flex items-center justify-between gap-3">
 	                    <div>
-	                      <p className="text-sm font-medium">Disable task picking</p>
+	                      <Label htmlFor="user-access-tasks" className="cursor-pointer text-sm font-medium">Disable task picking</Label>
 	                      <p className="text-xs text-muted-foreground">User can keep login and wallet access, but cannot pick or submit tasks.</p>
 	                    </div>
 	                    <Switch
+	                      id="user-access-tasks"
+	                      aria-label="Disable task picking"
 	                      checked={Boolean(selectedUser.tasksDisabled)}
 	                      disabled={isSavingAccess}
 	                      onCheckedChange={(checked) => void handleUpdateAccess(selectedUser, { tasksDisabled: checked })}
@@ -945,7 +954,7 @@ export function AdminUsers() {
                               )}
                             </div>
                             <div className="shrink-0 text-left sm:text-right">
-                              <p className="text-sm font-semibold tabular-nums text-success-text">+${sub.rewardUSD.toFixed(2)}</p>
+                              <p className="text-sm font-semibold tabular-nums text-success-text">+{formatMoney(sub.rewardUSD, currency)}</p>
                               <Button
                                 size="sm"
                                 variant="ghost"
@@ -976,7 +985,7 @@ export function AdminUsers() {
                       </div>
                       <div className="shrink-0 text-left sm:text-right">
                         <p className={`font-semibold tabular-nums ${tx.type === "withdrawal" ? "text-destructive-text" : "text-success-text"}`}>
-                          {tx.type === "withdrawal" ? "-" : "+"}${tx.amountUSD.toFixed(2)}
+                          {tx.type === "withdrawal" ? "-" : "+"}{formatMoney(tx.amountUSD, currency)}
                         </p>
                         <Badge variant="outline" className="mt-1 text-xs capitalize">{tx.status}</Badge>
                       </div>

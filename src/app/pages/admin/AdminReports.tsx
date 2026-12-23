@@ -11,6 +11,7 @@ import { StatCard } from "../../components/StatCard";
 import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { Skeleton } from "../../components/ui/skeleton";
 import { EmptyState } from "../../components/EmptyState";
+import { ChartTooltip } from "@/app/components/ui/chart-tooltip";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { useIsMobile } from "../../components/ui/use-mobile";
@@ -40,14 +41,13 @@ const CHART_COLORS = [
   "var(--info)",
 ];
 
-const tooltipStyle = {
-  contentStyle: {
-    backgroundColor: "var(--card)",
-    border: "1px solid var(--border)",
-    borderRadius: "8px",
-    fontSize: "12px",
-  },
-};
+const CHART_BG_CLASSES = [
+  "bg-primary",
+  "bg-chart-4",
+  "bg-success",
+  "bg-warning",
+  "bg-info",
+];
 
 const formatCompactAxis = (v: number): string => {
   const abs = Math.abs(v);
@@ -169,13 +169,19 @@ export function AdminReports() {
 
   // Task type distribution from real tasks
   const taskTypeData = useMemo(() => {
-    const byType: Record<string, { name: string; count: number; revenue: number; color: string }> = {};
-    const colorList = CHART_COLORS;
+    const byType: Record<string, { name: string; count: number; revenue: number; color: string; bgClass: string }> = {};
     let colorIdx = 0;
     tasks.forEach((t) => {
       const label = t.type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
       if (!byType[t.type]) {
-        byType[t.type] = { name: label, count: 0, revenue: 0, color: colorList[colorIdx++ % colorList.length] };
+        const idx = colorIdx++ % CHART_COLORS.length;
+        byType[t.type] = {
+          name: label,
+          count: 0,
+          revenue: 0,
+          color: CHART_COLORS[idx],
+          bgClass: CHART_BG_CLASSES[idx],
+        };
       }
       byType[t.type].count += 1;
       byType[t.type].revenue = Number((byType[t.type].revenue + t.rewardUSD).toFixed(2));
@@ -207,10 +213,26 @@ export function AdminReports() {
     const didTask = approvedSubmissions;
     const withdrew = transactions.filter((t) => t.type === "withdrawal" && (t.status === "approved" || t.status === "completed")).length;
     return [
-      { stage: "Registered", value: registered, fill: "var(--primary)" },
-      { stage: "KYC Verified", value: kycOk, fill: "var(--chart-4)" },
-      { stage: "Task Completed", value: didTask, fill: "var(--success)" },
-      { stage: "Withdrew", value: withdrew, fill: "var(--warning)" },
+      {
+        stage: "Registered",
+        value: registered,
+        progressClass: "[&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary",
+      },
+      {
+        stage: "KYC Verified",
+        value: kycOk,
+        progressClass: "[&::-webkit-progress-value]:bg-chart-4 [&::-moz-progress-bar]:bg-chart-4",
+      },
+      {
+        stage: "Task Completed",
+        value: didTask,
+        progressClass: "[&::-webkit-progress-value]:bg-success [&::-moz-progress-bar]:bg-success",
+      },
+      {
+        stage: "Withdrew",
+        value: withdrew,
+        progressClass: "[&::-webkit-progress-value]:bg-warning [&::-moz-progress-bar]:bg-warning",
+      },
     ].filter((s) => s.value > 0);
   }, [profiles, transactions, kycVerified, approvedSubmissions]);
 
@@ -290,7 +312,7 @@ export function AdminReports() {
             <StatCardSkeleton key={i} />
           ))}
         </div>
-        <Card className="p-4 space-y-3">
+        <Card className="gap-3 p-4">
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-64 w-full rounded-xl" />
         </Card>
@@ -311,7 +333,7 @@ export function AdminReports() {
           <Select value={dateRange} onValueChange={setDateRange}>
             <SelectTrigger
               aria-label="Date range"
-              className="w-full border-primary-foreground/25 bg-primary-foreground/15 text-xs text-primary-foreground hover:bg-primary-foreground/25 focus-visible:border-primary-foreground/50 focus-visible:ring-primary-foreground/40 dark:bg-primary-foreground/15 dark:hover:bg-primary-foreground/25 sm:w-40 [&_svg:not([class*='text-'])]:text-primary-foreground/90"
+              className="w-full border-primary-foreground/25 bg-primary-foreground/15 text-sm text-primary-foreground hover:bg-primary-foreground/25 focus-visible:border-primary-foreground/50 focus-visible:ring-primary-foreground/40 dark:bg-primary-foreground/15 dark:hover:bg-primary-foreground/25 sm:w-40 [&_svg:not([class*='text-'])]:text-primary-foreground/90"
             >
               <SelectValue />
             </SelectTrigger>
@@ -367,7 +389,7 @@ export function AdminReports() {
             <TabsTrigger value="agents" className="whitespace-nowrap">Agents</TabsTrigger>
             <TabsTrigger value="retention" className="whitespace-nowrap">Retention</TabsTrigger>
           </TabsList>
-          <Button variant="outline" size="sm" className="w-full shrink-0 gap-2 sm:w-auto" onClick={() => handleExport("Full")}>
+          <Button variant="outline" className="w-full shrink-0 gap-2 sm:w-auto" onClick={() => handleExport("Full")}>
             <Download className="size-4" aria-hidden="true" />Export
           </Button>
         </div>
@@ -375,9 +397,9 @@ export function AdminReports() {
         {/* ── OVERVIEW TAB ── */}
         <TabsContent value="overview" className="mt-5 space-y-5">
           {/* Platform growth area chart */}
-          <Card className="p-4">
+          <Card className="gap-0 p-4">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-medium">Platform Growth</h3>
+              <h2 className="text-base font-medium">Platform Growth</h2>
               <Badge variant="outline" className="text-xs">Daily</Badge>
             </div>
             <ResponsiveContainer width="100%" height={260}>
@@ -399,7 +421,7 @@ export function AdminReports() {
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
                 <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactAxis} />
-                <Tooltip {...tooltipStyle} />
+                <Tooltip content={<ChartTooltip />} />
                 <Legend />
                 <Area key="rp-a-users" type="monotone" dataKey="users" name="New Users" stroke="var(--primary)" strokeWidth={2} fill="url(#rp-users)" />
                 <Area key="rp-a-revenue" type="monotone" dataKey="revenue" name="Revenue ($)" stroke="var(--success)" strokeWidth={2} fill="url(#rp-revenue)" />
@@ -409,8 +431,8 @@ export function AdminReports() {
           </Card>
 
           {/* Conversion Funnel */}
-          <Card className="p-4">
-            <h3 className="mb-4 font-medium">User Conversion Funnel</h3>
+          <Card className="gap-0 p-4">
+            <h2 className="mb-4 text-base font-medium">User Conversion Funnel</h2>
             {conversionFunnelData.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">No data available yet.</p>
             ) : (
@@ -426,12 +448,12 @@ export function AdminReports() {
                           <Badge variant="outline" className="w-14 justify-center text-xs tabular-nums">{pct}%</Badge>
                         </div>
                       </div>
-                      <div className="relative h-6 overflow-hidden rounded-lg bg-muted">
-                        <div
-                          className="h-full rounded-lg transition-all duration-700"
-                          style={{ width: `${pct}%`, backgroundColor: stage.fill }}
-                        />
-                      </div>
+                      <progress
+                        value={pct}
+                        max={100}
+                        aria-label={`${stage.stage}: ${pct}%`}
+                        className={`block h-6 w-full appearance-none overflow-hidden rounded-lg bg-muted [&::-webkit-progress-bar]:rounded-lg [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-lg [&::-webkit-progress-value]:transition-all [&::-webkit-progress-value]:duration-700 [&::-moz-progress-bar]:rounded-lg ${stage.progressClass}`}
+                      />
                     </div>
                   );
                 })}
@@ -451,7 +473,7 @@ export function AdminReports() {
             ].map((item, i) => {
               const Icon = item.icon;
               return (
-                <Card key={`fin-stat-${i}`} className="p-4">
+                <Card key={`fin-stat-${i}`} className="gap-0 p-4">
                   <div className={`flex size-10 items-center justify-center rounded-xl ${item.bg}`}>
                     <Icon className={`size-5 ${item.color}`} />
                   </div>
@@ -463,9 +485,9 @@ export function AdminReports() {
           </div>
 
           {/* Monthly revenue bar chart */}
-          <Card className="p-4">
+          <Card className="gap-0 p-4">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-medium">Monthly Financial Flow</h3>
+              <h2 className="text-base font-medium">Monthly Financial Flow</h2>
               <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => handleExport("Finance")}>
                 <Download className="size-3.5" aria-hidden="true" />CSV
               </Button>
@@ -478,7 +500,7 @@ export function AdminReports() {
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={11} />
                 <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactCurrencyAxis} />
-                <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
+                <Tooltip content={<ChartTooltip prefix="$" />} />
                 <Legend />
                 <Bar key="rp-bar-withdrawals" dataKey="withdrawals" name="Withdrawals" fill="var(--warning)" radius={[4, 4, 0, 0]} />
                 <Bar key="rp-bar-payouts" dataKey="taskPayouts" name="Task Payouts" fill="var(--primary)" radius={[4, 4, 0, 0]} />
@@ -489,9 +511,9 @@ export function AdminReports() {
           </Card>
 
           {/* Finance summary table */}
-          <Card className="overflow-hidden">
+          <Card className="gap-0 overflow-hidden">
             <div className="border-b p-4">
-              <h3 className="font-medium">Monthly Summary</h3>
+              <h2 className="text-base font-medium">Monthly Summary</h2>
             </div>
             {revenueData.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">No data available yet.</p>
@@ -556,14 +578,14 @@ export function AdminReports() {
         <TabsContent value="tasks" className="mt-5 space-y-5">
           <div className="grid gap-5 lg:grid-cols-2">
             {/* Task type distribution */}
-            <Card className="p-4">
-              <h3 className="mb-4 font-medium">Tasks by Type</h3>
+            <Card className="gap-0 p-4">
+              <h2 className="mb-4 text-base font-medium">Tasks by Type</h2>
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={taskTypeData} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis type="number" stroke="var(--muted-foreground)" fontSize={12} />
                   <YAxis dataKey="name" type="category" width={90} stroke="var(--muted-foreground)" fontSize={11} />
-                  <Tooltip {...tooltipStyle} />
+                  <Tooltip content={<ChartTooltip />} />
                   <Bar key="rp-bar-count" dataKey="count" name="Tasks" radius={[0, 4, 4, 0]}>
                     {taskTypeData.map((entry, index) => (
                       <Cell key={`cell-type-${index}`} fill={entry.color} />
@@ -574,8 +596,8 @@ export function AdminReports() {
             </Card>
 
             {/* Revenue per task type */}
-            <Card className="p-4">
-              <h3 className="mb-4 font-medium">Revenue by Task Type</h3>
+            <Card className="gap-0 p-4">
+              <h2 className="mb-4 text-base font-medium">Revenue by Task Type</h2>
               <ResponsiveContainer width="100%" height={220}>
                 <RechartsPieChart>
                   <Pie
@@ -592,7 +614,7 @@ export function AdminReports() {
                       <Cell key={`cell-rev-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
+                  <Tooltip content={<ChartTooltip prefix="$" />} />
                 </RechartsPieChart>
               </ResponsiveContainer>
               <div className="mt-3 space-y-1.5 sm:grid sm:grid-cols-2 sm:gap-2 sm:space-y-0">
@@ -602,7 +624,7 @@ export function AdminReports() {
                     const share = totalTaskRev > 0 ? Math.round((item.revenue / totalTaskRev) * 100) : 0;
                     return (
                       <div key={`tt-lg-${i}`} className="flex items-center gap-2 rounded-md bg-muted/40 px-2.5 py-1.5 text-xs">
-                        <div className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+                        <div className={`size-2.5 shrink-0 rounded-full ${item.bgClass}`} aria-hidden="true" />
                         <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.name}</span>
                         <span className="shrink-0 font-medium tabular-nums">${item.revenue}</span>
                         <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">({share}%)</span>
@@ -623,7 +645,7 @@ export function AdminReports() {
             ].map((item, i) => {
               const Icon = item.icon;
               return (
-                <Card key={`task-metric-${i}`} className="p-4">
+                <Card key={`task-metric-${i}`} className="gap-0 p-4">
                   <div className={`flex size-10 items-center justify-center rounded-xl ${item.bg}`}>
                     <Icon className={`size-5 ${item.color}`} />
                   </div>
@@ -636,13 +658,13 @@ export function AdminReports() {
           </div>
 
           {/* Task list performance */}
-          <Card className="overflow-hidden">
+          <Card className="gap-0 overflow-hidden">
             <div className="border-b p-4">
-              <h3 className="font-medium">Top Performing Tasks</h3>
+              <h2 className="text-base font-medium">Top Performing Tasks</h2>
             </div>
             <div className="divide-y">
               {tasks.slice(0, 6).map((task, i) => {
-                const fillPct = Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100);
+                const fillPct = task.totalSlots > 0 ? Math.round(((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100) : 0;
                 return (
                   <div key={`task-perf-${i}`} className="flex items-start gap-4 p-4 transition-colors hover:bg-muted/30 sm:items-center">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
@@ -651,9 +673,12 @@ export function AdminReports() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{task.title}</p>
                       <div className="mt-1.5 flex items-center gap-3">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                          <div className="h-full rounded-full bg-primary" style={{ width: `${fillPct}%` }} />
-                        </div>
+                        <progress
+                          value={fillPct}
+                          max={100}
+                          aria-label={`${task.title}: ${fillPct}% filled`}
+                          className="h-1.5 flex-1 appearance-none overflow-hidden rounded-full bg-muted [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary"
+                        />
                         <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{fillPct}% filled</span>
                       </div>
                     </div>
@@ -671,14 +696,14 @@ export function AdminReports() {
         {/* ── AGENTS TAB ── */}
         <TabsContent value="agents" className="mt-5 space-y-5">
           {/* Agent performance bar chart */}
-          <Card className="p-4">
-            <h3 className="mb-4 font-medium">Agent Performance Comparison</h3>
+          <Card className="gap-0 p-4">
+            <h2 className="mb-4 text-base font-medium">Agent Performance Comparison</h2>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={agentPerformance} barGap={6}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
                 <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactAxis} />
-                <Tooltip {...tooltipStyle} />
+                <Tooltip content={<ChartTooltip />} />
                 <Legend />
                 <Bar key="rp-agent-tasks" dataKey="tasksCreated" name="Tasks Created" fill="var(--primary)" radius={[4, 4, 0, 0]} />
                 <Bar key="rp-agent-completions" dataKey="completions" name="Completions" fill="var(--success)" radius={[4, 4, 0, 0]} />
@@ -691,7 +716,7 @@ export function AdminReports() {
             {agentPerformance.map((agent, i) => {
               const roi = agent.budget > 0 ? Math.round((agent.earned / agent.budget) * 100) : 0;
               return (
-                <Card key={`agent-lb-${i}`} className="p-4">
+                <Card key={`agent-lb-${i}`} className="gap-0 p-4">
                   <div className="flex items-start gap-4 sm:items-center">
                     <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${i === 0 ? "bg-warning text-warning-foreground" : i === 1 ? "bg-muted text-foreground" : "bg-warning/15 text-warning-text"}`}>
                       #{i + 1}
@@ -722,14 +747,14 @@ export function AdminReports() {
           </div>
 
           {/* Agent budget vs spent line */}
-          <Card className="p-4">
-            <h3 className="mb-4 font-medium">Budget Utilization vs Earned</h3>
+          <Card className="gap-0 p-4">
+            <h2 className="mb-4 text-base font-medium">Budget Utilization vs Earned</h2>
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={agentPerformance}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
                 <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactCurrencyAxis} />
-                <Tooltip {...tooltipStyle} formatter={(v) => `$${v}`} />
+                <Tooltip content={<ChartTooltip prefix="$" />} />
                 <Legend />
                 <Bar key="rp-budget" dataKey="budget" name="Total Budget" fill="var(--muted-foreground)" radius={[4, 4, 0, 0]} opacity={0.4} />
                 <Bar key="rp-earned" dataKey="earned" name="Earned" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
@@ -748,7 +773,7 @@ export function AdminReports() {
             ].map((item, i) => {
               const Icon = item.icon;
               return (
-                <Card key={`ret-stat-${i}`} className="p-4">
+                <Card key={`ret-stat-${i}`} className="gap-0 p-4">
                   <div className={`flex size-10 items-center justify-center rounded-xl ${item.bg}`}>
                     <Icon className={`size-5 ${item.color}`} />
                   </div>
@@ -760,8 +785,8 @@ export function AdminReports() {
           </div>
 
           {/* Daily activity trend */}
-          <Card className="p-4">
-            <h3 className="mb-4 font-medium">Daily Activity Trend</h3>
+          <Card className="gap-0 p-4">
+            <h2 className="mb-4 text-base font-medium">Daily Activity Trend</h2>
             {dailyData.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">No activity data available yet.</p>
             ) : (
@@ -770,7 +795,7 @@ export function AdminReports() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
                   <YAxis width={40} stroke="var(--muted-foreground)" fontSize={11} tickFormatter={formatCompactAxis} />
-                  <Tooltip {...tooltipStyle} />
+                  <Tooltip content={<ChartTooltip />} />
                   <Legend />
                   <Line key="rp-new-users" type="monotone" dataKey="users" name="New Users" stroke="var(--primary)" strokeWidth={2.5} dot={{ fill: "var(--primary)", r: 4 }} />
                   <Line key="rp-submissions" type="monotone" dataKey="submissions" name="Submissions" stroke="var(--success)" strokeWidth={2} dot={{ fill: "var(--success)", r: 3 }} strokeDasharray="5 5" />
@@ -780,9 +805,9 @@ export function AdminReports() {
           </Card>
 
           {/* Top earners leaderboard */}
-          <Card className="overflow-hidden">
+          <Card className="gap-0 overflow-hidden">
             <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="font-medium">Top Earners (All Time)</h3>
+              <h2 className="text-base font-medium">Top Earners (All Time)</h2>
               <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => handleExport("Leaderboard")}>
                 <Download className="size-3.5" aria-hidden="true" />Export
               </Button>
@@ -822,7 +847,7 @@ export function AdminReports() {
       </Tabs>
 
       {/* Export footer */}
-      <Card className="p-4">
+      <Card className="gap-0 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-medium">Export Reports</p>

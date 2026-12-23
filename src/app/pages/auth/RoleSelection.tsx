@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { User, Briefcase, ArrowRight, Loader2 } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { buttonVariants } from "../../components/ui/button";
 import { BrandLogo } from "../../components/BrandLogo";
 import { ThemeToggleButton } from "../../components/ThemeToggleButton";
@@ -11,6 +11,7 @@ interface RoleSelectionProps {
 }
 
 export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [selectedRole, setSelectedRole] = useState<"user" | "agent" | null>(null);
   const selectingRef = useRef(false);
 
@@ -49,8 +50,8 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
         <div className="grid items-stretch gap-4 sm:grid-cols-2 sm:gap-6">
           <motion.div
             className="h-full min-w-0"
-            whileHover={isLocked ? undefined : { scale: 1.02 }}
-            whileTap={isLocked ? undefined : { scale: 0.98 }}
+            whileHover={isLocked || shouldReduceMotion ? undefined : { scale: 1.02 }}
+            whileTap={isLocked || shouldReduceMotion ? undefined : { scale: 0.98 }}
           >
             <button
               type="button"
@@ -58,7 +59,7 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
               aria-busy={selectedRole === "user" || undefined}
               onClick={() => handleSelect("user")}
               className={cn(
-                "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
+                "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:border-primary/50 hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
                 selectedRole === "user" && "border-primary ring-2 ring-primary/40",
               )}
             >
@@ -107,11 +108,8 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
               </span>
 
               <span className="mt-auto flex w-full flex-col p-4 pt-0 sm:p-6 sm:pt-0">
-                <span
-                  aria-hidden="true"
-                  className="mb-2.5 hidden text-center text-xs sm:block"
-                >
-                  &nbsp;
+                <span className="mb-2.5 block text-center text-xs text-muted-foreground">
+                  Instant activation — start earning right away
                 </span>
                 <span
                   className={cn(
@@ -137,8 +135,8 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
 
           <motion.div
             className="h-full min-w-0"
-            whileHover={isLocked ? undefined : { scale: 1.02 }}
-            whileTap={isLocked ? undefined : { scale: 0.98 }}
+            whileHover={isLocked || shouldReduceMotion ? undefined : { scale: 1.02 }}
+            whileTap={isLocked || shouldReduceMotion ? undefined : { scale: 0.98 }}
           >
             <button
               type="button"
@@ -146,7 +144,7 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
               aria-busy={selectedRole === "agent" || undefined}
               onClick={() => handleSelect("agent")}
               className={cn(
-                "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
+                "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:border-success/50 hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
                 selectedRole === "agent" && "border-success ring-2 ring-success/40",
               )}
             >

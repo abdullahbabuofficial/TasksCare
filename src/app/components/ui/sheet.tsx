@@ -77,9 +77,9 @@ function SheetContent({
             "ring-offset-background focus-visible:ring-ring data-[state=open]:bg-secondary absolute flex size-11 [@media(pointer:fine)]:size-9 touch-manipulation items-center justify-center rounded-md text-muted-foreground opacity-80 transition-[opacity,background-color,color] hover:bg-muted hover:text-foreground hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none",
             side === "bottom" && "top-3 right-3",
             side === "left" &&
-              "top-[max(0.75rem,env(safe-area-inset-top,0px))] right-3",
+              "top-[calc(0.625rem+env(safe-area-inset-top,0px))] [@media(pointer:fine)]:top-[calc(0.875rem+env(safe-area-inset-top,0px))] right-3",
             (side === "right" || side === "top") &&
-              "top-[max(0.75rem,env(safe-area-inset-top,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))]",
+              "top-[calc(0.625rem+env(safe-area-inset-top,0px))] [@media(pointer:fine)]:top-[calc(0.875rem+env(safe-area-inset-top,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))]",
           )}
         >
           <XIcon className="size-4" aria-hidden="true" />

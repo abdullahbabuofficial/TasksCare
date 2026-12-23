@@ -1,16 +1,17 @@
 import { useState, useMemo } from "react";
 import {
   Activity, AlertTriangle, CheckCircle, CheckCircle2, Info, Shield, User, DollarSign,
-  Briefcase, Search, Download, RefreshCw, Clock, Lock, Globe,
+  Briefcase, Download, RefreshCw, Clock, Lock, Globe,
   X, ChevronDown, ChevronUp, XCircle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { Input } from "../../components/ui/input";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
+import { SearchInput } from "../../components/ui/filter-bar";
+import { EmptyState } from "../../components/EmptyState";
 import { StatCard } from "../../components/StatCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
@@ -215,6 +216,7 @@ export function AdminSystemLogs() {
 
   const totalPages = Math.ceil(filteredLogs.length / PAGE_SIZE);
   const pagedLogs = filteredLogs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const hasFilters = Boolean(searchQuery || levelFilter !== "all" || categoryFilter !== "all" || actorFilter !== "all");
 
   const counts = {
     all: allLogs.length,
@@ -296,74 +298,79 @@ export function AdminSystemLogs() {
             <TabsTrigger value="info"><Info className="size-3.5" aria-hidden="true" />Info ({counts.info})</TabsTrigger>
           </TabsList>
           <div className="flex shrink-0 gap-2">
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleRefresh}>
-              <RefreshCw className="size-3.5" />Refresh
+            <Button variant="outline" className="gap-1.5" onClick={handleRefresh}>
+              <RefreshCw className="size-4" aria-hidden="true" />Refresh
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
-              <Download className="size-3.5" />Export
+            <Button variant="outline" className="gap-1.5" onClick={handleExport}>
+              <Download className="size-4" aria-hidden="true" />Export
             </Button>
           </div>
         </div>
 
         {/* Filters */}
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
-          <div className="relative sm:col-span-2 lg:min-w-48 lg:flex-1">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+        <Card className="mt-4 gap-0 p-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+            <SearchInput
               placeholder="Search logs..."
               value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-              className="pl-9"
+              onValueChange={(value) => { setSearchQuery(value); setPage(1); }}
+              className="sm:col-span-2 lg:min-w-48 lg:flex-1"
             />
+            <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1); }}>
+              <SelectTrigger aria-label="Filter logs by category" className="w-full lg:w-40"><SelectValue placeholder="Category" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="auth">Auth</SelectItem>
+                <SelectItem value="transaction">Transaction</SelectItem>
+                <SelectItem value="task">Task</SelectItem>
+                <SelectItem value="user">User</SelectItem>
+                <SelectItem value="system">System</SelectItem>
+                <SelectItem value="security">Security</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={actorFilter} onValueChange={(v) => { setActorFilter(v); setPage(1); }}>
+              <SelectTrigger aria-label="Filter logs by actor role" className="w-full lg:w-36"><SelectValue placeholder="Actor" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Actors</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+                <SelectItem value="agent">Agent</SelectItem>
+                <SelectItem value="user">User</SelectItem>
+                <SelectItem value="system">System</SelectItem>
+              </SelectContent>
+            </Select>
+            {hasFilters && (
+              <Button variant="ghost" size="sm" className="gap-1.5 sm:col-span-2 lg:col-span-1" onClick={handleClearFilters}>
+                <X className="size-3.5" aria-hidden="true" />Clear
+              </Button>
+            )}
           </div>
-          <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1); }}>
-            <SelectTrigger aria-label="Filter logs by category" className="w-full lg:w-40"><SelectValue placeholder="Category" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Categories</SelectItem>
-              <SelectItem value="auth">Auth</SelectItem>
-              <SelectItem value="transaction">Transaction</SelectItem>
-              <SelectItem value="task">Task</SelectItem>
-              <SelectItem value="user">User</SelectItem>
-              <SelectItem value="system">System</SelectItem>
-              <SelectItem value="security">Security</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={actorFilter} onValueChange={(v) => { setActorFilter(v); setPage(1); }}>
-            <SelectTrigger aria-label="Filter logs by actor role" className="w-full lg:w-36"><SelectValue placeholder="Actor" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Actors</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="agent">Agent</SelectItem>
-              <SelectItem value="user">User</SelectItem>
-              <SelectItem value="system">System</SelectItem>
-            </SelectContent>
-          </Select>
-          {(searchQuery || levelFilter !== "all" || categoryFilter !== "all" || actorFilter !== "all") && (
-            <Button variant="ghost" size="sm" className="gap-1.5 sm:col-span-2 lg:col-span-1" onClick={handleClearFilters}>
-              <X className="size-3.5" />Clear
-            </Button>
-          )}
-        </div>
+        </Card>
 
         {/* Log entries */}
         <TabsContent value={levelFilter} className="mt-4" forceMount>
-          <Card className="overflow-hidden">
+          <Card className="gap-0 overflow-hidden">
             <div className="flex items-center justify-between border-b px-4 py-3">
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm tabular-nums text-muted-foreground">
                 Showing {pagedLogs.length} of {filteredLogs.length} events
               </p>
-              <Badge variant="outline" className="text-xs">
+              <Badge variant="outline" className="text-xs tabular-nums">
                 Page {page}/{Math.max(1, totalPages)}
               </Badge>
             </div>
 
             {pagedLogs.length === 0 ? (
-              <div className="py-16 text-center">
-                <Activity className="mx-auto size-12 text-muted-foreground/30" />
-                <p className="mt-4 font-medium">No matching logs found</p>
-                <p className="mt-1 text-sm text-muted-foreground">Try adjusting your search or filters</p>
-                <Button variant="outline" className="mt-4" onClick={handleClearFilters}>Clear Filters</Button>
-              </div>
+              <EmptyState
+                compact
+                icon={Activity}
+                title={hasFilters ? "No matching logs found" : "No system logs yet"}
+                description={
+                  hasFilters
+                    ? "Try adjusting your search or filter criteria."
+                    : "Admin actions, security alerts, and platform events will appear here."
+                }
+                actionLabel={hasFilters ? "Clear Filters" : undefined}
+                onAction={hasFilters ? handleClearFilters : undefined}
+              />
             ) : (
               <div>
                 {pagedLogs.map((log) => (
@@ -446,30 +453,6 @@ export function AdminSystemLogs() {
           </Card>
         </TabsContent>
       </Tabs>
-
-      {/* Live event indicator */}
-      <Card className="p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/10">
-              <Activity className="size-5 text-success-text" />
-            </div>
-            <div>
-              <p className="font-medium">Real-time Monitoring Active</p>
-              <p className="text-sm text-muted-foreground">Last sync: {new Date().toLocaleTimeString()}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs text-success-text">
-              <div className="size-1.5 rounded-full bg-success animate-pulse" />
-              Monitoring
-            </div>
-            <Button variant="outline" size="sm" onClick={handleRefresh} className="gap-1.5">
-              <RefreshCw className="size-3.5" />Sync
-            </Button>
-          </div>
-        </div>
-      </Card>
     </PageContainer>
   );
 }

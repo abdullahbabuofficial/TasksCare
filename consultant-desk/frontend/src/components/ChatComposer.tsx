@@ -100,8 +100,8 @@ export function ChatComposer({ disabled, customerName, ticketSubject, onSubmit }
     <form
       onSubmit={onFormSubmit}
       className={cn(
-        "shrink-0 border-t border-slate-800 bg-slate-950 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] flex flex-col gap-2",
-        internal && "bg-amber-500/5",
+        "shrink-0 border-t border-[#1c2541] bg-[#0f1729] pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] flex flex-col gap-2 transition-colors",
+        internal && "bg-amber-500/[0.06] border-amber-500/30",
       )}
     >
       <textarea
@@ -118,10 +118,10 @@ export function ChatComposer({ disabled, customerName, ticketSubject, onSubmit }
             : "Reply to the user…"
         }
         className={cn(
-          "composer-textarea w-full min-h-11 max-h-28 overflow-y-auto resize-none bg-slate-900 border rounded-lg px-3 py-2.5 text-base sm:text-sm [@media(pointer:coarse)]:text-base leading-snug text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2",
+          "composer-textarea w-full min-h-11 max-h-28 overflow-y-auto resize-none bg-[#0a0e1a] border rounded-xl px-3.5 py-2.5 text-base sm:text-sm [@media(pointer:coarse)]:text-base leading-snug text-slate-100 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2",
           internal
-            ? "border-amber-500/40 focus:ring-amber-500/40"
-            : "border-slate-700 focus:ring-indigo-500/50",
+            ? "border-amber-500/45 focus:border-amber-400 focus:ring-amber-500/35"
+            : "border-[#2d3b5e] hover:border-[#475569] focus:border-blue-500 focus:ring-blue-500/35",
         )}
       />
 
@@ -129,10 +129,10 @@ export function ChatComposer({ disabled, customerName, ticketSubject, onSubmit }
         <div
           role={fileError ? "alert" : "status"}
           className={cn(
-            "text-xs rounded-md pl-2.5 pr-1 py-1 ring-1 flex items-center gap-2 min-w-0",
+            "text-xs rounded-lg pl-2.5 pr-1 py-1 ring-1 flex items-center gap-2 min-w-0",
             fileError
               ? "bg-rose-500/10 ring-rose-500/40 text-rose-200"
-              : "bg-slate-900 ring-slate-700 text-slate-200",
+              : "bg-[#131d33] ring-[#2d3b5e] text-slate-200",
           )}
         >
           <Paperclip className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
@@ -147,7 +147,7 @@ export function ChatComposer({ disabled, customerName, ticketSubject, onSubmit }
                 setFile(null);
                 if (fileInputRef.current) fileInputRef.current.value = "";
               }}
-              className="inline-flex min-w-11 min-h-11 [@media(pointer:fine)]:min-w-7 [@media(pointer:fine)]:min-h-7 items-center justify-center rounded text-slate-400 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 shrink-0"
+              className="inline-flex min-w-11 min-h-11 [@media(pointer:fine)]:min-w-7 [@media(pointer:fine)]:min-h-7 items-center justify-center rounded-md text-slate-400 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 shrink-0"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -168,7 +168,7 @@ export function ChatComposer({ disabled, customerName, ticketSubject, onSubmit }
           disabled={disabled || submitting}
           onClick={() => fileInputRef.current?.click()}
           aria-label="Attach a file"
-          className="inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-9 [@media(pointer:fine)]:min-h-9 rounded-lg border border-[#2d3b5e] bg-[#131d33] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#1a2440] disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 shrink-0"
           title="Attach a file (max 5 MB)"
         >
           <Paperclip className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
@@ -182,8 +182,8 @@ export function ChatComposer({ disabled, customerName, ticketSubject, onSubmit }
           disabled={disabled || submitting}
           triggerAriaLabel="Canned responses"
           triggerClassName={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs shrink-0",
-            "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400",
+            "inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-9 [@media(pointer:fine)]:min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors shrink-0",
+            "border-[#2d3b5e] bg-[#131d33] text-slate-200 hover:bg-[#1a2440] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400",
           )}
           triggerLabel={
             <>
@@ -201,34 +201,39 @@ export function ChatComposer({ disabled, customerName, ticketSubject, onSubmit }
           title={internal ? "Internal note enabled (staff only)" : "Toggle internal note"}
           onClick={() => setInternal((v) => !v)}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 rounded-md border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 shrink-0",
+            "inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-9 [@media(pointer:fine)]:min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 shrink-0",
             internal
               ? "border-amber-500/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/25"
-              : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-slate-100",
+              : "border-[#2d3b5e] bg-[#131d33] text-slate-300 hover:bg-[#1a2440] hover:text-slate-100",
           )}
         >
           <Lock className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">Internal note</span>
         </button>
 
-        <button
-          type="submit"
-          disabled={disabled || submitting || (!body.trim() && !file)}
-          className={cn(
-            "ml-auto inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 [@media(pointer:fine)]:min-h-9 rounded-md px-3 sm:px-3.5 py-1.5 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 shrink-0",
-            internal
-              ? "bg-amber-500 hover:bg-amber-400 text-slate-950"
-              : "bg-indigo-500 hover:bg-indigo-400 text-white",
-          )}
-        >
-          {submitting ? (
-            <Loader2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin shrink-0" aria-hidden="true" />
-          ) : (
-            <Send className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
-          )}
-          <span>{internal ? "Save" : "Send"}</span>
-          <span className="hidden sm:inline">{internal ? " note" : " reply"}</span>
-        </button>
+        <div className="ml-auto flex items-center gap-2.5 shrink-0">
+          <span className="hidden md:inline text-[11px] text-slate-500 select-none">
+            Enter to send
+          </span>
+          <button
+            type="submit"
+            disabled={disabled || submitting || (!body.trim() && !file)}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 [@media(pointer:fine)]:min-h-9 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 shrink-0",
+              internal
+                ? "bg-amber-500 hover:bg-amber-400 text-[#0a0e1a]"
+                : "bg-[#0057d9] hover:bg-[#1a6ef0] text-white",
+            )}
+          >
+            {submitting ? (
+              <Loader2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin shrink-0" aria-hidden="true" />
+            ) : (
+              <Send className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{internal ? "Save" : "Send"}</span>
+            <span className="hidden sm:inline">{internal ? " note" : " reply"}</span>
+          </button>
+        </div>
       </div>
     </form>
   );

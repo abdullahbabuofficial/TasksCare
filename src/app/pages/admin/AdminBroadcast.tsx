@@ -27,7 +27,10 @@ import { Textarea } from "../../components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { IconActionButton } from "../../components/ui/icon-action-button";
 import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
 import { StatCard } from "../../components/StatCard";
+import { EmptyState } from "../../components/EmptyState";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import {
   Dialog,
@@ -255,35 +258,15 @@ export function AdminBroadcast() {
 
   return (
     <PageContainer variant="dashboard">
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary via-primary to-primary-dark p-5 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-              <Megaphone className="size-6" />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold">Broadcast Center</h1>
-              <p className="text-sm opacity-90">Send multi-channel messages to your platform audience</p>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-white/15 p-3 backdrop-blur-sm sm:gap-3">
-            <div className="text-center">
-              <p className="text-lg font-semibold tabular-nums">{broadcasts.filter((b) => b.status === "sent").length}</p>
-              <p className="text-xs opacity-80">Sent</p>
-            </div>
-            <div className="text-center border-x border-white/20">
-              <p className="text-lg font-semibold tabular-nums">{totalSent}</p>
-              <p className="text-xs opacity-80">Recipients</p>
-            </div>
-            <div className="text-center">
-              <p className="text-lg font-semibold tabular-nums">{totalDelivered}</p>
-              <p className="text-xs opacity-80">Delivered</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+      <PageHeader
+        variant="hero"
+        eyebrow="Admin"
+        icon={Megaphone}
+        title="Broadcast Center"
+        description="Send multi-channel messages to your platform audience."
+      />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 tabular-nums">
         <StatCard
           icon={Send}
           label="Total Broadcasts"
@@ -292,21 +275,27 @@ export function AdminBroadcast() {
           iconBgColor="bg-primary/10"
         />
         <StatCard
+          icon={Users}
+          label="Total Recipients"
+          value={totalSent.toLocaleString()}
+          iconColor="text-info"
+          iconBgColor="bg-info/10"
+        />
+        <StatCard
           icon={CheckCircle}
           label="Delivery Rate"
           value={`${totalSent > 0 ? Math.round((totalDelivered / totalSent) * 100) : 0}%`}
+          subtitle={`${totalDelivered.toLocaleString()} delivered`}
           iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
-        <div className="col-span-2 sm:col-span-1">
-          <StatCard
-            icon={Clock}
-            label="Provider-Gated"
-            value="Push + SMS"
-            iconColor="text-warning-text"
-            iconBgColor="bg-warning/10"
-          />
-        </div>
+        <StatCard
+          icon={Clock}
+          label="Provider-Gated"
+          value="Push + SMS"
+          iconColor="text-warning-text"
+          iconBgColor="bg-warning/10"
+        />
       </div>
 
       <Tabs defaultValue="compose">
@@ -316,8 +305,8 @@ export function AdminBroadcast() {
         </TabsList>
 
         <TabsContent value="compose" className="mt-4 space-y-5">
-          <Card className="p-4">
-            <h3 className="mb-3 text-sm font-medium">Quick Templates</h3>
+          <Card className="gap-0 p-4">
+            <h2 className="mb-3 text-sm font-medium">Quick Templates</h2>
             <div className="flex flex-wrap gap-2">
               {templateMessages.map((tmpl) => (
                 <Button key={tmpl.label} size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => applyTemplate(tmpl)}>
@@ -328,7 +317,7 @@ export function AdminBroadcast() {
             </div>
           </Card>
 
-          <Card className="space-y-5 p-4 sm:p-5">
+          <Card className="gap-5 p-4 sm:p-5">
             <div>
               <Label>Target Audience</Label>
               <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
@@ -461,7 +450,11 @@ export function AdminBroadcast() {
             Persistent audit history of broadcasts sent from this platform.
           </p>
           {historyLoading && (
-            <p className="py-8 text-center text-sm text-muted-foreground">Loading broadcast history…</p>
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <TaskCardSkeleton key={i} />
+              ))}
+            </div>
           )}
           {!historyLoading && historyError && (
             <Alert variant="destructive">
@@ -476,12 +469,19 @@ export function AdminBroadcast() {
             </Alert>
           )}
           {!historyLoading && !historyError && broadcasts.length === 0 && (
-            <p className="py-8 text-center text-sm text-muted-foreground">No broadcasts sent yet.</p>
+            <Card className="gap-0 px-4">
+              <EmptyState
+                compact
+                icon={Megaphone}
+                title="No broadcasts sent yet"
+                description="Broadcasts sent from the Compose tab will appear here."
+              />
+            </Card>
           )}
           {!historyLoading && !historyError && broadcasts.map((b) => {
             const deliveryRate = b.totalSent > 0 ? Math.round((b.delivered / b.totalSent) * 100) : 0;
             return (
-              <Card key={b.id} className="p-4">
+              <Card key={b.id} className="gap-0 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

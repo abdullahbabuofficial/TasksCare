@@ -383,12 +383,12 @@ export function UserActivity() {
 
         <Button
           variant="outline"
-          size="sm"
-          className="col-span-2 h-11 w-full gap-1.5 px-3 sm:col-span-1 sm:ml-auto sm:h-9 sm:w-auto sm:shrink-0"
+          size="default"
+          className="col-span-2 h-11 w-full gap-1.5 sm:col-span-1 sm:ml-auto sm:h-9 sm:w-auto sm:shrink-0"
           onClick={handleExport}
           aria-label="Export activity CSV"
         >
-          <Download className="size-3.5 shrink-0" aria-hidden="true" />
+          <Download className="size-4 shrink-0" aria-hidden="true" />
           <span>Export</span>
         </Button>
       </div>
@@ -419,10 +419,11 @@ export function UserActivity() {
 
       {/* Timeline */}
       {filtered.length === 0 ? (
-        <Card className="gap-0 rounded-2xl border-border/70 bg-gradient-to-b from-card to-muted/25 p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.08] dark:from-card dark:to-white/[0.015]">
+        <Card className="gap-0 rounded-2xl border-border/70 bg-gradient-to-b from-card to-muted/25 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.08] dark:from-card dark:to-white/[0.015]">
           <EmptyState
             icon={Clock}
             compact
+            headingAs="p"
             title={hasActiveFilters ? "No matching activity" : "No activity yet"}
             description={
               hasActiveFilters
@@ -541,8 +542,6 @@ export function UserActivity() {
                 variant={m.variant}
                 size="lg"
                 interactive
-                className="size-11 rounded-[14px]"
-                iconClassName="size-5"
               />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-start justify-between gap-2">

@@ -197,11 +197,17 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           </div>
         </Card>
 
-        <Card className="gap-0 rounded-2xl border-border/60 p-4 sm:p-5">
+        <Card className="gap-2 rounded-2xl border-border/70 p-4 sm:p-5 dark:border-white/[0.09]">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Description
+          </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">{task.description}</p>
         </Card>
 
-        <Card className="gap-0 rounded-2xl border-border/60 p-4 sm:p-5">
+        <Card className="gap-3 rounded-2xl border-border/70 p-4 sm:p-5 dark:border-white/[0.09]">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Steps
+          </h2>
           <ol className="space-y-3">
             {(task.requirements ?? []).map((req, idx) => (
               <li key={`req-${idx}-${req.substring(0, 30)}`} className="flex gap-3">
@@ -214,8 +220,13 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
           </ol>
         </Card>
 
-        <Card className="flex-row items-start gap-3 rounded-2xl border-border/60 bg-primary/[0.04] p-4">
-          <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+        <Card className="gap-2 rounded-2xl border-border/70 bg-primary/[0.04] p-4 sm:p-5 dark:border-white/[0.09]">
+          <div className="flex items-center gap-2">
+            <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Proof guidelines
+            </h2>
+          </div>
           <p className="text-sm leading-relaxed text-muted-foreground">{instructions}</p>
         </Card>
 
@@ -255,7 +266,7 @@ export function TaskDetails({ onBack }: TaskDetailsProps) {
                 </Label>
                 <Textarea
                   id="task-proof-note"
-                  placeholder="Optional"
+                  placeholder="Add your username, profile link, or notes..."
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   className="mt-2"

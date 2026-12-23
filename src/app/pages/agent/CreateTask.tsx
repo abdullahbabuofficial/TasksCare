@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Plus, Briefcase, Trash2, Sparkles } from "lucide-react";
+import { Plus, PlusCircle, Trash2, Sparkles } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -15,7 +15,7 @@ import {
 import { Badge } from "../../components/ui/badge";
 import { IconActionButton } from "../../components/ui/icon-action-button";
 import { PageContainer } from "../../components/ui/page-container";
-import { Icon3D } from "../../components/ui/icon-3d";
+import { PageHeader } from "../../components/ui/page-header";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { toast } from "sonner";
@@ -281,7 +281,13 @@ export function CreateTask() {
       : `≈ $${totalBudget.toFixed(2)}`;
 
   return (
-    <PageContainer variant="form">
+    <PageContainer variant="form" className="pb-24 md:pb-0">
+      <PageHeader
+        icon={PlusCircle}
+        title="Create New Task"
+        description="Set up a new task campaign"
+      />
+
       <form
         noValidate
         className="space-y-4 md:space-y-6"
@@ -291,14 +297,6 @@ export function CreateTask() {
         }}
       >
         <Card className="gap-0 p-4 sm:p-6">
-          <div className="mb-4 flex items-center gap-3">
-            <Icon3D icon={Briefcase} variant="primary" size="md" />
-            <div className="min-w-0 flex-1">
-              <h1 className="text-xl font-semibold tracking-tight">Create New Task</h1>
-              <p className="text-sm text-muted-foreground">Set up a new task campaign</p>
-            </div>
-          </div>
-
           {/* Template picker CTA — fills every field below from a vetted blueprint */}
           <div className="mb-5 flex flex-col gap-2.5 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/[0.06] via-card to-primary/[0.04] p-3.5 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:p-4">
             <div className="min-w-0">
@@ -479,7 +477,7 @@ export function CreateTask() {
         <Card className="gap-0 p-4 sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-medium">Task Requirements</h2>
+              <h2 className="text-base font-semibold sm:text-lg">Task Requirements</h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Step-by-step instructions for workers to follow
               </p>
@@ -517,6 +515,7 @@ export function CreateTask() {
                   type="button"
                   label={`Remove requirement ${idx + 1}`}
                   tone="destructive"
+                  disabled={requirements.length <= 1}
                   className="size-11 shrink-0 [@media(pointer:fine)]:size-9"
                   onClick={() => removeRequirement(req.id)}
                 >
@@ -538,9 +537,9 @@ export function CreateTask() {
           </Button>
         </Card>
 
-        <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-20 -mx-4 border-y border-border bg-background/95 px-4 py-3 backdrop-blur [@media(max-height:440px)]:bottom-0 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
-          <div className="flex items-center justify-between gap-3 sm:block">
-            <div className="min-w-0 sm:hidden">
+        <div className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-20 rounded-2xl border border-border/80 bg-card/95 px-4 py-3 shadow-lg backdrop-blur-xl [@media(max-height:440px)]:static [@media(max-height:440px)]:inset-auto [@media(max-height:440px)]:rounded-xl md:static md:inset-auto md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
+          <div className="flex items-center justify-between gap-3 md:block">
+            <div className="min-w-0 md:hidden">
               <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                 Total Budget
               </p>
@@ -550,7 +549,7 @@ export function CreateTask() {
             </div>
             <Button
               type="submit"
-              className="shrink-0 gap-2 sm:w-full"
+              className="shrink-0 gap-2 md:w-full"
               disabled={isLoading}
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -560,8 +559,8 @@ export function CreateTask() {
         </div>
       </form>
 
-      <Card className="gap-0 p-4">
-        <h2 className="mb-3 font-medium">Important Notes</h2>
+      <Card className="gap-0 p-4 sm:p-6">
+        <h2 className="mb-3 text-base font-semibold sm:text-lg">Important Notes</h2>
         <div className="space-y-2 text-sm text-muted-foreground">
           {user.role === "agent" ? (
             <>

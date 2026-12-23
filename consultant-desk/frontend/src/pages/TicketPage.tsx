@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   FileQuestion,
   Loader2,
-  MessageSquare,
   PanelRight,
   RefreshCcw,
   X,
@@ -267,13 +266,13 @@ export function TicketPage({ ticketId, onBack }: Props) {
 
   if (loading) {
     return (
-      <div className="flex-1 min-w-0 flex flex-col bg-slate-950">
-        <div className="lg:hidden py-1.5 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] border-b border-slate-800 flex items-center">
+      <div className="flex-1 min-w-0 flex flex-col bg-[#0a0e1a]">
+        <div className="lg:hidden py-1.5 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] border-b border-[#1c2541] bg-[#0f1729]/95 flex items-center">
           <button
             type="button"
             onClick={onBack}
             aria-label="Back to inbox"
-            className="min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            className="min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-200 bg-[#131d33] hover:bg-[#1a2440] border border-[#2d3b5e] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Back to inbox</span>
@@ -284,7 +283,7 @@ export function TicketPage({ ticketId, onBack }: Props) {
           aria-live="polite"
           className="flex-1 flex items-center justify-center text-slate-400 text-sm px-4"
         >
-          <Loader2 className="w-4 h-4 animate-spin mr-2" aria-hidden="true" /> Loading ticket…
+          <Loader2 className="w-4 h-4 animate-spin mr-2 text-[#3d8bff]" aria-hidden="true" /> Loading ticket…
         </div>
       </div>
     );
@@ -292,30 +291,30 @@ export function TicketPage({ ticketId, onBack }: Props) {
 
   if (loadError) {
     return (
-      <div className="flex-1 min-w-0 flex items-center justify-center bg-slate-950 px-4 py-8">
+      <div className="flex-1 min-w-0 flex items-center justify-center bg-[#0a0e1a] px-4 py-8">
         <div
           role="alert"
-          className="max-w-md w-full rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center"
+          className="max-w-md w-full rounded-2xl border border-[#1c2541] bg-[#0f1729] p-6 shadow-2xl text-center"
         >
-          <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-rose-500/15 ring-1 ring-rose-400/40 flex items-center justify-center">
+          <div className="mx-auto mb-3.5 size-12 rounded-2xl bg-rose-500/15 ring-1 ring-rose-400/35 flex items-center justify-center">
             <AlertTriangle className="w-6 h-6 text-rose-300" aria-hidden="true" />
           </div>
-          <h1 className="text-base font-semibold text-slate-100">
+          <h1 className="font-display text-base font-semibold text-slate-100">
             Couldn&rsquo;t load ticket
           </h1>
-          <p className="text-sm text-slate-400 mt-1.5">{loadError}</p>
+          <p className="text-sm text-slate-400 mt-1.5 leading-relaxed">{loadError}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => void loadAll()}
-              className="min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+              className="min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-[#0057d9] hover:bg-[#1a6ef0] px-4 py-2 text-sm font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
             >
               <RefreshCcw className="w-4 h-4" aria-hidden="true" /> Retry
             </button>
             <button
               type="button"
               onClick={onBack}
-              className="min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-medium text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-sm font-medium text-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to inbox
             </button>
@@ -327,19 +326,19 @@ export function TicketPage({ ticketId, onBack }: Props) {
 
   if (!ticket) {
     return (
-      <div className="flex-1 min-w-0 flex items-center justify-center bg-slate-950 px-4 py-8">
-        <div className="max-w-md w-full rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center">
-          <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-slate-800 ring-1 ring-slate-700 flex items-center justify-center">
+      <div className="flex-1 min-w-0 flex items-center justify-center bg-[#0a0e1a] px-4 py-8">
+        <div className="max-w-md w-full rounded-2xl border border-[#1c2541] bg-[#0f1729] p-6 shadow-2xl text-center">
+          <div className="mx-auto mb-3.5 size-12 rounded-2xl bg-[#131d33] ring-1 ring-[#2d3b5e] flex items-center justify-center">
             <FileQuestion className="w-6 h-6 text-slate-300" aria-hidden="true" />
           </div>
-          <h1 className="text-base font-semibold text-slate-100">Ticket not found</h1>
-          <p className="text-sm text-slate-400 mt-1.5">
+          <h1 className="font-display text-base font-semibold text-slate-100">Ticket not found</h1>
+          <p className="text-sm text-slate-400 mt-1.5 leading-relaxed">
             This ticket may have been removed, or you may not have access to it.
           </p>
           <button
             type="button"
             onClick={onBack}
-            className="mt-5 min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+            className="mt-5 min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-[#0057d9] hover:bg-[#1a6ef0] px-4 py-2 text-sm font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to inbox
           </button>
@@ -357,21 +356,18 @@ export function TicketPage({ ticketId, onBack }: Props) {
     <Dialog.Root open={detailsOpen} onOpenChange={setDetailsOpen}>
       <div className="flex-1 min-w-0 flex min-h-0">
         <div className="flex-1 min-w-0 flex flex-col min-h-0">
-          <div className="shrink-0 py-1.5 lg:py-3 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] lg:px-5 border-b border-slate-800 bg-slate-950 flex items-center lg:items-start justify-between gap-2">
+          <div className="shrink-0 py-2 lg:py-3 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] lg:px-5 border-b border-[#1c2541] bg-[#0f1729]/95 backdrop-blur flex items-center lg:items-start justify-between gap-2.5">
             <button
               type="button"
               onClick={onBack}
               aria-label="Back to inbox"
               title="Back to inbox"
-              className="lg:hidden shrink-0 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 inline-flex items-center justify-center rounded-md text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="lg:hidden shrink-0 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 inline-flex items-center justify-center rounded-lg text-slate-200 bg-[#131d33] hover:bg-[#1a2440] border border-[#2d3b5e] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
 
             <div className="min-w-0 flex-1">
-              <div className="hidden lg:flex items-center gap-2 text-[11px] text-slate-400 mb-1">
-                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" /> Ticket
-              </div>
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   aria-hidden="true"
@@ -380,7 +376,7 @@ export function TicketPage({ ticketId, onBack }: Props) {
                 />
                 <span className="sr-only lg:hidden">Status: {statusMeta.label}.</span>
                 <h1
-                  className="min-w-0 text-sm lg:text-base font-semibold text-slate-100 truncate"
+                  className="font-display min-w-0 text-sm lg:text-base font-semibold tracking-tight text-slate-100 truncate"
                   title={ticket.subject}
                 >
                   {ticket.subject}
@@ -390,7 +386,7 @@ export function TicketPage({ ticketId, onBack }: Props) {
                 <StatusBadge status={ticket.status} />
                 <PriorityBadge priority={ticket.priority} />
                 {ticket.category && (
-                  <span className="text-[11px] uppercase tracking-wider text-slate-400">
+                  <span className="inline-flex items-center h-5 px-2 rounded-full text-[11px] leading-none uppercase tracking-wider text-slate-300 bg-[#131d33] ring-1 ring-[#2d3b5e]">
                     {ticket.category}
                   </span>
                 )}
@@ -402,7 +398,7 @@ export function TicketPage({ ticketId, onBack }: Props) {
                 type="button"
                 aria-label="Ticket details"
                 title="Ticket details"
-                className="xl:hidden shrink-0 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 inline-flex items-center justify-center gap-1.5 rounded-md lg:px-3 text-xs font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                className="xl:hidden shrink-0 min-w-11 min-h-11 [@media(pointer:fine)]:min-w-9 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-1.5 rounded-lg lg:px-3 text-xs font-medium text-slate-200 bg-[#131d33] hover:bg-[#1a2440] border border-[#2d3b5e] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
               >
                 <PanelRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="hidden lg:inline">Details</span>
@@ -412,7 +408,7 @@ export function TicketPage({ ticketId, onBack }: Props) {
 
           <div
             ref={scrollRef}
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.25rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.25rem,env(safe-area-inset-right,0px))] bg-slate-950"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.25rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.25rem,env(safe-area-inset-right,0px))] bg-[#0a0e1a]"
           >
             <MessageList
               messages={messages}
@@ -440,12 +436,12 @@ export function TicketPage({ ticketId, onBack }: Props) {
 
         {/* Slide-over Details Dialog on < xl */}
         <Dialog.Portal>
-          <Dialog.Overlay className="xl:hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs" />
+          <Dialog.Overlay className="xl:hidden fixed inset-0 z-50 bg-[#0a0e1a]/75 backdrop-blur-xs" />
           <Dialog.Content
-            className="xl:hidden fixed inset-y-0 right-0 z-50 w-[min(24rem,calc(100vw-2.5rem))] h-dvh bg-slate-950 border-l border-slate-800 shadow-2xl flex flex-col overscroll-contain pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pr-[env(safe-area-inset-right,0px)] focus:outline-none"
+            className="xl:hidden fixed inset-y-0 right-0 z-50 w-[min(24rem,calc(100vw-2.5rem))] h-dvh bg-[#0f1729]/95 backdrop-blur border-l border-[#1c2541] shadow-2xl flex flex-col overscroll-contain pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pr-[env(safe-area-inset-right,0px)] focus:outline-none"
           >
-            <div className="shrink-0 min-h-14 px-4 py-1.5 border-b border-slate-800 flex items-center justify-between gap-2">
-              <Dialog.Title className="text-sm font-semibold text-slate-100">
+            <div className="shrink-0 min-h-14 px-4 py-1.5 border-b border-[#1c2541] flex items-center justify-between gap-2">
+              <Dialog.Title className="font-display text-sm font-semibold text-slate-100">
                 Ticket details
               </Dialog.Title>
               <Dialog.Description className="sr-only">
@@ -455,7 +451,7 @@ export function TicketPage({ ticketId, onBack }: Props) {
                 <button
                   type="button"
                   aria-label="Close ticket details"
-                  className="inline-flex items-center justify-center min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="inline-flex items-center justify-center min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-[#1a2440] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>

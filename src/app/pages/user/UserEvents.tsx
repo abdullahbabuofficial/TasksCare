@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Trophy, CheckCircle2, Lock, Sparkles, Truck, XCircle, Clock,
-  Gift, ChevronRight, Loader2, RefreshCw,
+  Gift, Loader2, RefreshCw,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -13,6 +13,7 @@ import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { PageContainer } from "../../components/ui/page-container";
 import { Icon3D } from "../../components/ui/icon-3d";
+import { EmptyState } from "../../components/EmptyState";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
@@ -243,7 +244,7 @@ export function UserEvents() {
                   type="button"
                   size="sm"
                   variant="on-hero"
-                  className="h-auto min-h-11 [@media(pointer:fine)]:min-h-7 gap-1.5 rounded-full border-white/15 bg-white/[0.07] px-3 py-1.5 [@media(pointer:fine)]:px-2.5 [@media(pointer:fine)]:py-1 text-[11px] font-medium text-slate-200 hover:bg-white/[0.14] hover:text-white"
+                  className="h-auto min-h-11 [@media(pointer:fine)]:min-h-8 gap-1.5 rounded-full border-white/15 bg-white/[0.07] px-3 py-1.5 [@media(pointer:fine)]:px-2.5 [@media(pointer:fine)]:py-1 text-[11px] font-medium text-slate-200 hover:bg-white/[0.14] hover:text-white"
                   onClick={() => void refresh()}
                   disabled={loading || refreshing}
                 >
@@ -276,8 +277,8 @@ export function UserEvents() {
                 {completed.toLocaleString()}
               </p>
             </div>
-            <div className="min-w-0 rounded-xl border border-amber-300/20 bg-amber-300/[0.07] p-2.5 shadow-[inset_0_1px_0_rgba(254,243,199,0.14)] backdrop-blur-sm sm:p-3.5">
-              <p className="truncate text-[11px] font-semibold uppercase tracking-normal text-amber-200/90 sm:tracking-wider">
+            <div className="min-w-0 rounded-xl border border-white/[0.1] bg-white/[0.06] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm sm:p-3.5">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-normal text-slate-300 sm:tracking-wider">
                 Prizes
               </p>
               <p className="mt-1 text-lg font-bold tabular-nums text-amber-200 sm:text-2xl">
@@ -312,7 +313,7 @@ export function UserEvents() {
               </div>
               <Progress
                 value={(completed / nextMilestone.thresholdTasks) * 100}
-                className="mt-3 h-2 bg-white/15 [&>div]:bg-gradient-to-r [&>div]:from-amber-200 [&>div]:via-amber-300 [&>div]:to-amber-500"
+                className="mt-3 h-2 bg-white/20 ring-1 ring-inset ring-white/10 [&>div]:bg-gradient-to-r [&>div]:from-amber-200 [&>div]:via-amber-300 [&>div]:to-amber-500"
               />
               <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums">
                 <span className="text-slate-300">
@@ -348,12 +349,13 @@ export function UserEvents() {
               </Button>
             </Card>
           ) : events.length === 0 ? (
-            <Card className="gap-0 p-8 text-center sm:p-10">
-              <Gift className="mx-auto size-10 text-muted-foreground/60" />
-              <p className="mt-3 text-sm text-muted-foreground">
-                No prize events are running right now. Check back soon.
-              </p>
-            </Card>
+            <EmptyState
+              bordered
+              compact
+              icon={Gift}
+              title="No active prize events"
+              description="No prize events are running right now. Check back soon."
+            />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {events.map((event) => {
@@ -361,7 +363,7 @@ export function UserEvents() {
                 const eligible = completed >= event.thresholdTasks;
                 const pct = Math.min(100, Math.round((completed / event.thresholdTasks) * 100));
                 return (
-                  <Card key={event.id} className="gap-0 overflow-hidden flex flex-col">
+                  <Card key={event.id} className="gap-0 overflow-hidden rounded-xl flex flex-col">
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
                       {event.prizeImageUrl ? (
                         <img
@@ -375,10 +377,14 @@ export function UserEvents() {
                           <Gift className="size-10" />
                         </div>
                       )}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/60 via-slate-950/20 to-transparent"
+                      />
                       <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-1.5">
                         <Badge
                           variant="outline"
-                          className="border-white/40 bg-black/45 text-white backdrop-blur-md"
+                          className="border-white/20 bg-slate-950/80 text-white backdrop-blur-md shadow-xs"
                         >
                           {event.thresholdTasks.toLocaleString()} tasks
                         </Badge>
@@ -386,8 +392,8 @@ export function UserEvents() {
                           <Badge
                             variant="outline"
                             className={cn(
-                              "backdrop-blur-md",
                               STATUS_LABELS[claim.status].className,
+                              "bg-card/95 backdrop-blur-md shadow-xs",
                             )}
                           >
                             {STATUS_LABELS[claim.status].label}
@@ -460,16 +466,15 @@ export function UserEvents() {
               </Button>
             </Card>
           ) : myClaims.length === 0 ? (
-            <Card className="gap-0 p-8 text-center sm:p-10">
-              <Trophy className="mx-auto size-10 text-muted-foreground/60" />
-              <p className="mt-3 text-sm text-muted-foreground">
-                You haven't claimed any prizes yet. Hit a milestone and your claims will show up here.
-              </p>
-              <Button variant="outline" className="mt-4 gap-2" onClick={() => setActiveTab("available")}>
-                Browse prizes
-                <ChevronRight className="size-3.5" />
-              </Button>
-            </Card>
+            <EmptyState
+              bordered
+              compact
+              icon={Trophy}
+              title="No claims yet"
+              description="You haven't claimed any prizes yet. Hit a milestone and your claims will show up here."
+              actionLabel="Browse prizes"
+              onAction={() => setActiveTab("available")}
+            />
           ) : (
             myClaims.map((claim) => {
               const Icon = STATUS_LABELS[claim.status].icon;

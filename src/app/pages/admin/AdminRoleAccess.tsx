@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Label } from "../../components/ui/label";
 import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
 import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
 import { Switch } from "../../components/ui/switch";
 import { toast } from "sonner";
 import { loadPlatformSettingsMap, savePlatformSettingsMap } from "@/lib/api/mutationApi";
@@ -137,9 +138,15 @@ export function AdminRoleAccess() {
 
   return (
     <PageContainer variant="dashboard">
-      <Card className="p-4 sm:p-5">
-        <h1 className="text-xl font-semibold">Role & Capability Templates</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+      <PageHeader
+        eyebrow="Admin"
+        icon={Shield}
+        title="Role & Capability Templates"
+        description="Document intended capabilities per role. Live access is enforced by database row-level security."
+      />
+
+      <Card className="gap-0 p-4 sm:p-5">
+        <p className="text-sm text-muted-foreground">
           Users and agents are the same account family. Agent is an upgraded user with campaign creation, recharge, review, and custom reward capabilities. Individual restrictions are managed from the Users detail page.
         </p>
         <p className="mt-2 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
@@ -147,14 +154,14 @@ export function AdminRoleAccess() {
         </p>
         {!isSuperAdmin && (
           <p className="mt-2 break-words text-sm font-medium text-warning-text">
-            Viewing only: templates can be edited only by the Super Admin ({superAdminEmail}).
+            Viewing only: templates can be edited only by the Super Admin{superAdminEmail ? ` (${superAdminEmail})` : ""}.
           </p>
         )}
       </Card>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {roles.map((role, idx) => (
-          <Card key={role.name} className="p-3.5 sm:p-4">
+          <Card key={role.name} className="gap-0 p-3.5 sm:p-4">
             <div className="flex items-center gap-3">
               <Icon3D
                 icon={Shield}
@@ -174,7 +181,7 @@ export function AdminRoleAccess() {
 
       {/* Mobile & Tablet Role Selector + Categorized Permission Cards */}
       <div className="space-y-4 lg:hidden">
-        <Card className="p-3.5">
+        <Card className="gap-0 p-3.5">
           <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Select Role Template
           </p>
@@ -207,7 +214,7 @@ export function AdminRoleAccess() {
         {activeMobileRole && (
           <div className="space-y-3">
             {categories.map((category) => (
-              <Card key={`mobile-cat-${category}`} className="overflow-hidden">
+              <Card key={`mobile-cat-${category}`} className="gap-0 overflow-hidden">
                 <div className="border-b bg-muted/40 px-4 py-2.5">
                   <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {category}
@@ -250,42 +257,42 @@ export function AdminRoleAccess() {
       </div>
 
       {/* Desktop Matrix Table */}
-      <Card className="hidden overflow-hidden lg:block">
+      <Card className="hidden gap-0 overflow-hidden lg:block">
         <div
           tabIndex={0}
           role="region"
           aria-label="Role capability permissions matrix"
           className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <table className="w-full min-w-[920px]">
-            <thead className="border-b bg-muted/50">
+          <table className="w-full min-w-[640px] border-separate border-spacing-0">
+            <thead className="bg-muted">
               <tr>
-                <th className="sticky left-0 z-20 border-r border-border/60 bg-muted p-4 text-left text-sm font-medium">Capability</th>
+                <th className="sticky left-0 z-20 border-b border-r border-border/60 border-b-border bg-muted p-4 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Capability</th>
                 {roles.map((role) => (
-                  <th key={role.name} className="p-4 text-center text-sm font-medium">{role.name}</th>
+                  <th key={role.name} className="border-b border-border bg-muted p-4 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">{role.name}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {categories.map((category) => (
                 <Fragment key={category}>
-                  <tr className="border-b bg-muted/30">
-                    <td colSpan={roles.length + 1} className="p-3 text-sm font-semibold">
+                  <tr className="bg-muted/30">
+                    <td colSpan={roles.length + 1} className="border-b border-border p-3 text-sm font-semibold">
                       <span className="sticky left-3 inline-block">{category}</span>
                     </td>
                   </tr>
                   {permissions
                     .filter((p) => p.category === category)
                     .map((permission) => (
-                      <tr key={permission.id} className="group border-b hover:bg-muted/50">
-                        <td className="sticky left-0 z-10 border-r border-border/60 bg-card p-4 transition-colors group-hover:bg-muted/50">
+                      <tr key={permission.id} className="group transition-colors hover:bg-muted">
+                        <td className="sticky left-0 z-10 border-b border-r border-border/60 border-b-border bg-card p-4 transition-colors group-hover:bg-muted">
                           <div className="flex items-center gap-2">
-                            <Lock className="size-4 shrink-0 text-muted-foreground" />
+                            <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span className="text-sm">{permission.label}</span>
                           </div>
                         </td>
                         {roles.map((role, roleIndex) => (
-                          <td key={`${role.name}-${permission.id}`} className="p-4 text-center">
+                          <td key={`${role.name}-${permission.id}`} className="border-b border-border p-4 text-center">
                             <Switch
                               aria-label={`${permission.label} for ${role.name}`}
                               checked={role.permissions.includes(permission.id)}
@@ -303,8 +310,8 @@ export function AdminRoleAccess() {
         </div>
       </Card>
 
-      <Card className="p-4 sm:p-6">
-        <h3 className="font-medium">Permission Notes</h3>
+      <Card className="gap-0 p-4 sm:p-6">
+        <h2 className="text-base font-medium">Permission Notes</h2>
         <div className="mt-3 space-y-2 text-sm text-muted-foreground">
           <p>• Super Admin has all permissions and cannot be modified, demoted, or restricted.</p>
           <p>• Agent is an upgraded user with campaign creation, recharge, review, and custom reward capabilities.</p>

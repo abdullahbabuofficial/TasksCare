@@ -2,20 +2,23 @@ import { useState } from "react";
 import {
   MessageCircle,
   Mail,
-  ChevronDown,
-  ChevronUp,
   BookOpen,
   Zap,
   DollarSign,
   Users,
   Shield,
-  ArrowRight,
 } from "lucide-react";
-import { Card } from "../../components/ui/card";
 import { SearchInput } from "../../components/ui/filter-bar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from "../../components/ui/accordion";
 import { PageContainer } from "../../components/ui/page-container";
-import { ListSurface } from "../../components/ui/list-row";
+import { ListRow, ListSurface } from "../../components/ui/list-row";
+import { EmptyState } from "../../components/EmptyState";
 import { SupportChatDialog } from "../../components/SupportChatDialog";
 import { cn } from "@/lib/utils";
 
@@ -118,29 +121,32 @@ const faqs = [
   },
 ];
 
-function FAQItem({ q, a }: { q: string; a: string }) {
-  const [open, setOpen] = useState(false);
+function FAQAccordion({
+  items,
+  prefix,
+}: {
+  items: ReadonlyArray<{ q: string; a: string }>;
+  prefix: string;
+}) {
   return (
-    <div className="w-full">
-      <button
-        type="button"
-        aria-expanded={open}
-        className="group flex min-h-11 w-full cursor-pointer touch-manipulation items-start justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
-        onClick={() => setOpen(!open)}
-      >
-        <span className="flex-1 text-sm font-medium">{q}</span>
-        {open ? (
-          <ChevronUp className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        ) : (
-          <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        )}
-      </button>
-      {open && (
-        <div className="px-4 pb-4 pt-0.5 text-sm leading-relaxed text-muted-foreground select-text">
-          {a}
-        </div>
-      )}
-    </div>
+    <ListSurface>
+      <Accordion type="single" collapsible className="w-full">
+        {items.map((item, i) => (
+          <AccordionItem
+            key={`${prefix}-${i}-${item.q.substring(0, 30)}`}
+            value={`${prefix}-${i}`}
+            className="border-border/60"
+          >
+            <AccordionTrigger className="min-h-11 rounded-none px-4 py-3.5 text-sm font-medium hover:no-underline">
+              {item.q}
+            </AccordionTrigger>
+            <AccordionContent className="px-4 pb-4 pt-0.5 text-sm leading-relaxed text-muted-foreground select-text">
+              {item.a}
+            </AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>
+    </ListSurface>
   );
 }
 
@@ -173,15 +179,17 @@ export function UserHelp() {
       {searchQuery && filteredFAQs && (
         <>
           {filteredFAQs.length === 0 ? (
-            <Card className="gap-0 p-8 text-center text-sm text-muted-foreground">
-              No matches
-            </Card>
+            <EmptyState
+              compact
+              bordered
+              icon={BookOpen}
+              title="No matching articles"
+              description="Try another keyword or clear your search to browse all help topics."
+              actionLabel="Clear search"
+              onAction={() => setSearchQuery("")}
+            />
           ) : (
-            <ListSurface>
-              {filteredFAQs.map((faq, i) => (
-                <FAQItem key={`faq-${i}-${faq.q.substring(0, 30)}`} q={faq.q} a={faq.a} />
-              ))}
-            </ListSurface>
+            <FAQAccordion items={filteredFAQs} prefix="search" />
           )}
         </>
       )}
@@ -211,11 +219,7 @@ export function UserHelp() {
                     </span>
                     <h2 className="text-sm font-semibold">{cat.category}</h2>
                   </div>
-                  <ListSurface>
-                    {cat.items.map((item, i) => (
-                      <FAQItem key={`item-${i}-${item.q.substring(0, 30)}`} q={item.q} a={item.a} />
-                    ))}
-                  </ListSurface>
+                  <FAQAccordion items={cat.items} prefix={cat.category} />
                 </div>
               );
             })}
@@ -232,11 +236,7 @@ export function UserHelp() {
                     </span>
                     <h2 className="text-sm font-semibold">{cat.category}</h2>
                   </div>
-                  <ListSurface>
-                    {cat.items.map((item, i) => (
-                      <FAQItem key={`refer-sec-${i}-${item.q.substring(0, 30)}`} q={item.q} a={item.a} />
-                    ))}
-                  </ListSurface>
+                  <FAQAccordion items={cat.items} prefix={cat.category} />
                 </div>
               );
             })}
@@ -246,37 +246,25 @@ export function UserHelp() {
 
       {/* Contact channels */}
       <ListSurface>
-        <button
-          type="button"
+        <ListRow
+          icon={MessageCircle}
+          accent="primary"
+          title="Live Chat"
+          subtitle="Talk to a consultant — replies arrive in real time"
+          showChevron
           onClick={() => setChatOpen(true)}
-          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <MessageCircle className="size-4" strokeWidth={2.25} aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">Live Chat</span>
-            <span className="block text-[11px] text-muted-foreground">
-              Talk to a consultant — replies arrive in real time
-            </span>
-          </span>
-          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-        </button>
-
+        />
         <a
           href="mailto:support@taskscare.com"
-          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
+          className="block transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success-text">
-            <Mail className="size-4" strokeWidth={2.25} aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">support@taskscare.com</span>
-            <span className="block text-[11px] text-muted-foreground">
-              Email our support team — responses within 24 hours
-            </span>
-          </span>
-          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <ListRow
+            icon={Mail}
+            accent="success"
+            title="support@taskscare.com"
+            subtitle="Email our support team — responses within 24 hours"
+            showChevron
+          />
         </a>
       </ListSurface>
 

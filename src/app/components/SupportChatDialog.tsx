@@ -49,8 +49,12 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
 import { Input } from "./ui/input";
+import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
+import { Icon3D } from "./ui/icon-3d";
+import { EmptyState } from "./EmptyState";
 import { cn } from "@/lib/utils";
 import { useApp } from "../contexts/AppContext";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
@@ -92,12 +96,19 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_TONE: Record<string, string> = {
-  open: "bg-primary/10 text-primary",
-  pending_user: "bg-warning/15 text-warning-text",
-  pending_staff: "bg-accent/15 text-accent-text",
-  resolved: "bg-success/10 text-success-text",
-  closed: "bg-muted text-muted-foreground",
+  open: "border-primary/30 bg-primary/10 text-primary",
+  pending_user: "border-warning/30 bg-warning/15 text-warning-text",
+  pending_staff: "border-accent/30 bg-accent/15 text-accent-text",
+  resolved: "border-success/30 bg-success/10 text-success-text",
+  closed: "border-border/70 bg-muted text-muted-foreground",
 };
+
+interface ThreadHeaderState {
+  subject: string;
+  status: string;
+  closed: boolean;
+  onResolve: () => void;
+}
 
 function shortDate(iso: string): string {
   const d = new Date(iso);
@@ -124,11 +135,25 @@ export function SupportChatDialog({ open, onOpenChange }: SupportChatDialogProps
   const { user } = useApp();
   const userId = user?.id ?? "";
   const [view, setView] = useState<View>({ kind: "list" });
+  const [threadHeader, setThreadHeader] = useState<ThreadHeaderState | null>(null);
+
+  const handleThreadResolved = useCallback(() => {
+    setView({ kind: "list" });
+  }, []);
 
   // Reset view when dialog reopens.
   useEffect(() => {
-    if (open) setView({ kind: "list" });
+    if (open) {
+      setView({ kind: "list" });
+      setThreadHeader(null);
+    }
   }, [open]);
+
+  useEffect(() => {
+    if (view.kind !== "thread") {
+      setThreadHeader(null);
+    }
+  }, [view.kind]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -143,32 +168,61 @@ export function SupportChatDialog({ open, onOpenChange }: SupportChatDialogProps
           {view.kind !== "list" && (
             <button
               onClick={() => setView({ kind: "list" })}
-              className="-ml-1.5 inline-flex size-11 [@media(pointer:fine)]:size-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-md hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-ml-1.5 inline-flex size-11 [@media(pointer:fine)]:size-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Back"
               type="button"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
             </button>
           )}
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <MessageCircle className="size-4" strokeWidth={2.25} aria-hidden="true" />
-            </span>
+          <div className="flex items-center gap-2.5 flex-1 min-w-0">
+            {view.kind !== "thread" && (
+              <Icon3D icon={MessageCircle} variant="primary" size="sm" />
+            )}
             <div className="min-w-0 flex-1">
               <DialogTitle className="truncate text-sm font-semibold leading-tight">
                 {view.kind === "thread"
-                  ? "Conversation"
+                  ? threadHeader?.subject || "Conversation"
                   : view.kind === "new"
                     ? "New conversation"
                     : "Live Chat Support"}
               </DialogTitle>
-              <DialogDescription className="truncate text-[11px] text-muted-foreground leading-tight">
-                {view.kind === "thread"
-                  ? "Replies arrive here automatically."
-                  : "We typically reply within a few hours."}
-              </DialogDescription>
+              {view.kind === "thread" && threadHeader ? (
+                <>
+                  <DialogDescription className="sr-only">
+                    Live support conversation. Replies arrive automatically.
+                  </DialogDescription>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "py-0 text-[11px] font-medium",
+                        STATUS_TONE[threadHeader.status] ?? "border-border/70 bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {STATUS_LABEL[threadHeader.status] ?? threadHeader.status}
+                    </Badge>
+                  </div>
+                </>
+              ) : (
+                <DialogDescription className="truncate text-[11px] text-muted-foreground leading-tight">
+                  {view.kind === "thread"
+                    ? "Replies arrive here automatically."
+                    : "We typically reply within a few hours."}
+                </DialogDescription>
+              )}
             </div>
           </div>
+          {view.kind === "thread" && threadHeader && !threadHeader.closed && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={threadHeader.onResolve}
+              className="shrink-0 gap-1 text-xs"
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden="true" /> Resolve
+            </Button>
+          )}
         </DialogHeader>
 
         <div className="flex-1 min-h-0 flex flex-col">
@@ -189,7 +243,8 @@ export function SupportChatDialog({ open, onOpenChange }: SupportChatDialogProps
             <ChatThread
               ticketId={view.ticketId}
               userId={userId}
-              onResolved={() => setView({ kind: "list" })}
+              onResolved={handleThreadResolved}
+              onHeaderChange={setThreadHeader}
             />
           )}
         </div>
@@ -339,40 +394,43 @@ function TicketsList({
                 <li key={t.id}>
                   <button
                     onClick={() => onOpenTicket(t.id)}
-                    className="relative w-full text-left px-4 py-3 hover:bg-muted/40 transition-colors"
+                    className="w-full text-left px-4 py-3 hover:bg-muted/40 transition-colors"
                     type="button"
                   >
-                    {unread && (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-1 top-4 w-1.5 h-1.5 rounded-full bg-primary"
-                        />
-                        <span className="sr-only">Unread</span>
-                      </>
-                    )}
                     <div className="flex items-start justify-between gap-3">
-                      <p
-                        className={cn(
-                          "text-sm line-clamp-1",
-                          unread ? "font-semibold" : "font-medium",
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        {unread && (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="size-2 shrink-0 rounded-full bg-primary"
+                            />
+                            <span className="sr-only">Unread</span>
+                          </>
                         )}
-                      >
-                        {t.subject}
-                      </p>
+                        <p
+                          className={cn(
+                            "text-sm line-clamp-1",
+                            unread ? "font-semibold" : "font-medium",
+                          )}
+                        >
+                          {t.subject}
+                        </p>
+                      </div>
                       <span className="text-[11px] text-muted-foreground shrink-0">
                         {shortDate(t.last_message_at)}
                       </span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
-                      <span
+                      <Badge
+                        variant="outline"
                         className={cn(
-                          "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
-                          STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
+                          "py-0 text-[11px] font-medium",
+                          STATUS_TONE[t.status] ?? "border-border/70 bg-muted text-muted-foreground",
                         )}
                       >
                         {STATUS_LABEL[t.status] ?? t.status}
-                      </span>
+                      </Badge>
                       {t.assignee_id && (
                         <span className="text-[11px] text-muted-foreground">
                           Consultant assigned
@@ -392,18 +450,15 @@ function TicketsList({
 
 function EmptyTicketsCTA({ onNew }: { onNew: () => void }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center px-8 py-10">
-      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10">
-        <MessageCircle className="size-5 text-primary" />
-      </div>
-      <p className="text-sm font-medium">Need a hand?</p>
-      <p className="mt-1 text-xs text-muted-foreground max-w-xs">
-        Start a conversation with our consultants. Replies come straight here in real time.
-      </p>
-      <Button onClick={onNew} className="mt-4">
-        <Plus className="size-4" /> Start a conversation
-      </Button>
-    </div>
+    <EmptyState
+      compact
+      icon={MessageCircle}
+      title="Need a hand?"
+      description="Start a conversation with our consultants. Replies come straight here in real time."
+      actionLabel="Start a conversation"
+      onAction={onNew}
+      className="h-full"
+    />
   );
 }
 
@@ -445,9 +500,9 @@ function NewTicketForm({
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         <div className="space-y-1.5">
-          <label htmlFor="support-ticket-subject" className="text-xs font-medium text-muted-foreground">
+          <Label htmlFor="support-ticket-subject" className="text-xs font-medium text-muted-foreground">
             Subject
-          </label>
+          </Label>
           <Input
             id="support-ticket-subject"
             placeholder="e.g. Withdrawal not credited"
@@ -458,9 +513,9 @@ function NewTicketForm({
           />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="support-ticket-message" className="text-xs font-medium text-muted-foreground">
+          <Label htmlFor="support-ticket-message" className="text-xs font-medium text-muted-foreground">
             Message
-          </label>
+          </Label>
           <Textarea
             id="support-ticket-message"
             rows={6}
@@ -477,7 +532,7 @@ function NewTicketForm({
         </div>
       </div>
       <div className="border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] flex items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel} disabled={submitting}>
+        <Button variant="outline" onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
         <Button onClick={() => void submit()} disabled={submitting}>
@@ -493,10 +548,12 @@ function ChatThread({
   ticketId,
   userId,
   onResolved,
+  onHeaderChange,
 }: {
   ticketId: string;
   userId: string;
   onResolved: () => void;
+  onHeaderChange: (header: ThreadHeaderState | null) => void;
 }) {
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
@@ -718,7 +775,7 @@ function ChatThread({
     [messages],
   );
 
-  async function markResolved() {
+  const markResolved = useCallback(async () => {
     try {
       await resolveMyTicket(ticketId);
       toast.success("Marked as resolved");
@@ -726,7 +783,20 @@ function ChatThread({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not update status");
     }
-  }
+  }, [onResolved, ticketId]);
+
+  useEffect(() => {
+    if (!ticket) {
+      onHeaderChange(null);
+      return;
+    }
+    onHeaderChange({
+      subject: ticket.subject,
+      status: ticket.status,
+      closed,
+      onResolve: () => void markResolved(),
+    });
+  }, [ticket, closed, markResolved, onHeaderChange]);
 
   if (loading) {
     return (
@@ -759,30 +829,6 @@ function ChatThread({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <div className="px-4 py-2.5 border-b bg-muted/30 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium truncate">{ticket.subject}</p>
-          <span
-            className={cn(
-              "mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
-              STATUS_TONE[ticket.status] ?? "bg-muted text-muted-foreground",
-            )}
-          >
-            {STATUS_LABEL[ticket.status] ?? ticket.status}
-          </span>
-        </div>
-        {!closed && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => void markResolved()}
-            className="min-h-10 text-xs md:min-h-8"
-          >
-            <CheckCircle2 className="size-3.5" aria-hidden="true" /> Resolve
-          </Button>
-        )}
-      </div>
-
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-3">
         {groups.length === 0 ? (
           <div className="text-center text-muted-foreground text-sm py-8">No messages yet.</div>
@@ -850,20 +896,18 @@ function ChatThread({
             className="hidden"
             onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
           />
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
             onClick={() => fileInputRef.current?.click()}
             disabled={sending || closed}
             aria-label="Attach file"
             title="Attach a file (PNG, JPG, GIF, WEBP, or PDF — max 5 MB)"
-            className={cn(
-              "size-11 [@media(pointer:fine)]:size-9 shrink-0 inline-flex cursor-pointer touch-manipulation items-center justify-center rounded-md",
-              "border border-input bg-background hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-            )}
+            className="size-11 [@media(pointer:fine)]:size-9 shrink-0"
           >
             <Paperclip className="size-4 text-muted-foreground" aria-hidden="true" />
-          </button>
+          </Button>
           <Textarea
             rows={1}
             maxLength={10_000}

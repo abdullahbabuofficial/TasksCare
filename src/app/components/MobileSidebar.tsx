@@ -57,10 +57,12 @@ export function MobileSidebar({
         side="left"
         className="flex w-[min(84vw,19rem)] flex-col gap-0 p-0 pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pb-0"
       >
-        <SheetHeader className="flex h-16 shrink-0 flex-row items-center border-b border-border/80 px-4 pr-14 py-0">
-          <SheetTitle className="flex min-w-0 items-center leading-none">
-            <BrandLogo size="sm" loading="eager" />
-          </SheetTitle>
+        <SheetHeader className="shrink-0 border-b border-border/80 p-0 px-4 pr-14">
+          <div className="flex h-16 items-center">
+            <SheetTitle className="flex min-w-0 items-center leading-none">
+              <BrandLogo size="sm" loading="eager" />
+            </SheetTitle>
+          </div>
           <SheetDescription className="sr-only">
             {roleLabel(role)} navigation menu and account controls
           </SheetDescription>
@@ -143,7 +145,7 @@ export function MobileSidebar({
 
           <nav
             aria-label="Sidebar navigation"
-            className="space-y-5 px-3 py-4"
+            className="scroll-fade-y space-y-5 px-3 py-4 pb-6"
           >
             {sections.map((section, idx) => (
               <div key={section.title ?? idx}>
@@ -166,21 +168,21 @@ export function MobileSidebar({
                       className={cn(
                         "group flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/45",
                         isActive
-                          ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_color-mix(in_srgb,var(--primary)_55%,transparent),inset_0_1px_0_rgba(255,255,255,0.22)]"
+                          ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_color-mix(in_srgb,var(--primary)_55%,transparent),inset_0_1px_0_rgba(255,255,255,0.22)] dark:bg-gradient-to-r dark:from-[#1d4ed8] dark:to-[#2563eb] dark:text-white dark:shadow-[0_6px_18px_-6px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.18)]"
                           : "text-foreground/85 hover:bg-muted/75 hover:text-foreground",
                       )}
                     >
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+                          "flex size-7 shrink-0 items-center justify-center rounded-lg",
                           isActive
-                            ? "bg-primary-foreground/15 text-primary-foreground ring-1 ring-primary-foreground/25 dark:bg-black/15 dark:ring-black/20"
+                            ? "bg-primary-foreground/15 text-primary-foreground ring-1 ring-primary-foreground/25 dark:bg-white/15 dark:text-white dark:ring-white/25"
                             : NAV_ICON_TONE_CLASS[item.tone],
                         )}
                       >
                         <Icon
-                          className="size-[18px] shrink-0"
+                          className="size-4 shrink-0"
                           strokeWidth={isActive ? 2.2 : 2}
                           aria-hidden="true"
                         />
@@ -227,13 +229,13 @@ export function MobileSidebar({
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+                "flex size-7 shrink-0 items-center justify-center rounded-lg",
                 NAV_ICON_TONE_CLASS.red,
               )}
             >
-              <LogOut className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
+              <LogOut className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
             </span>
-            Log out
+            Sign out
           </Button>
         </div>
       </SheetContent>

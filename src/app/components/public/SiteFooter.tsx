@@ -125,7 +125,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 )}
                 aria-label="TasksCare home"
               >
-                <BrandLogo size="xl" />
+                <BrandLogo size="lg" />
               </a>
               <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
                 Work smart. Earn more. Grow without limits. Real microtasks from trusted brands,

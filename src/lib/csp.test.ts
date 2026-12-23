@@ -72,8 +72,6 @@ function walkFiles(dir: string, extensions: Set<string>): string[] {
 const ALLOWED_INLINE_STYLE_FILES = new Set([
   "src/app/components/ui/progress.tsx",
   "src/app/components/ui/chart.tsx",
-  "src/app/pages/public/PublicBlog.tsx",
-  "src/app/pages/admin/AdminReports.tsx",
 ]);
 
 describe("Content-Security-Policy hardening", () => {

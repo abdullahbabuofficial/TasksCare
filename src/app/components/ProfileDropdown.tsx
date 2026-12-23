@@ -51,13 +51,13 @@ export function ProfileDropdown({
         <Button
           type="button"
           variant="ghost"
-          className="relative size-11 rounded-full p-0 md:size-10"
+          className="relative -mr-0.5 size-10 rounded-full p-0 md:size-9 [@media(pointer:coarse)]:size-11"
           aria-label="Account menu"
         >
           <UserAvatar
             name={userName}
             avatarUrl={userAvatarUrl}
-            className="size-9 md:size-8"
+            className="size-8 ring-1 ring-border/70 dark:ring-white/15"
             fallbackClassName="bg-gradient-to-br from-[#2563eb] via-[#0b57d0] to-[#003b9d] text-xs font-bold text-white sm:text-sm"
           />
         </Button>
@@ -199,7 +199,7 @@ export function ProfileDropdown({
             >
               <LogOut className="size-4" strokeWidth={2} aria-hidden="true" />
             </span>
-            Log out
+            Sign out
           </DropdownMenuItem>
         </div>
       </DropdownMenuContent>

@@ -176,7 +176,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
           >
             Contact
           </Badge>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
+          <h1 className="mt-4 text-3xl font-bold leading-[1.12] tracking-tight sm:text-4xl lg:text-5xl">
             Get in touch with the TasksCare team.
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -190,7 +190,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Form */}
           <div className="lg:col-span-7">
-            <Card className="gap-0 rounded-2xl border-border/60 p-6 sm:p-8">
+            <Card className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs sm:p-7">
               <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
                 Send us a message
               </h2>
@@ -264,17 +264,15 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                           }}
                           className={cn("mt-2 h-11", errors.name && "border-destructive")}
                         />
-                        <div className="mt-1 min-h-4">
-                          {errors.name && (
-                            <p
-                              id="contact-name-error"
-                              role="alert"
-                              className="text-xs text-destructive"
-                            >
-                              {errors.name}
-                            </p>
-                          )}
-                        </div>
+                        {errors.name && (
+                          <p
+                            id="contact-name-error"
+                            role="alert"
+                            className="mt-1.5 text-xs text-destructive"
+                          >
+                            {errors.name}
+                          </p>
+                        )}
                       </div>
                       <div>
                         <Label htmlFor="contact-email" className="text-sm font-medium">
@@ -306,17 +304,15 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                           }}
                           className={cn("mt-2 h-11", errors.email && "border-destructive")}
                         />
-                        <div className="mt-1 min-h-4">
-                          {errors.email && (
-                            <p
-                              id="contact-email-error"
-                              role="alert"
-                              className="text-xs text-destructive"
-                            >
-                              {errors.email}
-                            </p>
-                          )}
-                        </div>
+                        {errors.email && (
+                          <p
+                            id="contact-email-error"
+                            role="alert"
+                            className="mt-1.5 text-xs text-destructive"
+                          >
+                            {errors.email}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -411,10 +407,10 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
 
           {/* Side info */}
           <div className="space-y-4 lg:col-span-5">
-            <Card className="gap-0 rounded-2xl border-border/60 p-6">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <Card className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs sm:p-7">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Direct contact
-              </p>
+              </h2>
               <ul className="mt-4 space-y-4">
                 <li className="flex items-start gap-3">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -438,7 +434,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                         size="icon"
                         onClick={() => void handleCopyEmail()}
                         aria-label={copiedEmail ? "Support email copied" : "Copy support email"}
-                        className="shrink-0"
+                        className="shrink-0 border border-border/70 bg-muted/40 hover:bg-muted"
                       >
                         {copiedEmail ? (
                           <Check className="size-4 text-success" aria-hidden="true" />
@@ -491,30 +487,33 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
               </ul>
             </Card>
 
-            <Card className="gap-0 rounded-2xl border-border/60 p-6">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <Card className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs sm:p-7">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Response times
-              </p>
+              </h2>
               <ul className="mt-4 space-y-3 text-sm">
-                <li className="flex items-start gap-3">
-                  <Clock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <li className="flex items-center gap-3">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Clock className="size-4" aria-hidden="true" />
+                  </span>
                   <span>
                     <span className="font-medium">General questions:</span> within{" "}
                     <span className="tabular-nums">24</span> hours
                   </span>
                 </li>
-                <li className="flex items-start gap-3">
-                  <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                <li className="flex items-center gap-3">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning-text">
+                    <Clock className="size-4" aria-hidden="true" />
+                  </span>
                   <span>
                     <span className="font-medium">Withdrawal issues:</span> within{" "}
                     <span className="tabular-nums">12</span> hours
                   </span>
                 </li>
-                <li className="flex items-start gap-3">
-                  <ShieldCheck
-                    className="mt-0.5 size-4 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
+                <li className="flex items-center gap-3">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
+                    <ShieldCheck className="size-4" aria-hidden="true" />
+                  </span>
                   <span>
                     <span className="font-medium">KYC re-review:</span> within{" "}
                     <span className="tabular-nums">48</span> hours

@@ -394,6 +394,9 @@ function tabFromAppPath(pathname: string, role: UserRole): { tab: string | null;
     settings: "settings",
     permissions: "role-access",
     access: "role-access",
+    roles: "role-access",
+    role: "role-access",
+    "role-access": "role-access",
     finance: "money",
     announcements: "announcements",
     announcement: "announcements",
@@ -759,6 +762,10 @@ function AuthFlow({
         onNavigateToForgotPassword={() => {}}
         hideRegister
         hideForgotPassword
+        hideGoogleSignIn
+        eyebrow="Admin Portal"
+        heroTitle="TasksCare Operations"
+        heroSubtitle="Manage platform queues, payouts, and security from one unified control plane."
         title="Admin Sign In"
         subtitle="Authorized administrators only"
       />
@@ -1279,7 +1286,7 @@ function AppContent() {
           tabIndex={-1}
           className={`min-w-0 flex-1 overflow-y-auto scroll-pt-4 scroll-pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:scroll-pb-6 focus:outline-none ${
             isSupportLauncherVisible
-              ? "pb-[calc(9rem+env(safe-area-inset-bottom,0px))] [@media(max-height:440px)]:pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-20"
+              ? "pb-[calc(10rem+env(safe-area-inset-bottom,0px))] [@media(max-height:440px)]:pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-24"
               : "pb-[calc(6rem+env(safe-area-inset-bottom,0px))] [@media(max-height:440px)]:pb-[max(1rem,env(safe-area-inset-bottom,0px))] md:pb-6"
           }`}
         >

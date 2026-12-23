@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  Headphones,
   Inbox,
   LifeBuoy,
   RefreshCw,
@@ -28,11 +29,15 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
+import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import { Skeleton } from "../../components/ui/skeleton";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { StatCard } from "../../components/StatCard";
+import { StatCardSkeleton } from "../../components/LoadingSkeletons";
+import { EmptyState } from "../../components/EmptyState";
 import {
   fetchSupportAnalyticsConsultants,
   fetchSupportAnalyticsSummary,
@@ -58,18 +63,18 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_TONE: Record<string, string> = {
-  open: "bg-primary/10 text-primary",
-  pending_user: "bg-warning/15 text-warning-text",
-  pending_staff: "bg-accent/15 text-accent-text",
-  resolved: "bg-success/10 text-success-text",
-  closed: "bg-muted text-muted-foreground",
+  open: "border-primary/30 bg-primary/10 text-primary",
+  pending_user: "border-warning/30 bg-warning/15 text-warning-text",
+  pending_staff: "border-accent/30 bg-accent/15 text-accent-text",
+  resolved: "border-success/30 bg-success/10 text-success-text",
+  closed: "border-border bg-muted text-muted-foreground",
 };
 
 const PRIORITY_TONE: Record<string, string> = {
-  low: "bg-muted text-muted-foreground",
-  normal: "bg-primary/10 text-primary",
-  high: "bg-warning/15 text-warning-text",
-  urgent: "bg-destructive/15 text-destructive-text",
+  low: "border-border bg-muted text-muted-foreground",
+  normal: "border-primary/30 bg-primary/10 text-primary",
+  high: "border-warning/30 bg-warning/15 text-warning-text",
+  urgent: "border-destructive/30 bg-destructive/15 text-destructive-text",
 };
 
 function fmtDuration(secs: number | null | undefined): string {
@@ -143,7 +148,9 @@ export function AdminSupport() {
   return (
     <PageContainer variant="dashboard">
       <PageHeader
-        title="Support analytics"
+        eyebrow="Admin"
+        icon={Headphones}
+        title="Support Analytics"
         description="Live metrics for the consultant desk. Open tickets, response times, and team load."
       />
 
@@ -165,73 +172,82 @@ export function AdminSupport() {
         <div
           role="group"
           aria-label="Analytics time window"
-          className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-card p-1"
+          className="inline-flex h-10 [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded-xl bg-muted p-1 text-muted-foreground"
         >
-          {WINDOWS.map((w) => (
-            <Button
-              key={w.value}
-              type="button"
-              size="sm"
-              variant={windowDays === w.value ? "default" : "ghost"}
-              aria-pressed={windowDays === w.value}
-              onClick={() => setWindowDays(w.value)}
-              className="h-10 text-xs md:h-8"
-            >
-              {w.label}
-            </Button>
-          ))}
+          {WINDOWS.map((w) => {
+            const active = windowDays === w.value;
+            return (
+              <button
+                key={w.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setWindowDays(w.value)}
+                className={cn(
+                  "inline-flex h-full [@media(pointer:coarse)]:min-h-11 items-center justify-center rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
+                  active
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {w.label}
+              </button>
+            );
+          })}
         </div>
         <Button
-          size="sm"
           variant="outline"
           onClick={() => void reload()}
           disabled={refreshing}
         >
-          <RefreshCw className={cn("size-3.5 mr-1.5", refreshing && "animate-spin")} />
+          <RefreshCw className={cn("mr-1.5 size-4", refreshing && "animate-spin")} aria-hidden="true" />
           Refresh
         </Button>
       </div>
 
       {/* KPI grid */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard
-          icon={Inbox}
-          label="Open tickets"
-          value={loading ? "…" : (summary?.open_total ?? 0)}
-          presentation="kpi"
-        />
-        <StatCard
-          icon={AlertTriangle}
-          label="Urgent open"
-          value={loading ? "…" : (summary?.urgent_open ?? 0)}
-          presentation="kpi"
-          iconColor="text-destructive-text"
-          iconBgColor="bg-destructive/10"
-        />
-        <StatCard
-          icon={LifeBuoy}
-          label="Unassigned"
-          value={loading ? "…" : (summary?.unassigned_open ?? 0)}
-          presentation="kpi"
-          iconColor="text-warning-text"
-          iconBgColor="bg-warning/15"
-        />
-        <StatCard
-          icon={CheckCircle2}
-          label={`Resolved · ${windowDays}d`}
-          value={loading ? "…" : (summary?.resolved_window ?? 0)}
-          presentation="kpi"
-          iconColor="text-success-text"
-          iconBgColor="bg-success/10"
-        />
-      </div>
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <StatCardSkeleton key={i} />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <StatCard
+            icon={Inbox}
+            label="Open tickets"
+            value={summary?.open_total ?? 0}
+          />
+          <StatCard
+            icon={AlertTriangle}
+            label="Urgent open"
+            value={summary?.urgent_open ?? 0}
+            iconColor="text-destructive-text"
+            iconBgColor="bg-destructive/10"
+          />
+          <StatCard
+            icon={LifeBuoy}
+            label="Unassigned"
+            value={summary?.unassigned_open ?? 0}
+            iconColor="text-warning-text"
+            iconBgColor="bg-warning/15"
+          />
+          <StatCard
+            icon={CheckCircle2}
+            label={`Resolved · ${windowDays}d`}
+            value={summary?.resolved_window ?? 0}
+            iconColor="text-success-text"
+            iconBgColor="bg-success/10"
+          />
+        </div>
+      )}
 
       {/* Response time + breakdown */}
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Timer className="size-4 text-primary" />
-            <h3 className="text-sm font-semibold">Response &amp; resolution</h3>
+        <Card className="gap-0 p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <Timer className="size-4 text-primary" aria-hidden="true" />
+            <h2 className="text-sm font-semibold">Response &amp; resolution</h2>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-border/60 p-3">
@@ -239,7 +255,7 @@ export function AdminSupport() {
                 Avg first response
               </div>
               <div className="mt-1 text-lg font-semibold tabular-nums">
-                {loading ? "…" : fmtDuration(summary?.avg_first_response_secs)}
+                {loading ? <Skeleton className="h-6 w-20" /> : fmtDuration(summary?.avg_first_response_secs)}
               </div>
             </div>
             <div className="rounded-lg border border-border/60 p-3">
@@ -247,7 +263,7 @@ export function AdminSupport() {
                 Avg resolution
               </div>
               <div className="mt-1 text-lg font-semibold tabular-nums">
-                {loading ? "…" : fmtDuration(summary?.avg_resolution_secs)}
+                {loading ? <Skeleton className="h-6 w-20" /> : fmtDuration(summary?.avg_resolution_secs)}
               </div>
             </div>
           </div>
@@ -257,27 +273,32 @@ export function AdminSupport() {
           </p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <TrendingUp className="size-4 text-primary" />
-            <h3 className="text-sm font-semibold">Tickets by status</h3>
+        <Card className="gap-0 p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <TrendingUp className="size-4 text-primary" aria-hidden="true" />
+            <h2 className="text-sm font-semibold">Tickets by status</h2>
           </div>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <div className="space-y-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-6 w-full" />
+              ))}
+            </div>
           ) : statusEntries.length === 0 ? (
             <p className="text-sm text-muted-foreground">No tickets yet.</p>
           ) : (
             <ul className="space-y-1.5">
               {statusEntries.map(([key, value]) => (
                 <li key={key} className="flex items-center justify-between gap-3">
-                  <span
+                  <Badge
+                    variant="outline"
                     className={cn(
-                      "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
-                      STATUS_TONE[key] ?? "bg-muted text-muted-foreground",
+                      "text-[11px] font-medium",
+                      STATUS_TONE[key] ?? "border-border bg-muted text-muted-foreground",
                     )}
                   >
                     {STATUS_LABEL[key] ?? key}
-                  </span>
+                  </Badge>
                   <span className="text-sm font-semibold tabular-nums">{Number(value)}</span>
                 </li>
               ))}
@@ -286,20 +307,21 @@ export function AdminSupport() {
           {priorityEntries.length > 0 && (
             <>
               <div className="my-3 h-px bg-border" />
-              <h4 className="text-xs font-semibold mb-1.5 text-muted-foreground">
+              <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">
                 Open by priority
-              </h4>
+              </h3>
               <ul className="space-y-1">
                 {priorityEntries.map(([key, value]) => (
                   <li key={key} className="flex items-center justify-between gap-3">
-                    <span
+                    <Badge
+                      variant="outline"
                       className={cn(
-                        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-wider",
-                        PRIORITY_TONE[key] ?? "bg-muted text-muted-foreground",
+                        "text-[11px] font-medium uppercase tracking-wider",
+                        PRIORITY_TONE[key] ?? "border-border bg-muted text-muted-foreground",
                       )}
                     >
                       {key}
-                    </span>
+                    </Badge>
                     <span className="text-sm font-semibold tabular-nums">{Number(value)}</span>
                   </li>
                 ))}
@@ -310,17 +332,24 @@ export function AdminSupport() {
       </div>
 
       {/* Top consultants */}
-      <Card className="p-4">
-        <div className="flex items-center gap-2 mb-3">
-          <Users className="size-4 text-primary" />
-          <h3 className="text-sm font-semibold">Top consultants · {windowDays}d</h3>
+      <Card className="gap-0 p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <Users className="size-4 text-primary" aria-hidden="true" />
+          <h2 className="text-sm font-semibold">Top consultants · {windowDays}d</h2>
         </div>
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <div className="space-y-2">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full rounded-lg" />
+            ))}
+          </div>
         ) : consultants.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No consultant activity in this window.
-          </p>
+          <EmptyState
+            compact
+            icon={Users}
+            title="No consultant activity"
+            description={`No consultant activity was recorded in the last ${windowDays} days.`}
+          />
         ) : (
           <>
             {/* Mobile consultant cards */}
@@ -386,16 +415,17 @@ export function AdminSupport() {
                       </td>
                       <td className="px-2 py-2.5 text-right tabular-nums">{c.assigned_count}</td>
                       <td className="px-2 py-2.5 text-right tabular-nums">
-                        <span
+                        <Badge
+                          variant="outline"
                           className={cn(
-                            "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium",
+                            "text-[11px] font-medium",
                             c.resolved_count > 0
-                              ? "bg-success/10 text-success-text"
-                              : "bg-muted text-muted-foreground",
+                              ? "border-success/30 bg-success/10 text-success-text"
+                              : "border-border bg-muted text-muted-foreground",
                           )}
                         >
                           {c.resolved_count}
-                        </span>
+                        </Badge>
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums">
                         {fmtDuration(c.avg_first_response_secs)}
@@ -410,15 +440,24 @@ export function AdminSupport() {
       </Card>
 
       {/* Recent open tickets */}
-      <Card className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold">Recent open tickets</h3>
-          <span className="text-[11px] text-muted-foreground">{openTickets.length} listed</span>
+      <Card className="gap-0 p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Recent open tickets</h2>
+          <span className="text-[11px] tabular-nums text-muted-foreground">{openTickets.length} listed</span>
         </div>
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <div className="space-y-2.5">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-14 w-full rounded-lg" />
+            ))}
+          </div>
         ) : openTickets.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No open tickets right now.</p>
+          <EmptyState
+            compact
+            icon={CheckCircle2}
+            title="No open tickets"
+            description="All support tickets are resolved or closed right now."
+          />
         ) : (
           <ul className="divide-y divide-border/60">
             {openTickets.slice(0, 20).map((t) => (
@@ -426,22 +465,24 @@ export function AdminSupport() {
                 <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <p className="min-w-0 flex-1 break-words text-sm font-medium sm:truncate">{t.subject}</p>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                    <span
+                    <Badge
+                      variant="outline"
                       className={cn(
-                        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
-                        STATUS_TONE[t.status] ?? "bg-muted text-muted-foreground",
+                        "text-[11px] font-medium",
+                        STATUS_TONE[t.status] ?? "border-border bg-muted text-muted-foreground",
                       )}
                     >
                       {STATUS_LABEL[t.status] ?? t.status}
-                    </span>
-                    <span
+                    </Badge>
+                    <Badge
+                      variant="outline"
                       className={cn(
-                        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider",
-                        PRIORITY_TONE[t.priority] ?? "bg-muted text-muted-foreground",
+                        "text-[11px] font-medium uppercase tracking-wider",
+                        PRIORITY_TONE[t.priority] ?? "border-border bg-muted text-muted-foreground",
                       )}
                     >
                       {t.priority}
-                    </span>
+                    </Badge>
                   </div>
                 </div>
                 <div className="mt-1 truncate text-[11px] text-muted-foreground">

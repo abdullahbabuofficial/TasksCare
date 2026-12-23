@@ -20,6 +20,7 @@ import {
 } from "../../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { StatCard } from "../../components/StatCard";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { toast } from "sonner";
 import { approveKYCRemote, rejectKYCRemote, fetchKYCApplications } from "@/lib/api/mutationApi";
 import { createKycSignedUrl } from "@/lib/api/auth";
@@ -213,8 +214,8 @@ export function AdminKYCReview() {
       );
       toast.success(
         reviewAction === "approve"
-          ? `✅ KYC approved for ${selectedApp.name}`
-          : `❌ KYC rejected for ${selectedApp.name}`
+          ? `KYC approved for ${selectedApp.name}`
+          : `KYC rejected for ${selectedApp.name}`
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Operation failed");
@@ -227,7 +228,7 @@ export function AdminKYCReview() {
   };
 
   const KYCCard = ({ app }: { app: KYCApplication }) => (
-    <Card className={`space-y-3 border-l-4 p-4 ${app.status === "pending" ? "border-l-warning" : app.status === "approved" ? "border-l-success" : "border-l-destructive"}`}>
+    <Card className={`gap-3 border-l-4 p-4 ${app.status === "pending" ? "border-l-warning" : app.status === "approved" ? "border-l-success" : "border-l-destructive"}`}>
       {/* Top row: avatar + name + role */}
       <div className="flex items-start gap-3">
         <Avatar className="size-11 shrink-0">
@@ -301,7 +302,7 @@ export function AdminKYCReview() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
-        <StatCard icon={Clock} label="Pending Review" value={pending.length.toString()} trend={{ value: "~24h SLA", positive: true }} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
+        <StatCard icon={Clock} label="Pending Review" value={pending.length.toString()} subtitle="~24h SLA" iconColor="text-warning-text" iconBgColor="bg-warning/10" />
         <StatCard icon={CheckCircle} label="Approved" value={approved.length.toString()} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <div className="col-span-2 sm:col-span-1">
           <StatCard icon={XCircle} label="Rejected" value={rejected.length.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
@@ -326,10 +327,14 @@ export function AdminKYCReview() {
       </FilterBar>
 
       {isLoading && (
-        <p className="py-6 text-center text-sm text-muted-foreground">Loading KYC applications…</p>
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <TaskCardSkeleton key={i} />
+          ))}
+        </div>
       )}
       {!isLoading && loadError && (
-        <Card className="p-4">
+        <Card className="gap-0 p-4">
           <div className="flex flex-col items-center gap-3 py-4 text-center">
             <p className="text-sm text-destructive-text">Failed to load KYC applications.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
@@ -347,7 +352,7 @@ export function AdminKYCReview() {
 
         <TabsContent value="pending" className="mt-4 space-y-3">
           {pending.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="All KYC applications reviewed!"
@@ -361,7 +366,7 @@ export function AdminKYCReview() {
 
         <TabsContent value="approved" className="mt-4 space-y-3">
           {approved.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={Shield}
                 title="No approved KYC applications"
@@ -375,7 +380,7 @@ export function AdminKYCReview() {
 
         <TabsContent value="rejected" className="mt-4 space-y-3">
           {rejected.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={XCircle}
                 title="No rejected applications"
@@ -398,7 +403,7 @@ export function AdminKYCReview() {
           {selectedApp && (
             <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6">
               {/* Personal Info */}
-              <Card className="p-4">
+              <Card className="gap-0 p-4">
                 <div className="flex items-center gap-3 mb-3">
                   <User className="size-4 text-muted-foreground" />
                   <h3 className="font-medium">Personal Information</h3>
@@ -484,7 +489,7 @@ export function AdminKYCReview() {
               </div>
 
               {selectedApp.reviewNote && (
-                <Card className={`p-3 ${selectedApp.status === "approved" ? "border-success/30 bg-success/5" : "border-destructive/30 bg-destructive/5"}`}>
+                <Card className={`gap-0 p-3 ${selectedApp.status === "approved" ? "border-success/30 bg-success/5" : "border-destructive/30 bg-destructive/5"}`}>
                   <p className="text-xs font-medium text-muted-foreground">Review Note</p>
                   <p className="mt-1 break-words text-sm">{selectedApp.reviewNote}</p>
                 </Card>
@@ -527,7 +532,7 @@ export function AdminKYCReview() {
       <Dialog open={reviewAction !== null} onOpenChange={() => { setReviewAction(null); setReviewNote(""); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{reviewAction === "approve" ? "✅ Approve KYC" : "❌ Reject KYC"}</DialogTitle>
+            <DialogTitle>{reviewAction === "approve" ? "Approve KYC" : "Reject KYC"}</DialogTitle>
             <DialogDescription>
               {reviewAction === "approve"
                 ? `Verify and approve ${selectedApp?.name}'s identity. This grants full platform access.`

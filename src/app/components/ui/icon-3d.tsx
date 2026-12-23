@@ -30,11 +30,11 @@ const VARIANT_CLASS: Record<Icon3DVariant, string> = {
 };
 
 const SIZE_CLASS: Record<Icon3DSize, string> = {
-  xs: "size-6 rounded-lg",
-  sm: "size-8 rounded-[10px]",
-  md: "size-9 rounded-xl",
-  lg: "size-12 rounded-2xl",
-  xl: "size-16 rounded-[20px]",
+  xs: "size-6 rounded-[7px]",
+  sm: "size-8 rounded-[9px]",
+  md: "size-9 rounded-[11px]",
+  lg: "size-12 rounded-[14px]",
+  xl: "size-16 rounded-[18px]",
 };
 
 const GLYPH_SIZE_CLASS: Record<Icon3DSize, string> = {

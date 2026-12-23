@@ -6,12 +6,14 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { useIsMobile } from "../../components/ui/use-mobile";
+import { ChartTooltip } from "@/app/components/ui/chart-tooltip";
+import { EmptyState } from "../../components/EmptyState";
 import { StatCard } from "../../components/StatCard";
 import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { buildCsv, downloadCsv } from "@/lib/csv";
-import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 import type { Submission } from "@/lib/models";
 
@@ -93,6 +95,7 @@ export function AgentReports() {
     .reduce((sum, task) => sum + task.rewardUSD * task.slotsAvailable, 0);
   const approvedPayoutsUSD = approvedSubmissions.reduce((sum, submission) => sum + submission.rewardUSD, 0);
   const approvedCount = approvedSubmissions.length;
+  const currencyPrefix = currency === "USD" ? "$" : "৳";
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
 
@@ -104,7 +107,11 @@ export function AgentReports() {
     const dateStr = d.toISOString().slice(0, 10);
     const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const approvedForDay = approvedSubmissions.filter((submission) => toDateKey(submission.submittedAt) === dateStr);
-    const spent = approvedForDay.reduce((sum, submission) => sum + submission.rewardUSD, 0);
+    const spentUSD = approvedForDay.reduce((sum, submission) => sum + submission.rewardUSD, 0);
+    const spent =
+      currency === "USD"
+        ? Number(spentUSD.toFixed(2))
+        : Math.round(convertCurrency(spentUSD, "USD", "BDT"));
     return { date: label, spent, completed: approvedForDay.length };
   });
 
@@ -113,28 +120,21 @@ export function AgentReports() {
     return acc;
   }, {} as Record<string, number>);
   const totalTaskCount = agentTasks.length;
-  const taskTypeData = totalTaskCount > 0
-    ? Object.entries(typeCounts)
-        .sort(([, a], [, b]) => b - a)
-        .map(([name, value], index) => {
-          const swatch = CHART_SERIES_PALETTE[index % CHART_SERIES_PALETTE.length];
-          return {
-            name: name.replace(/_/g, " "),
-            value,
-            percent: Math.round((value / totalTaskCount) * 100),
-            color: swatch.color,
-            dotClass: swatch.dotClass,
-          };
-        })
-    : [
-        {
-          name: "No tasks",
-          value: 1,
-          percent: 0,
-          color: "var(--muted)",
-          dotClass: "bg-muted",
-        },
-      ];
+  const taskTypeData =
+    totalTaskCount > 0
+      ? Object.entries(typeCounts)
+          .sort(([, a], [, b]) => b - a)
+          .map(([name, value], index) => {
+            const swatch = CHART_SERIES_PALETTE[index % CHART_SERIES_PALETTE.length];
+            return {
+              name: name.replace(/_/g, " "),
+              value,
+              percent: Math.round((value / totalTaskCount) * 100),
+              color: swatch.color,
+              dotClass: swatch.dotClass,
+            };
+          })
+      : [];
 
   const handleDateRange = (range: string) => {
     setDateRange(range);
@@ -161,7 +161,7 @@ export function AgentReports() {
   return (
     <PageContainer variant="dashboard">
       <PageHeader
-        eyebrow="Agent"
+        icon={TrendingUp}
         title="Agent Reports"
         description="Campaign estimates from tasks and submissions"
         action={
@@ -169,7 +169,7 @@ export function AgentReports() {
             <div
               role="group"
               aria-label="Date range"
-              className="grid w-full grid-cols-2 items-center rounded-lg border bg-muted/50 p-1 sm:inline-flex sm:w-auto"
+              className="grid h-9 w-full grid-cols-2 items-center rounded-lg border bg-muted/50 p-0.5 [@media(pointer:coarse)]:min-h-11 sm:inline-flex sm:w-auto"
             >
               {(["7d", "30d"] as const).map((range) => {
                 const active = dateRange === range;
@@ -179,7 +179,7 @@ export function AgentReports() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleDateRange(range)}
-                    className={`inline-flex min-h-9 [@media(pointer:coarse)]:min-h-10 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+                    className={`inline-flex h-full min-h-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm ${
                       active
                         ? "bg-card text-foreground shadow-sm dark:shadow-none"
                         : "text-muted-foreground hover:bg-background/50 hover:text-foreground"
@@ -207,16 +207,16 @@ export function AgentReports() {
             <StatCardSkeleton />
             <StatCardSkeleton />
           </div>
-          <Card className="gap-0 p-3.5 sm:p-4" aria-hidden="true">
+          <Card className="gap-0 p-4 sm:p-6" aria-hidden="true">
             <Skeleton className="mb-4 h-5 w-44" />
             <Skeleton className="h-[260px] w-full rounded-lg sm:h-[300px]" />
           </Card>
           <div className="grid gap-4 lg:grid-cols-2 lg:gap-6" aria-hidden="true">
-            <Card className="gap-0 p-3.5 sm:p-4">
+            <Card className="gap-0 p-4 sm:p-6">
               <Skeleton className="mb-4 h-5 w-36" />
               <Skeleton className="h-[240px] w-full rounded-lg" />
             </Card>
-            <Card className="gap-0 p-3.5 sm:p-4">
+            <Card className="gap-0 p-4 sm:p-6">
               <Skeleton className="mb-4 h-5 w-36" />
               <Skeleton className="h-[240px] w-full rounded-lg" />
             </Card>
@@ -231,100 +231,179 @@ export function AgentReports() {
             <StatCard icon={XCircle} label="Rejected" value={rejectedCount.toString()} iconColor="text-destructive-text" iconBgColor="bg-destructive/10" />
           </div>
 
-          <Card className="gap-0 p-3.5 sm:p-4">
-            <h2 className="mb-3 font-medium sm:mb-4">Approved Payout Trend</h2>
+          <Card className="gap-0 p-4 sm:p-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
+              <h2 className="text-base font-semibold sm:text-lg">Approved Payout Trend</h2>
+              <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2.5 rounded-full bg-chart-1" />
+                  Approved payouts ({currencyPrefix})
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2.5 rounded-full bg-chart-2" />
+                  Approved submissions
+                </span>
+              </div>
+            </div>
             <ResponsiveContainer width="100%" height={isMobile ? 250 : 300}>
               <LineChart data={performanceData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} minTickGap={16} />
                 <YAxis
+                  yAxisId="left"
+                  width={48}
+                  tickFormatter={(value: number) => `${currencyPrefix}${formatCompactTick(value)}`}
+                  stroke="var(--muted-foreground)"
+                  fontSize={11}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
                   width={36}
+                  allowDecimals={false}
                   tickFormatter={formatCompactTick}
                   stroke="var(--muted-foreground)"
                   fontSize={11}
                 />
-                <Tooltip contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }} />
-                <Legend wrapperStyle={{ fontSize: "12px" }} />
-                <Line key="line-spent" type="monotone" dataKey="spent" stroke="var(--chart-1)" strokeWidth={2} name="Approved payouts ($)" />
-                <Line key="line-completed" type="monotone" dataKey="completed" stroke="var(--chart-2)" strokeWidth={2} name="Approved submissions" />
+                <Tooltip
+                  content={
+                    <ChartTooltip
+                      valueFormatter={(val, name) =>
+                        name.toLowerCase().includes("payout")
+                          ? `${currencyPrefix}${val.toLocaleString(undefined, {
+                              minimumFractionDigits: currency === "USD" ? 2 : 0,
+                              maximumFractionDigits: currency === "USD" ? 2 : 0,
+                            })}`
+                          : val.toLocaleString()
+                      }
+                    />
+                  }
+                />
+                <Line
+                  key="line-spent"
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="spent"
+                  stroke="var(--chart-1)"
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                  name={`Approved payouts (${currencyPrefix})`}
+                />
+                <Line
+                  key="line-completed"
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="completed"
+                  stroke="var(--chart-2)"
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                  name="Approved submissions"
+                />
               </LineChart>
             </ResponsiveContainer>
           </Card>
 
           <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-            <Card className="gap-0 p-3.5 sm:p-4">
-              <h2 className="mb-3 font-medium sm:mb-4">Task Distribution</h2>
-              <ResponsiveContainer width="100%" height={220}>
-                <PieChart margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
-                  <Pie
-                    data={taskTypeData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={isMobile || totalTaskCount === 0 ? false : ({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    outerRadius={76}
-                    dataKey="value"
-                  >
-                    {taskTypeData.map((entry, index) => (
-                      <Cell key={`ar-cell-type-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }} />
-                </PieChart>
-              </ResponsiveContainer>
-              {totalTaskCount > 0 ? (
-                <ul
-                  aria-label="Task distribution breakdown"
-                  className="mt-3 grid grid-cols-1 gap-2 border-t border-border/60 pt-3 sm:grid-cols-2"
-                >
-                  {taskTypeData.map((entry) => (
-                    <li
-                      key={entry.name}
-                      className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs"
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={`size-2.5 shrink-0 rounded-full ${entry.dotClass}`}
-                        />
-                        <span className="truncate font-medium capitalize text-foreground">
-                          {entry.name}
-                        </span>
-                      </span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {entry.value} ({entry.percent}%)
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+            <Card className="gap-0 p-4 sm:p-6">
+              <h2 className="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Task Distribution</h2>
+              {totalTaskCount === 0 ? (
+                <EmptyState
+                  compact
+                  icon={Briefcase}
+                  title="No tasks yet"
+                  description="Create tasks to see category distribution."
+                />
               ) : (
-                <p className="mt-2 text-center text-xs text-muted-foreground">
-                  Create tasks to see category distribution.
-                </p>
+                <>
+                  <ResponsiveContainer width="100%" height={220}>
+                    <PieChart margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
+                      <Pie
+                        data={taskTypeData}
+                        cx="50%"
+                        cy="50%"
+                        labelLine={false}
+                        label={isMobile ? false : ({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        outerRadius={76}
+                        dataKey="value"
+                        isAnimationActive={false}
+                      >
+                        {taskTypeData.map((entry, index) => (
+                          <Cell key={`ar-cell-type-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        content={
+                          <ChartTooltip
+                            valueFormatter={(val) => `${val.toLocaleString()} ${val === 1 ? "task" : "tasks"}`}
+                          />
+                        }
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <ul
+                    aria-label="Task distribution breakdown"
+                    className="mt-3 grid grid-cols-1 gap-2 border-t border-border/60 pt-3 sm:grid-cols-2"
+                  >
+                    {taskTypeData.map((entry) => (
+                      <li
+                        key={entry.name}
+                        className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className={`size-2.5 shrink-0 rounded-full ${entry.dotClass}`}
+                          />
+                          <span className="truncate font-medium capitalize text-foreground">
+                            {entry.name}
+                          </span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">
+                          {entry.value} ({entry.percent}%)
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </Card>
 
-            <Card className="gap-0 p-3.5 sm:p-4">
-              <h2 className="mb-3 font-medium sm:mb-4">Submission Status</h2>
-              <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={submissionData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="status" stroke="var(--muted-foreground)" fontSize={11} />
-                  <YAxis
-                    width={36}
-                    allowDecimals={false}
-                    tickFormatter={formatCompactTick}
-                    stroke="var(--muted-foreground)"
-                    fontSize={11}
-                  />
-                  <Tooltip contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }} />
-                  <Bar key="bar-count" dataKey="count" name="Submissions" radius={[8, 8, 0, 0]}>
-                    {submissionData.map((entry, index) => (
-                      <Cell key={`ar-cell-sub-${index}`} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+            <Card className="gap-0 p-4 sm:p-6">
+              <h2 className="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Submission Status</h2>
+              {agentSubmissions.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={CheckCircle}
+                  title="No submissions yet"
+                  description="Submission outcomes will appear here once workers submit proofs."
+                />
+              ) : (
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={submissionData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis dataKey="status" stroke="var(--muted-foreground)" fontSize={11} />
+                    <YAxis
+                      width={36}
+                      allowDecimals={false}
+                      tickFormatter={formatCompactTick}
+                      stroke="var(--muted-foreground)"
+                      fontSize={11}
+                    />
+                    <Tooltip content={<ChartTooltip />} />
+                    <Bar
+                      key="bar-count"
+                      dataKey="count"
+                      name="Submissions"
+                      radius={[8, 8, 0, 0]}
+                      isAnimationActive={false}
+                    >
+                      {submissionData.map((entry, index) => (
+                        <Cell key={`ar-cell-sub-${index}`} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </Card>
           </div>
         </>

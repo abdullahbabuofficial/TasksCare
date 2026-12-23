@@ -54,12 +54,11 @@ export function PaymentMethodGrid({
         key={m.id}
         htmlFor={itemId}
         className={cn(
-          "group relative flex min-w-0 cursor-pointer touch-manipulation flex-col items-center justify-center gap-2 rounded-2xl border px-2.5 py-3 text-center transition-[transform,border-color,background-color,box-shadow] duration-150 active:scale-[0.98] sm:px-3 sm:py-3.5",
+          "group relative flex min-w-0 cursor-pointer touch-manipulation flex-col items-center justify-center gap-1.5 rounded-2xl border px-2.5 py-2.5 text-center transition-[transform,border-color,background-color,box-shadow] duration-150 active:scale-[0.98] sm:px-3 sm:py-2.5",
           "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 focus-within:ring-[3px] focus-within:ring-ring/50",
-          m.softBgClass,
           isActive
-            ? cn(m.selectedClass, "shadow-sm")
-            : "hover:-translate-y-px hover:shadow-xs",
+            ? "border-primary bg-primary/[0.06] ring-2 ring-primary/15 shadow-xs dark:bg-primary/[0.12]"
+            : "bg-card border-border/80 hover:-translate-y-px hover:border-border hover:bg-muted/30 hover:shadow-xs dark:bg-card dark:border-white/[0.09] dark:hover:border-white/[0.18]",
           disabled && "cursor-not-allowed opacity-60",
           extraClass,
         )}

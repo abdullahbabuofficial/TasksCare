@@ -84,10 +84,10 @@ export const TransactionItem = React.memo(function TransactionItem({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 transition-colors",
+        "group flex items-center gap-3 transition-colors",
         flat
           ? "px-3.5 py-3 sm:px-4"
-          : "rounded-lg border bg-card p-3",
+          : "rounded-xl border border-border/70 bg-card p-3 dark:border-white/[0.09]",
         onClick &&
           (flat
             ? "min-h-11 cursor-pointer touch-manipulation hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"

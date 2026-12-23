@@ -29,7 +29,7 @@ export function WalletCard({
 }: WalletCardProps) {
   if (variant === "compact") {
     return (
-      <Card className="gap-0 bg-gradient-to-br from-primary to-primary-dark p-4 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white">
+      <Card className="gap-0 bg-gradient-to-br from-primary to-primary-dark p-4 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#1e3a8a] dark:text-white">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs opacity-90">Total Balance</p>
@@ -54,7 +54,7 @@ export function WalletCard({
 
   return (
     <Card className="gap-0 overflow-hidden rounded-2xl border-border/60 shadow-md ring-1 ring-black/5 dark:ring-white/10">
-      <div className="relative bg-gradient-to-br from-primary via-primary to-primary-dark p-4 pb-4 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white sm:p-6 sm:pb-5">
+      <div className="relative bg-gradient-to-br from-primary via-primary to-primary-dark p-4 pb-4 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#1e3a8a] dark:text-white sm:p-6 sm:pb-5">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-20%,rgba(255,255,255,0.22),transparent)]" />
         <div className="relative flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -67,13 +67,13 @@ export function WalletCard({
             icon={WalletIcon}
             variant="hero"
             size="lg"
-            className="size-10 rounded-2xl sm:size-12"
+            className="size-10 rounded-[12px] sm:size-12 sm:rounded-[14px]"
             iconClassName="size-5 sm:size-6"
           />
         </div>
 
         <div
-          className={`relative mt-4 grid gap-3 rounded-xl bg-black/10 p-3 text-left backdrop-blur-md dark:bg-black/20 sm:gap-4 sm:p-4 ${gridColsClass}`}
+          className={`relative mt-4 grid gap-3 rounded-xl bg-black/10 p-3 text-left backdrop-blur-md dark:bg-white/[0.08] dark:ring-1 dark:ring-white/10 sm:gap-4 sm:p-4 ${gridColsClass}`}
         >
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider opacity-90">Available</p>
@@ -103,20 +103,41 @@ export function WalletCard({
         </div>
       </div>
 
-      {showActions && (
-        <div className="flex flex-wrap gap-2.5 border-t border-border/40 bg-muted/20 p-3 sm:flex-nowrap sm:gap-3 sm:p-4">
-          {onDeposit && (
-            <Button onClick={onDeposit} className="min-w-0 flex-1 gap-2 rounded-xl font-semibold shadow-sm">
+      {showActions && (onDeposit || onWithdraw) && (
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-border/40 bg-muted/20 p-3 sm:flex-nowrap sm:gap-3 sm:p-4">
+          {onDeposit && onWithdraw ? (
+            <>
+              <Button onClick={onDeposit} className="h-10 min-w-0 flex-1 gap-2 rounded-lg font-semibold shadow-sm">
+                <ArrowDownRight className="size-4" aria-hidden="true" />
+                Deposit
+              </Button>
+              <Button onClick={onWithdraw} variant="outline" className="h-10 min-w-0 flex-1 gap-2 rounded-lg border-border/80 font-semibold shadow-sm">
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+                Withdraw
+              </Button>
+            </>
+          ) : onWithdraw ? (
+            <>
+              <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
+                Cleared &amp; ready
+              </span>
+              <Button
+                onClick={onWithdraw}
+                className="h-10 w-full gap-2 rounded-lg font-semibold shadow-sm sm:ml-auto sm:w-auto sm:min-w-44"
+              >
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+                Withdraw
+              </Button>
+            </>
+          ) : onDeposit ? (
+            <Button
+              onClick={onDeposit}
+              className="h-10 w-full gap-2 rounded-lg font-semibold shadow-sm sm:ml-auto sm:w-auto sm:min-w-44"
+            >
               <ArrowDownRight className="size-4" aria-hidden="true" />
               Deposit
             </Button>
-          )}
-          {onWithdraw && (
-            <Button onClick={onWithdraw} variant="outline" className="min-w-0 flex-1 gap-2 rounded-xl border-border/80 font-semibold shadow-sm">
-              <ArrowUpRight className="size-4" aria-hidden="true" />
-              Withdraw
-            </Button>
-          )}
+          ) : null}
         </div>
       )}
     </Card>

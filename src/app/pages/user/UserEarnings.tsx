@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { CheckCircle, Clock, TrendingUp, Users, Sparkles } from "lucide-react";
 import { TransactionItem } from "../../components/TransactionItem";
+import { EmptyState } from "../../components/EmptyState";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { Card } from "../../components/ui/card";
+import { ChartTooltip } from "../../components/ui/chart-tooltip";
 import { FilterChip, FilterChipGroup } from "../../components/ui/filter-chip";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency, formatMoney } from "@/lib/money";
@@ -30,7 +32,7 @@ const FILTERS = [
 type FilterId = (typeof FILTERS)[number]["id"];
 
 export function UserEarnings() {
-  const { user, currency, transactions, isDataLoading, remoteDataEnabled } = useApp();
+  const { user, currency, setActiveTab, transactions, isDataLoading, remoteDataEnabled } = useApp();
   const [activeFilter, setActiveFilter] = useState<FilterId>("all");
 
   const earnings = transactions.filter(
@@ -101,21 +103,9 @@ export function UserEarnings() {
   return (
     <PageContainer variant="dashboard">
       <h1 className="sr-only">Earnings</h1>
-      {/* Hero earnings card is the visual top */}
+      {/* Hero earnings KPI strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Card className="gap-0 rounded-2xl border-border/60 bg-gradient-to-br from-success/15 via-card to-card p-4 sm:p-5 lg:col-span-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-success/20 text-success-text sm:size-9">
-              <TrendingUp className="size-4" strokeWidth={2.25} aria-hidden="true" />
-            </span>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Total
-            </p>
-          </div>
-          <p className="mt-2.5 truncate text-xl font-semibold tabular-nums tracking-tight text-success-text sm:mt-3 sm:text-3xl">
-            {fmt(totalEarnings)}
-          </p>
-        </Card>
+        <KpiCard label="Total" value={fmt(totalEarnings)} icon={TrendingUp} accent="success" />
         <KpiCard label="Approved" value={fmt(approvedEarnings)} icon={CheckCircle} accent="success" />
         <KpiCard label="Pending" value={fmt(pendingEarnings)} icon={Clock} accent="warning" />
         <KpiCard label="Referrals" value={fmt(referralEarnings)} icon={Users} accent="accent" />
@@ -147,15 +137,7 @@ export function UserEarnings() {
                   axisLine={false}
                   tickFormatter={formatChartTick}
                 />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--card)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "10px",
-                    fontSize: "12px",
-                  }}
-                  formatter={(value: number) => fmt(value)}
-                />
+                <Tooltip content={<ChartTooltip valueFormatter={(v) => fmt(v)} />} />
                 <Area
                   type="monotone"
                   dataKey="total"
@@ -187,15 +169,7 @@ export function UserEarnings() {
                   axisLine={false}
                   tickFormatter={formatChartTick}
                 />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--card)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "10px",
-                    fontSize: "12px",
-                  }}
-                  formatter={(value: number) => fmt(value)}
-                />
+                <Tooltip content={<ChartTooltip valueFormatter={(v) => fmt(v)} />} />
                 <Bar dataKey="task" name="Task" fill="var(--chart-1)" radius={[6, 6, 0, 0]} />
                 <Bar dataKey="referral" name="Referral" fill="var(--chart-3)" radius={[6, 6, 0, 0]} />
               </BarChart>
@@ -218,10 +192,15 @@ export function UserEarnings() {
         </FilterChipGroup>
 
         {filteredEarnings.length === 0 ? (
-          <Card className="gap-0 p-6 text-center sm:p-8">
-            <Sparkles className="mx-auto size-8 text-muted-foreground/60" />
-            <p className="mt-3 text-sm font-medium text-muted-foreground">No earnings yet</p>
-          </Card>
+          <EmptyState
+            bordered
+            compact
+            icon={Sparkles}
+            title="No earnings yet"
+            description="Complete tasks or refer friends to start building your earnings."
+            actionLabel="Browse Tasks"
+            onAction={() => setActiveTab("tasks")}
+          />
         ) : (
           <ListSurface>
             {filteredEarnings.map((earning) => (

@@ -38,9 +38,10 @@ export function ListRow({
       type={interactive ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "group flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl sm:px-4",
+        "group relative flex min-h-[60px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl sm:px-4",
+        "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border/60 last:after:hidden",
         interactive &&
-          "min-h-11 cursor-pointer touch-manipulation hover:bg-muted/40 focus:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+          "cursor-pointer touch-manipulation hover:bg-muted/40 focus:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
         className,
       )}
     >
@@ -89,7 +90,8 @@ export function ListSurface({ className, children, ...rest }: ListSurfaceProps) 
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-border/60 bg-card divide-y divide-border/60",
+        "overflow-hidden rounded-xl border border-border/70 bg-card dark:border-white/[0.09]",
+        "[&>*]:relative [&>*:not(:last-child)]:after:pointer-events-none [&>*:not(:last-child)]:after:absolute [&>*:not(:last-child)]:after:inset-x-0 [&>*:not(:last-child)]:after:bottom-0 [&>*:not(:last-child)]:after:h-px [&>*:not(:last-child)]:after:bg-border/60 [&>*:not(:last-child)]:after:content-['']",
         className,
       )}
       {...rest}

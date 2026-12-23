@@ -73,12 +73,11 @@ export function SupportAttachmentBlock({
         }}
         className={cn(
           "inline-flex size-11 [@media(pointer:fine)]:size-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-md ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50",
-          layout === "overlay" && "absolute top-1.5 right-1.5 z-10 backdrop-blur-sm",
-          side === "mine"
-            ? layout === "overlay"
-              ? "bg-black/45 ring-primary-foreground/25 text-primary-foreground hover:bg-destructive/90 hover:ring-destructive hover:text-destructive-foreground"
-              : "bg-primary-foreground/10 ring-primary-foreground/20 text-primary-foreground hover:bg-destructive/90 hover:ring-destructive hover:text-destructive-foreground"
-            : "bg-background/90 ring-border text-foreground hover:bg-destructive/15 hover:ring-destructive/50",
+          layout === "overlay"
+            ? "absolute top-1.5 right-1.5 z-10 backdrop-blur-sm bg-slate-950/75 ring-white/25 text-white hover:bg-destructive hover:ring-destructive hover:text-destructive-foreground"
+            : side === "mine"
+              ? "bg-primary-foreground/10 ring-primary-foreground/20 text-primary-foreground hover:bg-destructive/90 hover:ring-destructive hover:text-destructive-foreground"
+              : "bg-background/90 ring-border text-foreground hover:bg-destructive/15 hover:ring-destructive/50",
         )}
       >
         {removing ? (
@@ -103,7 +102,14 @@ export function SupportAttachmentBlock({
           )}
         >
           {loading ? (
-            <div className="flex h-32 w-full items-center justify-center text-xs text-muted-foreground">
+            <div
+              className={cn(
+                "flex h-32 w-full items-center justify-center text-xs",
+                side === "mine"
+                  ? "bg-primary-foreground/10 text-primary-foreground/85"
+                  : "bg-background/60 text-muted-foreground",
+              )}
+            >
               <Loader2 className="mr-2 size-3.5 animate-spin" aria-hidden="true" /> Loading image…
             </div>
           ) : url ? (
@@ -114,7 +120,9 @@ export function SupportAttachmentBlock({
               loading="lazy"
             />
           ) : (
-            <div className="p-3 text-xs text-destructive-text">Image unavailable</div>
+            <div className="rounded-lg bg-card/95 p-3 text-xs text-destructive-text">
+              Image unavailable
+            </div>
           )}
         </a>
       </div>

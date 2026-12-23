@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { User, Phone, MapPin, Calendar, FileText } from "lucide-react";
+import { User, Phone, MapPin, FileText } from "lucide-react";
+import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { BrandLogo } from "../../components/BrandLogo";
@@ -337,8 +338,14 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
       </header>
 
       <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
-        <Card className="w-full max-w-2xl gap-4 p-4 sm:gap-6 sm:p-6">
+        <Card className="w-full max-w-2xl gap-4 p-4 sm:gap-6 sm:p-7">
         <div>
+          <Badge
+            variant="outline"
+            className="mb-2.5 border-primary/25 bg-primary/5 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+          >
+            Optional — you can also complete later
+          </Badge>
           <h1 className="text-2xl font-semibold">Complete Your Profile</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Please provide your information for KYC verification
@@ -449,11 +456,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                <div className="relative mt-2">
-                  <Calendar
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
+                <div className="mt-2">
                   <Input
                     ref={dobInputRef}
                     id="dateOfBirth"
@@ -471,7 +474,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                       setFormData({ ...formData, dateOfBirth: e.target.value });
                       clearFieldError("dateOfBirth");
                     }}
-                    className="h-11 pl-10 text-base lg:text-sm"
+                    className="h-11 text-base lg:text-sm"
                   />
                 </div>
                 {errors.dateOfBirth && (
@@ -623,6 +626,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                 description="PNG, JPG, WebP, or HEIC up to 10MB"
                 previewAlt="Uploaded ID document preview"
                 preview={documentPhoto}
+                invalid={Boolean(errors.documentPhoto)}
                 onUpload={(file) => {
                   readImageFile(file, (dataUrl) => {
                     setDocumentPhoto(dataUrl);

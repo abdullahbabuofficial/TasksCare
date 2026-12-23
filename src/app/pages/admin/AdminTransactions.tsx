@@ -20,6 +20,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../../components/ui/select";
 import { StatCard } from "../../components/StatCard";
+import { EmptyState } from "../../components/EmptyState";
+import { ChartTooltip } from "@/app/components/ui/chart-tooltip";
 import { StatCardSkeleton, TransactionItemSkeleton } from "../../components/LoadingSkeletons";
 import { Skeleton } from "../../components/ui/skeleton";
 import {
@@ -109,6 +111,8 @@ export function AdminTransactions() {
   const totalPayoutsUSD = overviewStats?.lifetimeEarningsUsd ?? transactions.filter((t) => t.type === "earning" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
   const totalCommissionsUSD = transactions.filter((t) => t.type === "commission" && t.status === "approved").reduce((s, t) => s + t.amountUSD, 0);
 
+  const hasFilters = Boolean(searchQuery || typeFilter !== "all" || statusFilter !== "all");
+
   const filteredTx = transactions.filter((t) => {
     const matchesSearch = t.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (profiles.find((profile) => profile.id === t.userId)?.name.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
@@ -153,10 +157,10 @@ export function AdminTransactions() {
     const Icon = tc.icon;
     return (
       <tr
-        className="border-b transition-colors hover:bg-muted/50 cursor-pointer"
+        className="group cursor-pointer transition-colors hover:bg-muted"
         onClick={() => setSelectedTx({ ...txData, userName: user?.name ?? "Unknown", userAvatar: user?.name?.charAt(0) ?? "U" })}
       >
-        <td className="p-3">
+        <td className="border-b border-border p-3 group-last:border-b-0">
           <div className="flex items-center gap-3">
             <div className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${tc.bg}`}>
               <Icon className={`size-4 ${tc.color}`} />
@@ -167,22 +171,22 @@ export function AdminTransactions() {
             </div>
           </div>
         </td>
-        <td className="p-3">
+        <td className="border-b border-border p-3 group-last:border-b-0">
           <div className="flex items-center gap-2">
             <Avatar className="size-7"><AvatarFallback className="text-xs">{user?.name?.charAt(0) ?? "U"}</AvatarFallback></Avatar>
             <span className="text-sm">{user?.name ?? "Unknown"}</span>
           </div>
         </td>
-        <td className="p-3">
+        <td className="border-b border-border p-3 group-last:border-b-0">
           <span className={`text-sm font-semibold tabular-nums ${tc.color}`}>
             {tc.sign}{fmt(txData.amountUSD)}
           </span>
         </td>
-        <td className="p-3">
+        <td className="border-b border-border p-3 group-last:border-b-0">
           <Badge variant="outline" className={`text-xs ${sc.color}`}>{sc.label}</Badge>
         </td>
-        <td className="p-3 text-sm text-muted-foreground whitespace-nowrap">{txData.date}</td>
-        <td className="sticky right-0 z-10 bg-card/95 p-3 text-right backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
+        <td className="whitespace-nowrap border-b border-border p-3 text-sm tabular-nums text-muted-foreground group-last:border-b-0">{txData.date}</td>
+        <td className="sticky right-0 z-10 border-b border-l border-border/60 border-b-border bg-card p-3 text-right transition-colors group-hover:bg-muted group-last:border-b-0">
           <IconActionButton
             label="View transaction"
             size="icon-sm"
@@ -212,7 +216,7 @@ export function AdminTransactions() {
         role="button"
         tabIndex={0}
         aria-label={`View ${tc.label} transaction for ${user?.name ?? "Unknown"}`}
-        className="p-4 cursor-pointer hover:shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="gap-0 p-4 cursor-pointer hover:shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         onClick={openDetails}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -247,18 +251,18 @@ export function AdminTransactions() {
     return (
       <PageContainer variant="dashboard">
         <PageHeader
-          variant="hero"
+          variant="default"
           icon={BarChart2}
           eyebrow="Admin"
           title="Transaction Ledger"
           description="Complete platform transaction history"
         />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <StatCardSkeleton key={i} />
           ))}
         </div>
-        <Card className="p-4 space-y-3">
+        <Card className="gap-3 p-4">
           <Skeleton className="h-5 w-48" />
           <Skeleton className="h-56 w-full rounded-xl" />
         </Card>
@@ -275,20 +279,20 @@ export function AdminTransactions() {
     <PageContainer variant="dashboard">
       {/* Header */}
       <PageHeader
-        variant="hero"
+        variant="default"
         icon={BarChart2}
         eyebrow="Admin"
         title="Transaction Ledger"
         description="Complete platform transaction history"
         action={
-          <Button onClick={handleExport} variant="on-hero" className="w-full gap-2 sm:w-auto">
+          <Button size="sm" variant="outline" onClick={handleExport} className="w-full gap-2 sm:w-auto">
             <Download className="size-4" aria-hidden="true" /> Export CSV
           </Button>
         }
       />
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard icon={ArrowDownRight} label="Total Deposits" value={fmt(totalDepositsUSD)} iconColor="text-success-text" iconBgColor="bg-success/10" />
         <StatCard icon={ArrowUpRight} label="Total Withdrawals" value={fmt(totalWithdrawalsUSD)} iconColor="text-warning-text" iconBgColor="bg-warning/10" />
         <StatCard icon={DollarSign} label="Task Payouts" value={fmt(totalPayoutsUSD)} iconColor="text-primary" iconBgColor="bg-primary/10" />
@@ -296,8 +300,8 @@ export function AdminTransactions() {
       </div>
 
       {/* Volume Chart */}
-      <Card className="p-4">
-        <h3 className="mb-4 font-medium">Transaction Volume (Last 7 Days)</h3>
+      <Card className="gap-0 p-4">
+        <h2 className="mb-4 text-base font-medium">Transaction Volume (Last 7 Days)</h2>
         <ResponsiveContainer width="100%" height={240}>
           <AreaChart data={volumeChartData}>
             <defs>
@@ -322,10 +326,7 @@ export function AdminTransactions() {
               fontSize={11}
               tickFormatter={(v: number) => (v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`)}
             />
-            <Tooltip
-              contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: "8px" }}
-              formatter={(value: number) => [`$${value}`, undefined]}
-            />
+            <Tooltip content={<ChartTooltip prefix="$" />} />
             <Legend />
             <Area key="area-dep" type="monotone" dataKey="deposits" name="Deposits ($)" stroke="var(--success)" strokeWidth={2} fill="url(#tx-dep)" />
             <Area key="area-wd" type="monotone" dataKey="withdrawals" name="Withdrawals ($)" stroke="var(--warning)" strokeWidth={2} fill="url(#tx-wd)" />
@@ -363,42 +364,67 @@ export function AdminTransactions() {
             <SelectItem value="rejected">Rejected</SelectItem>
           </SelectContent>
         </Select>
-        <Button
-          variant="outline"
-          className="w-full gap-2 sm:w-auto"
-          onClick={() => { setSearchQuery(""); setTypeFilter("all"); setStatusFilter("all"); toast.info("Filters cleared"); }}
-        >
-          <X className="size-4" aria-hidden="true" />
-          Clear filters
-        </Button>
+        {hasFilters && (
+          <Button
+            variant="outline"
+            className="w-full gap-2 sm:w-auto"
+            onClick={() => { setSearchQuery(""); setTypeFilter("all"); setStatusFilter("all"); toast.info("Filters cleared"); }}
+          >
+            <X className="size-4" aria-hidden="true" />
+            Clear filters
+          </Button>
+        )}
       </FilterBar>
 
       {/* Results */}
-      <p className="text-sm text-muted-foreground">{filteredTx.length} transactions found</p>
+      <p className="text-sm text-muted-foreground tabular-nums">{filteredTx.length} transactions found</p>
 
       {/* Desktop Table */}
       <div className="hidden lg:block">
-        <Card className="overflow-hidden">
+        <Card className="gap-0 overflow-hidden">
           <div
             tabIndex={0}
             role="region"
             aria-label="Transactions table"
             className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <table className="w-full min-w-[760px]">
-              <thead className="border-b bg-muted/50">
+            <table className="w-full min-w-[760px] border-separate border-spacing-0">
+              <thead className="bg-muted">
                 <tr>
-                  <th className="p-3 text-left text-sm font-medium">Transaction</th>
-                  <th className="p-3 text-left text-sm font-medium">User</th>
-                  <th className="p-3 text-left text-sm font-medium">Amount</th>
-                  <th className="p-3 text-left text-sm font-medium">Status</th>
-                  <th className="p-3 text-left text-sm font-medium">Date</th>
-                  <th className="sticky right-0 z-10 w-16 bg-muted/95 p-3 text-right text-sm font-medium backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">View</th>
+                  <th className="border-b border-border bg-muted px-3 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Transaction</th>
+                  <th className="border-b border-border bg-muted px-3 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">User</th>
+                  <th className="border-b border-border bg-muted px-3 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Amount</th>
+                  <th className="border-b border-border bg-muted px-3 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</th>
+                  <th className="border-b border-border bg-muted px-3 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Date</th>
+                  <th className="sticky right-0 z-10 w-16 border-b border-l border-border/60 border-b-border bg-muted px-3 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">View</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredTx.length === 0 ? (
-                  <tr><td colSpan={6} className="py-10 text-center text-sm text-muted-foreground">No transactions match your filters</td></tr>
+                  <tr>
+                    <td colSpan={6} className="px-4 py-2">
+                      <EmptyState
+                        compact
+                        icon={BarChart2}
+                        title={hasFilters ? "No transactions match your filters" : "No transactions yet"}
+                        description={
+                          hasFilters
+                            ? "Try broadening your search or resetting the active filters."
+                            : "Platform deposits, withdrawals, earnings, and commissions will appear here."
+                        }
+                        actionLabel={hasFilters ? "Clear filters" : undefined}
+                        onAction={
+                          hasFilters
+                            ? () => {
+                                setSearchQuery("");
+                                setTypeFilter("all");
+                                setStatusFilter("all");
+                              }
+                            : undefined
+                        }
+                      />
+                    </td>
+                  </tr>
                 ) : (
                   filteredTx.map((tx) => <TxRow key={tx.id} tx={tx} />)
                 )}
@@ -411,9 +437,27 @@ export function AdminTransactions() {
       {/* Mobile & Tablet Cards */}
       <div className="space-y-2 lg:hidden">
         {filteredTx.length === 0 ? (
-          <Card className="p-8 text-center">
-            <BarChart2 className="mx-auto size-10 text-muted-foreground" />
-            <p className="mt-3 text-sm text-muted-foreground">No transactions match your filters</p>
+          <Card className="gap-0 p-4">
+            <EmptyState
+              compact
+              icon={BarChart2}
+              title={hasFilters ? "No transactions match your filters" : "No transactions yet"}
+              description={
+                hasFilters
+                  ? "Try broadening your search or resetting the active filters."
+                  : "Platform deposits, withdrawals, earnings, and commissions will appear here."
+              }
+              actionLabel={hasFilters ? "Clear filters" : undefined}
+              onAction={
+                hasFilters
+                  ? () => {
+                      setSearchQuery("");
+                      setTypeFilter("all");
+                      setStatusFilter("all");
+                    }
+                  : undefined
+              }
+            />
           </Card>
         ) : (
           filteredTx.map((tx) => <TxCard key={tx.id} tx={tx} />)

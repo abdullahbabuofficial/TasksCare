@@ -44,6 +44,7 @@ export function OTPVerification({
   const [isResending, setIsResending] = useState(false);
   const [verified, setVerified] = useState(false);
   const [attemptsRemaining, setAttemptsRemaining] = useState<number | null>(null);
+  const [submitError, setSubmitError] = useState("");
 
   const sentRef = useRef(false);
   const inFlightRef = useRef(false);
@@ -94,10 +95,12 @@ export function OTPVerification({
           typeof data.error === "string" && data.error.trim()
             ? data.error
             : "Failed to send OTP";
+        setSubmitError(errorMessage);
         toast.error(errorMessage);
         return;
       }
 
+      setSubmitError("");
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
       toast.success("Verification code sent to your email");
     } catch (error) {
@@ -107,6 +110,7 @@ export function OTPVerification({
         error instanceof Error && error.message.includes("timed out")
           ? error.message
           : "Failed to send verification code";
+      setSubmitError(message);
       toast.error(message);
     } finally {
       inFlightRef.current = false;
@@ -131,13 +135,16 @@ export function OTPVerification({
     }
 
     if (code.length !== OTP_LENGTH) {
-      toast.error(`Please enter complete ${OTP_LENGTH}-digit code`);
+      const msg = `Please enter complete ${OTP_LENGTH}-digit code`;
+      setSubmitError(msg);
+      toast.error(msg);
       const input = otpContainerRef.current?.querySelector<HTMLInputElement>("input");
       input?.scrollIntoView({ block: "center" });
       input?.focus({ preventScroll: true });
       return;
     }
 
+    setSubmitError("");
     inFlightRef.current = true;
     setIsVerifying(true);
 
@@ -163,8 +170,11 @@ export function OTPVerification({
           Number.isFinite(data.attemptsRemaining)
         ) {
           setAttemptsRemaining(data.attemptsRemaining);
-          toast.error(`${errorMessage}. ${data.attemptsRemaining} attempts remaining.`);
+          const fullMsg = `${errorMessage}. ${data.attemptsRemaining} attempts remaining.`;
+          setSubmitError(fullMsg);
+          toast.error(fullMsg);
         } else {
+          setSubmitError(errorMessage);
           toast.error(errorMessage);
         }
         return;
@@ -175,6 +185,7 @@ export function OTPVerification({
           ? data.registrationToken.trim()
           : undefined;
 
+      setSubmitError("");
       setVerified(true);
       toast.success("Verification successful!", {
         icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
@@ -194,6 +205,7 @@ export function OTPVerification({
         error instanceof Error && error.message.includes("timed out")
           ? error.message
           : "Failed to verify code. Please try again.";
+      setSubmitError(message);
       toast.error(message);
     } finally {
       inFlightRef.current = false;
@@ -234,13 +246,16 @@ export function OTPVerification({
       if (!response.ok) {
         if (typeof data.waitTime === "number" && data.waitTime > 0) {
           const waitSeconds = Math.ceil(data.waitTime);
-          toast.error(`Please wait ${waitSeconds} seconds before resending`);
+          const msg = `Please wait ${waitSeconds} seconds before resending`;
+          setSubmitError(msg);
+          toast.error(msg);
           setResendCooldown(waitSeconds);
         } else {
           const errorMessage =
             typeof data.error === "string" && data.error.trim()
               ? data.error
               : "Failed to resend code";
+          setSubmitError(errorMessage);
           toast.error(errorMessage);
         }
         return;
@@ -252,6 +267,7 @@ export function OTPVerification({
       });
 
       setOtp("");
+      setSubmitError("");
       setAttemptsRemaining(null);
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (error) {
@@ -261,6 +277,7 @@ export function OTPVerification({
         error instanceof Error && error.message.includes("timed out")
           ? error.message
           : "Failed to resend code. Please try again.";
+      setSubmitError(message);
       toast.error(message);
     } finally {
       inFlightRef.current = false;
@@ -333,11 +350,24 @@ export function OTPVerification({
             noValidate
             className="space-y-5"
           >
+            {submitError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive-text"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
             <div ref={otpContainerRef} className="flex justify-center">
               <InputOTP
                 maxLength={OTP_LENGTH}
                 value={otp}
-                onChange={setOtp}
+                onChange={(val) => {
+                  setOtp(val);
+                  if (submitError) setSubmitError("");
+                }}
                 onComplete={(value) => {
                   if (document.activeElement instanceof HTMLElement) {
                     document.activeElement.blur();
@@ -350,15 +380,15 @@ export function OTPVerification({
                 disabled={!hasEmail || isBusy || verified}
               >
               <InputOTPGroup>
-                <InputOTPSlot index={0} />
-                <InputOTPSlot index={1} />
-                <InputOTPSlot index={2} />
+                <InputOTPSlot index={0} aria-invalid={Boolean(submitError) || undefined} />
+                <InputOTPSlot index={1} aria-invalid={Boolean(submitError) || undefined} />
+                <InputOTPSlot index={2} aria-invalid={Boolean(submitError) || undefined} />
               </InputOTPGroup>
               <InputOTPSeparator className="text-muted-foreground" />
               <InputOTPGroup>
-                <InputOTPSlot index={3} />
-                <InputOTPSlot index={4} />
-                <InputOTPSlot index={5} />
+                <InputOTPSlot index={3} aria-invalid={Boolean(submitError) || undefined} />
+                <InputOTPSlot index={4} aria-invalid={Boolean(submitError) || undefined} />
+                <InputOTPSlot index={5} aria-invalid={Boolean(submitError) || undefined} />
               </InputOTPGroup>
             </InputOTP>
           </div>

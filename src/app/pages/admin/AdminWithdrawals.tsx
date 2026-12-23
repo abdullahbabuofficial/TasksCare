@@ -26,6 +26,7 @@ import {
   DialogHeader, DialogTitle, DialogFooter,
 } from "../../components/ui/dialog";
 import { StatCard } from "../../components/StatCard";
+import { TransactionItemSkeleton } from "../../components/LoadingSkeletons";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
@@ -276,8 +277,16 @@ export function AdminWithdrawals() {
     const pct = hasBalance
       ? Math.min(100, Math.max(0, (w.amountUSD / w.walletBalance) * 100))
       : 0;
+    const statusBorderClass =
+      w.status === "pending"
+        ? "border-l-warning"
+        : w.status === "processing"
+          ? "border-l-info"
+          : w.status === "completed"
+            ? "border-l-success"
+            : "border-l-destructive";
     return (
-      <Card className="space-y-3 border-l-4 border-l-border p-4">
+      <Card className={`gap-3 border-l-4 ${statusBorderClass} p-4`}>
         {/* Top row: checkbox + avatar + identity + amount */}
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex min-w-0 flex-1 items-start gap-2.5">
@@ -388,10 +397,14 @@ export function AdminWithdrawals() {
       />
 
       {isLoading && (
-        <p className="py-6 text-center text-sm text-muted-foreground">Loading withdrawals…</p>
+        <div className="space-y-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <TransactionItemSkeleton key={i} />
+          ))}
+        </div>
       )}
       {!isLoading && loadError && (
-        <Card role="alert" className="border-destructive/30 bg-destructive/5 p-4">
+        <Card role="alert" className="gap-0 border-destructive/30 bg-destructive/5 p-4">
           <div className="flex flex-col items-center gap-3 py-2 text-center sm:flex-row sm:justify-between sm:text-left">
             <p className="text-sm font-medium text-destructive-text">Failed to load withdrawals. Please try again.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
@@ -464,7 +477,7 @@ export function AdminWithdrawals() {
             </div>
           )}
           {pending.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="All caught up!"
@@ -478,7 +491,7 @@ export function AdminWithdrawals() {
 
         <TabsContent value="processing" className="mt-4 space-y-3">
           {processing.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={RefreshCw}
                 title="No withdrawals in processing"
@@ -492,7 +505,7 @@ export function AdminWithdrawals() {
 
         <TabsContent value="completed" className="mt-4 space-y-3">
           {completed.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="No completed withdrawals"
@@ -506,7 +519,7 @@ export function AdminWithdrawals() {
 
         <TabsContent value="rejected" className="mt-4 space-y-3">
           {rejected.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={XCircle}
                 title="No rejected withdrawals"
@@ -561,7 +574,7 @@ export function AdminWithdrawals() {
       <Dialog open={reviewAction !== null} onOpenChange={() => { setReviewAction(null); setAdminNote(""); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{reviewAction === "approve" ? "✅ Approve Withdrawal" : "❌ Reject Withdrawal"}</DialogTitle>
+            <DialogTitle>{reviewAction === "approve" ? "Approve Withdrawal" : "Reject Withdrawal"}</DialogTitle>
             <DialogDescription>
               {reviewAction === "approve"
                 ? `Move ${fmt(selectedW?.amountUSD ?? 0)} withdrawal to processing queue`

@@ -218,7 +218,6 @@ export function AgentUpgrade() {
                 variant={b.variant}
                 size="md"
                 interactive
-                className="size-10 rounded-xl"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -276,7 +275,7 @@ export function AgentUpgrade() {
                         setFieldErrors((p) => ({ ...p, businessName: undefined }));
                       }
                     }}
-                    className="h-11 rounded-xl pl-9 sm:h-10"
+                    className="h-11 pl-9 sm:h-10"
                     autoComplete="organization"
                     enterKeyHint="next"
                     required
@@ -314,7 +313,7 @@ export function AgentUpgrade() {
                         setFieldErrors((p) => ({ ...p, contactNumber: undefined }));
                       }
                     }}
-                    className="h-11 rounded-xl pl-9 tabular-nums sm:h-10"
+                    className="h-11 pl-9 tabular-nums sm:h-10"
                     autoComplete="tel"
                     enterKeyHint="next"
                     required
@@ -347,7 +346,7 @@ export function AgentUpgrade() {
                   placeholder="business@example.com"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="h-11 rounded-xl pl-9 sm:h-10"
+                  className="h-11 pl-9 sm:h-10"
                   autoComplete="email"
                   autoCorrect="off"
                   autoCapitalize="none"
@@ -376,7 +375,7 @@ export function AgentUpgrade() {
                   placeholder="Street, city, country"
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  className="min-h-[68px] rounded-xl pl-9"
+                  className="min-h-[68px] pl-9"
                   autoComplete="street-address"
                 />
               </div>
@@ -402,7 +401,7 @@ export function AgentUpgrade() {
                   placeholder="Tell us about your goals, expected volume, or use case…"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="min-h-[84px] rounded-xl"
+                  className="min-h-[84px]"
                   rows={3}
                 />
               </div>
@@ -441,7 +440,7 @@ export function AgentUpgrade() {
             type="submit"
             size="lg"
             loading={isSubmitting}
-            className="h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+            className="h-11 w-full gap-2 text-sm font-semibold"
             disabled={isSubmitting}
           >
             {!isSubmitting && <FileText className="size-4" aria-hidden="true" />}

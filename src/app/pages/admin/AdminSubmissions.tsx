@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { CheckCircle, XCircle, Eye, AlertTriangle } from "lucide-react";
+import { CheckCircle, XCircle, Eye, AlertTriangle, FileText } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -15,6 +15,7 @@ import { PageHeader } from "../../components/ui/page-header";
 import { BulkActionBar } from "../../components/ui/bulk-action-bar";
 import { SearchInput } from "../../components/ui/filter-bar";
 import { EmptyState } from "../../components/EmptyState";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { toast } from "sonner";
 import { useApp } from "../../contexts/AppContext";
 import {
@@ -160,7 +161,7 @@ export function AdminSubmissions() {
   };
 
   const SubmissionCard = ({ submission, showCheckbox = false }: { submission: Submission; showCheckbox?: boolean }) => (
-    <Card className="space-y-3 p-4">
+    <Card className="gap-3 p-4">
       {/* Top row: checkbox + avatar + user + reward */}
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
@@ -224,6 +225,7 @@ export function AdminSubmissions() {
     <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
+        icon={FileText}
         title="Submissions"
         description="Approve user task proofs, manage flagged work, and reject with reusable reason templates."
       />
@@ -234,10 +236,14 @@ export function AdminSubmissions() {
       />
 
       {isLoading && (
-        <p className="py-6 text-center text-sm text-muted-foreground">Loading submissions…</p>
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <TaskCardSkeleton key={i} />
+          ))}
+        </div>
       )}
       {!isLoading && loadError && (
-        <Card className="p-4">
+        <Card className="gap-0 p-4">
           <div className="flex flex-col items-center gap-3 py-4 text-center">
             <p className="text-sm text-destructive-text">Failed to load submissions.</p>
             <Button size="sm" variant="outline" onClick={retryLoad}>Retry</Button>
@@ -280,7 +286,7 @@ export function AdminSubmissions() {
             </div>
           )}
           {pendingList.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="No pending submissions"
@@ -294,7 +300,7 @@ export function AdminSubmissions() {
 
         <TabsContent value="approved" className="mt-4 space-y-3">
           {approvedList.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={CheckCircle}
                 title="No approved submissions"
@@ -303,7 +309,7 @@ export function AdminSubmissions() {
             </Card>
           ) : (
             approvedList.map((s) => (
-              <Card key={s.id} className="p-4">
+              <Card key={s.id} className="gap-0 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex min-w-0 items-center gap-3">
                     <Avatar className="shrink-0"><AvatarFallback>{s.userAvatar}</AvatarFallback></Avatar>
@@ -325,7 +331,7 @@ export function AdminSubmissions() {
 
         <TabsContent value="rejected" className="mt-4 space-y-3">
           {rejectedList.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={XCircle}
                 title="No rejected submissions"
@@ -351,7 +357,7 @@ export function AdminSubmissions() {
             </div>
           )}
           {flaggedList.length === 0 ? (
-            <Card className="p-4">
+            <Card className="gap-0 p-4">
               <EmptyState
                 icon={AlertTriangle}
                 title="No flagged submissions"

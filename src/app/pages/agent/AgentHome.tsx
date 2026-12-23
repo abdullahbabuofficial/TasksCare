@@ -158,14 +158,15 @@ export function AgentHome() {
           icon={Briefcase}
           label="Active Tasks"
           value={activeTasks.toString()}
+          subtitle={`${allAgentTasks.length} total`}
           iconColor="text-primary"
           iconBgColor="bg-primary/10"
-          trend={{ value: `${allAgentTasks.length} total`, positive: true }}
         />
         <StatCard
           icon={Users}
           label="Total Workers"
           value={totalUsersWorked.toString()}
+          subtitle={`${agentSubmissions.length} submissions`}
           iconColor="text-success-text"
           iconBgColor="bg-success/10"
         />
@@ -173,6 +174,7 @@ export function AgentHome() {
           icon={Clock}
           label="Pending Reviews"
           value={pendingSubmissions.length.toString()}
+          subtitle={`${flaggedSubmissions.length} flagged`}
           iconColor="text-warning-text"
           iconBgColor="bg-warning/10"
         />
@@ -180,6 +182,7 @@ export function AgentHome() {
           icon={DollarSign}
           label="Approved Payouts"
           value={fmt(approvedPayoutsUSD)}
+          subtitle={`${budgetUtilPct}% utilized`}
           iconColor="text-info"
           iconBgColor="bg-info/10"
         />
@@ -187,26 +190,28 @@ export function AgentHome() {
 
       {/* ── Performance Overview ── */}
       <Card className="gap-0 overflow-hidden">
-        <div className="bg-gradient-to-br from-primary/5 via-card to-secondary/5 p-3.5 sm:p-5">
-          <div className="mb-4 flex items-center gap-2.5">
-            <Icon3D icon={BarChart2} variant="primary" size="md" className="shrink-0" />
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate font-medium">Campaign Performance</h2>
-              <p className="truncate text-xs text-muted-foreground">Real-time analytics from your tasks</p>
+        <div className="bg-gradient-to-br from-primary/5 via-card to-secondary/5 p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <Icon3D icon={BarChart2} variant="primary" size="md" className="shrink-0" />
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold leading-snug sm:text-lg">Campaign Performance</h2>
+                <p className="text-xs text-muted-foreground">Real-time analytics from your tasks</p>
+              </div>
             </div>
             <Badge
               variant="outline"
-              className="ml-auto shrink-0 border-info/30 text-xs tabular-nums text-info"
+              className="shrink-0 border-info/30 text-xs tabular-nums text-info"
             >
               {budgetUtilPct}% used
             </Badge>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2">
             {/* Budget Utilization */}
-            <div className="rounded-xl border bg-card/70 p-3.5 backdrop-blur sm:p-4">
+            <div className="rounded-xl border bg-card/70 p-3.5 backdrop-blur sm:p-4 dark:border-white/[0.08] dark:bg-muted/35">
               <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate text-muted-foreground">Approved Payout Utilization</span>
+                <span className="min-w-0 truncate text-muted-foreground">Payout Utilization</span>
                 <span className="shrink-0 font-medium tabular-nums">{budgetUtilPct}%</span>
               </div>
               <Progress value={budgetUtilPct} className="mt-2 h-2" />
@@ -217,16 +222,34 @@ export function AgentHome() {
             </div>
 
             {/* Approval Rate */}
-            <div className="rounded-xl border bg-card/70 p-3.5 backdrop-blur sm:p-4">
+            <div className="rounded-xl border bg-card/70 p-3.5 backdrop-blur sm:p-4 dark:border-white/[0.08] dark:bg-muted/35">
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="min-w-0 truncate text-muted-foreground">Approval Rate</span>
-                <span className={`shrink-0 font-medium tabular-nums ${approvalRate >= 70 ? "text-success-text" : approvalRate >= 50 ? "text-warning-text" : "text-destructive-text"}`}>
-                  {approvalRate}%
+                <span
+                  className={`shrink-0 font-medium tabular-nums ${
+                    reviewed === 0
+                      ? "text-muted-foreground"
+                      : approvalRate >= 70
+                        ? "text-success-text"
+                        : approvalRate >= 50
+                          ? "text-warning-text"
+                          : "text-destructive-text"
+                  }`}
+                >
+                  {reviewed === 0 ? "—" : `${approvalRate}%`}
                 </span>
               </div>
               <Progress
-                value={approvalRate}
-                className={`mt-2 h-2 ${approvalRate >= 70 ? "[&>div]:bg-success" : approvalRate >= 50 ? "[&>div]:bg-warning" : "[&>div]:bg-destructive"}`}
+                value={reviewed === 0 ? 0 : approvalRate}
+                className={`mt-2 h-2 ${
+                  reviewed === 0
+                    ? ""
+                    : approvalRate >= 70
+                      ? "[&>div]:bg-success"
+                      : approvalRate >= 50
+                        ? "[&>div]:bg-warning"
+                        : "[&>div]:bg-destructive"
+                }`}
               />
               <div className="mt-2 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
@@ -265,11 +288,11 @@ export function AgentHome() {
 
       {/* ── Pending Submissions Quick Review ── */}
       {pendingSubmissions.length > 0 && (
-        <Card className="gap-0 p-3.5 sm:p-4">
+        <Card className="gap-0 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <AlertTriangle className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
-              <h2 className="truncate font-medium">Pending Reviews ({pendingSubmissions.length})</h2>
+              <h2 className="truncate text-base font-semibold sm:text-lg">Pending Reviews ({pendingSubmissions.length})</h2>
             </div>
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => setActiveTab("reviews")}>
               Review All
@@ -309,9 +332,9 @@ export function AgentHome() {
       )}
 
       {/* ── Active Tasks ── */}
-      <Card className="gap-0 p-3.5 sm:p-4">
+      <Card className="gap-0 p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
-          <h2 className="truncate font-medium">My Active Tasks</h2>
+          <h2 className="truncate text-base font-semibold sm:text-lg">My Active Tasks</h2>
           <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setActiveTab("tasks")}>
             View All <ArrowRight className="ml-1 size-3.5" aria-hidden="true" />
           </Button>
@@ -339,8 +362,8 @@ export function AgentHome() {
       </Card>
 
       {/* ── Quick Actions ── */}
-      <Card className="gap-0 p-3.5 sm:p-4">
-        <h2 className="mb-3 font-medium">Quick Actions</h2>
+      <Card className="gap-0 p-4 sm:p-5">
+        <h2 className="mb-3 text-base font-semibold sm:text-lg">Quick Actions</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(
             [
@@ -377,9 +400,9 @@ export function AgentHome() {
 
       {/* ── Recent Deposits ── */}
       {agentDeposits.length > 0 && (
-        <Card className="gap-0 p-3.5 sm:p-4">
+        <Card className="gap-0 p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="truncate font-medium">Recent Deposits</h2>
+            <h2 className="truncate text-base font-semibold sm:text-lg">Recent Deposits</h2>
             <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setActiveTab("wallet")}>
               View All
             </Button>

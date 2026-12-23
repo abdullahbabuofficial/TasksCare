@@ -1,5 +1,4 @@
 import { Medal, Star, TrendingUp, Users, Briefcase, Crown } from "lucide-react";
-import { Card } from "../../components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
@@ -7,6 +6,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
+import { EmptyState } from "../../components/EmptyState";
 import { Skeleton } from "../../components/ui/skeleton";
 import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { useApp } from "../../contexts/AppContext";
@@ -41,7 +41,7 @@ function LeaderRow({
     <div
       className={cn(
         "flex items-center gap-2 px-3 py-3 transition-colors sm:gap-3 sm:px-4",
-        isCurrentUser && "bg-primary/5",
+        isCurrentUser && "bg-primary/[0.06] ring-1 ring-inset ring-primary/15 dark:bg-primary/[0.14] dark:ring-primary/25",
       )}
     >
       <div className="flex min-w-7 w-auto shrink-0 items-center justify-center sm:min-w-8">
@@ -50,7 +50,6 @@ function LeaderRow({
             icon={RankIcon}
             variant={RANK_VARIANT[rank]}
             size="sm"
-            className="rounded-full"
           />
         ) : (
           <span className="text-xs font-semibold tabular-nums text-muted-foreground sm:text-sm">
@@ -177,7 +176,13 @@ export function UserLeaderboard() {
 
         <TabsContent value="earners" className="mt-4">
           {leaderboard.topEarners.length === 0 ? (
-            <Card className="gap-0 p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <EmptyState
+              compact
+              bordered
+              icon={TrendingUp}
+              title="No earner rankings yet"
+              description="Complete approved tasks to climb the top earners board."
+            />
           ) : (
             <ListSurface>
               {leaderboard.topEarners.map((u) => (
@@ -196,7 +201,13 @@ export function UserLeaderboard() {
 
         <TabsContent value="referrers" className="mt-4">
           {leaderboard.topReferrers.length === 0 ? (
-            <Card className="gap-0 p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <EmptyState
+              compact
+              bordered
+              icon={Users}
+              title="No referrer rankings yet"
+              description="Invite friends with your referral link to appear on this board."
+            />
           ) : (
             <ListSurface>
               {leaderboard.topReferrers.map((u) => (
@@ -215,7 +226,13 @@ export function UserLeaderboard() {
 
         <TabsContent value="completers" className="mt-4">
           {leaderboard.topCompleters.length === 0 ? (
-            <Card className="gap-0 p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <EmptyState
+              compact
+              bordered
+              icon={Briefcase}
+              title="No task rankings yet"
+              description="Approved task completions will populate the leaderboard here."
+            />
           ) : (
             <ListSurface>
               {leaderboard.topCompleters.map((u) => (
@@ -234,26 +251,38 @@ export function UserLeaderboard() {
       </Tabs>
 
       {/* Level rewards — sourced from the shared level model (src/lib/levels.ts) */}
-      <ListSurface>
-        {getLevelTiers().map((tier) => (
-          <div key={tier.level} className="flex items-center gap-3 px-4 py-3">
-            <div
-              className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-xl",
-                tier.color,
-              )}
-            >
-              <span className="text-xs font-bold tabular-nums">L{tier.level}</span>
-            </div>
-            <p className="min-w-0 flex-1 text-sm font-medium tabular-nums text-muted-foreground">
-              {tier.maxTasks >= 999 ? `${tier.minTasks}+` : `${tier.minTasks}–${tier.maxTasks}`}
-            </p>
-            <Badge variant="outline" className="font-semibold text-success-text">
-              {tier.bonus}
-            </Badge>
-          </div>
-        ))}
-      </ListSurface>
+      <section className="space-y-3" aria-labelledby="level-rewards-heading">
+        <div className="flex items-center gap-2">
+          <Icon3D icon={Crown} variant="accent" size="xs" />
+          <h2 id="level-rewards-heading" className="text-base font-semibold tracking-tight">
+            Level rewards
+          </h2>
+        </div>
+        <ListSurface>
+          {getLevelTiers().map((tier) => {
+            const range = tier.maxTasks >= 999 ? `${tier.minTasks}+` : `${tier.minTasks}–${tier.maxTasks}`;
+            return (
+              <div key={tier.level} className="flex items-center gap-3 px-4 py-3">
+                <div
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                    tier.color,
+                  )}
+                >
+                  <span className="text-xs font-bold tabular-nums">L{tier.level}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{tier.label}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">{range} tasks</p>
+                </div>
+                <Badge variant="outline" className="font-semibold text-success-text">
+                  {tier.bonus}
+                </Badge>
+              </div>
+            );
+          })}
+        </ListSurface>
+      </section>
     </PageContainer>
   );
 }

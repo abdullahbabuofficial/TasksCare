@@ -25,7 +25,6 @@ export function PageContainer({
         "mx-auto w-full",
         VARIANT_WIDTH[variant],
         "space-y-4 md:space-y-6",
-        "pb-6 md:pb-10",
         className,
       )}
       {...rest}

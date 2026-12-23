@@ -314,7 +314,7 @@ export function AgentSettings() {
 
       <Card className="gap-0 p-4 sm:p-6">
         <div className="mb-5 sm:mb-6">
-          <h2 className="font-semibold">Agent Profile</h2>
+          <h2 className="text-base font-semibold sm:text-lg">Agent Profile</h2>
           <p className="text-sm text-muted-foreground">Manage your business information</p>
         </div>
 
@@ -428,7 +428,7 @@ export function AgentSettings() {
 
       <Card className="gap-0 p-4 sm:p-6">
         <div className="mb-5 sm:mb-6">
-          <h2 className="font-semibold">Payment Methods</h2>
+          <h2 className="text-base font-semibold sm:text-lg">Payment Methods</h2>
           <p className="text-sm text-muted-foreground">
             Choose a method below to configure your saved payout account
           </p>
@@ -568,7 +568,7 @@ export function AgentSettings() {
                   aria-invalid={Boolean(methodError)}
                   aria-describedby={methodError ? "agent-pm-error" : undefined}
                   className={cn(
-                    "mt-1.5 text-base sm:text-sm",
+                    "mt-1.5",
                     activeMethodMeta.kind === "crypto" && "font-mono",
                     methodError && "border-destructive",
                   )}
@@ -607,7 +607,7 @@ export function AgentSettings() {
 
       <Card className="gap-0 p-4 sm:p-6">
         <div className="mb-5 sm:mb-6">
-          <h2 className="font-semibold">Notification Preferences</h2>
+          <h2 className="text-base font-semibold sm:text-lg">Notification Preferences</h2>
           <p className="text-sm text-muted-foreground">Manage how you receive notifications</p>
         </div>
 
@@ -617,12 +617,14 @@ export function AgentSettings() {
               <Label htmlFor="agent-notif-submissions" className="font-medium">
                 Task Submissions
               </Label>
-              <p className="text-sm text-muted-foreground">
+              <p id="agent-notif-submissions-desc" className="text-sm text-muted-foreground">
                 Notify when users submit task proofs
               </p>
             </div>
             <Switch
               id="agent-notif-submissions"
+              aria-label="Task Submissions"
+              aria-describedby="agent-notif-submissions-desc"
               className="shrink-0"
               checked={notifySubmissions}
               onCheckedChange={setNotifySubmissions}
@@ -633,10 +635,14 @@ export function AgentSettings() {
               <Label htmlFor="agent-notif-low-budget" className="font-medium">
                 Low Budget Alert
               </Label>
-              <p className="text-sm text-muted-foreground">Alert when wallet balance is low</p>
+              <p id="agent-notif-low-budget-desc" className="text-sm text-muted-foreground">
+                Alert when wallet balance is low
+              </p>
             </div>
             <Switch
               id="agent-notif-low-budget"
+              aria-label="Low Budget Alert"
+              aria-describedby="agent-notif-low-budget-desc"
               className="shrink-0"
               checked={notifyLowBudget}
               onCheckedChange={setNotifyLowBudget}
@@ -647,12 +653,14 @@ export function AgentSettings() {
               <Label htmlFor="agent-notif-completion" className="font-medium">
                 Task Completion
               </Label>
-              <p className="text-sm text-muted-foreground">
+              <p id="agent-notif-completion-desc" className="text-sm text-muted-foreground">
                 Notify when tasks reach completion
               </p>
             </div>
             <Switch
               id="agent-notif-completion"
+              aria-label="Task Completion"
+              aria-describedby="agent-notif-completion-desc"
               className="shrink-0"
               checked={notifyCompletion}
               onCheckedChange={setNotifyCompletion}
@@ -663,10 +671,14 @@ export function AgentSettings() {
               <Label htmlFor="agent-notif-email" className="font-medium">
                 Email Notifications
               </Label>
-              <p className="text-sm text-muted-foreground">Receive updates via email</p>
+              <p id="agent-notif-email-desc" className="text-sm text-muted-foreground">
+                Receive updates via email
+              </p>
             </div>
             <Switch
               id="agent-notif-email"
+              aria-label="Email Notifications"
+              aria-describedby="agent-notif-email-desc"
               className="shrink-0"
               checked={notifyEmail}
               onCheckedChange={setNotifyEmail}
@@ -675,11 +687,11 @@ export function AgentSettings() {
         </div>
       </Card>
 
-      <div className="flex gap-3">
-        <Button variant="outline" className="flex-1" onClick={handleCancel} disabled={saving}>
+      <div className="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
+        <Button variant="outline" onClick={handleCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button className="flex-1 gap-2" onClick={handleSave} disabled={saving}>
+        <Button className="gap-2" onClick={handleSave} disabled={saving}>
           <Save className="size-4" aria-hidden="true" />
           {saving ? "Saving…" : "Save Changes"}
         </Button>
@@ -713,13 +725,13 @@ export function AgentSettings() {
                 </IconActionButton>
               </div>
             ) : (
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary">
-                <Upload className="size-12 text-muted-foreground" />
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15">
+                <Upload className="size-12 text-muted-foreground" aria-hidden="true" />
                 <p className="mt-2 font-medium">Click to upload</p>
                 <p className="text-sm text-muted-foreground">JPG, PNG or GIF. Max 2MB.</p>
                 <input
                   type="file"
-                  className="hidden"
+                  className="sr-only"
                   accept="image/*"
                   onChange={handleAvatarFileSelect}
                 />

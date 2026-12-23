@@ -20,8 +20,8 @@ export function TicketListItem({ ticket, user, active, unread, onClick }: Props)
       onClick={onClick}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "relative w-full text-left px-4 py-3 border-b border-slate-800 hover:bg-slate-900/60 transition flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400",
-        active && "bg-slate-900",
+        "relative w-full text-left px-4 py-3 border-b border-[#1c2541] hover:bg-[#0f1729]/80 transition-colors flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400",
+        active && "bg-[#131d33] hover:bg-[#131d33] shadow-[inset_3px_0_0_#3d8bff]",
       )}
     >
       {unread && (
@@ -44,7 +44,7 @@ export function TicketListItem({ ticket, user, active, unread, onClick }: Props)
           >
             {user?.full_name || user?.email || "Unknown user"}
           </div>
-          <div className="text-[11px] text-slate-400 shrink-0">
+          <div className="text-[11px] text-slate-400 shrink-0 tabular-nums">
             {relativeTime(ticket.last_message_at)}
           </div>
         </div>
@@ -60,7 +60,7 @@ export function TicketListItem({ ticket, user, active, unread, onClick }: Props)
           <StatusBadge status={ticket.status} />
           <PriorityBadge priority={ticket.priority} />
           {ticket.assignee_id == null && (
-            <span className="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">
+            <span className="inline-flex items-center h-5 px-2 rounded-full text-[11px] leading-none font-medium bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/30">
               Unassigned
             </span>
           )}
