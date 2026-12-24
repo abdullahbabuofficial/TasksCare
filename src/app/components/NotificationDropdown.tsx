@@ -63,10 +63,10 @@ export function NotificationDropdown() {
           type="button"
           variant="ghost"
           size="icon"
-          className="relative size-11 md:size-10"
+          className="relative size-10 rounded-xl md:size-9 [@media(pointer:coarse)]:size-11"
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
         >
-          <Bell className="size-5" aria-hidden="true" />
+          <Bell className="size-[18px]" aria-hidden="true" />
           {unreadCount > 0 && (
             <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold leading-none text-destructive-foreground tabular-nums ring-2 ring-card md:top-0.5 md:right-0.5">
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -78,9 +78,9 @@ export function NotificationDropdown() {
         align="end"
         sideOffset={8}
         collisionPadding={12}
-        className="w-[min(calc(100vw-1.5rem),22rem)] overflow-hidden rounded-xl border-border/60 p-0 shadow-lg"
+        className="flex max-h-[min(75dvh,26rem)] w-[min(calc(100vw-1.5rem),22rem)] flex-col overflow-hidden rounded-2xl border-border/80 bg-card p-0 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.22)] dark:border-white/[0.1] dark:shadow-[0_22px_56px_-14px_rgba(0,0,0,0.72)]"
       >
-        <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
             <h3 className="text-sm font-semibold">Notifications</h3>
             {unreadCount > 0 && (
@@ -102,7 +102,7 @@ export function NotificationDropdown() {
           )}
         </div>
 
-        <div className="max-h-[min(360px,calc(100dvh-11rem))] overflow-y-auto overscroll-contain">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {recent.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
               <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -176,7 +176,7 @@ export function NotificationDropdown() {
           )}
         </div>
 
-        <div className="border-t bg-muted/20 p-2">
+        <div className="shrink-0 border-t bg-muted/20 p-2">
           <Button
             type="button"
             variant="ghost"

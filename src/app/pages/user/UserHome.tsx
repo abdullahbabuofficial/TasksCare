@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { WalletCard } from "../../components/WalletCard";
 import { StatusBadge } from "../../components/StatusBadge";
+import { EmptyState } from "../../components/EmptyState";
 import { Button } from "../../components/ui/button";
 import { Progress } from "../../components/ui/progress";
 import { Badge } from "../../components/ui/badge";
@@ -101,6 +102,77 @@ export function UserHome() {
 
   const fmt = (usd: number) => formatMoney(usd, currency);
 
+  const quickActionsCard = (
+    <Card className="h-full gap-3 rounded-2xl border-border/70 p-4 sm:p-5 dark:border-white/[0.09]">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        Quick Actions
+      </p>
+      <div className="grid grid-cols-2 gap-2.5">
+        {([
+          {
+            label: "Tasks",
+            hint: "Open jobs",
+            icon: Briefcase,
+            tab: "tasks",
+            variant: "primary" as Icon3DVariant,
+            hover: "hover:border-primary/40",
+          },
+          {
+            label: "Earnings",
+            hint: "Payouts",
+            icon: TrendingUp,
+            tab: "earnings",
+            variant: "success" as Icon3DVariant,
+            hover: "hover:border-success/40",
+          },
+          {
+            label: "Refer",
+            hint: "Bonuses",
+            icon: Users,
+            tab: "referral",
+            variant: "warning" as Icon3DVariant,
+            hover: "hover:border-warning/40",
+          },
+          {
+            label: "Ranks",
+            hint: "Top list",
+            icon: Trophy,
+            tab: "leaderboard",
+            variant: "accent" as Icon3DVariant,
+            hover: "hover:border-accent/40",
+          },
+        ]).map((action) => (
+          <button
+            key={action.tab}
+            type="button"
+            onClick={() => setActiveTab(action.tab)}
+            className={`group flex min-h-11 min-w-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border border-border/80 bg-gradient-to-b from-card to-muted/40 p-2.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[transform,border-color,background-color,box-shadow] duration-150 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:gap-2.5 sm:p-3 dark:border-white/[0.09] dark:from-white/[0.06] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:hover:from-white/[0.09] dark:hover:to-white/[0.03] ${action.hover}`}
+          >
+            <Icon3D
+              icon={action.icon}
+              variant={action.variant}
+              size="sm"
+              interactive
+              className="sm:size-9 sm:rounded-xl"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold leading-tight text-foreground">
+                {action.label}
+              </span>
+              <span className="mt-0.5 hidden truncate text-[11px] leading-tight text-muted-foreground sm:block">
+                {action.hint}
+              </span>
+            </span>
+            <ChevronRight
+              className="hidden size-3.5 shrink-0 text-muted-foreground/50 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground min-[360px]:block"
+              aria-hidden="true"
+            />
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+
   // Initial-load skeleton only (don't flash during background refreshes that keep data).
   if (remoteDataEnabled && isDataLoading && tasks.length === 0 && transactions.length === 0) {
     return (
@@ -125,8 +197,8 @@ export function UserHome() {
     <PageContainer variant="dashboard">
       <h1 className="sr-only">Dashboard</h1>
       {/* Hero row: WalletCard is the visual top, no text band */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+        <div className="md:col-span-2 lg:col-span-2">
           <WalletCard
             totalBalance={currency === "USD" ? user.walletUSD : user.walletBDT}
             availableBalance={
@@ -142,7 +214,7 @@ export function UserHome() {
           />
         </div>
 
-        <Card className="flex flex-col justify-between gap-0 rounded-2xl border-border/60 p-5">
+        <Card className="flex flex-col justify-between gap-0 rounded-2xl border-border/70 p-4 sm:p-6 dark:border-white/[0.09]">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <Icon3D
@@ -175,16 +247,18 @@ export function UserHome() {
             />
           </div>
           <Button
-            size="sm"
             variant="outline"
-            className="mt-4 w-full"
+            className="mt-4 h-10 w-full rounded-lg"
             onClick={() => setActiveTab("tasks")}
           >
-            <Briefcase className="size-3.5" aria-hidden="true" />
+            <Briefcase className="size-4" aria-hidden="true" />
             Browse Tasks
-            <ArrowRight className="ml-auto size-3.5" aria-hidden="true" />
+            <ArrowRight className="ml-auto size-4" aria-hidden="true" />
           </Button>
         </Card>
+
+        {/* Quick Actions paired with Daily Goal on tablet so all 4 KPIs stay above the fold */}
+        <div className="lg:hidden">{quickActionsCard}</div>
       </div>
 
       {/* KPI strip — pure visual, no headline */}
@@ -201,6 +275,7 @@ export function UserHome() {
           value={fmt(pendingEarningsUSD)}
           icon={WalletIcon}
           accent="warning"
+          hint="Awaiting review"
         />
         <KpiCard
           label="Earned"
@@ -214,6 +289,7 @@ export function UserHome() {
           value={fmt(referralEarningsUSD)}
           icon={Users}
           accent="accent"
+          hint="Commission"
         />
       </div>
 
@@ -274,9 +350,13 @@ export function UserHome() {
                 ))}
               </ListSurface>
             ) : (
-              <Card className="p-6 text-center text-sm text-muted-foreground">
-                No open tasks right now
-              </Card>
+              <EmptyState
+                compact
+                bordered
+                icon={Briefcase}
+                title="No open tasks right now"
+                description="Fresh earning tasks will show up here as soon as new campaigns launch."
+              />
             )}
           </div>
 
@@ -336,9 +416,15 @@ export function UserHome() {
                 })}
               </ListSurface>
             ) : (
-              <Card className="p-6 text-center text-sm text-muted-foreground">
-                No transactions yet
-              </Card>
+              <EmptyState
+                compact
+                bordered
+                icon={Sparkles}
+                title="No transactions yet"
+                description="Complete a task to see your earnings and payout activity here."
+                actionLabel="Browse Tasks"
+                onAction={() => setActiveTab("tasks")}
+              />
             )}
           </div>
         </div>
@@ -350,7 +436,7 @@ export function UserHome() {
             <Card
               role="button"
               tabIndex={0}
-              className="cursor-pointer overflow-hidden rounded-2xl border-border/60 p-0 transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="cursor-pointer gap-0 overflow-hidden rounded-2xl border-border/70 p-0 transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/[0.09]"
               onClick={() => {
                 setSelectedTaskId(featuredTask.id);
                 setActiveTab("task-details");
@@ -363,11 +449,11 @@ export function UserHome() {
                 }
               }}
             >
-              <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-accent/15 via-card to-card px-5 py-2.5">
+              <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-accent/15 via-card to-card px-4 py-2.5 sm:px-5">
                 <Icon3D icon={Zap} variant="accent" size="xs" iconClassName="fill-current" />
                 <p className="text-xs font-semibold uppercase tracking-wider">Top Reward</p>
               </div>
-              <div className="flex items-center gap-4 px-5 py-4">
+              <div className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{featuredTask.title}</p>
                   <p className="mt-1 text-xs capitalize text-muted-foreground">
@@ -385,7 +471,7 @@ export function UserHome() {
           )}
 
           {/* Level Progress */}
-          <Card className="space-y-4 rounded-2xl border-border/60 p-5">
+          <Card className="gap-0 space-y-4 rounded-2xl border-border/70 p-4 sm:p-5 dark:border-white/[0.09]">
             <div className="flex items-center gap-3">
               <div className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${levelData.current.color}`}>
                 <Crown className="size-5 icon-3d-glyph" strokeWidth={2.15} aria-hidden="true" />
@@ -409,19 +495,19 @@ export function UserHome() {
 
             <Progress value={levelData.progress} className="h-2" />
 
-            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="grid grid-cols-3 gap-2">
               {getLevelTiers().map((tier) => {
                 const isUnlocked = completedTasks >= tier.minTasks;
                 const isCurrent = tier.level === levelData.current.level;
                 return (
                   <div
                     key={tier.level}
-                    className={`flex min-w-[4.75rem] shrink-0 flex-col items-center gap-1.5 rounded-xl border px-2.5 py-2.5 text-center transition-[border-color,background-color,box-shadow] ${
+                    className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border px-2 py-2.5 text-center transition-[border-color,background-color,box-shadow] ${
                       isCurrent
                         ? "border-primary/60 bg-primary/10 shadow-[0_0_0_1px_color-mix(in_srgb,var(--primary)_20%,transparent)]"
                         : isUnlocked
-                          ? "border-border/70 bg-card"
-                          : "border-border/60 bg-muted/25 opacity-75 dark:border-white/[0.07] dark:bg-white/[0.02]"
+                          ? "border-border/70 bg-card dark:border-white/[0.09]"
+                          : "border-border/60 bg-muted/25 grayscale-[0.5] opacity-55 dark:border-white/[0.07] dark:bg-white/[0.02]"
                     }`}
                   >
                     <div className={`flex size-8 items-center justify-center rounded-[10px] ${tier.color}`}>
@@ -436,77 +522,8 @@ export function UserHome() {
             </div>
           </Card>
 
-          {/* Quick Actions */}
-          <Card className="gap-3 rounded-2xl border-border/60 p-4 sm:p-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Quick Actions
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              {([
-                {
-                  label: "Tasks",
-                  hint: "Open jobs",
-                  icon: Briefcase,
-                  tab: "tasks",
-                  variant: "primary" as Icon3DVariant,
-                  hover: "hover:border-primary/40",
-                },
-                {
-                  label: "Earnings",
-                  hint: "Payouts",
-                  icon: TrendingUp,
-                  tab: "earnings",
-                  variant: "success" as Icon3DVariant,
-                  hover: "hover:border-success/40",
-                },
-                {
-                  label: "Refer",
-                  hint: "Bonuses",
-                  icon: Users,
-                  tab: "referral",
-                  variant: "warning" as Icon3DVariant,
-                  hover: "hover:border-warning/40",
-                },
-                {
-                  label: "Ranks",
-                  hint: "Top list",
-                  icon: Trophy,
-                  tab: "leaderboard",
-                  variant: "accent" as Icon3DVariant,
-                  hover: "hover:border-accent/40",
-                },
-              ]).map((action) => {
-                return (
-                  <button
-                    key={action.tab}
-                    type="button"
-                    onClick={() => setActiveTab(action.tab)}
-                    className={`group flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border/80 bg-gradient-to-b from-card to-muted/40 p-2.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[transform,border-color,background-color,box-shadow] duration-150 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:gap-2.5 sm:p-3 dark:border-white/[0.09] dark:from-white/[0.06] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:hover:from-white/[0.09] dark:hover:to-white/[0.03] ${action.hover}`}
-                  >
-                    <Icon3D
-                      icon={action.icon}
-                      variant={action.variant}
-                      size="sm"
-                      interactive
-                      className="sm:size-9 sm:rounded-xl"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold leading-tight text-foreground">
-                        {action.label}
-                      </span>
-                      <span className="mt-0.5 hidden truncate text-[11px] leading-tight text-muted-foreground sm:block">
-                        {action.hint}
-                      </span>
-                    </span>
-                    <ChevronRight
-                      className="hidden size-3.5 shrink-0 text-muted-foreground/50 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground min-[360px]:block"
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
+          {/* Quick Actions (desktop right column) */}
+          <div className="hidden lg:block">{quickActionsCard}</div>
         </div>
       </div>
     </PageContainer>

@@ -133,8 +133,7 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
       <SheetTrigger asChild>
         <Button
           variant="outline"
-          size="icon"
-          className="relative size-9 shrink-0"
+          className="relative h-9 w-9 shrink-0 gap-1.5 border-input/80 px-0 sm:w-auto sm:px-3 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
           aria-label={
             activeFilterCount > 0
               ? `Open filters, ${activeFilterCount} active`
@@ -142,6 +141,7 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
           }
         >
           <Filter className="size-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Filters</span>
           {activeFilterCount > 0 && (
             <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-primary-foreground tabular-nums ring-2 ring-background">
               {activeFilterCount > 9 ? "9+" : activeFilterCount}
@@ -160,11 +160,11 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-5">
           <div>
             <Label className="mb-3 block">Task Type</Label>
-            <div className="space-y-2">
+            <div className="space-y-1 [@media(pointer:fine)]:space-y-2">
               {taskTypes.map((type) => {
                 const inputId = `${idPrefix}-type-${type}`;
                 return (
-                  <div key={type} className="flex items-center space-x-2">
+                  <div key={type} className="flex min-h-11 [@media(pointer:fine)]:min-h-0 items-center gap-3 [@media(pointer:fine)]:gap-2">
                     <Checkbox
                       id={inputId}
                       checked={filters.taskTypes.includes(type)}
@@ -172,7 +172,7 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
                         handleTaskTypeChange(type, checked === true)
                       }
                     />
-                    <label htmlFor={inputId} className="cursor-pointer py-0.5 text-sm">
+                    <label htmlFor={inputId} className="flex-1 cursor-pointer py-1.5 [@media(pointer:fine)]:py-0.5 text-sm">
                       {taskTypeLabels[type]}
                     </label>
                   </div>
@@ -186,19 +186,20 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
             <RadioGroup
               value={filters.difficulty}
               onValueChange={(value) => setFilters((prev) => ({ ...prev, difficulty: value }))}
+              className="gap-1 [@media(pointer:fine)]:gap-3"
             >
-              <div className="flex items-center space-x-2">
+              <div className="flex min-h-11 [@media(pointer:fine)]:min-h-0 items-center gap-3 [@media(pointer:fine)]:gap-2">
                 <RadioGroupItem value="all" id={`${idPrefix}-diff-all`} />
-                <Label htmlFor={`${idPrefix}-diff-all`} className="cursor-pointer py-0.5">
+                <Label htmlFor={`${idPrefix}-diff-all`} className="flex-1 cursor-pointer py-1.5 [@media(pointer:fine)]:py-0.5">
                   All
                 </Label>
               </div>
               {difficulties.map((diff) => {
                 const inputId = `${idPrefix}-diff-${diff}`;
                 return (
-                  <div key={diff} className="flex items-center space-x-2">
+                  <div key={diff} className="flex min-h-11 [@media(pointer:fine)]:min-h-0 items-center gap-3 [@media(pointer:fine)]:gap-2">
                     <RadioGroupItem value={diff} id={inputId} />
-                    <Label htmlFor={inputId} className="cursor-pointer py-0.5 capitalize">
+                    <Label htmlFor={inputId} className="flex-1 cursor-pointer py-1.5 [@media(pointer:fine)]:py-0.5 capitalize">
                       {diff}
                     </Label>
                   </div>
@@ -209,11 +210,11 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
 
           <div>
             <Label className="mb-3 block">Status</Label>
-            <div className="space-y-2">
+            <div className="space-y-1 [@media(pointer:fine)]:space-y-2">
               {statuses.map((status) => {
                 const inputId = `${idPrefix}-status-${status}`;
                 return (
-                  <div key={status} className="flex items-center space-x-2">
+                  <div key={status} className="flex min-h-11 [@media(pointer:fine)]:min-h-0 items-center gap-3 [@media(pointer:fine)]:gap-2">
                     <Checkbox
                       id={inputId}
                       checked={filters.statuses.includes(status)}
@@ -221,7 +222,7 @@ export function FilterDrawer({ onApply, initialFilters = defaultFilters }: Filte
                         handleStatusChange(status, checked === true)
                       }
                     />
-                    <label htmlFor={inputId} className="cursor-pointer py-0.5 text-sm">
+                    <label htmlFor={inputId} className="flex-1 cursor-pointer py-1.5 [@media(pointer:fine)]:py-0.5 text-sm">
                       {statusLabels[status]}
                     </label>
                   </div>

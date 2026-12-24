@@ -143,7 +143,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             >
               Earn from anywhere
             </Badge>
-            <h1 className="mt-4 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="mt-4 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
               Work Smart.
               <br />
               Earn More.
@@ -158,11 +158,11 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               verified escrow-funded payouts, typically reviewed within 24 hours.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Button
                 asChild
                 size="lg"
-                className="group h-12 gap-2 px-6 text-sm font-semibold shadow-md"
+                className="group h-12 w-full gap-2 px-6 text-sm font-semibold shadow-md sm:w-auto"
               >
                 <a href={buildFullPath("/sign-up")}>
                   Get started — it&apos;s free
@@ -176,7 +176,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                 asChild
                 variant="outline"
                 size="lg"
-                className="h-12 px-6 text-sm font-semibold"
+                className="h-12 w-full border-border bg-card px-6 text-sm font-semibold dark:border-white/15 dark:bg-white/[0.05] sm:w-auto"
               >
                 <a href={buildFullPath("/sign-in")}>Sign in</a>
               </Button>
@@ -200,9 +200,9 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             </ul>
           </div>
 
-          <div className="relative hidden lg:col-span-5 lg:block">
-            <div className="relative aspect-[4/3] overflow-hidden rounded-3xl shadow-2xl ring-1 ring-border/60">
-              <picture>
+          <div className="relative lg:col-span-5">
+            <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm lg:aspect-[4/3] lg:rounded-3xl lg:border-0 lg:shadow-2xl lg:ring-1 lg:ring-border/60">
+              <picture className="hidden lg:block lg:h-full lg:w-full">
                 <source srcSet="/auth-hero.webp" type="image/webp" />
                 <img
                   src="/auth-hero.jpg"
@@ -215,8 +215,8 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                   decoding="async"
                 />
               </picture>
-              <div className="absolute inset-0 bg-gradient-to-t from-card/85 via-transparent to-transparent" />
-              <div className="absolute bottom-4 left-4 right-4 rounded-2xl border border-white/30 bg-card/90 p-3.5 shadow-lg backdrop-blur-md dark:border-white/15">
+              <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-card/85 via-transparent to-transparent lg:block" />
+              <div className="p-4 lg:absolute lg:bottom-4 lg:left-4 lg:right-4 lg:rounded-2xl lg:border lg:border-border/70 lg:bg-card/95 lg:p-3.5 lg:shadow-lg lg:ring-1 lg:ring-black/5 lg:backdrop-blur-md dark:lg:border-white/15 dark:lg:ring-white/10">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Sample dashboard preview
@@ -254,7 +254,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
 
         {/* Stats strip */}
         <div className="border-t border-b border-border/60 bg-card/50 backdrop-blur">
-          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-2 px-4 py-5 sm:grid-cols-4 sm:px-6 sm:py-6">
+          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-y-4 px-4 py-5 sm:grid-cols-4 sm:gap-y-0 sm:divide-x sm:divide-border/60 sm:px-6 sm:py-6">
             {STATS.map((s) => (
               <div key={s.label} className="text-center">
                 <p className="text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">
@@ -278,7 +278,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
             What is TasksCare
           </p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
+          <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
             A microtask marketplace built for real income — not a points game.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
@@ -288,11 +288,11 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
           </p>
         </div>
 
-        <div className="mt-10 grid gap-4 md:grid-cols-3 lg:gap-6">
+        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {FEATURE_CARDS.map((f) => {
             const Icon = f.icon;
             return (
-              <Card key={f.title} className="rounded-2xl border-border/60 p-6">
+              <Card key={f.title} className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs">
                 <span
                   className={`inline-flex size-11 items-center justify-center rounded-xl ${f.accent}`}
                 >
@@ -316,7 +316,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               How it works
             </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
+            <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
               From sign-up to first payout — simple and transparent.
             </h2>
           </div>
@@ -327,11 +327,11 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               return (
                 <li
                   key={step.title}
-                  className="relative rounded-2xl border border-border/60 bg-card p-5 shadow-sm"
+                  className="relative rounded-2xl border border-border/80 bg-card p-6 shadow-xs"
                 >
                   <span
                     aria-hidden="true"
-                    className="absolute -top-3 left-5 inline-flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold tabular-nums text-primary-foreground shadow ring-4 ring-background"
+                    className="absolute -top-3 left-6 inline-flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold tabular-nums text-primary-foreground shadow ring-4 ring-card"
                   >
                     {i + 1}
                   </span>
@@ -349,13 +349,13 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
 
       {/* ────────────── Payment methods strip ───────────── */}
       <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <div className="rounded-3xl border border-border/60 bg-card p-4 sm:p-10">
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs sm:p-10">
           <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-4">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
                 Withdraw your way
               </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
+              <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
                 Seven methods. One wallet.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -369,9 +369,9 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                 {PAYMENT_METHODS.map((m) => (
                   <div
                     key={m.id}
-                    className="flex w-[calc(50%-0.3125rem)] flex-col items-center gap-2 rounded-xl border border-border/60 bg-card px-2 py-3 sm:w-[152px] sm:p-4"
+                    className="group flex w-[calc(50%-0.3125rem)] flex-col items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-2 py-3 transition-colors hover:border-primary/35 hover:bg-muted/60 sm:w-[152px] sm:p-4"
                   >
-                    <PaymentMethodIcon method={m} className="size-11 sm:size-12" />
+                    <PaymentMethodIcon method={m} hideBadge className="size-11 sm:size-12" />
                     <p className="text-center text-[11px] font-medium leading-tight sm:text-xs">{m.label}</p>
                   </div>
                 ))}
@@ -383,16 +383,16 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
 
       {/* ─────────────── Prize milestones teaser ────────── */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-20">
-        <Card className="overflow-hidden rounded-3xl border-border/60 p-0">
-          <div className="grid items-center gap-6 bg-gradient-to-br from-violet-800 via-fuchsia-800 to-rose-700 p-5 text-white sm:p-10 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-7">
+        <Card className="gap-0 overflow-hidden rounded-2xl border-border/80 p-0 shadow-xs">
+          <div className="grid items-center gap-6 bg-gradient-to-br from-[#0b2559] via-[#0044ad] to-[#065f46] p-5 text-white dark:from-[#0f1f45] dark:via-[#122b66] dark:to-[#0b3b36] sm:p-10 lg:grid-cols-12 lg:gap-10">
+            <div className="lg:col-span-6">
               <Badge
                 variant="outline"
                 className="border-white/30 bg-white/10 text-[11px] font-semibold uppercase tracking-wider text-white"
               >
                 Bonus rewards
               </Badge>
-              <h2 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl lg:text-4xl">
+              <h2 className="mt-3 text-2xl font-semibold leading-[1.18] tracking-tight text-white sm:text-3xl lg:text-4xl">
                 Unlock real-world prizes as you complete tasks.
               </h2>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/95">
@@ -405,7 +405,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                   asChild
                   size="lg"
                   variant="outline"
-                  className="h-11 gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                  className="h-11 w-full gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white sm:w-auto"
                 >
                   <a href={buildFullPath("/sign-up")}>
                     Start earning prizes
@@ -414,7 +414,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                 </Button>
               </div>
             </div>
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-6">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
                 {[
                   { count: "50", label: "Voucher" },
@@ -425,10 +425,10 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
                     key={p.label}
                     className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/30 bg-white/10 px-3.5 py-3 backdrop-blur-sm sm:flex-col sm:items-start sm:gap-1"
                   >
-                    <p className="text-xs font-semibold uppercase tracking-wider tabular-nums text-white/95">
+                    <p className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider tabular-nums text-white/95">
                       {p.count} tasks
                     </p>
-                    <p className="break-words text-sm font-semibold text-white">{p.label}</p>
+                    <p className="whitespace-nowrap text-sm font-semibold text-white">{p.label}</p>
                   </div>
                 ))}
               </div>
@@ -444,12 +444,12 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               Why TasksCare
             </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
+            <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
               Trust built into every layer.
             </h2>
           </div>
 
-          <div className="mt-10 grid gap-4 md:grid-cols-3 lg:gap-6">
+          <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
             {[
               {
                 icon: ShieldCheck,
@@ -471,7 +471,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               return (
                 <div
                   key={b.title}
-                  className="flex items-start gap-4 rounded-2xl border border-border/60 bg-card p-5"
+                  className="flex items-start gap-4 rounded-2xl border border-border/80 bg-card p-6 shadow-xs"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     <Icon className="size-5" strokeWidth={2.25} aria-hidden="true" />
@@ -496,7 +496,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
             Frequently asked
           </p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
+          <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
             Common questions, answered honestly.
           </h2>
         </div>
@@ -505,12 +505,12 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
             <AccordionItem
               key={i}
               value={`q-${i}`}
-              className="rounded-xl border border-border/60 bg-card px-4 last:border-b"
+              className="overflow-hidden rounded-xl border border-border/80 bg-card px-0 shadow-xs last:border-b"
             >
-              <AccordionTrigger className="rounded-lg text-left text-sm font-semibold hover:no-underline">
+              <AccordionTrigger className="rounded-none px-5 text-left text-sm font-semibold hover:no-underline">
                 {f.q}
               </AccordionTrigger>
-              <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+              <AccordionContent className="px-5 text-sm leading-relaxed text-muted-foreground">
                 {f.a}
               </AccordionContent>
             </AccordionItem>
@@ -533,18 +533,18 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
       {/* ────────────────── Final CTA band ───────────────── */}
       <section className="border-t border-border/60 bg-gradient-to-br from-primary/[0.06] via-card to-secondary/[0.05]">
         <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">
+          <h2 className="text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
             Ready to turn your time into real income?
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
             Sign up in under a minute. No credit card required. Most submissions are typically
             reviewed within 24 hours.
           </p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
             <Button
               asChild
               size="lg"
-              className="group h-12 gap-2 px-6 text-sm font-semibold shadow-md"
+              className="group h-12 w-full gap-2 px-6 text-sm font-semibold shadow-md sm:w-auto"
             >
               <a href={buildFullPath("/sign-up")}>
                 Create my free account
@@ -558,7 +558,7 @@ export function PublicHome({ onNavigate }: PublicHomeProps) {
               asChild
               variant="outline"
               size="lg"
-              className="h-12 px-6 text-sm font-semibold"
+              className="h-12 w-full px-6 text-sm font-semibold sm:w-auto"
             >
               <a
                 href={buildFullPath("/blogs")}

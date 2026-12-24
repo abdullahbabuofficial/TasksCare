@@ -19,6 +19,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
+import { Icon3D } from "./ui/icon-3d";
 import { StatusBadge, TaskStatus } from "./StatusBadge";
 import { Currency, formatCurrency } from "./CurrencyToggle";
 import { cn } from "@/lib/utils";
@@ -96,9 +97,9 @@ export const TaskCard = React.memo(function TaskCard({
   return (
     <Card
       className={cn(
-        "group overflow-hidden transition-all",
+        "group gap-0 overflow-hidden border-border/70 transition-all dark:border-white/[0.09]",
         onClick &&
-          "cursor-pointer hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          "cursor-pointer touch-manipulation hover:border-primary/40 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       )}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -114,12 +115,15 @@ export const TaskCard = React.memo(function TaskCard({
           : undefined
       }
     >
-      <div className="p-4">
+      <div className="p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">
-            <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
-              <Icon className="size-5" aria-hidden="true" />
-            </div>
+            <Icon3D
+              icon={Icon}
+              variant="primary"
+              size="md"
+              interactive={Boolean(onClick)}
+            />
             <div className="min-w-0 flex-1">
               <h3 className="font-medium line-clamp-1">{title}</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">{typeLabel}</p>

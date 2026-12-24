@@ -122,11 +122,32 @@ function scrollToTop() {
 
 // ── post card ────────────────────────────────────────────────────────────────
 
+const FALLBACK_COVER_TONES = [
+  {
+    bg: "from-primary/15 via-primary/[0.06] to-muted/60",
+    iconBg: "bg-primary/15 text-primary ring-primary/20",
+  },
+  {
+    bg: "from-info/15 via-info/[0.06] to-muted/60",
+    iconBg: "bg-info/15 text-info ring-info/20",
+  },
+  {
+    bg: "from-success/15 via-success/[0.06] to-muted/60",
+    iconBg: "bg-success/15 text-success ring-success/20",
+  },
+  {
+    bg: "from-amber-500/15 via-amber-500/[0.06] to-muted/60",
+    iconBg: "bg-amber-500/15 text-amber-700 ring-amber-500/20 dark:text-amber-300",
+  },
+] as const;
+
 function PostCard({
   post,
+  index,
   onNavigate,
 }: {
   post: BlogPostRow;
+  index: number;
   onNavigate: (post: BlogPostRow) => void;
 }) {
   const readMins = estimateReadingTime(post.content);
@@ -139,6 +160,7 @@ function PostCard({
   const href = buildFullPath(`/blogs/${encodeURIComponent(post.slug)}`);
   const formattedDate = formatPostDate(post.created_at, "short");
   const safeCoverUrl = isSafeImageUrl(post.cover_image_url) && !imgFailed ? post.cover_image_url : null;
+  const fallbackTone = FALLBACK_COVER_TONES[index % FALLBACK_COVER_TONES.length];
 
   return (
     <a
@@ -148,9 +170,15 @@ function PostCard({
         event.preventDefault();
         onNavigate(post);
       }}
-      className="group flex h-full min-w-0 flex-col gap-0 overflow-hidden rounded-xl border bg-card text-card-foreground transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group flex h-full min-w-0 flex-col gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card text-card-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
-      <div className="relative h-44 w-full shrink-0 overflow-hidden bg-muted">
+      <div
+        className={
+          safeCoverUrl
+            ? "relative h-44 w-full shrink-0 overflow-hidden bg-muted"
+            : "relative h-36 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted"
+        }
+      >
         {safeCoverUrl ? (
           <img
             src={safeCoverUrl}
@@ -165,19 +193,26 @@ function PostCard({
         ) : (
           <div
             aria-hidden="true"
-            className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-muted"
+            className={`relative flex h-full w-full flex-col items-start justify-between bg-gradient-to-br p-5 ${fallbackTone.bg}`}
           >
-            <BookOpen className="size-8 text-primary/40" />
+            <span className="inline-flex items-center rounded-full border border-border/60 bg-card/85 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs">
+              TasksCare Guide
+            </span>
+            <span
+              className={`flex size-10 items-center justify-center rounded-xl ring-1 transition-transform duration-200 group-hover:scale-105 ${fallbackTone.iconBg}`}
+            >
+              <BookOpen className="size-5" />
+            </span>
           </div>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-        <h2 className="break-words font-semibold leading-snug transition-colors group-hover:text-primary">
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-5">
+        <h2 className="break-words text-lg font-semibold leading-snug tracking-tight transition-colors group-hover:text-primary">
           {post.title}
         </h2>
         {post.excerpt && (
-          <p className="line-clamp-3 flex-1 break-words text-sm text-muted-foreground">
+          <p className="line-clamp-3 flex-1 break-words text-sm leading-relaxed text-muted-foreground">
             {post.excerpt}
           </p>
         )}
@@ -246,7 +281,7 @@ function NewsletterSignup() {
   };
 
   return (
-    <Card className="gap-0 border-primary/20 bg-primary/[0.04] p-4 sm:p-5">
+    <Card className="gap-0 rounded-2xl border-primary/20 bg-primary/[0.04] p-5 shadow-xs sm:p-6">
       {submitted ? (
         <div
           className="flex flex-wrap items-center justify-between gap-3"
@@ -268,6 +303,7 @@ function NewsletterSignup() {
             type="button"
             variant="outline"
             size="sm"
+            className="[@media(pointer:coarse)]:min-h-11"
             onClick={() => {
               setSubmitted(false);
               setError("");
@@ -277,45 +313,66 @@ function NewsletterSignup() {
           </Button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} noValidate>
-          <label
-            htmlFor="blog-news-email"
-            className="mb-1.5 flex items-center gap-2 text-sm font-medium leading-5"
-          >
-            <Mail className="size-4 text-primary" aria-hidden="true" />
-            Blog news
-          </label>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <Input
-              id="blog-news-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="send"
-              placeholder="you@example.com"
-              value={email}
-              disabled={submitting}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "blog-news-email-error" : undefined}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                if (error) setError("");
-              }}
-              className={error ? "min-w-0 flex-1 border-destructive" : "min-w-0 flex-1"}
-            />
-            <Button type="submit" loading={submitting} className="shrink-0">
-              {!submitting && <Mail className="size-4" aria-hidden="true" />}
-              {submitting ? "Subscribing…" : "Subscribe"}
-            </Button>
-          </div>
-          {error && (
-            <p id="blog-news-email-error" role="alert" className="mt-1.5 text-xs text-destructive">
-              {error}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+        >
+          <div className="min-w-0">
+            <label
+              htmlFor="blog-news-email"
+              className="flex items-center gap-2 text-base font-semibold leading-snug text-foreground"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Mail className="size-4" aria-hidden="true" />
+              </span>
+              Blog news
+            </label>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Get new earning guides, payout walkthroughs, and platform updates in your inbox.
             </p>
-          )}
+          </div>
+          <div className="w-full sm:max-w-md lg:shrink-0">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Input
+                id="blog-news-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="send"
+                placeholder="you@example.com"
+                value={email}
+                disabled={submitting}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "blog-news-email-error" : undefined}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (error) setError("");
+                }}
+                className={
+                  error
+                    ? "h-11 w-full min-w-0 border-destructive bg-card sm:flex-1"
+                    : "h-11 w-full min-w-0 bg-card sm:flex-1"
+                }
+              />
+              <Button
+                type="submit"
+                loading={submitting}
+                className="h-11 w-full shrink-0 font-semibold sm:w-auto"
+              >
+                {!submitting && <Mail className="size-4" aria-hidden="true" />}
+                {submitting ? "Subscribing…" : "Subscribe"}
+              </Button>
+            </div>
+            {error && (
+              <p id="blog-news-email-error" role="alert" className="mt-1.5 text-xs text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
         </form>
       )}
     </Card>
@@ -503,125 +560,139 @@ function PostList({
   const contactHref = buildFullPath("/contact");
 
   return (
-    <div className="space-y-8">
-      {/* Hero */}
-      <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-semibold sm:text-4xl">TasksCare Blog</h1>
-        <p className="mx-auto max-w-lg text-muted-foreground">
-          Tips, updates, and guides from the TasksCare team — no account needed.
-        </p>
-      </div>
-
-      {/* Search */}
-      <div className="relative mx-auto max-w-sm">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          ref={searchInputRef}
-          type="search"
-          aria-label="Search blog posts"
-          enterKeyHint="search"
-          className="pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden"
-          placeholder="Search posts…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && query) {
-              event.preventDefault();
-              setQuery("");
-            }
-          }}
-        />
-        {query && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Clear search"
-            className="absolute right-0.5 top-1/2 size-10 -translate-y-1/2 md:size-8"
-            onClick={clearSearch}
+    <div>
+      {/* Full-bleed Hero */}
+      <section className="relative isolate overflow-hidden border-b border-border/60 bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06]">
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 bg-[radial-gradient(ellipse_60%_60%_at_50%_-20%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent)]" />
+        <div className="relative mx-auto max-w-4xl px-4 py-12 text-center sm:px-6 sm:py-16">
+          <Badge
+            variant="outline"
+            className="border-primary/30 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary"
           >
-            <X className="size-4" aria-hidden="true" />
-          </Button>
-        )}
-      </div>
+            Blog
+          </Badge>
+          <h1 className="mt-4 text-3xl font-bold leading-[1.12] tracking-tight sm:text-4xl lg:text-5xl">
+            TasksCare Blog
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            Tips, updates, and guides from the TasksCare team — no account needed.
+          </p>
 
-      <NewsletterSignup />
-
-      {/* Results / States */}
-      {loadError ? (
-        <LoadErrorCard
-          message={loadError}
-          isLoading={isLoading}
-          onRetry={onRetry}
-          onNavigatePath={onNavigatePath}
-        />
-      ) : isLoading ? (
-        <div className="space-y-4">
-          <div className="min-h-5" aria-hidden="true" />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((n) => (
-              <BlogCardSkeleton key={n} />
-            ))}
-          </div>
-        </div>
-      ) : filtered.length === 0 ? (
-        trimmedQuery ? (
-          <div className="rounded-xl border border-dashed px-4">
-            <EmptyState
-              icon={BookOpen}
-              title="No matching articles"
-              description={`No posts matched "${trimmedQuery}". Try a different keyword.`}
-              actionLabel="Clear search"
-              onAction={clearSearch}
+          {/* Search */}
+          <div className="relative mx-auto mt-6 max-w-md">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
             />
-          </div>
-        ) : (
-          <div className="rounded-xl border border-dashed px-4">
-            <EmptyState
-              icon={BookOpen}
-              title="No blog posts published yet"
-              description="Check back soon for earning guides, payout walkthroughs, and platform updates."
-              actionLabel="Go home"
-              onAction={() => onNavigatePath(homeHref)}
-              secondaryAction={{
-                label: "Contact us",
-                onClick: () => onNavigatePath(contactHref),
+            <Input
+              ref={searchInputRef}
+              type="search"
+              aria-label="Search blog posts"
+              enterKeyHint="search"
+              className="h-11 rounded-xl bg-card pl-10 pr-11 shadow-xs [&::-webkit-search-cancel-button]:hidden"
+              placeholder="Search posts…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && query) {
+                  event.preventDefault();
+                  setQuery("");
+                }
               }}
             />
-          </div>
-        )
-      ) : (
-        <div className="space-y-4">
-          <p
-            className="min-h-5 text-xs tabular-nums text-muted-foreground"
-            role="status"
-            aria-live="polite"
-          >
-            Showing {visiblePosts.length} of {filtered.length}{" "}
-            {filtered.length === 1 ? "article" : "articles"}
-            {trimmedQuery && ` matching "${trimmedQuery}"`}
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visiblePosts.map((post) => (
-              <PostCard key={post.id} post={post} onNavigate={onPostClick} />
-            ))}
-          </div>
-          {hasMore && (
-            <div className="flex justify-center pt-4">
+            {query && (
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => setVisibleCount((prev) => prev + POSTS_PER_PAGE)}
+                variant="ghost"
+                size="icon"
+                aria-label="Clear search"
+                className="absolute inset-y-0 right-0 h-full w-11 rounded-l-none rounded-r-xl"
+                onClick={clearSearch}
               >
-                Show more articles
+                <X className="size-4" aria-hidden="true" />
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      )}
+      </section>
+
+      <div className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 sm:py-14">
+        {/* Results / States */}
+        {loadError ? (
+          <LoadErrorCard
+            message={loadError}
+            isLoading={isLoading}
+            onRetry={onRetry}
+            onNavigatePath={onNavigatePath}
+          />
+        ) : isLoading ? (
+          <div className="space-y-4">
+            <div className="min-h-5" aria-hidden="true" />
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((n) => (
+                <BlogCardSkeleton key={n} />
+              ))}
+            </div>
+          </div>
+        ) : filtered.length === 0 ? (
+          trimmedQuery ? (
+            <div className="rounded-2xl border border-dashed px-4">
+              <EmptyState
+                icon={BookOpen}
+                title="No matching articles"
+                description={`No posts matched "${trimmedQuery}". Try a different keyword.`}
+                actionLabel="Clear search"
+                onAction={clearSearch}
+              />
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed px-4">
+              <EmptyState
+                icon={BookOpen}
+                title="No blog posts published yet"
+                description="Check back soon for earning guides, payout walkthroughs, and platform updates."
+                actionLabel="Go home"
+                onAction={() => onNavigatePath(homeHref)}
+                secondaryAction={{
+                  label: "Contact us",
+                  onClick: () => onNavigatePath(contactHref),
+                }}
+              />
+            </div>
+          )
+        ) : (
+          <div className="space-y-4">
+            <p
+              className="min-h-5 text-xs tabular-nums text-muted-foreground"
+              role="status"
+              aria-live="polite"
+            >
+              Showing {visiblePosts.length} of {filtered.length}{" "}
+              {filtered.length === 1 ? "article" : "articles"}
+              {trimmedQuery && ` matching "${trimmedQuery}"`}
+            </p>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {visiblePosts.map((post, idx) => (
+                <PostCard key={post.id} post={post} index={idx} onNavigate={onPostClick} />
+              ))}
+            </div>
+            {hasMore && (
+              <div className="flex justify-center pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full sm:w-auto [@media(pointer:coarse)]:min-h-11"
+                  onClick={() => setVisibleCount((prev) => prev + POSTS_PER_PAGE)}
+                >
+                  Show more articles
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <NewsletterSignup />
+      </div>
     </div>
   );
 }
@@ -827,16 +898,23 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
           aria-hidden="true"
           className="pointer-events-none fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 h-0.5 bg-transparent"
         >
-          <div
-            className="h-full origin-left bg-primary"
-            style={{ transform: `scaleX(${progress})` }}
+          <progress
+            value={progress}
+            max={1}
+            aria-hidden="true"
+            className="block h-full w-full appearance-none border-0 bg-transparent [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-primary"
           />
         </div>
       )}
 
       <article ref={articleRef} className="mx-auto max-w-2xl space-y-6">
         {/* Back */}
-        <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="-ml-2 gap-1.5 [@media(pointer:coarse)]:min-h-11"
+        >
           <a href={blogsHref} onClick={handleBackClick}>
             <ArrowLeft className="size-4" aria-hidden="true" />
             All posts
@@ -956,26 +1034,40 @@ function PostDetail({ post, onBack }: { post: BlogPostRow; onBack: () => void })
         </div>
 
         {/* Footer CTA */}
-        <div className="rounded-xl border bg-muted/30 p-5 text-center">
+        <div className="rounded-2xl border border-border/80 bg-muted/30 p-6 text-center shadow-xs">
           <p className="mb-3 text-sm font-medium">Want to earn with TasksCare?</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button asChild size="sm">
+          <div className="flex flex-col justify-center gap-2.5 sm:flex-row sm:flex-wrap">
+            <Button
+              asChild
+              size="default"
+              className="w-full font-semibold sm:w-auto"
+            >
               <a href={signUpHref}>
-                <UserPlus className="size-3.5" aria-hidden="true" />
-                Create Account
+                <UserPlus className="size-4" aria-hidden="true" />
+                Create free account
               </a>
             </Button>
-            <Button asChild variant="outline" size="sm">
+            <Button
+              asChild
+              variant="outline"
+              size="default"
+              className="w-full font-semibold sm:w-auto"
+            >
               <a href={signInHref}>
-                <LogIn className="size-3.5" aria-hidden="true" />
-                Sign In
+                <LogIn className="size-4" aria-hidden="true" />
+                Sign in
               </a>
             </Button>
           </div>
         </div>
 
         {/* Back bottom */}
-        <Button asChild variant="outline" size="sm" className="w-full gap-2">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="w-full gap-2 [@media(pointer:coarse)]:min-h-11"
+        >
           <a href={blogsHref} onClick={handleBackClick}>
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to all posts
@@ -1068,28 +1160,8 @@ export function PublicBlog() {
     return posts.find((p) => p.slug === route.slug) ?? null;
   }, [posts, route]);
 
-  let content: React.ReactNode;
-  if (route.kind === "invalid") {
-    content = <ArticleNotFound onBrowseAll={navigateToList} />;
-  } else if (route.kind === "post") {
-    if (loadError) {
-      content = (
-        <LoadErrorCard
-          message={loadError}
-          isLoading={isLoading}
-          onRetry={() => void loadPosts()}
-          onNavigatePath={publicNavigate}
-        />
-      );
-    } else if (isLoading) {
-      content = <BlogDetailSkeleton />;
-    } else if (matchedPost) {
-      content = <PostDetail post={matchedPost} onBack={navigateToList} />;
-    } else {
-      content = <ArticleNotFound onBrowseAll={navigateToList} />;
-    }
-  } else {
-    content = (
+  if (route.kind === "list") {
+    return (
       <PostList
         posts={posts}
         isLoading={isLoading}
@@ -1099,6 +1171,26 @@ export function PublicBlog() {
         onNavigatePath={publicNavigate}
       />
     );
+  }
+
+  let content: React.ReactNode;
+  if (route.kind === "invalid") {
+    content = <ArticleNotFound onBrowseAll={navigateToList} />;
+  } else if (loadError) {
+    content = (
+      <LoadErrorCard
+        message={loadError}
+        isLoading={isLoading}
+        onRetry={() => void loadPosts()}
+        onNavigatePath={publicNavigate}
+      />
+    );
+  } else if (isLoading) {
+    content = <BlogDetailSkeleton />;
+  } else if (matchedPost) {
+    content = <PostDetail post={matchedPost} onBack={navigateToList} />;
+  } else {
+    content = <ArticleNotFound onBrowseAll={navigateToList} />;
   }
 
   return (

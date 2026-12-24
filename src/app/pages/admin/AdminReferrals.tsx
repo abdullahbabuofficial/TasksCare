@@ -4,7 +4,6 @@ import {
   DollarSign,
   RefreshCw,
   Save,
-  Search,
   ShieldCheck,
   TrendingUp,
   Users,
@@ -16,8 +15,12 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
+import { SearchInput } from "../../components/ui/filter-bar";
 import { Progress } from "../../components/ui/progress";
+import { Skeleton } from "../../components/ui/skeleton";
 import { Switch } from "../../components/ui/switch";
+import { StatCard } from "../../components/StatCard";
+import { EmptyState } from "../../components/EmptyState";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { toast } from "sonner";
 import {
@@ -214,6 +217,7 @@ export function AdminReferrals() {
     <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
+        icon={Users}
         title="Referrals"
         description="Manage audited referral rates, inspect payout health, and search the referral tree."
         action={(
@@ -230,56 +234,42 @@ export function AdminReferrals() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs text-muted-foreground">Referral Rows</p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums">{overview.totalReferrals}</p>
-            </div>
-            <Users className="size-8 text-primary" />
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs text-muted-foreground">Active Referrers</p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums">{overview.activeReferrers}</p>
-            </div>
-            <TrendingUp className="size-8 text-success-text" />
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs text-muted-foreground">Commission Paid</p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums">{usd(overview.totalCommissionUsd)}</p>
-            </div>
-            <DollarSign className="size-8 text-accent-text" />
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs text-muted-foreground">Integrity</p>
-              <p className={`mt-2 text-2xl font-semibold ${integrityOk ? "text-success-text" : "text-warning-text"}`}>
-                {integrityOk ? "Clean" : "Review"}
-              </p>
-            </div>
-            {integrityOk ? (
-              <ShieldCheck className="size-8 text-success-text" />
-            ) : (
-              <AlertTriangle className="size-8 text-warning-text" />
-            )}
-          </div>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 tabular-nums">
+        <StatCard
+          icon={Users}
+          label="Referral Rows"
+          value={overview.totalReferrals.toString()}
+          iconColor="text-primary"
+          iconBgColor="bg-primary/10"
+        />
+        <StatCard
+          icon={TrendingUp}
+          label="Active Referrers"
+          value={overview.activeReferrers.toString()}
+          iconColor="text-success-text"
+          iconBgColor="bg-success/10"
+        />
+        <StatCard
+          icon={DollarSign}
+          label="Commission Paid"
+          value={usd(overview.totalCommissionUsd)}
+          iconColor="text-accent-text"
+          iconBgColor="bg-accent/10"
+        />
+        <StatCard
+          icon={integrityOk ? ShieldCheck : AlertTriangle}
+          label="Integrity"
+          value={integrityOk ? "Clean" : "Review"}
+          iconColor={integrityOk ? "text-success-text" : "text-warning-text"}
+          iconBgColor={integrityOk ? "bg-success/10" : "bg-warning/10"}
+        />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-6">
-          <Card className="p-6">
+        <div className="min-w-0 space-y-6">
+          <Card className="gap-0 p-4 sm:p-6">
             <div className="mb-6">
-              <h3 className="font-medium">Commission Structure</h3>
+              <h2 className="text-base font-medium">Commission Structure</h2>
               <p className="text-sm text-muted-foreground">Changes are validated by the database and written to the audit log.</p>
             </div>
             <div className="space-y-6">
@@ -290,18 +280,19 @@ export function AdminReferrals() {
               ]).map(({ key, label, desc }) => (
                 <div key={key}>
                   <div className="flex items-center justify-between gap-4">
-                    <div>
+                    <div className="min-w-0">
                       <Label htmlFor={key}>{label}</Label>
                       <p className="text-xs text-muted-foreground">{desc}</p>
                     </div>
                     <Input
                       id={key}
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       max="100"
                       value={commissions[key]}
                       onChange={(e) => setCommissions({ ...commissions, [key]: e.target.value })}
-                      className="w-24"
+                      className="w-24 shrink-0 text-base lg:text-sm"
                     />
                   </div>
                   <Progress value={Number.parseFloat(commissions[key]) || 0} className="mt-2" />
@@ -310,23 +301,25 @@ export function AdminReferrals() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="gap-0 p-4 sm:p-6">
             <div className="mb-6">
-              <h3 className="font-medium">Referral Settings</h3>
+              <h2 className="text-base font-medium">Referral Settings</h2>
             </div>
             <div className="space-y-4">
               {([
-                { key: "enableReferral" as const, label: "Enable Referral Program", desc: "Allow users to invite and earn commission" },
-                { key: "enableLevel2" as const, label: "Level 2 Referrals", desc: "Enable sub-referral commission" },
-                { key: "enableLevel3" as const, label: "Level 3 Referrals", desc: "Enable third-level referral commission" },
-                { key: "fraudDetection" as const, label: "Fraud Detection", desc: "Keep fraud controls enabled for referral monitoring" },
+                { key: "enableReferral" as const, id: "referral-enable-program", label: "Enable Referral Program", desc: "Allow users to invite and earn commission" },
+                { key: "enableLevel2" as const, id: "referral-enable-level2", label: "Level 2 Referrals", desc: "Enable sub-referral commission" },
+                { key: "enableLevel3" as const, id: "referral-enable-level3", label: "Level 3 Referrals", desc: "Enable third-level referral commission" },
+                { key: "fraudDetection" as const, id: "referral-fraud-detection", label: "Fraud Detection", desc: "Keep fraud controls enabled for referral monitoring" },
               ]).map((item) => (
-                <div key={item.label} className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="font-medium">{item.label}</p>
+                <div key={item.id} className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <Label htmlFor={item.id} className="cursor-pointer font-medium">{item.label}</Label>
                     <p className="text-sm text-muted-foreground">{item.desc}</p>
                   </div>
                   <Switch
+                    id={item.id}
+                    aria-label={item.label}
                     checked={switchSettings[item.key]}
                     onCheckedChange={(v) => setSwitchSettings({ ...switchSettings, [item.key]: v })}
                   />
@@ -335,31 +328,41 @@ export function AdminReferrals() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="gap-0 p-4 sm:p-6">
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h3 className="font-medium">Referral Directory</h3>
+              <div className="min-w-0">
+                <h2 className="text-base font-medium">Referral Directory</h2>
                 <p className="text-sm text-muted-foreground">Search referred users or referrers by name or email.</p>
               </div>
-              <div className="relative w-full sm:w-72">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search referrals"
-                  className="pl-9"
-                />
-              </div>
+              <SearchInput
+                value={search}
+                onValueChange={setSearch}
+                placeholder="Search referrals..."
+                className="w-full sm:w-72 sm:flex-none"
+              />
             </div>
 
             {isDirectoryLoading ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">Loading referral rows...</div>
+              <div className="space-y-2.5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-16 w-full rounded-lg" />
+                ))}
+              </div>
             ) : directory.length === 0 ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">No referral rows found</div>
+              <EmptyState
+                compact
+                icon={Users}
+                title={search ? "No matching referral rows" : "No referral rows yet"}
+                description={
+                  search
+                    ? "Try searching with a different user name or email."
+                    : "Referral relationships will appear here once users invite others."
+                }
+              />
             ) : (
               <div className="divide-y rounded-lg border">
                 {directory.map((row) => (
-                  <div key={row.referralId} className="grid gap-3 p-4 md:grid-cols-[1fr_auto_1fr_auto] md:items-center">
+                  <div key={row.referralId} className="grid gap-3 p-4 lg:grid-cols-[1fr_auto_1fr_auto] lg:items-center">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{row.userName}</p>
                       <p className="truncate text-xs text-muted-foreground">{row.userEmail || row.userId}</p>
@@ -371,7 +374,7 @@ export function AdminReferrals() {
                       <p className="truncate text-sm font-medium">{row.referrerName}</p>
                       <p className="truncate text-xs text-muted-foreground">{row.referrerEmail || row.referrerId}</p>
                     </div>
-                    <div className="text-left md:text-right">
+                    <div className="text-left lg:text-right">
                       <p className="text-sm font-semibold tabular-nums text-success-text">{usd(row.commissionsPaid)}</p>
                       <p className="text-xs text-muted-foreground">{usd(row.earningsFromUser)} earned</p>
                     </div>
@@ -382,10 +385,10 @@ export function AdminReferrals() {
           </Card>
         </div>
 
-        <div className="space-y-6">
-          <Card className="p-6">
+        <div className="min-w-0 space-y-6">
+          <Card className="gap-0 p-4 sm:p-6">
             <div className="mb-4">
-              <h3 className="font-medium">Integrity Health</h3>
+              <h2 className="text-base font-medium">Integrity Health</h2>
               <p className="text-sm text-muted-foreground">Backfill and uniqueness protection status.</p>
             </div>
             <div className="space-y-4 text-sm">
@@ -414,9 +417,9 @@ export function AdminReferrals() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="gap-0 p-4 sm:p-6">
             <div className="mb-4">
-              <h3 className="font-medium">Level Mix</h3>
+              <h2 className="text-base font-medium">Level Mix</h2>
             </div>
             <div className="space-y-4">
               {([
@@ -435,12 +438,17 @@ export function AdminReferrals() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="gap-0 p-4 sm:p-6">
             <div className="mb-4">
-              <h3 className="font-medium">Top Referrers</h3>
+              <h2 className="text-base font-medium">Top Referrers</h2>
             </div>
             {overview.topReferrers.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">No referrers yet</div>
+              <EmptyState
+                compact
+                icon={TrendingUp}
+                title="No referrers yet"
+                description="Top referrers will appear here as commissions are earned."
+              />
             ) : (
               <div className="space-y-3">
                 {overview.topReferrers.map((referrer, idx) => (
@@ -478,11 +486,11 @@ export function AdminReferrals() {
         onConfirm={handleConfirmReset}
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button variant="outline" className="flex-1" onClick={() => setShowResetConfirm(true)} disabled={isSaving}>
+      <div className="flex flex-col-reverse gap-3 sm:flex-row">
+        <Button variant="outline" className="w-full sm:flex-1" onClick={() => setShowResetConfirm(true)} disabled={isSaving}>
           Reset to Default
         </Button>
-        <Button className="flex-1 gap-2" onClick={handleSave} disabled={isSaving}>
+        <Button className="w-full gap-2 sm:flex-1" onClick={handleSave} disabled={isSaving}>
           <Save className="size-4" />
           {isSaving ? "Saving..." : "Save Settings"}
         </Button>

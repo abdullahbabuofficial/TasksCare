@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { User, Phone, MapPin, Calendar, FileText } from "lucide-react";
+import { User, Phone, MapPin, FileText } from "lucide-react";
+import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { BrandLogo } from "../../components/BrandLogo";
@@ -61,6 +62,51 @@ const FIELD_ORDER: FieldKey[] = [
 ];
 
 const PHONE_CHAR_REGEX = /^[+\d\s\-()]+$/;
+const MAX_KYC_IMAGE_DIMENSION = 1600;
+const KYC_JPEG_QUALITY = 0.85;
+
+/**
+ * Downscales oversized camera photos (> 1600px on longest edge) using an
+ * offscreen canvas so mobile uploads stay fast and within memory limits.
+ * Falls back transparently to the original data URL if canvas processing fails.
+ */
+function downscaleImageDataUrl(rawDataUrl: string): Promise<string> {
+  return new Promise((resolve) => {
+    if (typeof Image === "undefined" || typeof document === "undefined") {
+      resolve(rawDataUrl);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const { naturalWidth: w, naturalHeight: h } = img;
+      const longest = Math.max(w, h);
+      if (!w || !h || longest <= MAX_KYC_IMAGE_DIMENSION) {
+        resolve(rawDataUrl);
+        return;
+      }
+      const scale = MAX_KYC_IMAGE_DIMENSION / longest;
+      const targetW = Math.max(1, Math.round(w * scale));
+      const targetH = Math.max(1, Math.round(h * scale));
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const compressed = canvas.toDataURL("image/jpeg", KYC_JPEG_QUALITY);
+        resolve(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+      } catch {
+        resolve(rawDataUrl);
+      }
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
+}
 
 function parseIsoDate(
   value: string,
@@ -119,6 +165,10 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
     null,
   );
   const inFlightRef = useRef(false);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const dobInputRef = useRef<HTMLInputElement>(null);
+  const countryInputRef = useRef<HTMLInputElement>(null);
+  const documentPhotoContainerRef = useRef<HTMLDivElement>(null);
 
   const isSubmitting = pendingAction !== null;
   const maxBirthDate = useMemo(() => getMaxBirthDate(), []);
@@ -182,9 +232,12 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
   const focusFirstInvalid = (nextErrors: FieldErrors) => {
     const firstInvalid = FIELD_ORDER.find((key) => Boolean(nextErrors[key]));
     if (!firstInvalid) return;
-    const targetId =
-      firstInvalid === "documentPhoto" ? "kyc-nid-front" : firstInvalid;
-    const target = document.getElementById(targetId);
+    if (firstInvalid === "documentPhoto") {
+      documentPhotoContainerRef.current?.scrollIntoView({ block: "center" });
+      document.getElementById("kyc-nid-front")?.focus({ preventScroll: true });
+      return;
+    }
+    const target = document.getElementById(firstInvalid);
     target?.scrollIntoView({ block: "center" });
     target?.focus({ preventScroll: true });
   };
@@ -194,7 +247,9 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        onLoaded(reader.result);
+        void downscaleImageDataUrl(reader.result).then((optimized) => {
+          onLoaded(optimized);
+        });
       } else {
         toast.error("Could not read that image file. Please try another.");
       }
@@ -283,8 +338,14 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
       </header>
 
       <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
-        <Card className="w-full max-w-2xl p-5 sm:p-8">
-        <div className="mb-8">
+        <Card className="w-full max-w-2xl gap-4 p-4 sm:gap-6 sm:p-7">
+        <div>
+          <Badge
+            variant="outline"
+            className="mb-2.5 border-primary/25 bg-primary/5 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+          >
+            Optional — you can also complete later
+          </Badge>
           <h1 className="text-2xl font-semibold">Complete Your Profile</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Please provide your information for KYC verification
@@ -300,7 +361,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
         >
           <fieldset
             disabled={isSubmitting}
-            className="m-0 min-w-0 space-y-6 border-0 p-0"
+            className="m-0 min-w-0 space-y-5 border-0 p-0 sm:space-y-6"
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -314,6 +375,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                   />
                   <Input
                     id="fullName"
+                    name="name"
                     placeholder="John Doe"
                     autoComplete="name"
                     autoCapitalize="words"
@@ -325,7 +387,13 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                       setFormData({ ...formData, fullName: e.target.value });
                       clearFieldError("fullName");
                     }}
-                    className="pl-10"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        phoneInputRef.current?.focus();
+                      }
+                    }}
+                    className="h-11 pl-10 text-base lg:text-sm"
                   />
                 </div>
                 {errors.fullName && (
@@ -349,7 +417,9 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                     aria-hidden="true"
                   />
                   <Input
+                    ref={phoneInputRef}
                     id="phone"
+                    name="tel"
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
@@ -362,7 +432,13 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                       setFormData({ ...formData, phone: e.target.value });
                       clearFieldError("phone");
                     }}
-                    className="pl-10"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        dobInputRef.current?.focus();
+                      }
+                    }}
+                    className="h-11 pl-10 text-base lg:text-sm"
                   />
                 </div>
                 {errors.phone && (
@@ -380,13 +456,11 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                <div className="relative mt-2">
-                  <Calendar
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
+                <div className="mt-2">
                   <Input
+                    ref={dobInputRef}
                     id="dateOfBirth"
+                    name="dateOfBirth"
                     type="date"
                     autoComplete="bday"
                     min="1900-01-01"
@@ -400,7 +474,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                       setFormData({ ...formData, dateOfBirth: e.target.value });
                       clearFieldError("dateOfBirth");
                     }}
-                    className="h-9 pl-10"
+                    className="h-11 text-base lg:text-sm"
                   />
                 </div>
                 {errors.dateOfBirth && (
@@ -423,7 +497,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                     setFormData({ ...formData, gender: val })
                   }
                 >
-                  <SelectTrigger id="gender" className="mt-2">
+                  <SelectTrigger id="gender" className="mt-2 h-11 text-base lg:text-sm">
                     <SelectValue placeholder="Select gender" />
                   </SelectTrigger>
                   <SelectContent>
@@ -444,14 +518,14 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                 />
                 <Textarea
                   id="address"
+                  name="address"
                   autoComplete="street-address"
-                  enterKeyHint="next"
                   placeholder="Enter your full address"
                   value={formData.address}
                   onChange={(e) =>
                     setFormData({ ...formData, address: e.target.value })
                   }
-                  className="pl-10"
+                  className="pl-10 text-base lg:text-sm"
                   rows={3}
                 />
               </div>
@@ -462,6 +536,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                 <Label htmlFor="city">City</Label>
                 <Input
                   id="city"
+                  name="city"
                   autoComplete="address-level2"
                   autoCapitalize="words"
                   enterKeyHint="next"
@@ -470,14 +545,22 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                   onChange={(e) =>
                     setFormData({ ...formData, city: e.target.value })
                   }
-                  className="mt-2"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      countryInputRef.current?.focus();
+                    }
+                  }}
+                  className="mt-2 h-11 text-base lg:text-sm"
                 />
               </div>
 
               <div>
                 <Label htmlFor="country">Country</Label>
                 <Input
+                  ref={countryInputRef}
                   id="country"
+                  name="country"
                   autoComplete="country-name"
                   autoCapitalize="words"
                   enterKeyHint="done"
@@ -485,7 +568,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                   onChange={(e) =>
                     setFormData({ ...formData, country: e.target.value })
                   }
-                  className="mt-2"
+                  className="mt-2 h-11 text-base lg:text-sm"
                 />
               </div>
             </div>
@@ -508,7 +591,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
                   aria-describedby={
                     errors.documentType ? "documentType-error" : undefined
                   }
-                  className="mt-2"
+                  className="mt-2 h-11 text-base lg:text-sm"
                 >
                   <SelectValue placeholder="Select document type" />
                 </SelectTrigger>
@@ -529,7 +612,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
               )}
             </div>
 
-            <div>
+            <div ref={documentPhotoContainerRef}>
               <Label htmlFor="kyc-nid-front">
                 ID Document Photo <span className="text-destructive">*</span>
               </Label>
@@ -539,10 +622,11 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
               <UploadProof
                 inputId="kyc-nid-front"
                 title="Upload ID Document"
-                dropLabel="Drag & drop a clear front photo or click to browse"
-                description="PNG, JPG, or WebP up to 10MB"
+                dropLabel="Tap to take or choose a clear front photo"
+                description="PNG, JPG, WebP, or HEIC up to 10MB"
                 previewAlt="Uploaded ID document preview"
                 preview={documentPhoto}
+                invalid={Boolean(errors.documentPhoto)}
                 onUpload={(file) => {
                   readImageFile(file, (dataUrl) => {
                     setDocumentPhoto(dataUrl);
@@ -573,8 +657,8 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
               <UploadProof
                 inputId="kyc-selfie"
                 title="Upload Selfie with ID"
-                dropLabel="Drag & drop a clear selfie holding your ID or click to browse"
-                description="PNG, JPG, or WebP up to 10MB"
+                dropLabel="Tap to take or choose a clear selfie holding your ID"
+                description="PNG, JPG, WebP, or HEIC up to 10MB"
                 previewAlt="Uploaded selfie preview"
                 preview={selfiePhoto}
                 onUpload={(file) => {

@@ -15,11 +15,12 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { EmptyState } from "../../components/EmptyState";
 import { FilterChip, FilterChipGroup } from "../../components/ui/filter-chip";
+import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
 import { PageContainer } from "../../components/ui/page-container";
 import { useApp, AppNotification } from "../../contexts/AppContext";
 import { formatMoney } from "@/lib/money";
@@ -28,24 +29,24 @@ import { cn } from "@/lib/utils";
 
 type NotifCategory = "all" | "tasks" | "earnings" | "referrals" | "system";
 
-function getTypeStyle(type: AppNotification["type"]) {
+function getTypeStyle(type: AppNotification["type"]): { icon: LucideIcon; variant: Icon3DVariant } {
   switch (type) {
     case "task":
-      return { icon: Briefcase, iconBg: "bg-primary/10", iconColor: "text-primary" };
+      return { icon: Briefcase, variant: "primary" };
     case "earning":
-      return { icon: DollarSign, iconBg: "bg-success/10", iconColor: "text-success-text" };
+      return { icon: DollarSign, variant: "success" };
     case "referral":
-      return { icon: UserPlus, iconBg: "bg-accent/15", iconColor: "text-accent-text" };
+      return { icon: UserPlus, variant: "accent" };
     case "withdrawal":
-      return { icon: ArrowUpRight, iconBg: "bg-warning/10", iconColor: "text-warning-text" };
+      return { icon: ArrowUpRight, variant: "warning" };
     case "announcement":
-      return { icon: Megaphone, iconBg: "bg-primary/10", iconColor: "text-primary" };
+      return { icon: Megaphone, variant: "primary" };
     case "system":
-      return { icon: AlertTriangle, iconBg: "bg-warning/10", iconColor: "text-warning-text" };
+      return { icon: AlertTriangle, variant: "warning" };
     case "promotion":
-      return { icon: Star, iconBg: "bg-accent/15", iconColor: "text-accent-text" };
+      return { icon: Star, variant: "accent" };
     default:
-      return { icon: Bell, iconBg: "bg-muted", iconColor: "text-muted-foreground" };
+      return { icon: Bell, variant: "muted" };
   }
 }
 
@@ -114,7 +115,7 @@ export function UserNotifications() {
   };
 
   const NotifRow = ({ notif }: { notif: AppNotification }) => {
-    const { icon: Icon, iconBg, iconColor } = getTypeStyle(notif.type);
+    const { icon: Icon, variant } = getTypeStyle(notif.type);
     const tc = typeLabelColor[notif.type];
     const label = typeLabel[notif.type];
     return (
@@ -126,15 +127,13 @@ export function UserNotifications() {
       >
         <button
           type="button"
-          className="flex min-w-0 flex-1 gap-3 px-4 py-3 text-left"
+          className="flex min-w-0 flex-1 gap-2.5 px-3 py-3 text-left sm:gap-3 sm:px-4"
           onClick={() => {
             if (!notif.read) handleMarkRead(notif.id);
             if (notif.actionTab) setActiveTab(notif.actionTab);
           }}
         >
-          <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", iconBg)}>
-            <Icon className={cn("size-4", iconColor)} strokeWidth={2.25} />
-          </div>
+          <Icon3D icon={Icon} variant={variant} size="md" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className={cn("text-sm", !notif.read ? "font-semibold" : "font-medium")}>
@@ -167,12 +166,12 @@ export function UserNotifications() {
             </div>
           </div>
         </button>
-        {/* Real, focusable actions. Always visible on touch; hover/focus-revealed on desktop. */}
-        <div className="flex shrink-0 items-start gap-1 px-2 py-3 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+        {/* Real, focusable actions. Stacked vertically on < sm so content keeps horizontal width; hover/focus-revealed on desktop. */}
+        <div className="flex shrink-0 flex-col items-center justify-center gap-1 py-1.5 pr-1.5 opacity-100 transition-opacity sm:flex-row sm:items-start sm:px-2 sm:py-3 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
           {!notif.read && (
             <button
               type="button"
-              className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
+              className="flex size-10 touch-manipulation items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
               onClick={() => handleMarkRead(notif.id)}
               aria-label="Mark read"
             >
@@ -181,7 +180,7 @@ export function UserNotifications() {
           )}
           <button
             type="button"
-            className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
+            className="flex size-10 touch-manipulation items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:size-8"
             onClick={() => setDeleteTarget(notif.id)}
             aria-label="Remove"
           >
@@ -277,10 +276,13 @@ export function UserNotifications() {
 
       {/* Notifications list */}
       {filtered.length === 0 ? (
-        <Card className="p-10 text-center">
-          <empty.icon className="mx-auto size-10 text-muted-foreground/60" />
-          <p className="mt-3 text-sm font-medium text-muted-foreground">{empty.title}</p>
-        </Card>
+        <EmptyState
+          compact
+          bordered
+          icon={empty.icon}
+          title={empty.title}
+          description={empty.desc}
+        />
       ) : (
         <div className="space-y-5">
           {unreadFiltered.length > 0 && (

@@ -1,5 +1,16 @@
 # TasksCare — Verified Progress & Weighted Completion (`PROGRESS.md`)
 
+## Current Frontend Recheck — 2026-12-23
+
+The weighted totals below describe the previously approved scope at `7b2999b`; they are historical and do not include this recheck at `f7caa75`.
+
+- Three independent read-only surface reviews found: success-green styling on security logs; tab semantics without tab keyboard behavior on consultant inbox filters; listbox semantics without listbox keyboard behavior in canned responses.
+- All three findings were corrected in `AdminSystemLogs.tsx`, `InboxFilterTabs.tsx`, and `CannedResponsesMenu.tsx`.
+- Current checks: lint, main and consultant typechecks, email-worker typecheck, unit tests (157/157), main and consultant production builds, and public Playwright E2E (19/19, seven viewports from 320 to 1920px) passed.
+- The first E2E run failed because this checkout's local Supabase URL is not accepted by production-mode preview validation. The successful rerun used the documented project URL as a process-only build override; no key was printed or changed.
+- Rendered authenticated Admin and Consultant Desk interactions, cross-browser behavior, screenshot comparison, and physical-device behavior remain unverified in this session. The browser-control host was unavailable, and no authenticated fixture was exercised.
+- **Current frontend status: implemented with verification pending** for authenticated surfaces and independent rendered acceptance. Do not carry forward the historical 100% total as a current whole-project completion claim.
+
 **Verified Weighted Completion: 100% of Approved Scope (`115 / 115` weight verified)**
 
 | Category | Scope Status | Verified Weight / Total | Notes |

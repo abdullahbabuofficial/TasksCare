@@ -28,7 +28,7 @@ export function BulkActionBar({
       role="region"
       aria-label="Bulk actions"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5",
+        "sticky bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] [@media(max-height:440px)]:bottom-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-card/95 px-3 py-2.5 shadow-md backdrop-blur-md md:static md:bg-primary/5 md:px-3.5 md:shadow-none md:backdrop-blur-none",
         className,
       )}
     >
@@ -42,7 +42,7 @@ export function BulkActionBar({
         </span>
         <span className="truncate">{itemLabel}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {children}
         <Button variant="ghost" size="sm" onClick={onClear}>
           <X className="size-3.5" strokeWidth={2} aria-hidden="true" />

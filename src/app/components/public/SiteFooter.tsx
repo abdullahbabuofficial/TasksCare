@@ -125,7 +125,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 )}
                 aria-label="TasksCare home"
               >
-                <BrandLogo size="xl" />
+                <BrandLogo size="lg" />
               </a>
               <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
                 Work smart. Earn more. Grow without limits. Real microtasks from trusted brands,
@@ -136,7 +136,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                   <Mail className="size-3.5 shrink-0" aria-hidden="true" />
                   <a
                     className={cn(
-                      "inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground md:min-h-8",
+                      "inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground md:min-h-8 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-1.5",
                       FOCUS_RING_CLASS,
                     )}
                     href={`mailto:${SUPPORT_EMAIL}`}
@@ -162,7 +162,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                         rel="noopener noreferrer"
                         aria-label={`${label} (opens in new tab)`}
                         className={cn(
-                          "flex size-11 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors md:size-9",
+                          "flex size-11 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors [@media(pointer:fine)]:size-9",
                           "hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
                           FOCUS_RING_CLASS,
                         )}
@@ -230,7 +230,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                           rel={opensNewTab ? "noopener noreferrer" : undefined}
                           onClick={(e) => handleClick(e, link)}
                           className={cn(
-                            "inline-flex min-h-11 items-center rounded-sm break-words text-sm text-muted-foreground transition-colors hover:text-foreground md:min-h-8",
+                            "inline-flex min-h-11 items-center rounded-sm break-words text-sm text-muted-foreground transition-colors hover:text-foreground [@media(pointer:fine)]:min-h-8 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:py-1.5",
                             FOCUS_RING_CLASS,
                           )}
                         >

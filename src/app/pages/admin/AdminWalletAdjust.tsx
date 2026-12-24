@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import {
-  Wallet, Plus, Minus, Search, History, AlertTriangle, DollarSign,
+  Wallet, Plus, Minus, History, DollarSign,
 } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -20,7 +20,10 @@ import {
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
+import { TransactionItemSkeleton } from "../../components/LoadingSkeletons";
 import { PageContainer } from "../../components/ui/page-container";
+import { PageHeader } from "../../components/ui/page-header";
+import { SearchInput } from "../../components/ui/filter-bar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Separator } from "../../components/ui/separator";
 import { convertCurrency } from "@/lib/money";
@@ -136,28 +139,16 @@ export function AdminWalletAdjust() {
   return (
     <PageContainer variant="dashboard">
       {/* Header */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-br from-primary via-primary to-primary-dark p-5 text-primary-foreground dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-              <Wallet className="size-6" />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold">Wallet Adjustment</h1>
-              <p className="text-sm opacity-90">Manually credit or debit user balances</p>
-            </div>
-          </div>
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/15 p-3 text-sm">
-            <AlertTriangle className="size-4 shrink-0" />
-            <span className="opacity-90">
-              All adjustments are logged and auditable. Use responsibly.
-            </span>
-          </div>
-        </div>
-      </Card>
+      <PageHeader
+        variant="hero"
+        icon={Wallet}
+        eyebrow="Admin"
+        title="Wallet Adjustment"
+        description="Manually credit or debit user balances. All adjustments are logged and auditable."
+      />
 
       {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           icon={Plus}
           label="Total Credited"
@@ -172,13 +163,15 @@ export function AdminWalletAdjust() {
           iconColor="text-destructive-text"
           iconBgColor="bg-destructive/10"
         />
-        <StatCard
-          icon={History}
-          label="Adjustments Made"
-          value={adjustments.length.toString()}
-          iconColor="text-primary"
-          iconBgColor="bg-primary/10"
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            icon={History}
+            label="Adjustments Made"
+            value={adjustments.length.toString()}
+            iconColor="text-primary"
+            iconBgColor="bg-primary/10"
+          />
+        </div>
       </div>
 
       <Tabs defaultValue="adjust">
@@ -190,39 +183,35 @@ export function AdminWalletAdjust() {
         {/* Adjust Form */}
         <TabsContent value="adjust" className="mt-4 space-y-5">
           {/* Step 1: Select User */}
-          <Card className="p-5">
+          <Card className="gap-0 p-4 sm:p-5">
             <div className="mb-4 flex items-center gap-2">
               <div className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">1</div>
-              <h3 className="font-medium">Select User / Agent</h3>
+              <h2 className="text-base font-medium">Select User / Agent</h2>
             </div>
 
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search by name or email..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+            <SearchInput
+              placeholder="Search by name or email..."
+              value={searchQuery}
+              onValueChange={setSearchQuery}
+            />
 
             {selectedUser ? (
-              <div className="mt-3 flex items-center justify-between rounded-lg border border-primary/30 bg-primary/5 p-3">
-                <div className="flex items-center gap-3">
-                  <Avatar className="size-10">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar className="size-10 shrink-0">
                     <AvatarFallback className="bg-primary text-primary-foreground">
                       {selectedUser.name.charAt(0)}
                     </AvatarFallback>
                   </Avatar>
-                  <div>
-                    <p className="font-medium">{selectedUser.name}</p>
-                    <p className="text-xs text-muted-foreground">{selectedUser.email}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{selectedUser.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{selectedUser.email}</p>
                     <p className="text-xs font-medium tabular-nums text-success-text">
                       Balance: {fmt(selectedUser.walletUSD)}
                     </p>
                   </div>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => { setSelectedUser(null); setSearchQuery(""); }}>
+                <Button variant="ghost" size="sm" className="shrink-0" onClick={() => { setSelectedUser(null); setSearchQuery(""); }}>
                   Change
                 </Button>
               </div>
@@ -238,14 +227,14 @@ export function AdminWalletAdjust() {
                       onClick={() => { setSelectedUser(u); setSearchQuery(u.name); }}
                       className="flex w-full items-center gap-3 border-b p-3 text-left outline-none last:border-b-0 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring transition-colors"
                     >
-                      <Avatar className="size-9">
+                      <Avatar className="size-9 shrink-0">
                         <AvatarFallback>{u.name.charAt(0)}</AvatarFallback>
                       </Avatar>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">{u.name}</p>
-                        <p className="text-xs text-muted-foreground">{u.email}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{u.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">{u.email}</p>
                       </div>
-                      <div className="text-right">
+                      <div className="shrink-0 text-right">
                         <p className="text-sm font-semibold tabular-nums">{fmt(u.walletUSD)}</p>
                         <Badge variant="outline" className="mt-0.5 py-0 text-xs capitalize">{u.role}</Badge>
                       </div>
@@ -257,10 +246,10 @@ export function AdminWalletAdjust() {
           </Card>
 
           {/* Step 2: Adjustment Details */}
-          <Card className="p-5">
+          <Card className="gap-0 p-4 sm:p-5">
             <div className="mb-4 flex items-center gap-2">
               <div className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">2</div>
-              <h3 className="font-medium">Adjustment Details</h3>
+              <h2 className="text-base font-medium">Adjustment Details</h2>
             </div>
 
             <div className="space-y-5">
@@ -270,28 +259,30 @@ export function AdminWalletAdjust() {
                 <RadioGroup
                   value={adjustType}
                   onValueChange={(v) => setAdjustType(v as "credit" | "debit")}
-                  className="mt-2 grid grid-cols-2 gap-3"
+                  className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2"
                 >
-                  <div className={`flex items-center gap-3 rounded-lg border p-4 cursor-pointer transition-colors ${adjustType === "credit" ? "border-success/50 bg-success/5" : ""}`}>
+                  <Label
+                    htmlFor="credit"
+                    className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border p-3.5 sm:p-4 transition-colors ${adjustType === "credit" ? "border-success/50 bg-success/5" : "hover:bg-muted/40"}`}
+                  >
                     <RadioGroupItem value="credit" id="credit" />
-                    <Label htmlFor="credit" className="flex cursor-pointer items-center gap-2">
-                      <Plus className="size-5 text-success-text" />
-                      <div>
-                        <p className="font-medium text-success-text">Credit</p>
-                        <p className="text-xs text-muted-foreground">Add funds</p>
-                      </div>
-                    </Label>
-                  </div>
-                  <div className={`flex items-center gap-3 rounded-lg border p-4 cursor-pointer transition-colors ${adjustType === "debit" ? "border-destructive/50 bg-destructive/5" : ""}`}>
+                    <Plus className="size-5 shrink-0 text-success-text" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="font-medium text-success-text">Credit</p>
+                      <p className="text-xs font-normal text-muted-foreground">Add funds to balance</p>
+                    </div>
+                  </Label>
+                  <Label
+                    htmlFor="debit"
+                    className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border p-3.5 sm:p-4 transition-colors ${adjustType === "debit" ? "border-destructive/50 bg-destructive/5" : "hover:bg-muted/40"}`}
+                  >
                     <RadioGroupItem value="debit" id="debit" />
-                    <Label htmlFor="debit" className="flex cursor-pointer items-center gap-2">
-                      <Minus className="size-5 text-destructive-text" />
-                      <div>
-                        <p className="font-medium text-destructive-text">Debit</p>
-                        <p className="text-xs text-muted-foreground">Remove funds</p>
-                      </div>
-                    </Label>
-                  </div>
+                    <Minus className="size-5 shrink-0 text-destructive-text" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="font-medium text-destructive-text">Debit</p>
+                      <p className="text-xs font-normal text-muted-foreground">Remove funds from balance</p>
+                    </div>
+                  </Label>
                 </RadioGroup>
               </div>
 
@@ -305,12 +296,13 @@ export function AdminWalletAdjust() {
                   <Input
                     id="adj-amount"
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     placeholder="0.00"
                     value={amount}
                     onChange={(e) => { setAmount(e.target.value); if (amountError) setAmountError(""); }}
                     onBlur={validateAmount}
-                    className={`pl-9 ${amountError ? "border-destructive" : ""}`}
+                    className={`pl-9 text-base lg:text-sm ${amountError ? "border-destructive" : ""}`}
                   />
                 </div>
                 {amountError && <p className="mt-1 text-xs text-destructive-text">{amountError}</p>}
@@ -357,8 +349,8 @@ export function AdminWalletAdjust() {
 
           {/* Preview & Submit */}
           {selectedUser && amount && !amountError && reason && (
-            <Card className={`border-2 p-4 ${adjustType === "credit" ? "border-success/30 bg-success/5" : "border-destructive/30 bg-destructive/5"}`}>
-              <h3 className="mb-3 font-medium">Adjustment Preview</h3>
+            <Card className={`gap-0 border-2 p-4 ${adjustType === "credit" ? "border-success/30 bg-success/5" : "border-destructive/30 bg-destructive/5"}`}>
+              <h2 className="mb-3 text-base font-medium">Adjustment Preview</h2>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">User</span>
@@ -403,21 +395,28 @@ export function AdminWalletAdjust() {
         {/* History Tab */}
         <TabsContent value="history" className="mt-4 space-y-3">
           {historyLoading && (
-            <p className="py-6 text-center text-sm text-muted-foreground">Loading history…</p>
-          )}
-          {!historyLoading && historyError && (
-            <div className="flex flex-col items-center gap-3 py-4 text-center">
-              <p className="text-sm text-destructive-text">Failed to load adjustment history.</p>
-              <Button size="sm" variant="outline" onClick={() => {
-                setHistoryLoading(true);
-                setHistoryError(false);
-                fetchWalletAdjustmentsRemote().then(setAdjustments).catch(() => setHistoryError(true)).finally(() => setHistoryLoading(false));
-              }}>Retry</Button>
+            <div className="space-y-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <TransactionItemSkeleton key={i} />
+              ))}
             </div>
           )}
+          {!historyLoading && historyError && (
+            <Card className="gap-0 p-4">
+              <div className="flex flex-col items-center gap-3 py-4 text-center">
+                <p className="text-sm text-destructive-text">Failed to load adjustment history.</p>
+                <Button size="sm" variant="outline" onClick={() => {
+                  setHistoryLoading(true);
+                  setHistoryError(false);
+                  fetchWalletAdjustmentsRemote().then(setAdjustments).catch(() => setHistoryError(true)).finally(() => setHistoryLoading(false));
+                }}>Retry</Button>
+              </div>
+            </Card>
+          )}
           {!historyLoading && !historyError && adjustments.length === 0 && (
-            <Card className="px-4">
+            <Card className="gap-0 px-4">
               <EmptyState
+                compact
                 icon={History}
                 title="No adjustments yet"
                 description="Manual wallet credits and debits will appear here once recorded."
@@ -425,7 +424,7 @@ export function AdminWalletAdjust() {
             </Card>
           )}
           {!historyLoading && !historyError && adjustments.map((adj) => (
-            <Card key={adj.id} className={`border-l-4 p-4 ${adj.type === "credit" ? "border-l-success" : "border-l-destructive"}`}>
+            <Card key={adj.id} className={`gap-0 border-l-4 p-4 ${adj.type === "credit" ? "border-l-success" : "border-l-destructive"}`}>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${adj.type === "credit" ? "bg-success/10" : "bg-destructive/10"}`}>

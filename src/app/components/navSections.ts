@@ -187,3 +187,30 @@ export function getNavSectionsForRole(role: UserRole): NavSection[] {
   if (role === "agent") return AGENT_NAV_SECTIONS;
   return USER_NAV_SECTIONS;
 }
+
+const SIDEBAR_PARENT_TAB: Record<string, string> = {
+  "task-details": "tasks",
+  "create-task": "tasks",
+  withdraw: "wallet",
+};
+
+const ADMIN_FINANCE_TABS = new Set([
+  "deposits",
+  "withdrawals",
+  "transactions",
+  "wallet-adjust",
+]);
+
+/** Maps child/sub-route tabs to their parent sidebar nav item so active state persists. */
+export function resolveSidebarActiveTab(role: UserRole, activeTab: string): string {
+  if (role === "admin" && activeTab === "withdraw") return activeTab;
+  return SIDEBAR_PARENT_TAB[activeTab] ?? activeTab;
+}
+
+/** Maps child/sub-route tabs to their parent BottomNav item so active state persists. */
+export function resolveBottomNavActiveTab(role: UserRole, activeTab: string): string {
+  if (role === "admin" && ADMIN_FINANCE_TABS.has(activeTab)) {
+    return "money";
+  }
+  return resolveSidebarActiveTab(role, activeTab);
+}

@@ -51,11 +51,11 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
         role="img"
         aria-label="Payment method"
         className={cn(
-          "icon-3d icon-3d-muted inline-flex size-9 shrink-0 items-center justify-center rounded-xl",
+          "icon-3d icon-3d-muted inline-flex size-9 shrink-0 items-center justify-center rounded-[11px]",
           className,
         )}
       >
-        <Landmark className="size-[50%] icon-3d-glyph" strokeWidth={2} aria-hidden="true" />
+        <Landmark className="size-5 sm:size-6 icon-3d-glyph" strokeWidth={2} aria-hidden="true" />
       </span>
     );
   }
@@ -67,7 +67,7 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
     const iconBox = (
       <span
         className={cn(
-          "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-xl p-1",
+          "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-[11px] p-1",
           BRAND_3D_CLASS[meta.id],
           className,
         )}
@@ -110,11 +110,11 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
         role="img"
         aria-label={meta.label}
         className={cn(
-          "icon-3d icon-3d-primary pay-logo-bank-3d inline-flex size-9 shrink-0 items-center justify-center rounded-xl",
+          "icon-3d icon-3d-primary pay-logo-bank-3d inline-flex size-9 shrink-0 items-center justify-center rounded-[11px]",
           className,
         )}
       >
-        <Landmark className="size-[52%] icon-3d-glyph" strokeWidth={2.1} aria-hidden="true" />
+        <Landmark className="size-5 sm:size-6 icon-3d-glyph" strokeWidth={2.1} aria-hidden="true" />
       </span>
     );
   }
@@ -125,7 +125,7 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
       role="img"
       aria-label={meta.label}
       className={cn(
-        "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-xl font-bold tracking-tight text-slate-900",
+        "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-[11px] font-bold tracking-tight text-slate-900",
         BRAND_3D_CLASS[meta.id],
         className,
       )}

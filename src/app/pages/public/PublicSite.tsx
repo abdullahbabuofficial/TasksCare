@@ -11,7 +11,7 @@ import {
 import { Loader2 } from "lucide-react";
 import { SiteHeader } from "../../components/public/SiteHeader";
 import { SiteFooter } from "../../components/public/SiteFooter";
-import { BlogCardSkeleton } from "../../components/LoadingSkeletons";
+import { BlogCardSkeleton, BlogDetailSkeleton } from "../../components/LoadingSkeletons";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { useSupabaseRemoteData } from "@/lib/supabase/config";
 import {
@@ -321,6 +321,20 @@ function BlogRouteSkeleton() {
   );
 }
 
+function BlogDetailRouteSkeleton() {
+  return (
+    <div
+      className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <span className="sr-only">Loading article…</span>
+      <BlogDetailSkeleton />
+    </div>
+  );
+}
+
 /**
  * `PublicSite` owns SPA routing for every public marketing path. It bypasses
  * `AppProvider` (saving the entire authenticated bundle) and exposes a single
@@ -525,7 +539,12 @@ export function PublicSite() {
           {routeAnnouncement}
         </div>
         <SiteHeader currentPath={pathname} onNavigate={navigate} />
-        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">
+        <main
+          id="main-content"
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex-1 pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] outline-none"
+        >
           {routeKey === "home" && <PublicHome onNavigate={navigate} />}
           {routeKey === "about" && <PublicAbout onNavigate={navigate} />}
           {routeKey === "contact" && <PublicContact onNavigate={navigate} />}
@@ -533,7 +552,11 @@ export function PublicSite() {
           {routeKey === "privacy" && <PublicPrivacy onNavigate={navigate} />}
           {routeKey === "not-found" && <PublicNotFound onNavigate={navigate} />}
           {routeKey === "blog" && (
-            <Suspense fallback={<BlogRouteSkeleton />}>
+            <Suspense
+              fallback={
+                pathname === "/blogs" ? <BlogRouteSkeleton /> : <BlogDetailRouteSkeleton />
+              }
+            >
               <PublicBlog />
             </Suspense>
           )}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Eye, EyeOff, BookOpen, Save, X, Globe, AlertTriangle } from "lucide-react";
+import { Plus, Edit, Trash2, Eye, EyeOff, BookOpen, Save, X, Globe, AlertTriangle, CheckCircle2, FileText } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
@@ -18,6 +18,9 @@ import {
 } from "../../components/ui/dialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
+import { StatCard } from "../../components/StatCard";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
+import { SearchInput } from "../../components/ui/filter-bar";
 import { IconActionButton } from "../../components/ui/icon-action-button";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
@@ -62,6 +65,7 @@ export function AdminBlogPosts() {
   const [previewPost, setPreviewPost] = useState<BlogPostRow | null>(null);
   const [form, setForm] = useState<BlogPostPayload>(emptyForm);
   const [activeTab, setActiveTab] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const loadPosts = async () => {
     setIsLoading(true);
@@ -167,11 +171,17 @@ export function AdminBlogPosts() {
     }
   };
 
-  const filtered = activeTab === "published"
-    ? posts.filter((p) => p.published)
-    : activeTab === "draft"
-      ? posts.filter((p) => !p.published)
-      : posts;
+  const filtered = posts.filter((p) => {
+    if (activeTab === "published" && !p.published) return false;
+    if (activeTab === "draft" && p.published) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.title.toLowerCase().includes(q) ||
+      p.slug.toLowerCase().includes(q) ||
+      (p.excerpt ?? "").toLowerCase().includes(q)
+    );
+  });
 
   return (
     <PageContainer variant="dashboard">
@@ -203,20 +213,37 @@ export function AdminBlogPosts() {
       />
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-3">
-        <Card className="p-3 text-center">
-          <p className="text-2xl font-bold tabular-nums">{posts.length}</p>
-          <p className="text-xs text-muted-foreground">Total</p>
-        </Card>
-        <Card className="p-3 text-center">
-          <p className="text-2xl font-bold tabular-nums text-success-text">{posts.filter((p) => p.published).length}</p>
-          <p className="text-xs text-muted-foreground">Published</p>
-        </Card>
-        <Card className="p-3 text-center">
-          <p className="text-2xl font-bold tabular-nums text-muted-foreground">{posts.filter((p) => !p.published).length}</p>
-          <p className="text-xs text-muted-foreground">Drafts</p>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 tabular-nums">
+        <StatCard
+          icon={BookOpen}
+          label="Total Posts"
+          value={posts.length.toString()}
+          iconColor="text-primary"
+          iconBgColor="bg-primary/10"
+        />
+        <StatCard
+          icon={CheckCircle2}
+          label="Published"
+          value={posts.filter((p) => p.published).length.toString()}
+          iconColor="text-success-text"
+          iconBgColor="bg-success/10"
+        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            icon={FileText}
+            label="Drafts"
+            value={posts.filter((p) => !p.published).length.toString()}
+            iconColor="text-muted-foreground"
+            iconBgColor="bg-muted"
+          />
+        </div>
       </div>
+
+      <SearchInput
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+        placeholder="Search posts by title, slug, or excerpt..."
+      />
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -228,7 +255,11 @@ export function AdminBlogPosts() {
 
         <TabsContent value={activeTab} className="mt-4 space-y-3">
           {isLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <TaskCardSkeleton key={i} />
+              ))}
+            </div>
           ) : loadError ? (
             <Alert variant="destructive">
               <AlertTriangle className="size-4" />
@@ -241,24 +272,29 @@ export function AdminBlogPosts() {
               </AlertDescription>
             </Alert>
           ) : filtered.length === 0 ? (
-            <Card className="border-dashed px-4">
+            <Card className="gap-0 border-dashed px-4">
               <EmptyState
+                compact
                 icon={BookOpen}
-                title="No blog posts yet"
-                description="Publish articles and platform updates to the public blog."
-                actionLabel="Create your first post"
-                onAction={openCreate}
+                title={searchQuery ? "No matching blog posts" : "No blog posts yet"}
+                description={
+                  searchQuery
+                    ? "Try a different title, slug, or keyword."
+                    : "Publish articles and platform updates to the public blog."
+                }
+                actionLabel={searchQuery ? undefined : "Create your first post"}
+                onAction={searchQuery ? undefined : openCreate}
               />
             </Card>
           ) : (
             filtered.map((post) => (
-              <Card key={post.id} className="p-4">
+              <Card key={post.id} className="gap-0 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   {post.cover_image_url && isSafeImageUrl(post.cover_image_url) && (
                     <img
                       src={post.cover_image_url}
                       alt={post.title}
-                      className="h-20 w-32 shrink-0 rounded-md object-cover"
+                      className="h-36 w-full shrink-0 rounded-md object-cover sm:h-20 sm:w-32"
                     />
                   )}
                   <div className="min-w-0 flex-1">
@@ -318,15 +354,15 @@ export function AdminBlogPosts() {
 
       {/* Create / Edit Dialog */}
       <Dialog open={showForm} onOpenChange={(open) => { if (!open) setShowForm(false); }}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b px-4 py-4 sm:px-6">
             <DialogTitle>{editingId ? "Edit Blog Post" : "New Blog Post"}</DialogTitle>
             <DialogDescription>
               {editingId ? "Update the blog post content and settings." : "Create a new blog post for the public blog."}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
             <div className="space-y-1.5">
               <Label htmlFor="bp-title">Title *</Label>
               <Input
@@ -334,6 +370,7 @@ export function AdminBlogPosts() {
                 value={form.title}
                 onChange={(e) => handleTitleChange(e.target.value)}
                 placeholder="Post title"
+                className="text-base lg:text-sm"
               />
             </div>
 
@@ -344,9 +381,9 @@ export function AdminBlogPosts() {
                 value={form.slug}
                 onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
                 placeholder="post-url-slug"
-                className="font-mono text-sm"
+                className="font-mono text-base lg:text-sm"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="break-all text-xs text-muted-foreground">
                 URL: taskscare.com/blogs/{form.slug || "…"}
               </p>
             </div>
@@ -359,6 +396,7 @@ export function AdminBlogPosts() {
                 onChange={(e) => setForm((p) => ({ ...p, excerpt: e.target.value }))}
                 placeholder="Short description shown in the blog listing"
                 rows={2}
+                className="text-base lg:text-sm"
               />
             </div>
 
@@ -370,6 +408,7 @@ export function AdminBlogPosts() {
                 onChange={(e) => setForm((p) => ({ ...p, content: e.target.value }))}
                 placeholder="Full blog post content (supports plain text or Markdown)"
                 rows={10}
+                className="text-base lg:text-sm"
               />
             </div>
 
@@ -381,22 +420,26 @@ export function AdminBlogPosts() {
                 onChange={(e) => setForm((p) => ({ ...p, cover_image_url: e.target.value }))}
                 placeholder="https://example.com/image.jpg"
                 type="url"
+                inputMode="url"
+                className="text-base lg:text-sm"
               />
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <p className="text-sm font-medium">Publish</p>
+            <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="min-w-0">
+                <Label htmlFor="blog-publish" className="cursor-pointer text-sm font-medium">Publish</Label>
                 <p className="text-xs text-muted-foreground">Make this post visible on the public blog</p>
               </div>
               <Switch
+                id="blog-publish"
+                aria-label="Publish blog post"
                 checked={form.published ?? false}
                 onCheckedChange={(v) => setForm((p) => ({ ...p, published: v }))}
               />
             </div>
           </div>
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="shrink-0 gap-2 border-t bg-card px-4 py-3 sm:px-6">
             <Button variant="outline" onClick={() => setShowForm(false)}>
               <X className="mr-2 size-4" />
               Cancel
@@ -411,20 +454,20 @@ export function AdminBlogPosts() {
 
       {/* Preview Dialog */}
       <Dialog open={!!previewPost} onOpenChange={(open) => { if (!open) setPreviewPost(null); }}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Preview: {previewPost?.title}</DialogTitle>
+        <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b px-4 py-4 sm:px-6">
+            <DialogTitle className="break-words">Preview: {previewPost?.title}</DialogTitle>
             <DialogDescription className="sr-only">
               Preview of blog post content and cover image
             </DialogDescription>
           </DialogHeader>
           {previewPost && (
-            <div className="space-y-4">
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
               {previewPost.cover_image_url && isSafeImageUrl(previewPost.cover_image_url) && (
                 <img
                   src={previewPost.cover_image_url}
                   alt={previewPost.title}
-                  className="max-h-[240px] w-full rounded-lg object-cover"
+                  className="max-h-[45dvh] w-full rounded-lg bg-muted/30 object-contain"
                 />
               )}
               <div className="flex items-center gap-2">
@@ -436,9 +479,9 @@ export function AdminBlogPosts() {
                 </span>
               </div>
               {previewPost.excerpt && (
-                <p className="text-sm font-medium text-muted-foreground">{previewPost.excerpt}</p>
+                <p className="break-words text-sm font-medium text-muted-foreground">{previewPost.excerpt}</p>
               )}
-              <div className="whitespace-pre-wrap rounded-lg bg-muted/50 p-4 text-sm leading-relaxed">
+              <div className="whitespace-pre-wrap break-words rounded-lg bg-muted/50 p-4 text-sm leading-relaxed">
                 {previewPost.content}
               </div>
             </div>

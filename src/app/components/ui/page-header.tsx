@@ -32,7 +32,7 @@ export function PageHeader({
       className={cn(
         "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
         isHero &&
-          "relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary to-primary-dark p-5 text-primary-foreground shadow-sm dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white sm:p-6",
+          "relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary to-primary-dark p-4 text-primary-foreground shadow-sm dark:from-[#1d4ed8] dark:via-[#1e40af] dark:to-[#172554] dark:text-white sm:p-6",
         className,
       )}
     >
@@ -47,7 +47,7 @@ export function PageHeader({
             icon={Icon}
             variant={isHero ? "hero" : "primary"}
             size="md"
-            className={isCompact ? "size-9 rounded-xl" : "size-10 rounded-xl"}
+            className={isCompact ? "size-9 rounded-[11px]" : "size-10 rounded-[12px]"}
             iconClassName={isCompact ? "size-4" : "size-5"}
           />
         )}
@@ -86,7 +86,7 @@ export function PageHeader({
           )}
         </div>
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="min-w-0 shrink-0">{action}</div>}
     </header>
   );
 }

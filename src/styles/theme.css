@@ -108,6 +108,11 @@
   /* Glass Effect */
   --glass-bg: rgba(255, 255, 255, 0.7);
   --glass-border: rgba(255, 255, 255, 0.18);
+
+  /* Elevation — 3-tier shadow scale */
+  --shadow-surface: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-elevated: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-overlay: 0 12px 28px -6px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
 }
 
 .dark {
@@ -216,6 +221,11 @@
   /* Glass Effect — tuned to new card surface */
   --glass-bg: rgba(15, 23, 41, 0.7);
   --glass-border: rgba(255, 255, 255, 0.06);
+
+  /* Elevation — 3-tier shadow scale */
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-elevated: 0 6px 16px -4px rgba(0, 0, 0, 0.42), 0 2px 4px rgba(0, 0, 0, 0.28);
+  --shadow-overlay: 0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 6px 14px -4px rgba(0, 0, 0, 0.42);
 }
 
 @theme inline {
@@ -312,7 +322,7 @@
 
   html {
     font-size: var(--font-size);
-    scroll-padding-top: 5rem;
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
     scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
   }
 
@@ -409,6 +419,30 @@
 
 /* Z-index ladder: --z-fab: 30; --z-nav: 40; --z-overlay: 50; --z-toast: 60; --z-skip: 70; */
 
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade-reveal-start {
+  to {
+    --fade-start: var(--fade-size, 1.5rem);
+  }
+}
+
+@keyframes scroll-fade-hide-end {
+  from {
+    --fade-end: var(--fade-size, 1.5rem);
+  }
+}
+
 @layer utilities {
   .safe-pt {
     padding-top: env(safe-area-inset-top, 0px);
@@ -421,6 +455,58 @@
   .safe-px {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scroll-fade-x {
+    --fade-size: 1.5rem;
+    scroll-padding-inline: var(--fade-size);
+  }
+
+  @supports (animation-timeline: scroll(self inline)) {
+    .scroll-fade-x {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--fade-start),
+        #000 calc(100% - var(--fade-end)),
+        transparent
+      );
+      animation:
+        scroll-fade-reveal-start linear both,
+        scroll-fade-hide-end linear both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+    }
+  }
+
+  .scroll-fade-y {
+    --fade-size: 1.5rem;
+    scroll-padding-block: var(--fade-size);
+  }
+
+  @supports (animation-timeline: scroll(self block)) {
+    .scroll-fade-y {
+      mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        #000 var(--fade-start),
+        #000 calc(100% - var(--fade-end)),
+        transparent
+      );
+      animation:
+        scroll-fade-reveal-start linear both,
+        scroll-fade-hide-end linear both;
+      animation-timeline: scroll(self block);
+      animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+    }
   }
 }
 
@@ -627,105 +713,62 @@
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
   }
 
-  /* ── 3D Enamel Ceramic Payment Logo Tiles (CSP-safe) ─────────────────── */
+  /* ── Crisp Fintech Payment Logo Tiles (CSP-safe) ─────────────────────── */
   .pay-logo-3d {
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    background: linear-gradient(160deg, #ffffff 0%, #f8fafc 62%, #e8eef6 100%);
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    border-bottom: 3px solid var(--pay-lip, #cbd5e1);
-    box-shadow:
-      inset 0 1.5px 0.75px rgba(255, 255, 255, 0.98),
-      inset 0 -2px 3px rgba(15, 23, 42, 0.08),
-      0 8px 16px -6px var(--pay-glow, rgba(15, 23, 42, 0.2)),
-      0 3px 6px -2px rgba(15, 23, 42, 0.1);
-    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
-  }
-
-  .pay-logo-3d::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 50% 0;
-    border-radius: inherit;
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.62) 0%,
-      rgba(255, 255, 255, 0.12) 68%,
-      transparent 100%
-    );
-    pointer-events: none;
-    z-index: 2;
-  }
-
-  .pay-logo-3d::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 0.75px rgba(15, 23, 42, 0.06);
-    pointer-events: none;
-    z-index: 2;
+    background: #ffffff;
+    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms ease,
+      border-color 180ms ease;
   }
 
   .pay-logo-3d > img {
     position: relative;
     z-index: 1;
-    filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, 0.14));
   }
 
   .group:hover .pay-logo-3d,
   .group:hover .pay-logo-bank-3d {
-    transform: perspective(220px) rotateX(6deg) translateY(-2px) scale(1.06);
+    transform: translateY(-1px) scale(1.03);
+    box-shadow:
+      0 4px 10px -2px rgba(15, 23, 42, 0.12),
+      0 1px 2px rgba(15, 23, 42, 0.06);
   }
 
   .group:active .pay-logo-3d,
   .group:active .pay-logo-bank-3d {
-    transform: translateY(1px) scale(0.97);
+    transform: translateY(0) scale(0.98);
   }
 
   .pay-logo-bank-3d {
-    border-bottom: 3px solid #003388;
-    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
-  }
-
-  .pay-logo-bkash {
-    --pay-lip: #e6a8c4;
-    --pay-glow: rgba(226, 19, 110, 0.32);
-  }
-
-  .pay-logo-nagad {
-    --pay-lip: #f0b89e;
-    --pay-glow: rgba(234, 88, 12, 0.3);
-  }
-
-  .pay-logo-rocket {
-    --pay-lip: #d6b2de;
-    --pay-glow: rgba(139, 31, 139, 0.3);
-  }
-
-  .pay-logo-upay {
-    --pay-lip: #a8c7ee;
-    --pay-glow: rgba(14, 91, 184, 0.3);
-  }
-
-  .pay-logo-usdt_trc20 {
-    --pay-lip: #9fd8c4;
-    --pay-glow: rgba(5, 150, 105, 0.32);
-  }
-
-  .pay-logo-usdt_erc20 {
-    --pay-lip: #9dd4d1;
-    --pay-glow: rgba(13, 148, 136, 0.32);
+    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms ease,
+      border-color 180ms ease;
   }
 
   .dark .pay-logo-3d {
-    border-color: rgba(255, 255, 255, 0.72);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+
+  .dark .pay-logo-bank-3d {
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+
+  .dark .group:hover .pay-logo-3d,
+  .dark .group:hover .pay-logo-bank-3d {
     box-shadow:
-      inset 0 1.5px 0.75px rgba(255, 255, 255, 0.9),
-      inset 0 -2px 3px rgba(15, 23, 42, 0.14),
-      0 10px 20px -6px var(--pay-glow, rgba(0, 0, 0, 0.6)),
-      0 4px 8px -2px rgba(0, 0, 0, 0.42);
+      0 6px 14px -4px rgba(0, 0, 0, 0.5),
+      0 2px 4px rgba(0, 0, 0, 0.32);
   }
 }
 
@@ -751,7 +794,11 @@
     transition-property: color, background-color, border-color, opacity;
   }
 
-  [data-slot="button"]:active {
+  [data-slot="button"]:active,
+  .group:hover .pay-logo-3d,
+  .group:hover .pay-logo-bank-3d,
+  .group:active .pay-logo-3d,
+  .group:active .pay-logo-bank-3d {
     transform: none;
   }
 }

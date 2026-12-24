@@ -24,15 +24,15 @@ export function MessageList({
   }
   const groups = groupByDay(messages);
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {groups.map((group) => (
-        <div key={group.dayKey} className="space-y-2">
+        <div key={group.dayKey} className="space-y-3">
           <div className="flex items-center justify-center my-3">
-            <div className="h-px flex-1 bg-slate-800/80" />
-            <span className="px-2 text-[11px] uppercase tracking-widest text-slate-400">
+            <div className="h-px flex-1 bg-[#1c2541]" />
+            <span className="px-2.5 text-[11px] uppercase tracking-widest text-slate-400">
               {dayLabel(group.dayKey)}
             </span>
-            <div className="h-px flex-1 bg-slate-800/80" />
+            <div className="h-px flex-1 bg-[#1c2541]" />
           </div>
           {group.messages.map((m) => (
             <ChatBubble

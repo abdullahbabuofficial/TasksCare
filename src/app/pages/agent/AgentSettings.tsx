@@ -165,6 +165,13 @@ export function AgentSettings() {
     setWebsite(user.website ?? "");
     setAddress(user.address ?? "");
     setDescription(user.description ?? "");
+    const prefs = readAgentNotificationPrefs(
+      user.platformSettings as Record<string, unknown> | undefined,
+    );
+    setNotifySubmissions(prefs.submissions);
+    setNotifyLowBudget(prefs.lowBudget);
+    setNotifyCompletion(prefs.completion);
+    setNotifyEmail(prefs.email);
     toast.info("Changes discarded");
   };
 
@@ -305,16 +312,16 @@ export function AgentSettings() {
         icon={Building}
       />
 
-      <Card className="p-6">
-        <div className="mb-6">
-          <h2 className="font-semibold">Agent Profile</h2>
+      <Card className="gap-0 p-4 sm:p-6">
+        <div className="mb-5 sm:mb-6">
+          <h2 className="text-base font-semibold sm:text-lg">Agent Profile</h2>
           <p className="text-sm text-muted-foreground">Manage your business information</p>
         </div>
 
-        <div className="space-y-6">
-          <div className="flex items-center gap-4">
-            <UserAvatar name={user.name} avatarUrl={user.avatar} className="size-20" />
-            <div>
+        <div className="space-y-5 sm:space-y-6">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <UserAvatar name={user.name} avatarUrl={user.avatar} className="size-16 shrink-0 sm:size-20" />
+            <div className="min-w-0">
               <Button variant="outline" size="sm" onClick={handleChangeAvatar}>
                 Change Avatar
               </Button>
@@ -330,9 +337,10 @@ export function AgentSettings() {
             <div>
               <Label htmlFor="businessName">Business/Company Name</Label>
               <div className="relative mt-2">
-                <Building className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Building className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="businessName"
+                  autoComplete="organization"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
                   className="pl-10"
@@ -343,7 +351,7 @@ export function AgentSettings() {
             <div>
               <Label htmlFor="email">Email Address</Label>
               <div className="relative mt-2">
-                <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="email"
                   type="email"
@@ -361,9 +369,12 @@ export function AgentSettings() {
             <div>
               <Label htmlFor="phone">Contact Number</Label>
               <div className="relative mt-2">
-                <Phone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="pl-10"
@@ -375,6 +386,9 @@ export function AgentSettings() {
               <Label htmlFor="website">Website (Optional)</Label>
               <Input
                 id="website"
+                type="url"
+                inputMode="url"
+                autoComplete="url"
                 placeholder="https://example.com"
                 value={website}
                 onChange={(e) => setWebsite(e.target.value)}
@@ -386,7 +400,7 @@ export function AgentSettings() {
           <div>
             <Label htmlFor="address">Business Address</Label>
             <div className="relative mt-2">
-              <MapPin className="absolute left-3 top-3 size-4 text-muted-foreground" />
+              <MapPin className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" />
               <Textarea
                 id="address"
                 placeholder="Enter full address"
@@ -412,15 +426,15 @@ export function AgentSettings() {
         </div>
       </Card>
 
-      <Card className="p-6">
-        <div className="mb-6">
-          <h2 className="font-semibold">Payment Methods</h2>
+      <Card className="gap-0 p-4 sm:p-6">
+        <div className="mb-5 sm:mb-6">
+          <h2 className="text-base font-semibold sm:text-lg">Payment Methods</h2>
           <p className="text-sm text-muted-foreground">
             Choose a method below to configure your saved payout account
           </p>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <PaymentMethodGrid
             value={selectedMethod}
             onChange={(id) => setSelectedMethod(id as PaymentMethodId)}
@@ -447,7 +461,7 @@ export function AgentSettings() {
             }}
           />
 
-          <div className="rounded-xl border bg-muted/20 p-4">
+          <div className="rounded-xl border bg-muted/20 p-3 sm:p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">{activeMethodMeta.label}</p>
@@ -494,6 +508,7 @@ export function AgentSettings() {
                     </Label>
                     <Input
                       id="agent-bank-account"
+                      inputMode="numeric"
                       placeholder={activeMethodMeta.accountPlaceholder}
                       value={bankForm.accountNumber}
                       onChange={(e) => {
@@ -542,6 +557,8 @@ export function AgentSettings() {
                 </Label>
                 <Input
                   id="agent-pm-account"
+                  type={activeMethodMeta.kind === "mobile_wallet" ? "tel" : "text"}
+                  inputMode={activeMethodMeta.kind === "mobile_wallet" ? "tel" : "text"}
                   placeholder={activeMethodMeta.accountPlaceholder}
                   value={methodAccount}
                   onChange={(e) => {
@@ -552,7 +569,7 @@ export function AgentSettings() {
                   aria-describedby={methodError ? "agent-pm-error" : undefined}
                   className={cn(
                     "mt-1.5",
-                    activeMethodMeta.kind === "crypto" && "font-mono text-xs",
+                    activeMethodMeta.kind === "crypto" && "font-mono",
                     methodError && "border-destructive",
                   )}
                   autoCapitalize="off"
@@ -572,7 +589,7 @@ export function AgentSettings() {
               <Button
                 type="button"
                 size="sm"
-                className="gap-1.5"
+                className="w-full gap-1.5 sm:w-auto"
                 onClick={() => void handleSavePaymentMethod()}
                 disabled={paymentSaving}
               >
@@ -588,65 +605,81 @@ export function AgentSettings() {
         </div>
       </Card>
 
-      <Card className="p-6">
-        <div className="mb-6">
-          <h2 className="font-semibold">Notification Preferences</h2>
+      <Card className="gap-0 p-4 sm:p-6">
+        <div className="mb-5 sm:mb-6">
+          <h2 className="text-base font-semibold sm:text-lg">Notification Preferences</h2>
           <p className="text-sm text-muted-foreground">Manage how you receive notifications</p>
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <Label htmlFor="agent-notif-submissions" className="font-medium">
                 Task Submissions
               </Label>
-              <p className="text-sm text-muted-foreground">
+              <p id="agent-notif-submissions-desc" className="text-sm text-muted-foreground">
                 Notify when users submit task proofs
               </p>
             </div>
             <Switch
               id="agent-notif-submissions"
+              aria-label="Task Submissions"
+              aria-describedby="agent-notif-submissions-desc"
+              className="shrink-0"
               checked={notifySubmissions}
               onCheckedChange={setNotifySubmissions}
             />
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <Label htmlFor="agent-notif-low-budget" className="font-medium">
                 Low Budget Alert
               </Label>
-              <p className="text-sm text-muted-foreground">Alert when wallet balance is low</p>
+              <p id="agent-notif-low-budget-desc" className="text-sm text-muted-foreground">
+                Alert when wallet balance is low
+              </p>
             </div>
             <Switch
               id="agent-notif-low-budget"
+              aria-label="Low Budget Alert"
+              aria-describedby="agent-notif-low-budget-desc"
+              className="shrink-0"
               checked={notifyLowBudget}
               onCheckedChange={setNotifyLowBudget}
             />
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <Label htmlFor="agent-notif-completion" className="font-medium">
                 Task Completion
               </Label>
-              <p className="text-sm text-muted-foreground">
+              <p id="agent-notif-completion-desc" className="text-sm text-muted-foreground">
                 Notify when tasks reach completion
               </p>
             </div>
             <Switch
               id="agent-notif-completion"
+              aria-label="Task Completion"
+              aria-describedby="agent-notif-completion-desc"
+              className="shrink-0"
               checked={notifyCompletion}
               onCheckedChange={setNotifyCompletion}
             />
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <Label htmlFor="agent-notif-email" className="font-medium">
                 Email Notifications
               </Label>
-              <p className="text-sm text-muted-foreground">Receive updates via email</p>
+              <p id="agent-notif-email-desc" className="text-sm text-muted-foreground">
+                Receive updates via email
+              </p>
             </div>
             <Switch
               id="agent-notif-email"
+              aria-label="Email Notifications"
+              aria-describedby="agent-notif-email-desc"
+              className="shrink-0"
               checked={notifyEmail}
               onCheckedChange={setNotifyEmail}
             />
@@ -654,12 +687,12 @@ export function AgentSettings() {
         </div>
       </Card>
 
-      <div className="flex gap-3">
-        <Button variant="outline" className="flex-1" onClick={handleCancel} disabled={saving}>
+      <div className="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
+        <Button variant="outline" onClick={handleCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button className="flex-1 gap-2" onClick={handleSave} disabled={saving}>
-          <Save className="size-4" />
+        <Button className="gap-2" onClick={handleSave} disabled={saving}>
+          <Save className="size-4" aria-hidden="true" />
           {saving ? "Saving…" : "Save Changes"}
         </Button>
       </div>
@@ -692,13 +725,13 @@ export function AgentSettings() {
                 </IconActionButton>
               </div>
             ) : (
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary">
-                <Upload className="size-12 text-muted-foreground" />
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15">
+                <Upload className="size-12 text-muted-foreground" aria-hidden="true" />
                 <p className="mt-2 font-medium">Click to upload</p>
                 <p className="text-sm text-muted-foreground">JPG, PNG or GIF. Max 2MB.</p>
                 <input
                   type="file"
-                  className="hidden"
+                  className="sr-only"
                   accept="image/*"
                   onChange={handleAvatarFileSelect}
                 />

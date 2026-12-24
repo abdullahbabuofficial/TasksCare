@@ -7,12 +7,13 @@ import { cn } from "./utils";
 export interface SearchInputProps
   extends Omit<
     React.ComponentPropsWithoutRef<typeof Input>,
-    "type" | "value" | "onChange" | "aria-label"
+    "type" | "value" | "onChange" | "aria-label" | "size"
   > {
   value: string;
   onValueChange: (value: string) => void;
   placeholder?: string;
   ariaLabel?: string;
+  size?: "default" | "lg";
   className?: string;
   inputClassName?: string;
 }
@@ -24,6 +25,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
       onValueChange,
       placeholder = "Search...",
       ariaLabel,
+      size = "default",
       className,
       inputClassName,
       onKeyDown,
@@ -67,7 +69,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     return (
       <div className={cn("relative min-w-0 flex-1", className)}>
         <Search
-          className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           strokeWidth={2}
           aria-hidden="true"
         />
@@ -81,8 +83,11 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           placeholder={placeholder}
           aria-label={ariaLabel ?? placeholder}
           className={cn(
-            "h-9 pl-8.5 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
-            hasValue && !disabled && "pr-9",
+            size === "lg" ? "h-11" : "h-9 [@media(pointer:coarse)]:min-h-11",
+            "pl-9 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
+            hasValue &&
+              !disabled &&
+              (size === "lg" ? "pr-11" : "pr-9 [@media(pointer:coarse)]:pr-11"),
             inputClassName,
           )}
           {...props}
@@ -92,7 +97,10 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             type="button"
             onClick={handleClear}
             aria-label="Clear search"
-            className="absolute right-0 top-1/2 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className={cn(
+              "absolute inset-y-0 right-0 flex cursor-pointer touch-manipulation items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              size === "lg" ? "w-11" : "w-9 [@media(pointer:coarse)]:w-11",
+            )}
           >
             <X className="size-3.5" strokeWidth={2} aria-hidden="true" />
           </button>

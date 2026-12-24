@@ -32,6 +32,13 @@ export const ThemeToggleButton = React.forwardRef<
       setMounted(true);
     }, []);
 
+    const hasExplicitSize =
+      typeof className === "string" &&
+      /(?:^|\s)(?:[\w-[\]]+:)*size-/.test(className);
+    const sizeClasses = hasExplicitSize
+      ? "size-11 shrink-0 touch-manipulation"
+      : "size-11 shrink-0 touch-manipulation [@media(pointer:fine)]:size-9";
+
     if (!mounted) {
       return (
         <Button
@@ -41,10 +48,10 @@ export const ThemeToggleButton = React.forwardRef<
           size={size}
           disabled
           aria-label="Toggle theme"
-          className={cn("shrink-0", className)}
+          className={cn(sizeClasses, className)}
           {...props}
         >
-          <span className="size-4" aria-hidden="true" />
+          <span className="size-[18px]" aria-hidden="true" />
         </Button>
       );
     }
@@ -62,7 +69,7 @@ export const ThemeToggleButton = React.forwardRef<
         aria-label={label}
         aria-pressed={isDark}
         title={title ?? label}
-        className={cn("shrink-0", className)}
+        className={cn(sizeClasses, className)}
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) {
@@ -72,9 +79,9 @@ export const ThemeToggleButton = React.forwardRef<
         {...props}
       >
         {isDark ? (
-          <Sun className="size-4" aria-hidden="true" />
+          <Sun className="size-[18px]" aria-hidden="true" />
         ) : (
-          <Moon className="size-4" aria-hidden="true" />
+          <Moon className="size-[18px]" aria-hidden="true" />
         )}
       </Button>
     );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Inbox, Loader2, RefreshCcw, Search } from "lucide-react";
+import { AlertCircle, Inbox, Loader2, RefreshCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useAuth } from "@/auth/AuthProvider";
@@ -257,22 +257,26 @@ export function InboxPage({
     <section
       aria-label="Ticket inbox"
       className={cn(
-        "w-full lg:w-[340px] xl:w-[360px] shrink-0 lg:border-r border-slate-800 bg-slate-950 flex-col min-h-0",
+        "w-full lg:w-[340px] xl:w-[360px] shrink-0 lg:border-r border-[#1c2541] bg-[#0a0e1a] flex-col min-h-0 pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] lg:pr-0",
         hiddenOnMobile ? "hidden lg:flex" : "flex",
       )}
     >
-      <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
+      <div className="px-4 py-2.5 border-b border-[#1c2541] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-slate-200 min-w-0">
-          <Inbox className="w-4 h-4 text-indigo-300 shrink-0" aria-hidden="true" />
+          <Inbox className="w-4 h-4 text-[#3d8bff] shrink-0" aria-hidden="true" />
           {!selectedId ? (
-            <h1 className="text-sm font-semibold text-slate-100">Inbox</h1>
+            <h1 className="font-display text-lg font-semibold tracking-tight text-slate-100">
+              Inbox
+            </h1>
           ) : (
-            <h2 className="text-sm font-semibold text-slate-100">Inbox</h2>
+            <h2 className="font-display text-lg font-semibold tracking-tight text-slate-100">
+              Inbox
+            </h2>
           )}
           {unreadCount > 0 && (
             <span
               aria-label={`${unreadCount} unread`}
-              className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] text-[11px] font-semibold rounded-full bg-rose-500/20 ring-1 ring-rose-400/40 text-rose-200 px-1.5"
+              className="ml-1 inline-flex items-center justify-center min-w-[20px] h-5 text-[11px] font-semibold tabular-nums rounded-full bg-rose-500/20 ring-1 ring-rose-400/40 text-rose-200 px-1.5"
             >
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
@@ -283,7 +287,7 @@ export function InboxPage({
           aria-label="Refresh tickets"
           onClick={() => void reload()}
           disabled={refreshing}
-          className="inline-flex items-center justify-center min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          className="inline-flex items-center justify-center min-w-11 min-h-11 [@media(pointer:fine)]:min-w-8 [@media(pointer:fine)]:min-h-8 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-[#131d33] disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
           title="Refresh tickets"
         >
           {refreshing ? (
@@ -296,10 +300,10 @@ export function InboxPage({
 
       <InboxFilterTabs value={filter} counts={counts} onChange={setFilter} />
 
-      <div className="px-4 sm:px-3 py-2 border-b border-slate-800">
+      <div className="px-4 py-2.5 border-b border-[#1c2541]">
         <div className="relative">
           <Search
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none"
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -309,22 +313,32 @@ export function InboxPage({
             aria-label="Search tickets"
             placeholder="Search subject, user, ticket ID…"
             autoComplete="off"
-            className="w-full min-h-10 sm:min-h-8 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 focus:border-indigo-500 pl-8 pr-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+            className="w-full h-10 [@media(pointer:coarse)]:min-h-11 rounded-xl bg-[#0f1729] border border-[#2d3b5e] hover:border-[#475569] focus:border-blue-500 pl-9 pr-9 py-2 text-sm [@media(pointer:coarse)]:text-base text-slate-100 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/35"
           />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch("")}
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-9 min-h-9 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:min-h-11 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-[#1a2440] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
         {loadError && tickets.length > 0 && (
           <div
             role="alert"
-            className="mx-4 sm:mx-3 mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2"
+            className="mx-4 mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 flex items-center justify-between gap-2"
           >
             <span className="min-w-0 truncate">{loadError}</span>
             <button
               type="button"
               onClick={() => void reload()}
-              className="shrink-0 rounded px-2 py-1 font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+              className="shrink-0 min-h-11 [@media(pointer:fine)]:min-h-8 rounded-lg px-3 [@media(pointer:fine)]:px-2.5 py-1 font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
             >
               Retry
             </button>
@@ -337,30 +351,70 @@ export function InboxPage({
             aria-live="polite"
             className="flex items-center justify-center text-slate-400 text-sm py-10"
           >
-            <Loader2 className="w-4 h-4 animate-spin mr-2" aria-hidden="true" /> Loading…
+            <Loader2 className="w-4 h-4 animate-spin mr-2 text-[#3d8bff]" aria-hidden="true" /> Loading…
           </div>
         ) : loadError && tickets.length === 0 ? (
-          <div role="alert" className="px-4 py-10 text-center">
-            <div className="mx-auto mb-3 w-10 h-10 rounded-full bg-rose-500/15 ring-1 ring-rose-400/40 flex items-center justify-center">
+          <div role="alert" className="px-6 py-10 text-center">
+            <div className="mx-auto mb-3 size-11 rounded-2xl bg-rose-500/15 ring-1 ring-rose-400/35 flex items-center justify-center">
               <AlertCircle className="w-5 h-5 text-rose-300" aria-hidden="true" />
             </div>
-            <p className="text-sm font-medium text-slate-100">Couldn&rsquo;t load tickets</p>
-            <p className="text-xs text-slate-400 mt-1">{loadError}</p>
+            <p className="font-display text-sm font-semibold text-slate-100">
+              Couldn&rsquo;t load tickets
+            </p>
+            <p className="text-xs text-slate-400 mt-1 leading-relaxed">{loadError}</p>
             <button
               type="button"
               onClick={() => void reload()}
-              className="mt-4 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+              className="mt-4 min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0057d9] hover:bg-[#1a6ef0] px-4 py-2 text-xs font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
             >
               <RefreshCcw className="w-3.5 h-3.5" aria-hidden="true" /> Retry
             </button>
           </div>
         ) : tickets.length === 0 ? (
-          <div className="text-center text-slate-400 text-sm py-12 px-6">
-            No tickets in this view.
+          <div className="px-6 py-12 text-center">
+            <div className="mx-auto mb-3.5 size-11 rounded-2xl bg-blue-500/15 ring-1 ring-blue-400/30 flex items-center justify-center">
+              <Inbox className="w-5 h-5 text-[#3d8bff]" aria-hidden="true" />
+            </div>
+            <p className="font-display text-sm font-semibold text-slate-100">
+              {filter === "mine"
+                ? "Your queue is clear"
+                : filter === "unassigned"
+                  ? "No unassigned tickets"
+                  : "No tickets yet"}
+            </p>
+            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+              {filter === "mine" && counts.unassigned > 0
+                ? "There are unassigned tickets ready to claim."
+                : "New support conversations will show up here automatically."}
+            </p>
+            {filter === "mine" && counts.unassigned > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter("unassigned")}
+                className="mt-4 min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0057d9] hover:bg-[#1a6ef0] px-3.5 py-2 text-xs font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+              >
+                View unassigned ({counts.unassigned})
+              </button>
+            )}
           </div>
         ) : filteredTickets.length === 0 ? (
-          <div className="text-center text-slate-400 text-sm py-12 px-6">
-            No tickets match &ldquo;{search.trim()}&rdquo;.
+          <div className="px-6 py-12 text-center">
+            <div className="mx-auto mb-3.5 size-11 rounded-2xl bg-[#131d33] ring-1 ring-[#2d3b5e] flex items-center justify-center">
+              <Search className="w-5 h-5 text-slate-400" aria-hidden="true" />
+            </div>
+            <p className="font-display text-sm font-semibold text-slate-100">
+              No matching tickets
+            </p>
+            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+              No tickets match &ldquo;{search.trim()}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="mt-4 min-h-11 [@media(pointer:fine)]:min-h-9 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2d3b5e] bg-[#0f1729] hover:bg-[#131d33] px-3.5 py-2 text-xs font-medium text-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+            >
+              Clear search
+            </button>
           </div>
         ) : (
           filteredTickets.map((t) => {

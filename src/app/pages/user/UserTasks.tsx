@@ -9,11 +9,12 @@ import { FilterDrawer, TaskFilters } from "../../components/FilterDrawer";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { Card } from "../../components/ui/card";
-import { Badge } from "../../components/ui/badge";
+import { StatusBadge } from "../../components/StatusBadge";
 import { formatCurrency } from "../../components/CurrencyToggle";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency } from "@/lib/money";
 import { isTaskOpenForSubmission } from "@/lib/api/remoteData";
+import { cn } from "@/lib/utils";
 
 const defaultFilters: TaskFilters = {
   taskTypes: [],
@@ -121,6 +122,7 @@ export function UserTasks() {
       <PageContainer variant="dashboard">
         <h1 className="sr-only">Tasks</h1>
         <EmptyState
+          bordered
           icon={Lock}
           title="Tasks disabled"
           description={
@@ -148,15 +150,38 @@ export function UserTasks() {
 
   const showingAvailable = activeFilter === "available";
   const hasResults = showingAvailable ? filteredAvailableTasks.length > 0 : filteredSubmissions.length > 0;
+  const hasFilters =
+    Boolean(searchInput.trim()) ||
+    filters.taskTypes.length > 0 ||
+    filters.difficulty !== "all" ||
+    filters.statuses.length > 0 ||
+    filters.rewardRange[0] !== defaultFilters.rewardRange[0] ||
+    filters.rewardRange[1] !== defaultFilters.rewardRange[1];
+
+  const kpiStats = [
+    { id: "available" as const, label: "Available", value: stats.available.toString(), icon: Briefcase, accent: "primary" as const },
+    { id: "submitted" as const, label: "Submitted", value: stats.submitted.toString(), icon: Clock, accent: "warning" as const },
+    { id: "approved" as const, label: "Approved", value: stats.approved.toString(), icon: CheckCircle, accent: "success" as const },
+    { id: "rejected" as const, label: "Rejected", value: stats.rejected.toString(), icon: XCircle, accent: "destructive" as const },
+  ];
 
   return (
     <PageContainer variant="dashboard">
       <h1 className="sr-only">Tasks</h1>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        <KpiCard label="Available" value={stats.available.toString()} icon={Briefcase} accent="primary" />
-        <KpiCard label="Submitted" value={stats.submitted.toString()} icon={Clock} accent="warning" />
-        <KpiCard label="Approved" value={stats.approved.toString()} icon={CheckCircle} accent="success" />
-        <KpiCard label="Rejected" value={stats.rejected.toString()} icon={XCircle} accent="destructive" />
+      <div className="hidden sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+        {kpiStats.map((stat) => (
+          <KpiCard
+            key={stat.id}
+            label={stat.label}
+            value={stat.value}
+            icon={stat.icon}
+            accent={stat.accent}
+            onClick={() => setActiveFilter(stat.id)}
+            className={cn(
+              activeFilter === stat.id && "border-primary/60 ring-2 ring-primary/15",
+            )}
+          />
+        ))}
       </div>
 
       <div className="flex items-center gap-2">
@@ -168,12 +193,13 @@ export function UserTasks() {
         <FilterDrawer onApply={setFilters} initialFilters={filters} />
       </div>
 
-      <FilterChipGroup label="Filter tasks by status">
+      <FilterChipGroup label="Filter tasks by status" className="sm:hidden">
         {PILLS.map((p) => (
           <FilterChip
             key={p.id}
             active={activeFilter === p.id}
             label={p.label}
+            count={stats[p.id]}
             onClick={() => setActiveFilter(p.id)}
           />
         ))}
@@ -181,12 +207,25 @@ export function UserTasks() {
 
       {!hasResults ? (
         <EmptyState
+          bordered
           icon={showingAvailable ? Briefcase : Clock}
           title={showingAvailable ? "No available tasks" : "No submissions found"}
           description={
-            showingAvailable
-              ? "Open tasks with expired deadlines or no slots are hidden here."
-              : "Your submitted, approved, and rejected proofs appear in these tabs."
+            hasFilters
+              ? "No tasks match your current search or filter criteria."
+              : showingAvailable
+                ? "Open tasks with expired deadlines or no slots are hidden here."
+                : "Your submitted, approved, and rejected proofs appear in these tabs."
+          }
+          actionLabel={hasFilters ? "Reset filters" : undefined}
+          onAction={
+            hasFilters
+              ? () => {
+                  setSearchInput("");
+                  setSearchQuery("");
+                  setFilters(defaultFilters);
+                }
+              : undefined
           }
         />
       ) : showingAvailable ? (
@@ -207,25 +246,19 @@ export function UserTasks() {
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 lg:gap-4">
           {filteredSubmissions.map((submission) => {
-            const statusClass =
-              submission.status === "approved"
-                ? "border-success/30 bg-success/10 text-success-text"
-                : submission.status === "rejected"
-                  ? "border-destructive/30 bg-destructive/10 text-destructive-text"
-                  : "border-warning/30 bg-warning/10 text-warning-text";
-            const statusLabel =
+            const badgeStatus =
               submission.status === "flagged"
-                ? "Needs Review"
+                ? "pending_review"
                 : submission.status === "pending"
-                  ? "Submitted"
-                  : submission.status.charAt(0).toUpperCase() + submission.status.slice(1);
+                  ? "submitted"
+                  : submission.status;
             const reward =
               currency === "USD"
                 ? submission.rewardUSD
                 : convertCurrency(submission.rewardUSD, "USD", "BDT");
 
             return (
-              <Card key={submission.id} className="p-4">
+              <Card key={submission.id} className="gap-0 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="line-clamp-2 font-medium">{submission.taskTitle}</h3>
@@ -238,9 +271,7 @@ export function UserTasks() {
                   </p>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className={statusClass}>
-                    {statusLabel}
-                  </Badge>
+                  <StatusBadge status={badgeStatus} />
                   {submission.rejectionReason && (
                     <span className="line-clamp-1 text-xs text-muted-foreground">
                       {submission.rejectionReason}

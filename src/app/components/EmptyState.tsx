@@ -14,6 +14,8 @@ interface EmptyStateProps {
     onClick: () => void;
   };
   compact?: boolean;
+  headingAs?: "h2" | "h3" | "p";
+  bordered?: boolean;
   className?: string;
 }
 
@@ -25,16 +27,20 @@ export function EmptyState({
   onAction,
   secondaryAction,
   compact = false,
+  headingAs = "h3",
+  bordered = false,
   className,
 }: EmptyStateProps) {
   const hasPrimaryAction = Boolean(actionLabel && onAction);
   const hasActions = hasPrimaryAction || Boolean(secondaryAction);
+  const Heading = headingAs;
 
   return (
     <div
       className={cn(
         "flex flex-col items-center justify-center px-4 text-center",
         compact ? "py-8" : "py-12",
+        bordered && "rounded-xl border border-border/70 bg-card dark:border-white/[0.09]",
         className,
       )}
     >
@@ -44,12 +50,18 @@ export function EmptyState({
         size={compact ? "lg" : "xl"}
         strokeWidth={1.85}
       />
-      <h3 className={cn("font-medium", compact ? "mt-4 text-sm" : "mt-5")}>
+      <Heading
+        className={cn(
+          compact
+            ? "mt-3 text-sm font-semibold text-foreground"
+            : "mt-4 text-base font-semibold text-foreground",
+        )}
+      >
         {title}
-      </h3>
+      </Heading>
       <p
         className={cn(
-          "max-w-sm text-sm text-muted-foreground",
+          "max-w-sm text-balance text-sm text-muted-foreground",
           compact ? "mt-1" : "mt-2",
         )}
       >

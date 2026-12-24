@@ -95,7 +95,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
                   onClick={(e) => handleInternalClick(e, item.href)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "shrink-0 whitespace-nowrap rounded-lg px-2 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:px-3",
+                    "inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11 lg:px-3",
                     isActive
                       ? "bg-primary/10 font-semibold text-primary"
                       : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -108,19 +108,19 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
           </nav>
 
           <div className="hidden shrink-0 items-center gap-1.5 md:flex lg:gap-2">
-            <ThemeToggleButton className="size-9" />
+            <ThemeToggleButton />
             <Button
               asChild
               variant="ghost"
-              size="sm"
-              className="whitespace-nowrap px-2.5 text-sm font-medium lg:px-3"
+              size="default"
+              className="whitespace-nowrap px-3 text-sm font-medium"
             >
               <a href={buildFullPath("/sign-in")}>Sign in</a>
             </Button>
             <Button
               asChild
-              size="sm"
-              className="gap-1.5 whitespace-nowrap px-2.5 text-sm font-semibold shadow-sm lg:px-3"
+              size="default"
+              className="gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold shadow-sm"
             >
               <a href={buildFullPath("/sign-up")}>
                 Get started
@@ -129,14 +129,14 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
             </Button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 md:hidden">
-            <ThemeToggleButton />
+          <div className="flex shrink-0 items-center gap-1 md:hidden">
+            <ThemeToggleButton className="size-11 [@media(pointer:fine)]:size-11 [&_svg]:size-5" />
             <SheetTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11"
+                className="-mr-2.5 size-11"
                 aria-label="Open menu"
               >
                 <Menu className="size-5" aria-hidden="true" />
@@ -147,9 +147,9 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
 
         <SheetContent
           side="right"
-          className="flex w-[min(84vw,20rem)] flex-col gap-0 p-0 pb-0"
+          className="flex w-[min(84vw,20rem)] flex-col gap-0 p-0 pr-[env(safe-area-inset-right,0px)] pb-0"
         >
-          <SheetHeader className="border-b px-5 pr-14 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-4">
+          <SheetHeader className="shrink-0 border-b px-5 pr-14 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-4">
             <SheetTitle className="flex items-center text-base">
               <BrandLogo size="sm" />
             </SheetTitle>
@@ -158,7 +158,10 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
             </SheetDescription>
           </SheetHeader>
 
-          <nav aria-label="Mobile navigation" className="flex-1 space-y-1 overflow-y-auto p-3">
+          <nav
+            aria-label="Mobile navigation"
+            className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3"
+          >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = isNavItemActive(item.href);
@@ -169,7 +172,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
                   onClick={(e) => handleInternalClick(e, item.href)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex min-h-14 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    "flex min-h-14 [@media(max-height:440px)]:min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 [@media(max-height:440px)]:py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                     isActive
                       ? "bg-primary/10 text-primary"
                       : "text-foreground hover:bg-muted",
@@ -205,11 +208,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
             })}
           </nav>
 
-          <div className="mt-auto space-y-2.5 border-t bg-muted/20 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
-            <div className="flex items-center justify-between rounded-lg border border-border/60 bg-card px-3 py-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Appearance</span>
-              <ThemeToggleButton variant="ghost" className="size-9" />
-            </div>
+          <div className="mt-auto shrink-0 space-y-2.5 border-t bg-muted/20 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
             <Button asChild variant="outline" className="h-11 w-full font-medium">
               <a
                 href={buildFullPath("/sign-in")}

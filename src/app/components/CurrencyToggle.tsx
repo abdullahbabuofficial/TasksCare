@@ -18,7 +18,7 @@ export function CurrencyToggle({ currency, onToggle }: CurrencyToggleProps) {
       onClick={onToggle}
       aria-label={`Switch currency to ${nextCurrency} (currently ${currency})`}
       aria-pressed={currency === "BDT"}
-      className="min-h-10 gap-1.5 rounded-full px-3 tabular-nums md:min-h-8"
+      className="min-h-10 gap-1.5 rounded-full px-2.5 sm:px-3 tabular-nums md:min-h-8 [@media(pointer:coarse)]:min-h-11"
     >
       <span className="text-sm font-semibold leading-none" aria-hidden="true">
         {symbol}

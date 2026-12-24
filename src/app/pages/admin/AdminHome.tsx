@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { Users, Shield, DollarSign, Briefcase, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Activity, ScanLine, ArrowRight, FileText, Zap, UserPlus, LifeBuoy, Mail } from "lucide-react";
+import { Users, Shield, DollarSign, Briefcase, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Activity, ScanLine, ArrowRight, FileText, Zap, UserPlus, LifeBuoy, Mail, LayoutDashboard } from "lucide-react";
 import { StatCard } from "../../components/StatCard";
+import { EmptyState } from "../../components/EmptyState";
+import { ChartTooltip } from "@/app/components/ui/chart-tooltip";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -88,6 +90,13 @@ export function AdminHome() {
   const flaggedSubmissions = submissions.filter((s) => s.status === "flagged").length;
   const pendingKYC = overviewStats?.kycPending ?? profiles.filter((profile) => profile.kycStatus === "pending").length;
   const activeUsers = overviewStats?.activeUsers30d ?? profiles.filter((profile) => profile.role === "user" && profile.status === "active").length;
+  const totalActionItems =
+    pendingDeposits +
+    pendingWithdrawals +
+    pendingSubmissions +
+    pendingKYC +
+    pendingAgentUpgrades +
+    flaggedSubmissions;
 
   const fmt = (usd: number) =>
     currency === "USD" ? `$${usd.toFixed(2)}` : `৳${convertCurrency(usd, "USD", "BDT").toFixed(0)}`;
@@ -137,22 +146,23 @@ export function AdminHome() {
       <PageContainer variant="dashboard">
         <PageHeader
           eyebrow="Admin"
+          icon={LayoutDashboard}
           title="Dashboard"
           description="Action items and recent activity at a glance."
         />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <StatCardSkeleton key={i} />
           ))}
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
-          <Card className="p-5 space-y-4">
+          <Card className="gap-4 p-5">
             <Skeleton className="h-6 w-40" />
             <Skeleton className="mx-auto h-14 w-28" />
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-20 w-full" />
           </Card>
-          <Card className="p-5 space-y-3 lg:col-span-2">
+          <Card className="gap-3 p-5 lg:col-span-2">
             <Skeleton className="h-6 w-44" />
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={i} className="h-12 w-full rounded-xl" />
@@ -167,12 +177,13 @@ export function AdminHome() {
     <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
+        icon={LayoutDashboard}
         title="Dashboard"
         description="Action items and recent activity at a glance."
       />
 
       {/* ── KPI Stats Row ── */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           icon={Users}
           label="Total Users"
@@ -208,18 +219,18 @@ export function AdminHome() {
       {/* ── Platform Health + Action Items ── */}
       <div className="grid gap-5 lg:grid-cols-3">
         {/* Activity Snapshot (heuristic score) */}
-        <Card className="p-5">
+        <Card className="gap-0 p-4 sm:p-5">
           <div className="mb-4 flex items-center gap-2">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
               <Activity className="size-5 text-primary" />
             </div>
-            <div>
-              <p className="font-medium">Activity Snapshot</p>
-              <p className="text-xs text-muted-foreground">Heuristic activity score</p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">Activity Snapshot</p>
+              <p className="truncate text-xs text-muted-foreground">Heuristic activity score</p>
             </div>
             <Badge
               variant="outline"
-              className={`ml-auto text-xs font-semibold ${healthScore >= 80 ? "text-success-text border-success/30" :
+              className={`ml-auto shrink-0 text-xs font-semibold ${healthScore >= 80 ? "text-success-text border-success/30" :
                   healthScore >= 60 ? "text-warning-text border-warning/30" :
                     "text-destructive-text border-destructive/30"
                 }`}
@@ -255,16 +266,23 @@ export function AdminHome() {
         </Card>
 
         {/* Action Required Items */}
-        <Card className="p-5 lg:col-span-2">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="gap-0 p-4 sm:p-5 lg:col-span-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-warning/10">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning/10">
                 <Zap className="size-5 text-warning-text" />
               </div>
               <p className="font-medium">Action Required</p>
             </div>
-            <Badge variant="outline" className="text-xs text-destructive-text border-destructive/30">
-              {pendingDeposits + pendingWithdrawals + pendingSubmissions + pendingKYC + pendingAgentUpgrades} pending
+            <Badge
+              variant="outline"
+              className={
+                totalActionItems === 0
+                  ? "w-fit border-success/30 bg-success/5 text-xs text-success-text"
+                  : "w-fit border-destructive/30 text-xs text-destructive-text"
+              }
+            >
+              {totalActionItems === 0 ? "All clear" : `${totalActionItems} pending`}
             </Badge>
           </div>
           <div className="space-y-2">
@@ -317,11 +335,11 @@ export function AdminHome() {
                   <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.iconColor}`}>
                     <Icon className="size-4" aria-hidden="true" />
                   </div>
-                  <span className="flex-1 text-sm font-medium">{item.label}</span>
-                  <Badge variant="outline" className="font-semibold">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.label}</span>
+                  <Badge variant="outline" className="shrink-0 font-semibold tabular-nums">
                     {item.count}
                   </Badge>
-                  <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               );
             })}
@@ -330,9 +348,9 @@ export function AdminHome() {
       </div>
 
       {/* ── Platform Growth Chart ── */}
-      <Card className="p-4">
+      <Card className="gap-0 p-4">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="font-medium">Platform Growth (Last 7 Days)</h3>
+          <h2 className="text-base font-medium">Platform Growth (Last 7 Days)</h2>
           <Button size="sm" variant="ghost" onClick={() => setActiveTab("reports")}>
             Full Report <ArrowRight className="ml-1 size-3.5" />
           </Button>
@@ -354,15 +372,14 @@ export function AdminHome() {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
-            <YAxis stroke="var(--muted-foreground)" fontSize={12} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: "var(--card)",
-                border: "1px solid var(--border)",
-                borderRadius: "8px",
-              }}
+            <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={11} />
+            <YAxis
+              width={40}
+              stroke="var(--muted-foreground)"
+              fontSize={11}
+              tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : `${v}`)}
             />
+            <Tooltip content={<ChartTooltip />} />
             <Legend />
             <Area key="area-users" type="monotone" dataKey="users" name="Users" stroke="var(--primary)" strokeWidth={2} fill="url(#ah-colorUsers)" />
             <Area key="area-tasks" type="monotone" dataKey="tasks" name="Tasks" stroke="var(--accent)" strokeWidth={2} fill="url(#ah-colorTasks)" />
@@ -373,8 +390,8 @@ export function AdminHome() {
 
       {/* ── Financial Overview + Recent Activity ── */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="p-4">
-          <h3 className="mb-4 font-medium">Financial Overview</h3>
+        <Card className="gap-0 p-4">
+          <h2 className="mb-4 text-base font-medium">Financial Overview</h2>
           <div className="space-y-4">
             {[
               { icon: TrendingDown, label: "Total Deposits", value: fmt(totalDeposits), pct: depositPct, iconColor: "text-success-text" },
@@ -398,8 +415,16 @@ export function AdminHome() {
           </div>
         </Card>
 
-        <Card className="p-4">
-          <h3 className="mb-4 font-medium">Recent Activity</h3>
+        <Card className="gap-0 p-4">
+          <h2 className="mb-4 text-base font-medium">Recent Activity</h2>
+          {transactions.length === 0 ? (
+            <EmptyState
+              compact
+              icon={Activity}
+              title="No recent activity"
+              description="New deposits, payouts, and withdrawals will appear here."
+            />
+          ) : (
           <div className="space-y-3">
             {transactions.slice(0, 5).map((transaction) => {
               const txUser = profiles.find((profile) => profile.id === transaction.userId);
@@ -432,12 +457,13 @@ export function AdminHome() {
               );
             })}
           </div>
+          )}
         </Card>
       </div>
 
       {/* ── Quick Admin Actions ── */}
-      <Card className="p-4">
-        <h3 className="mb-3 font-medium">Quick Admin Actions</h3>
+      <Card className="gap-0 p-4">
+        <h2 className="mb-3 text-base font-medium">Quick Admin Actions</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[
             { icon: Users, label: "Manage Users", tab: "users", bg: "bg-primary/10 text-primary" },

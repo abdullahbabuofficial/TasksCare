@@ -1,31 +1,45 @@
 @import "tailwindcss";
 
+/* Self-hosted SIL OFL variable fonts (CSP-safe under `font-src 'self' data:`). */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/fonts/inter-latin-wght-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme {
-  --color-bg: #020617;
-  --color-bg-elev: #0f172a;
-  --color-bg-card: #111827;
-  --color-border: #1e293b;
-  --color-border-strong: #334155;
-  --color-text: #e2e8f0;
-  --color-text-muted: #94a3b8;
-  --color-text-dim: #94a3b8;
-  --color-brand: #6366f1;
-  --color-brand-strong: #4f46e5;
-  --color-success: #10b981;
-  --color-warn: #f59e0b;
-  --color-danger: #ef4444;
-  --color-info: #3b82f6;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-}
-
-body {
-  font-family:
+  --font-sans:
+    "Inter Variable",
     "Inter",
+    ui-sans-serif,
+    system-ui,
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
@@ -33,12 +47,59 @@ body {
     Helvetica,
     Arial,
     sans-serif;
-  background: var(--color-bg);
-  color: var(--color-text);
+  --font-display:
+    "Plus Jakarta Sans Variable",
+    "Inter Variable",
+    "Inter",
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+  --color-bg: #0a0e1a;
+  --color-bg-elev: #0f1729;
+  --color-bg-card: #131d33;
+  --color-bg-muted: #1a2440;
+  --color-border: #1c2541;
+  --color-border-strong: #2d3b5e;
+  --color-text: #f1f5f9;
+  --color-text-muted: #94a3b8;
+  --color-text-dim: #94a3b8;
+  --color-brand: #0057d9;
+  --color-brand-hover: #1a6ef0;
+  --color-brand-strong: #0046b3;
+  --color-brand-accent: #3d8bff;
+  --color-success: #10b981;
+  --color-warn: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #3b82f6;
 }
 
-* {
-  box-sizing: border-box;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: var(--color-bg);
+    color: var(--color-text);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -49,18 +110,53 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #1c2541;
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #2d3b5e;
+}
+
+/* Subtle TasksCare deep-navy radial ambiences (CSP-safe, no inline styles) */
+.desk-auth-backdrop {
+  background-color: #0a0e1a;
+  background-image:
+    radial-gradient(ellipse 75% 55% at 50% -10%, rgba(0, 87, 217, 0.22), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 85% 100%, rgba(61, 139, 255, 0.08), transparent 60%);
+}
+
+.desk-empty-backdrop {
+  background-color: #0a0e1a;
+  background-image: radial-gradient(
+    circle 360px at 50% 45%,
+    rgba(0, 87, 217, 0.14),
+    transparent 70%
+  );
+}
+
+/* Auto-sizing chat composer textarea (progressive enhancement; JS fallback handles older browsers) */
+.composer-textarea {
+  field-sizing: content;
 }
 
 /* Sonner toast styling without inline style attributes (CSP style-src-attr 'none') */
-[data-sonner-toast] {
-  background-color: #0f172a;
-  color: #e2e8f0;
-  border-color: #1e293b;
+[data-sonner-toaster][data-sonner-theme="dark"] {
+  --normal-bg: #0f1729;
+  --normal-border: #1c2541;
+  --normal-text: #f1f5f9;
+  --border-radius: 0.75rem;
+}
+
+[data-sonner-toaster][data-y-position="top"] {
+  top: calc(4.25rem + env(safe-area-inset-top, 0px)) !important;
+}
+
+[data-sonner-toast][data-styled="true"] {
+  background-color: #0f1729;
+  color: #f1f5f9;
+  border-color: #1c2541;
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

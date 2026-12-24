@@ -39,7 +39,7 @@ export function PublicNotFound({ onNavigate }: PublicNotFoundProps) {
       </p>
 
       <div className="mt-8 flex w-full max-w-md flex-col gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:justify-center">
-        <Button asChild className="min-h-11 gap-2 px-5">
+        <Button asChild className="min-h-11 w-full gap-2 px-5 font-semibold sm:w-auto">
           <a
             href={buildFullPath("/")}
             onClick={(e) => handleInternalClick(e, "/")}
@@ -49,7 +49,7 @@ export function PublicNotFound({ onNavigate }: PublicNotFoundProps) {
           </a>
         </Button>
 
-        <Button asChild variant="outline" className="min-h-11 gap-2 px-5">
+        <Button asChild variant="outline" className="min-h-11 w-full gap-2 px-5 font-semibold sm:w-auto">
           <a
             href={buildFullPath("/blogs")}
             onClick={(e) => handleInternalClick(e, "/blogs")}
@@ -58,23 +58,24 @@ export function PublicNotFound({ onNavigate }: PublicNotFoundProps) {
             Browse blog
           </a>
         </Button>
+      </div>
 
-        <Button asChild variant="outline" className="min-h-11 gap-2 px-5">
-          <a
-            href={buildFullPath("/contact")}
-            onClick={(e) => handleInternalClick(e, "/contact")}
-          >
-            <Mail className="size-4" aria-hidden="true" />
-            Contact support
-          </a>
-        </Button>
-
-        <Button asChild variant="ghost" className="min-h-11 gap-2 px-5">
-          <a href={buildFullPath("/sign-in")}>
-            <LogIn className="size-4" aria-hidden="true" />
-            Sign in
-          </a>
-        </Button>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+        <a
+          href={buildFullPath("/contact")}
+          onClick={(e) => handleInternalClick(e, "/contact")}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:fine)]:min-h-9"
+        >
+          <Mail className="size-4" aria-hidden="true" />
+          Contact support
+        </a>
+        <a
+          href={buildFullPath("/sign-in")}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:fine)]:min-h-9"
+        >
+          <LogIn className="size-4" aria-hidden="true" />
+          Sign in
+        </a>
       </div>
     </section>
   );

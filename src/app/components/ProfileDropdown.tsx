@@ -51,19 +51,19 @@ export function ProfileDropdown({
         <Button
           type="button"
           variant="ghost"
-          className="relative size-11 rounded-full p-0 md:size-10"
+          className="relative -mr-0.5 size-10 rounded-full p-0 md:size-9 [@media(pointer:coarse)]:size-11"
           aria-label="Account menu"
         >
           <UserAvatar
             name={userName}
             avatarUrl={userAvatarUrl}
-            className="size-9 md:size-8"
+            className="size-8 ring-1 ring-border/70 dark:ring-white/15"
             fallbackClassName="bg-gradient-to-br from-[#2563eb] via-[#0b57d0] to-[#003b9d] text-xs font-bold text-white sm:text-sm"
           />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        className="w-[min(calc(100vw-1.5rem),18rem)] overflow-hidden rounded-2xl border-border/80 bg-card p-0 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.22)] dark:border-white/[0.1] dark:shadow-[0_22px_56px_-14px_rgba(0,0,0,0.72)]"
+        className="max-h-[min(80dvh,28rem)] w-[min(calc(100vw-1.5rem),18rem)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border-border/80 bg-card p-0 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.22)] dark:border-white/[0.1] dark:shadow-[0_22px_56px_-14px_rgba(0,0,0,0.72)]"
         align="end"
         sideOffset={8}
         collisionPadding={12}
@@ -199,7 +199,7 @@ export function ProfileDropdown({
             >
               <LogOut className="size-4" strokeWidth={2} aria-hidden="true" />
             </span>
-            Log out
+            Sign out
           </DropdownMenuItem>
         </div>
       </DropdownMenuContent>

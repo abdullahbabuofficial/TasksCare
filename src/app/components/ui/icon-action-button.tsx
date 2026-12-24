@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { Button, type ButtonProps } from "./button";
+import { cn } from "./utils";
 
 export type IconActionButtonTone = "default" | "destructive";
 export type IconActionButtonSize = "icon" | "icon-sm";
@@ -25,7 +26,7 @@ const IconActionButton = React.forwardRef<
   IconActionButtonProps
 >(
   (
-    { label, tone = "default", size = "icon", variant, title, ...props },
+    { label, tone = "default", size = "icon", variant, title, className, ...props },
     ref,
   ) => {
     const resolvedVariant = variant ?? TONE_DEFAULT_VARIANT[tone];
@@ -37,6 +38,7 @@ const IconActionButton = React.forwardRef<
         size={size}
         aria-label={label}
         title={title ?? label}
+        className={cn("touch-manipulation [@media(pointer:coarse)]:size-11", className)}
         {...props}
       />
     );

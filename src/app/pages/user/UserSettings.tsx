@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import {
   Bell,
+  Briefcase,
+  TrendingUp,
+  ArrowUpRight,
+  Users,
+  Gift,
+  Coins,
   Lock,
   Smartphone,
   Moon,
@@ -44,6 +50,7 @@ import {
 } from "../../components/ui/dialog";
 import { PageContainer } from "../../components/ui/page-container";
 import { ListRow, ListSurface } from "../../components/ui/list-row";
+import { Icon3D } from "../../components/ui/icon-3d";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { CurrencyToggle } from "../../components/CurrencyToggle";
 import { UserAvatar } from "../../components/UserAvatar";
@@ -565,7 +572,7 @@ export function UserSettings() {
     <PageContainer variant="dashboard">
       <h1 className="sr-only">Settings</h1>
       {/* ── Identity hero ─────────────────────────────────────────────── */}
-      <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
+      <Card className="gap-0 overflow-hidden rounded-2xl border-border/60 p-0">
         <div className="relative bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06] p-5 sm:p-6">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_70%_100%_at_50%_-30%,color-mix(in_srgb,var(--primary)_10%,transparent),transparent)]" />
           <div className="relative flex items-center gap-4">
@@ -597,253 +604,260 @@ export function UserSettings() {
             <Button
               variant="outline"
               size="sm"
-              className="hidden gap-1.5 sm:inline-flex"
+              className="inline-flex shrink-0 gap-1.5"
               onClick={() => setActiveTab("profile")}
             >
-              <UserIcon className="size-3.5" />
+              <UserIcon className="size-3.5" aria-hidden="true" />
               Profile
             </Button>
           </div>
         </div>
       </Card>
 
-      {/* ── 2-column desktop, single column mobile ───────────────────── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
-        {/* ── Appearance ─────────────────────────────────────────────── */}
-        <section className="space-y-3">
-          <SectionTitle icon={Sparkles} accent="accent">
-            Appearance
-          </SectionTitle>
-          <Card className="rounded-xl border-border/60 p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Theme
-            </p>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {THEME_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
-                const isActive = (theme ?? "system") === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setTheme(opt.value)}
-                    className={cn(
-                      "flex flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                      isActive
-                        ? "border-primary bg-primary/10 text-primary shadow-sm"
-                        : "border-border/60 text-muted-foreground hover:bg-muted/40",
-                    )}
-                  >
-                    <Icon className="size-4" strokeWidth={2.25} />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
-          <ListSurface>
-            <div className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-text">
-                <span className="text-sm font-semibold">{currency === "USD" ? "$" : "৳"}</span>
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">Currency</p>
+      {/* ── Upper balanced 2-column stacks on desktop ─────────────────── */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-6">
+        {/* Left stack: Appearance + Account */}
+        <div className="space-y-4 lg:space-y-6">
+          {/* ── Appearance ─────────────────────────────────────────────── */}
+          <section className="space-y-3">
+            <SectionTitle icon={Sparkles} accent="accent">
+              Appearance
+            </SectionTitle>
+            <Card className="gap-0 rounded-xl border-border/60 p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Theme
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {THEME_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  const isActive = (theme ?? "system") === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setTheme(opt.value)}
+                      className={cn(
+                        "flex flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                        isActive
+                          ? "border-primary bg-primary/10 text-primary shadow-sm"
+                          : "border-border/60 text-muted-foreground hover:bg-muted/40",
+                      )}
+                    >
+                      <Icon className="size-4" strokeWidth={2.25} />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <CurrencyToggle currency={currency} onToggle={toggleCurrency} />
-            </div>
-            <ListRow
-              icon={Languages}
-              accent="info"
-              title="Language"
-              meta="English"
-              showChevron
-              onClick={() => setActiveDialog("language")}
-            />
-          </ListSurface>
-        </section>
+            </Card>
+            <ListSurface>
+              <div className="flex items-center gap-3 px-4 py-3">
+                <Icon3D icon={Coins} variant="accent" size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">Currency</p>
+                </div>
+                <CurrencyToggle currency={currency} onToggle={toggleCurrency} />
+              </div>
+              <ListRow
+                icon={Languages}
+                accent="info"
+                title="Language"
+                meta="English"
+                showChevron
+                onClick={() => setActiveDialog("language")}
+              />
+            </ListSurface>
+          </section>
 
-        {/* ── Notifications ──────────────────────────────────────────── */}
-        <section className="space-y-3">
-          <SectionTitle icon={Bell} accent="primary">
-            Notifications
-          </SectionTitle>
-          <ListSurface>
-            <ToggleRow
-              icon={Bell}
-              accent="primary"
-              title="Push"
-              checked={notifs.push}
-              onChange={(v) => setNotifs((n) => ({ ...n, push: v }))}
-            />
-            <ToggleRow
-              icon={Sparkles}
-              accent="accent"
-              title="Task alerts"
-              checked={notifs.tasks}
-              onChange={(v) => setNotifs((n) => ({ ...n, tasks: v }))}
-            />
-            <ToggleRow
-              icon={Sparkles}
-              accent="success"
-              title="Earnings"
-              checked={notifs.earnings}
-              onChange={(v) => setNotifs((n) => ({ ...n, earnings: v }))}
-            />
-            <ToggleRow
-              icon={Sparkles}
-              accent="warning"
-              title="Withdrawals"
-              checked={notifs.withdrawals}
-              onChange={(v) => setNotifs((n) => ({ ...n, withdrawals: v }))}
-            />
-            <ToggleRow
-              icon={Sparkles}
-              accent="info"
-              title="Referrals"
-              checked={notifs.referrals}
-              onChange={(v) => setNotifs((n) => ({ ...n, referrals: v }))}
-            />
-            <ToggleRow
-              icon={Sparkles}
-              accent="accent"
-              title="Promotions"
-              checked={notifs.promotions}
-              onChange={(v) => setNotifs((n) => ({ ...n, promotions: v }))}
-            />
-            <ToggleRow
-              icon={Mail}
-              accent="muted"
-              title="Email"
-              checked={notifs.email}
-              onChange={(v) => setNotifs((n) => ({ ...n, email: v }))}
-            />
-          </ListSurface>
-          <Button
-            size="sm"
-            className="w-full gap-1.5"
-            disabled={notifsBusy}
-            onClick={() => void onSaveNotifs()}
-          >
-            {notifsBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-            Save preferences
-          </Button>
-        </section>
+          {/* ── Account ────────────────────────────────────────────────── */}
+          <section className="space-y-3">
+            <SectionTitle icon={UserIcon} accent="primary">
+              Account
+            </SectionTitle>
+            <ListSurface>
+              <ListRow
+                icon={UserIcon}
+                accent="primary"
+                title="Profile"
+                meta="Edit"
+                showChevron
+                onClick={() => setActiveTab("profile")}
+              />
+              <ListRow
+                icon={Mail}
+                accent="info"
+                title="Email"
+                meta={
+                  emailVerified === null ? (
+                    <span className="text-xs text-muted-foreground">…</span>
+                  ) : emailVerified ? (
+                    <span className="inline-flex items-center gap-1 text-success-text">
+                      <CheckCircle2 className="size-3" /> Verified
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-warning-text">
+                      <Loader2 className="size-3" /> Unverified
+                    </span>
+                  )
+                }
+              />
+              <ListRow
+                icon={Phone}
+                accent="success"
+                title="Phone"
+                meta={user.phone ? user.phone : "Add"}
+                showChevron
+                onClick={() => setActiveDialog("phone")}
+              />
+              <ListRow
+                icon={Shield}
+                accent={kycMeta.accent}
+                title="KYC"
+                meta={kycMeta.label}
+                showChevron
+                onClick={() => setActiveTab("profile")}
+              />
+            </ListSurface>
+          </section>
+        </div>
 
-        {/* ── Account ────────────────────────────────────────────────── */}
-        <section className="space-y-3">
-          <SectionTitle icon={UserIcon} accent="primary">
-            Account
-          </SectionTitle>
-          <ListSurface>
-            <ListRow
-              icon={UserIcon}
-              accent="primary"
-              title="Profile"
-              meta="Edit"
-              showChevron
-              onClick={() => setActiveTab("profile")}
-            />
-            <ListRow
-              icon={Mail}
-              accent="info"
-              title="Email"
-              meta={
-                emailVerified === null ? (
-                  <span className="text-xs text-muted-foreground">…</span>
-                ) : emailVerified ? (
-                  <span className="inline-flex items-center gap-1 text-success-text">
-                    <CheckCircle2 className="size-3" /> Verified
+        {/* Right stack: Notifications + Security */}
+        <div className="space-y-4 lg:space-y-6">
+          {/* ── Notifications ──────────────────────────────────────────── */}
+          <section className="space-y-3">
+            <SectionTitle icon={Bell} accent="primary">
+              Notifications
+            </SectionTitle>
+            <ListSurface>
+              <ToggleRow
+                icon={Bell}
+                accent="primary"
+                title="Push"
+                checked={notifs.push}
+                onChange={(v) => setNotifs((n) => ({ ...n, push: v }))}
+              />
+              <ToggleRow
+                icon={Briefcase}
+                accent="accent"
+                title="Task alerts"
+                checked={notifs.tasks}
+                onChange={(v) => setNotifs((n) => ({ ...n, tasks: v }))}
+              />
+              <ToggleRow
+                icon={TrendingUp}
+                accent="success"
+                title="Earnings"
+                checked={notifs.earnings}
+                onChange={(v) => setNotifs((n) => ({ ...n, earnings: v }))}
+              />
+              <ToggleRow
+                icon={ArrowUpRight}
+                accent="warning"
+                title="Withdrawals"
+                checked={notifs.withdrawals}
+                onChange={(v) => setNotifs((n) => ({ ...n, withdrawals: v }))}
+              />
+              <ToggleRow
+                icon={Users}
+                accent="info"
+                title="Referrals"
+                checked={notifs.referrals}
+                onChange={(v) => setNotifs((n) => ({ ...n, referrals: v }))}
+              />
+              <ToggleRow
+                icon={Gift}
+                accent="accent"
+                title="Promotions"
+                checked={notifs.promotions}
+                onChange={(v) => setNotifs((n) => ({ ...n, promotions: v }))}
+              />
+              <ToggleRow
+                icon={Mail}
+                accent="muted"
+                title="Email"
+                checked={notifs.email}
+                onChange={(v) => setNotifs((n) => ({ ...n, email: v }))}
+              />
+            </ListSurface>
+            <Button
+              size="default"
+              className="h-9 w-full gap-1.5 sm:w-auto sm:min-w-40"
+              disabled={notifsBusy}
+              onClick={() => void onSaveNotifs()}
+            >
+              {notifsBusy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              Save preferences
+            </Button>
+          </section>
+
+          {/* ── Security ───────────────────────────────────────────────── */}
+          <section className="space-y-3">
+            <SectionTitle icon={Lock} accent="warning">
+              Security
+            </SectionTitle>
+            <ListSurface>
+              <ListRow
+                icon={Lock}
+                accent="warning"
+                title="Change password"
+                showChevron
+                onClick={() => setActiveDialog("password")}
+              />
+              <ListRow
+                icon={Smartphone}
+                accent="info"
+                title="Active devices"
+                meta={
+                  <span className="text-xs text-muted-foreground">
+                    {sessions.length > 0 ? `${sessions.length} session${sessions.length === 1 ? "" : "s"}` : "View"}
                   </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-warning-text">
-                    <Loader2 className="size-3" /> Unverified
-                  </span>
-                )
-              }
-            />
-            <ListRow
-              icon={Phone}
-              accent="success"
-              title="Phone"
-              meta={user.phone ? user.phone : "Add"}
-              showChevron
-              onClick={() => setActiveDialog("phone")}
-            />
-            <ListRow
-              icon={Shield}
-              accent={kycMeta.accent}
-              title="KYC"
-              meta={kycMeta.label}
-              showChevron
-              onClick={() => setActiveTab("profile")}
-            />
-          </ListSurface>
-        </section>
+                }
+                showChevron
+                onClick={() => setActiveDialog("sessions")}
+              />
+              <ListRow
+                icon={LogOut}
+                accent="destructive"
+                title="Sign out other devices"
+                showChevron
+                onClick={() => setConfirmKey("sign-out-others")}
+              />
+            </ListSurface>
+          </section>
+        </div>
+      </div>
 
-        {/* ── Security ───────────────────────────────────────────────── */}
-        <section className="space-y-3">
-          <SectionTitle icon={Lock} accent="warning">
-            Security
-          </SectionTitle>
-          <ListSurface>
-            <ListRow
-              icon={Lock}
-              accent="warning"
-              title="Change password"
-              showChevron
-              onClick={() => setActiveDialog("password")}
-            />
-            <ListRow
-              icon={Smartphone}
-              accent="info"
-              title="Active devices"
-              meta={
-                <span className="text-xs text-muted-foreground">
-                  {sessions.length > 0 ? `${sessions.length} session${sessions.length === 1 ? "" : "s"}` : "View"}
-                </span>
-              }
-              showChevron
-              onClick={() => setActiveDialog("sessions")}
-            />
-            <ListRow
-              icon={LogOut}
-              accent="destructive"
-              title="Sign out other devices"
-              showChevron
-              onClick={() => setConfirmKey("sign-out-others")}
-            />
-          </ListSurface>
-        </section>
+      {/* ── Payment methods (all 7, full width) ───────────────────────── */}
+      <section className="space-y-3">
+        <SectionTitle icon={CreditCard} accent="success">
+          Payment methods
+        </SectionTitle>
+        <p className="px-1 text-xs text-muted-foreground">
+          Add the accounts you want withdrawals sent to. Each one is saved separately and used by
+          the Withdraw page.
+        </p>
+        <PaymentMethodGrid
+          value={activeMethodId ?? ""}
+          onChange={(id) => openMethodDialog(id as PaymentMethodId)}
+          idPrefix="settings-pm"
+          name="savedPaymentMethod"
+          renderStatus={(id) => {
+            const saved = methodValue(id as PaymentMethodId);
+            return saved ? (
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success-text">
+                <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{saved}</span>
+              </span>
+            ) : (
+              <span className="text-[11px] text-muted-foreground">Tap to add</span>
+            );
+          }}
+        />
+      </section>
 
-        {/* ── Payment methods (all 7) ────────────────────────────────── */}
-        <section className="space-y-3 lg:col-span-2">
-          <SectionTitle icon={CreditCard} accent="success">
-            Payment methods
-          </SectionTitle>
-          <p className="px-1 text-xs text-muted-foreground">
-            Add the accounts you want withdrawals sent to. Each one is saved separately and used by
-            the Withdraw page.
-          </p>
-          <PaymentMethodGrid
-            value={activeMethodId ?? ""}
-            onChange={(id) => openMethodDialog(id as PaymentMethodId)}
-            idPrefix="settings-pm"
-            name="savedPaymentMethod"
-            renderStatus={(id) => {
-              const saved = methodValue(id as PaymentMethodId);
-              return saved ? (
-                <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success-text">
-                  <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{saved}</span>
-                </span>
-              ) : (
-                <span className="text-[11px] text-muted-foreground">Tap to add</span>
-              );
-            }}
-          />
-        </section>
-
+      {/* ── Lower 2-column grid: Privacy & data + Support ─────────────── */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-6">
         {/* ── Privacy & Data ─────────────────────────────────────────── */}
         <section className="space-y-3">
           <SectionTitle icon={Eye} accent="info">
@@ -873,13 +887,13 @@ export function UserSettings() {
             />
           </ListSurface>
           <Button
-            size="sm"
+            size="default"
             variant="outline"
-            className="w-full gap-1.5"
+            className="h-9 w-full gap-1.5 sm:w-auto sm:min-w-40"
             disabled={privacyBusy}
             onClick={() => void onSavePrivacy()}
           >
-            {privacyBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+            {privacyBusy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
             Save preferences
           </Button>
         </section>
@@ -922,7 +936,7 @@ export function UserSettings() {
       </div>
 
       {/* ── Danger zone ──────────────────────────────────────────────── */}
-      <Card className="rounded-xl border-destructive/30 bg-destructive/[0.04] p-4">
+      <Card className="gap-0 rounded-xl border-destructive/30 bg-destructive/[0.04] p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-destructive-text">Danger zone</p>
@@ -1011,7 +1025,9 @@ export function UserSettings() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className="mt-2"
-              inputMode="numeric"
+              inputMode="tel"
+              autoComplete="tel"
+              enterKeyHint="done"
             />
           </div>
           <DialogFooter>
@@ -1109,7 +1125,7 @@ export function UserSettings() {
                     }
                     className={cn(
                       "mt-2",
-                      activeMethodMeta.kind === "crypto" && "font-mono text-xs",
+                      activeMethodMeta.kind === "crypto" && "font-mono text-base sm:text-xs",
                       methodForm.accountError && "border-destructive",
                     )}
                     autoCapitalize="off"
@@ -1129,29 +1145,27 @@ export function UserSettings() {
                 </div>
               )}
 
-              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-                <div>
-                  {methodValue(activeMethodId) && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5 text-destructive-text hover:bg-destructive/10"
-                      disabled={busy}
-                      onClick={() => void onRemoveMethod(activeMethodId)}
-                    >
-                      <Trash2 className="size-3.5" /> Remove
-                    </Button>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={close} disabled={busy}>
+              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                {methodValue(activeMethodId) ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1.5 text-destructive-text hover:bg-destructive/10 sm:mr-auto"
+                    disabled={busy}
+                    onClick={() => void onRemoveMethod(activeMethodId)}
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" /> Remove
+                  </Button>
+                ) : null}
+                <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+                  <Button variant="outline" className="flex-1 sm:flex-none" onClick={close} disabled={busy}>
                     Cancel
                   </Button>
-                  <Button onClick={() => void onSaveMethod(activeMethodId)} disabled={busy}>
+                  <Button className="flex-1 sm:flex-none" onClick={() => void onSaveMethod(activeMethodId)} disabled={busy}>
                     {busy ? (
-                      <Loader2 className="mr-1 size-3.5 animate-spin" />
+                      <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
                     ) : (
-                      <Save className="mr-1 size-3.5" />
+                      <Save className="mr-1 size-3.5" aria-hidden="true" />
                     )}
                     Save
                   </Button>
@@ -1186,17 +1200,17 @@ export function UserSettings() {
                   <div
                     key={s.id}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl border p-3",
+                      "flex items-center gap-2.5 rounded-xl border p-3 sm:gap-3",
                       isCurrent ? "border-success/40 bg-success/[0.04]" : "border-border/60",
                     )}
                   >
                     <span
                       className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                        "hidden sm:flex size-9 shrink-0 items-center justify-center rounded-lg",
                         isCurrent ? "bg-success/15 text-success-text" : "bg-muted text-muted-foreground",
                       )}
                     >
-                      <Smartphone className="size-4" />
+                      <Smartphone className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
@@ -1208,14 +1222,14 @@ export function UserSettings() {
                       </p>
                     </div>
                     {isCurrent ? (
-                      <Badge variant="outline" className="bg-success/10 text-[11px] text-success-text">
+                      <Badge variant="outline" className="shrink-0 bg-success/10 text-[11px] text-success-text">
                         This device
                       </Badge>
                     ) : (
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-destructive-text hover:bg-destructive/10"
+                        className="shrink-0 text-destructive-text hover:bg-destructive/10"
                         disabled={busy}
                         onClick={() => void onRevokeSession(s.id)}
                       >
@@ -1384,20 +1398,9 @@ function ToggleRow({
   checked: boolean;
   onChange: (v: boolean) => void;
 }) {
-  const tint: Record<string, string> = {
-    primary: "bg-primary/10 text-primary",
-    success: "bg-success/10 text-success-text",
-    warning: "bg-warning/10 text-warning-text",
-    info: "bg-info/10 text-info",
-    accent: "bg-accent/15 text-accent-text",
-    destructive: "bg-destructive/10 text-destructive-text",
-    muted: "bg-muted text-muted-foreground",
-  };
   return (
     <div className="flex items-center gap-3 px-4 py-3">
-      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", tint[accent])}>
-        <Icon className="size-4" strokeWidth={2.25} />
-      </span>
+      <Icon3D icon={Icon} variant={accent} size="md" />
       <p className="min-w-0 flex-1 text-sm font-medium">{title}</p>
       <Switch checked={checked} onCheckedChange={onChange} aria-label={title} />
     </div>

@@ -34,7 +34,7 @@ export function Avatar({ name, email, src, size = 36, className }: AvatarProps) 
         src={src}
         alt={name ?? email ?? "avatar"}
         className={cn(
-          "shrink-0 rounded-full object-cover ring-1 ring-slate-700",
+          "shrink-0 rounded-full object-cover ring-1 ring-[#2d3b5e]",
           dimClass,
           className,
         )}
@@ -45,7 +45,7 @@ export function Avatar({ name, email, src, size = 36, className }: AvatarProps) 
     <div
       aria-hidden="true"
       className={cn(
-        "shrink-0 rounded-full bg-indigo-500/20 ring-1 ring-indigo-400/40 text-indigo-200 font-semibold flex items-center justify-center select-none",
+        "shrink-0 rounded-full bg-blue-500/15 ring-1 ring-blue-400/35 text-blue-200 font-semibold flex items-center justify-center select-none",
         dimClass,
         className,
       )}

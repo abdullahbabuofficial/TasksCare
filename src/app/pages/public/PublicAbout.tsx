@@ -72,7 +72,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
           >
             About us
           </Badge>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
+          <h1 className="mt-4 text-3xl font-bold leading-[1.12] tracking-tight sm:text-4xl lg:text-5xl">
             Real income for real work — without the fine print.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -91,7 +91,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               Our mission
             </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
               Make freelance income simple, fair, and dependable.
             </h2>
           </div>
@@ -109,14 +109,14 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
               . That one guarantee changes everything — workers stop hedging, agents stop making
               excuses, and the whole ecosystem becomes about doing good work and being paid for it.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="h-12 gap-2 px-6 shadow-sm">
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Button asChild size="lg" className="h-12 w-full gap-2 px-6 font-semibold shadow-sm sm:w-auto">
                 <a href={buildFullPath("/sign-up")}>
                   Join us
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
               </Button>
-              <Button asChild variant="outline" size="lg" className="h-12 px-6">
+              <Button asChild variant="outline" size="lg" className="h-12 w-full px-6 font-semibold sm:w-auto">
                 <a
                   href={buildFullPath("/contact")}
                   onClick={handleInternalLink("/contact")}
@@ -136,7 +136,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               What we believe
             </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
               Four principles we don&apos;t compromise on.
             </h2>
           </div>
@@ -145,7 +145,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
             {VALUES.map((v) => {
               const Icon = v.icon;
               return (
-                <Card key={v.title} className="rounded-2xl border-border/60 p-6">
+                <Card key={v.title} className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs">
                   <span
                     className={`inline-flex size-11 items-center justify-center rounded-xl ${v.accent}`}
                   >
@@ -161,35 +161,37 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
       </section>
 
       {/* Milestones */}
-      <section className="mx-auto w-full max-w-4xl px-4 py-16 sm:px-6 sm:py-20">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
-            Our journey
-          </p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-            From a small Dhaka launch to a global wallet.
-          </h2>
-        </div>
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+          <div className="lg:col-span-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
+              Our journey
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
+              From a small Dhaka launch to a global wallet.
+            </h2>
+          </div>
 
-        <ol className="mt-10 space-y-0">
-          {MILESTONES.map((m, idx) => (
-            <li key={m.year} className="flex gap-4">
-              <div className="flex w-5 shrink-0 flex-col items-center" aria-hidden="true">
-                <span className="mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-card" />
-                {idx < MILESTONES.length - 1 && (
-                  <span className="w-0.5 flex-1 bg-primary/20" />
-                )}
-              </div>
-              <div className={idx < MILESTONES.length - 1 ? "min-w-0 flex-1 pb-6" : "min-w-0 flex-1"}>
-                <p className="text-[11px] font-semibold uppercase tracking-wider tabular-nums text-primary">
-                  {m.year}
-                </p>
-                <h3 className="mt-0.5 text-base font-semibold tracking-tight">{m.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.body}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+          <ol className="space-y-0 lg:col-span-7">
+            {MILESTONES.map((m, idx) => (
+              <li key={m.year} className="flex gap-4">
+                <div className="flex w-5 shrink-0 flex-col items-center" aria-hidden="true">
+                  <span className="mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-card" />
+                  {idx < MILESTONES.length - 1 && (
+                    <span className="w-0.5 flex-1 bg-primary/20" />
+                  )}
+                </div>
+                <div className={idx < MILESTONES.length - 1 ? "min-w-0 flex-1 pb-6" : "min-w-0 flex-1"}>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider tabular-nums text-primary">
+                    {m.year}
+                  </p>
+                  <h3 className="mt-0.5 text-base font-semibold tracking-tight">{m.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       {/* By the numbers */}
@@ -199,7 +201,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               By the numbers
             </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 className="mt-2 text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
               Platform snapshot.
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -217,7 +219,7 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
               return (
                 <div
                   key={s.label}
-                  className="min-w-0 rounded-2xl border border-border/60 bg-card p-4 text-center sm:p-5"
+                  className="min-w-0 rounded-2xl border border-border/80 bg-card p-4 text-center shadow-xs sm:p-5"
                 >
                   <Icon className="mx-auto size-5 text-primary" aria-hidden="true" />
                   <p className="mt-3 text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">
@@ -235,20 +237,20 @@ export function PublicAbout({ onNavigate }: PublicAboutProps) {
 
       {/* CTA */}
       <section className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
-        <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h2 className="text-2xl font-semibold leading-[1.18] tracking-tight sm:text-3xl lg:text-4xl">
           Ready to start earning the right way?
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
           Free to join. No credit card. Withdraw earnings once approved (reviewed within 24 hours).
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Button asChild size="lg" className="h-12 gap-2 px-6 shadow-sm">
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+          <Button asChild size="lg" className="h-12 w-full gap-2 px-6 font-semibold shadow-sm sm:w-auto">
             <a href={buildFullPath("/sign-up")}>
               Get started — it&apos;s free
               <ArrowRight className="size-4" aria-hidden="true" />
             </a>
           </Button>
-          <Button asChild variant="outline" size="lg" className="h-12 px-6">
+          <Button asChild variant="outline" size="lg" className="h-12 w-full px-6 font-semibold sm:w-auto">
             <a
               href={buildFullPath("/blogs")}
               onClick={handleInternalLink("/blogs")}

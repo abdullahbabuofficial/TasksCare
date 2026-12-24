@@ -10,6 +10,7 @@ import { Button } from "../../components/ui/button";
 import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
+import { FilterChip, FilterChipGroup } from "../../components/ui/filter-chip";
 import { useApp } from "../../contexts/AppContext";
 import { convertCurrency, formatMoney } from "@/lib/money";
 import { buildCsv, downloadCsv } from "@/lib/csv";
@@ -131,10 +132,10 @@ export function UserWallet() {
       />
 
       {/* KPI strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 sm:gap-4">
         <KpiCard label="Earned" value={fmt(totalEarnedUSD)} icon={TrendingUp} accent="success" />
         <KpiCard label="Commission" value={fmt(totalCommissionUSD)} icon={Gift} accent="accent" />
-        <div className="col-span-2 sm:col-span-1">
+        <div className="col-span-2 lg:col-span-1">
           <KpiCard label="Withdrawn" value={fmt(totalWithdrawnUSD)} icon={TrendingDown} accent="warning" />
         </div>
       </div>
@@ -148,62 +149,40 @@ export function UserWallet() {
               type="button"
               variant="outline"
               size="icon"
-              className="size-11 md:size-9 shrink-0"
+              className="shrink-0"
               onClick={() => void refreshWallet()}
               aria-label="Refresh balance"
               title={walletError ? walletError : "Refresh balance"}
               disabled={walletLoading}
             >
-              <RefreshCw className={cn("size-4 md:size-3.5", walletLoading && "animate-spin")} aria-hidden="true" />
+              <RefreshCw className={cn("size-4", walletLoading && "animate-spin")} aria-hidden="true" />
             </Button>
             <Button
               type="button"
               variant="outline"
               size="icon"
-              className="size-11 md:size-9 shrink-0"
+              className="shrink-0"
               onClick={handleExport}
               aria-label="Export CSV"
               title="Export CSV"
             >
-              <Download className="size-4 md:size-3.5" aria-hidden="true" />
+              <Download className="size-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
 
         {/* Full-width scrollable filter pills */}
-        <div className="relative">
-          <div
-            className="flex gap-2 overflow-x-auto pb-1 pr-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            role="group"
-            aria-label="Filter transactions by type"
-          >
-            {FILTERS.map((f) => {
-              const Icon = f.icon;
-              const isActive = activeFilter === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => setActiveFilter(f.id)}
-                  className={cn(
-                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:min-h-8 sm:px-3",
-                    isActive
-                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                      : "border-border/60 bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent sm:hidden"
-          />
-        </div>
+        <FilterChipGroup label="Filter transactions by type">
+          {FILTERS.map((f) => (
+            <FilterChip
+              key={f.id}
+              active={activeFilter === f.id}
+              icon={f.icon}
+              label={f.label}
+              onClick={() => setActiveFilter(f.id)}
+            />
+          ))}
+        </FilterChipGroup>
 
         {remoteDataEnabled && isDataLoading && userTransactions.length === 0 ? (
           <div className="space-y-2.5">
@@ -213,6 +192,7 @@ export function UserWallet() {
           </div>
         ) : filteredTx.length === 0 ? (
           <EmptyState
+            bordered
             icon={WalletIcon}
             title="No transactions yet"
             description={
@@ -220,6 +200,8 @@ export function UserWallet() {
                 ? "Your transaction history will appear here"
                 : `No ${activeFilter} transactions yet`
             }
+            actionLabel="Browse Tasks"
+            onAction={() => setActiveTab("tasks")}
           />
         ) : (
           <ListSurface>

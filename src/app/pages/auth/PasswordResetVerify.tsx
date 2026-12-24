@@ -44,6 +44,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
   const [resendCooldown, setResendCooldown] = useState(INITIAL_RESEND_COOLDOWN); // ForgotPassword already sent one
   const [isResending, setIsResending] = useState(false);
   const [otpAttemptsRemaining, setOtpAttemptsRemaining] = useState<number | null>(null);
+  const [submitError, setSubmitError] = useState("");
 
   // Password step state
   const [newPassword, setNewPassword] = useState("");
@@ -54,6 +55,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
 
   const inFlightRef = useRef(false);
   const mountedRef = useRef(true);
+  const otpContainerRef = useRef<HTMLDivElement>(null);
   const newPasswordRef = useRef<HTMLInputElement>(null);
   const confirmPasswordRef = useRef<HTMLInputElement>(null);
 
@@ -87,14 +89,22 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     return "";
   };
 
-  const handleVerifyOtp = async () => {
+  const handleVerifyOtp = async (codeOverride?: string) => {
     if (inFlightRef.current) return;
 
-    if (otp.length !== OTP_LENGTH) {
-      toast.error(`Please enter the complete ${OTP_LENGTH}-digit code`);
+    const code = codeOverride ?? otp;
+
+    if (code.length !== OTP_LENGTH) {
+      const msg = `Please enter the complete ${OTP_LENGTH}-digit code`;
+      setSubmitError(msg);
+      toast.error(msg);
+      const input = otpContainerRef.current?.querySelector<HTMLInputElement>("input");
+      input?.scrollIntoView({ block: "center" });
+      input?.focus({ preventScroll: true });
       return;
     }
 
+    setSubmitError("");
     inFlightRef.current = true;
     setIsVerifying(true);
 
@@ -104,7 +114,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
         {
           method: "POST",
           headers: { ...authFetchHeaders },
-          body: JSON.stringify({ email: normalizedEmail, otp, purpose: "password-reset" }),
+          body: JSON.stringify({ email: normalizedEmail, otp: code, purpose: "password-reset" }),
         },
       );
 
@@ -120,8 +130,11 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
           Number.isFinite(data.attemptsRemaining)
         ) {
           setOtpAttemptsRemaining(data.attemptsRemaining);
-          toast.error(`${errorMessage}. ${data.attemptsRemaining} attempts remaining.`);
+          const fullMsg = `${errorMessage}. ${data.attemptsRemaining} attempts remaining.`;
+          setSubmitError(fullMsg);
+          toast.error(fullMsg);
         } else {
+          setSubmitError(errorMessage);
           toast.error(errorMessage);
         }
         return;
@@ -130,6 +143,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
       toast.success("Code verified!", {
         icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
       });
+      setSubmitError("");
       setOtpAttemptsRemaining(null);
       setStep("password");
     } catch (error) {
@@ -139,6 +153,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
         error instanceof Error && error.message.includes("timed out")
           ? error.message
           : "Failed to verify code. Please try again.";
+      setSubmitError(message);
       toast.error(message);
     } finally {
       inFlightRef.current = false;
@@ -174,13 +189,16 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
       if (!response.ok) {
         if (typeof data.waitTime === "number" && data.waitTime > 0) {
           const waitSeconds = Math.ceil(data.waitTime);
-          toast.error(`Please wait ${waitSeconds} seconds before resending`);
+          const msg = `Please wait ${waitSeconds} seconds before resending`;
+          setSubmitError(msg);
+          toast.error(msg);
           setResendCooldown(waitSeconds);
         } else {
           const errorMessage =
             typeof data.error === "string" && data.error.trim()
               ? data.error
               : "Failed to resend code";
+          setSubmitError(errorMessage);
           toast.error(errorMessage);
         }
         return;
@@ -191,6 +209,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
         duration: 4000,
       });
       setOtp("");
+      setSubmitError("");
       setOtpAttemptsRemaining(null);
       setResendCooldown(INITIAL_RESEND_COOLDOWN);
     } catch (error) {
@@ -200,6 +219,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
         error instanceof Error && error.message.includes("timed out")
           ? error.message
           : "Failed to resend code. Please try again.";
+      setSubmitError(message);
       toast.error(message);
     } finally {
       inFlightRef.current = false;
@@ -219,15 +239,16 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
     setConfirmPasswordError(nextConfirmPasswordError);
 
     if (nextPasswordError || nextConfirmPasswordError) {
-      if (nextPasswordError) {
-        newPasswordRef.current?.focus();
-      } else {
-        confirmPasswordRef.current?.focus();
-      }
+      const target = nextPasswordError
+        ? newPasswordRef.current
+        : confirmPasswordRef.current;
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
       toast.error("Please fix the password issues before continuing");
       return;
     }
 
+    setSubmitError("");
     inFlightRef.current = true;
     setIsResetting(true);
 
@@ -248,6 +269,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
           typeof data.error === "string" && data.error.trim()
             ? data.error
             : "Failed to reset password";
+        setSubmitError(errorMessage);
         toast.error(errorMessage);
         return;
       }
@@ -260,6 +282,7 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
         error instanceof Error && error.message.includes("timed out")
           ? error.message
           : "Failed to reset password. Please try again.";
+      setSubmitError(message);
       toast.error(message);
     } finally {
       inFlightRef.current = false;
@@ -271,21 +294,21 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
 
   const content =
     step === "otp" ? (
-      <Card className="w-full max-w-md p-5 sm:p-8">
+      <Card className="w-full max-w-md gap-4 p-4 sm:gap-6 sm:p-7">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onBack}
-          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+          className="self-start -ml-2 min-h-11 gap-2 [@media(pointer:fine)]:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back
         </Button>
 
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-            <KeyRound className="size-8 text-primary" aria-hidden="true" />
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 sm:size-14 [@media(max-height:500px)]:hidden">
+            <KeyRound className="size-6 text-primary sm:size-7" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-semibold">Enter Reset Code</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -300,27 +323,47 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
             void handleVerifyOtp();
           }}
           noValidate
-          className="space-y-6"
+          className="space-y-5"
         >
-          <div className="flex justify-center">
+          {submitError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive-text"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{submitError}</span>
+            </div>
+          )}
+
+          <div ref={otpContainerRef} className="flex justify-center">
             <InputOTP
               maxLength={OTP_LENGTH}
               value={otp}
-              onChange={setOtp}
+              onChange={(val) => {
+                setOtp(val);
+                if (submitError) setSubmitError("");
+              }}
+              onComplete={(value) => {
+                if (document.activeElement instanceof HTMLElement) {
+                  document.activeElement.blur();
+                }
+                void handleVerifyOtp(value);
+              }}
+              enterKeyHint="go"
               pattern={REGEXP_ONLY_DIGITS}
               aria-label="6-digit reset verification code"
               disabled={isVerifying || isResending}
             >
               <InputOTPGroup>
-                <InputOTPSlot index={0} />
-                <InputOTPSlot index={1} />
-                <InputOTPSlot index={2} />
+                <InputOTPSlot index={0} aria-invalid={Boolean(submitError) || undefined} />
+                <InputOTPSlot index={1} aria-invalid={Boolean(submitError) || undefined} />
+                <InputOTPSlot index={2} aria-invalid={Boolean(submitError) || undefined} />
               </InputOTPGroup>
               <InputOTPSeparator className="text-muted-foreground" />
               <InputOTPGroup>
-                <InputOTPSlot index={3} />
-                <InputOTPSlot index={4} />
-                <InputOTPSlot index={5} />
+                <InputOTPSlot index={3} aria-invalid={Boolean(submitError) || undefined} />
+                <InputOTPSlot index={4} aria-invalid={Boolean(submitError) || undefined} />
+                <InputOTPSlot index={5} aria-invalid={Boolean(submitError) || undefined} />
               </InputOTPGroup>
             </InputOTP>
           </div>
@@ -382,21 +425,24 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
         </form>
       </Card>
     ) : (
-      <Card className="w-full max-w-md p-5 sm:p-8">
+      <Card className="w-full max-w-md gap-4 p-4 sm:gap-6 sm:p-7">
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          onClick={onBack}
-          className="mb-4 -ml-2 min-h-11 gap-2 md:min-h-9"
+          onClick={() => {
+            setSubmitError("");
+            setStep("otp");
+          }}
+          className="self-start -ml-2 min-h-11 gap-2 [@media(pointer:fine)]:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back
         </Button>
 
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-            <Lock className="size-8 text-primary" aria-hidden="true" />
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 sm:size-14 [@media(max-height:500px)]:hidden">
+            <Lock className="size-6 text-primary sm:size-7" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-semibold">Set New Password</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -412,6 +458,16 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
           noValidate
         >
           <fieldset disabled={isResetting} className="min-w-0 space-y-4">
+            {submitError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive-text"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
             <div>
               <Label htmlFor="new-password">New Password</Label>
               <div className="relative mt-2">
@@ -422,15 +478,23 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                 <PasswordInput
                   ref={newPasswordRef}
                   id="new-password"
+                  name="password"
                   autoComplete="new-password"
                   enterKeyHint="next"
                   placeholder="Create a new password"
                   value={newPassword}
                   onChange={(e) => {
                     setNewPassword(e.target.value);
+                    if (submitError) setSubmitError("");
                     if (passwordError) setPasswordError(validatePassword(e.target.value));
                     if (confirmPasswordError && confirmPassword) {
                       setConfirmPasswordError(validateConfirmPassword(confirmPassword, e.target.value));
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      confirmPasswordRef.current?.focus();
                     }
                   }}
                   onBlur={() => setPasswordError(validatePassword(newPassword))}
@@ -444,6 +508,27 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                   {passwordError}
                 </p>
               )}
+              <ul className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                {[
+                  { ok: newPassword.length >= PASSWORD_MIN_LENGTH, label: "8+ characters" },
+                  { ok: /[A-Z]/.test(newPassword), label: "1 uppercase letter" },
+                  { ok: /[a-z]/.test(newPassword), label: "1 lowercase letter" },
+                  { ok: /\d/.test(newPassword), label: "1 number" },
+                ].map((rule) => (
+                  <li
+                    key={rule.label}
+                    className={`flex items-center gap-1.5 ${
+                      rule.ok ? "text-success-text" : "text-muted-foreground"
+                    }`}
+                  >
+                    <CheckCircle2
+                      className={`size-3 shrink-0 ${rule.ok ? "opacity-100" : "opacity-40"}`}
+                      aria-hidden="true"
+                    />
+                    <span>{rule.label}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             <div>
@@ -456,12 +541,14 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                 <PasswordInput
                   ref={confirmPasswordRef}
                   id="confirm-password"
+                  name="confirmPassword"
                   autoComplete="new-password"
                   enterKeyHint="go"
                   placeholder="Re-enter your new password"
                   value={confirmPassword}
                   onChange={(e) => {
                     setConfirmPassword(e.target.value);
+                    if (submitError) setSubmitError("");
                     if (confirmPasswordError) {
                       setConfirmPasswordError(validateConfirmPassword(e.target.value, newPassword));
                     }
@@ -479,6 +566,13 @@ export function PasswordResetVerify({ email, onBack, onComplete }: PasswordReset
                   {confirmPasswordError}
                 </p>
               )}
+              {confirmPassword &&
+                !confirmPasswordError &&
+                confirmPassword === newPassword && (
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-success-text">
+                    <CheckCircle2 className="size-3" aria-hidden="true" /> Passwords match
+                  </p>
+                )}
             </div>
 
             <Button

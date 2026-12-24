@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { FilterBar, SearchInput } from "../../components/ui/filter-bar";
@@ -136,50 +136,88 @@ export function AgentTaskList() {
   const TaskRow = ({ task }: { task: Task }) => {
     const completionRate = task.totalSlots > 0 ? ((task.totalSlots - task.slotsAvailable) / task.totalSlots) * 100 : 0;
     return (
-      <Card className="p-4">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <Card className="gap-0 p-3.5 sm:p-4">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-medium break-words">{task.title}</h2>
-              <Badge variant="outline" className={task.status === "available" ? "border-success/20 bg-success/10 text-success-text" : task.status === "paused" ? "bg-muted text-muted-foreground" : "border-primary/20 bg-primary/10 text-primary"}>
-                {task.status}
+              <Badge
+                variant="outline"
+                className={
+                  task.status === "available"
+                    ? "border-success/20 bg-success/10 capitalize text-success-text"
+                    : task.status === "paused" || task.status === "expired"
+                      ? "bg-muted capitalize text-muted-foreground"
+                      : "border-primary/20 bg-primary/10 capitalize text-primary"
+                }
+              >
+                {task.status.replace(/_/g, " ")}
               </Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground capitalize">{task.type.replace(/_/g, " ")}</p>
-            <div className="mt-4 space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Completion</span>
-                <span className="font-medium tabular-nums">{completionRate.toFixed(0)}%</span>
-              </div>
-              <Progress value={completionRate} />
-              <div className="flex flex-col gap-1 text-xs tabular-nums text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                <span>{task.totalSlots - task.slotsAvailable} / {task.totalSlots} completed</span>
-                <span>{currency === "USD" ? `$${(task.rewardUSD * task.totalSlots).toFixed(2)}` : `৳${convertCurrency(task.rewardUSD * task.totalSlots, "USD", "BDT").toFixed(0)}`} budget</span>
-              </div>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Badge variant="outline" className="border-accent/30 bg-accent/10 tabular-nums text-accent-text">
-                {currency === "USD" ? `$${task.rewardUSD.toFixed(2)}` : `৳${convertCurrency(task.rewardUSD, "USD", "BDT").toFixed(0)}`} per task
-              </Badge>
-              <Badge variant="outline" className="capitalize">{task.difficulty}</Badge>
-              <Badge variant="outline" className="tabular-nums">{task.timeLeft} left</Badge>
-            </div>
           </div>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="shrink-0" aria-label="Task options"><MoreVertical className="size-4" aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-mr-1.5 -mt-1 shrink-0"
+                aria-label={`Options for ${task.title}`}
+              >
+                <MoreVertical className="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {/* ✅ FIX #14: Proper onClick handlers on all dropdown items */}
-              <DropdownMenuItem onClick={() => handleViewDetails(task.id)}><Eye className="mr-2 size-4" aria-hidden="true" />View Details</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleEditTask(task.id)}><Edit className="mr-2 size-4" aria-hidden="true" />Edit Task</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handlePauseResume(task)}>
-                {task.status === "paused" ? <><Play className="mr-2 size-4" aria-hidden="true" />Resume</> : <><Pause className="mr-2 size-4" aria-hidden="true" />Pause</>}
+              <DropdownMenuItem onClick={() => handleViewDetails(task.id)}>
+                <Eye className="mr-2 size-4" aria-hidden="true" />
+                View Details
               </DropdownMenuItem>
-              <DropdownMenuItem className="text-destructive-text" onClick={() => setArchiveTarget(task.id)}>
+              <DropdownMenuItem onClick={() => handleEditTask(task.id)}>
+                <Edit className="mr-2 size-4" aria-hidden="true" />
+                Edit Task
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handlePauseResume(task)}>
+                {task.status === "paused" ? (
+                  <>
+                    <Play className="mr-2 size-4" aria-hidden="true" />
+                    Resume
+                  </>
+                ) : (
+                  <>
+                    <Pause className="mr-2 size-4" aria-hidden="true" />
+                    Pause
+                  </>
+                )}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-destructive-text focus:text-destructive-text"
+                onClick={() => setArchiveTarget(task.id)}
+              >
                 <Archive className="mr-2 size-4" aria-hidden="true" />
                 Archive task &amp; refund unused slots
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+        </div>
+
+        <div className="mt-3.5 space-y-2">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">Completion</span>
+            <span className="font-medium tabular-nums">{completionRate.toFixed(0)}%</span>
+          </div>
+          <Progress value={completionRate} />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
+            <span>{task.totalSlots - task.slotsAvailable} / {task.totalSlots} completed</span>
+            <span>{currency === "USD" ? `$${(task.rewardUSD * task.totalSlots).toFixed(2)}` : `৳${convertCurrency(task.rewardUSD * task.totalSlots, "USD", "BDT").toFixed(0)}`} budget</span>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Badge variant="outline" className="border-accent/30 bg-accent/10 tabular-nums text-accent-text">
+            {currency === "USD" ? `$${task.rewardUSD.toFixed(2)}` : `৳${convertCurrency(task.rewardUSD, "USD", "BDT").toFixed(0)}`} per task
+          </Badge>
+          <Badge variant="outline" className="capitalize">{task.difficulty}</Badge>
+          <Badge variant="outline" className="tabular-nums">{task.timeLeft} left</Badge>
         </div>
       </Card>
     );
@@ -351,9 +389,9 @@ export function AgentTaskList() {
             <div className="space-y-4">
               <div>
                 <h3 className="font-semibold">{selectedTask.title}</h3>
-                <p className="text-sm text-muted-foreground capitalize">{selectedTask.type.replace("_", " ")}</p>
+                <p className="text-sm text-muted-foreground capitalize">{selectedTask.type.replace(/_/g, " ")}</p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border p-3">
                   <div className="flex items-center gap-2 text-muted-foreground"><DollarSign className="size-4" aria-hidden="true" /><p className="text-xs">Reward per completion</p></div>
                   <p className="mt-1 font-semibold tabular-nums">{currency === "USD" ? `$${selectedTask.rewardUSD.toFixed(2)}` : `৳${convertCurrency(selectedTask.rewardUSD, "USD", "BDT").toFixed(0)}`}</p>
@@ -415,12 +453,12 @@ export function AgentTaskList() {
                 aria-describedby="edit-reward-help"
                 className="mt-2 tabular-nums"
               />
-              <p id="edit-reward-help" className="mt-1 text-xs text-muted-foreground">
-                Reward per slot is locked after budget escrow
-              </p>
             </div>
-            <div className="rounded-lg bg-warning/10 p-3 text-sm text-warning-text">
-              Reward per slot is locked after budget escrow. Slot count and difficulty cannot be changed after creation.
+            <div
+              id="edit-reward-help"
+              className="rounded-lg bg-warning/10 p-3 text-sm text-warning-text"
+            >
+              Reward per slot, slot count, and difficulty are locked after budget escrow and cannot be changed.
             </div>
           </div>
           <DialogFooter>

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { User, Briefcase, ArrowRight, Loader2 } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { buttonVariants } from "../../components/ui/button";
 import { BrandLogo } from "../../components/BrandLogo";
 import { ThemeToggleButton } from "../../components/ThemeToggleButton";
@@ -11,6 +11,7 @@ interface RoleSelectionProps {
 }
 
 export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [selectedRole, setSelectedRole] = useState<"user" | "agent" | null>(null);
   const selectingRef = useRef(false);
 
@@ -39,18 +40,18 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
 
       <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
         <div className="w-full max-w-4xl">
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-semibold">Choose Your Role</h1>
-          <p className="mt-2 text-muted-foreground">
+        <div className="mb-5 text-center sm:mb-8">
+          <h1 className="text-2xl font-semibold sm:text-3xl">Choose Your Role</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground sm:mt-2 sm:text-base">
             Select how you want to use TasksCare
           </p>
         </div>
 
-        <div className="grid items-stretch gap-6 md:grid-cols-2">
+        <div className="grid items-stretch gap-4 sm:grid-cols-2 sm:gap-6">
           <motion.div
             className="h-full min-w-0"
-            whileHover={isLocked ? undefined : { scale: 1.02 }}
-            whileTap={isLocked ? undefined : { scale: 0.98 }}
+            whileHover={isLocked || shouldReduceMotion ? undefined : { scale: 1.02 }}
+            whileTap={isLocked || shouldReduceMotion ? undefined : { scale: 0.98 }}
           >
             <button
               type="button"
@@ -58,23 +59,23 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
               aria-busy={selectedRole === "user" || undefined}
               onClick={() => handleSelect("user")}
               className={cn(
-                "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
+                "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:border-primary/50 hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
                 selectedRole === "user" && "border-primary ring-2 ring-primary/40",
               )}
             >
-              <span className="block w-full bg-gradient-to-br from-primary/10 to-primary/5 p-5 sm:p-8">
-                <span className="mx-auto mb-4 flex size-20 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-all group-hover:bg-primary group-hover:text-primary-foreground group-focus-visible:bg-primary group-focus-visible:text-primary-foreground">
-                  <User className="size-10" aria-hidden="true" />
+              <span className="block w-full bg-gradient-to-br from-primary/10 to-primary/5 p-4 sm:p-6">
+                <span className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-all group-hover:bg-primary group-hover:text-primary-foreground group-focus-visible:bg-primary group-focus-visible:text-primary-foreground sm:mb-4 sm:size-20">
+                  <User className="size-7 sm:size-10" aria-hidden="true" />
                 </span>
-                <span className="block text-center text-2xl font-semibold">
+                <span className="block text-center text-xl font-semibold sm:text-2xl">
                   I'm a User
                 </span>
-                <span className="mt-3 block text-center text-sm text-muted-foreground">
+                <span className="mt-2 block text-center text-sm text-muted-foreground sm:mt-3">
                   Complete tasks, earn money, and refer friends
                 </span>
               </span>
 
-              <span className="flex flex-1 flex-col gap-3 p-5 sm:p-6">
+              <span className="flex flex-1 flex-col gap-2.5 p-4 sm:gap-3 sm:p-6">
                 <span className="flex items-center gap-3 text-sm">
                   <span
                     className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success/10"
@@ -106,12 +107,9 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
                 </span>
               </span>
 
-              <span className="mt-auto flex w-full flex-col p-5 pt-0 sm:p-6 sm:pt-0">
-                <span
-                  aria-hidden="true"
-                  className="mb-2.5 hidden text-center text-xs md:block"
-                >
-                  &nbsp;
+              <span className="mt-auto flex w-full flex-col p-4 pt-0 sm:p-6 sm:pt-0">
+                <span className="mb-2.5 block text-center text-xs text-muted-foreground">
+                  Instant activation — start earning right away
                 </span>
                 <span
                   className={cn(
@@ -137,8 +135,8 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
 
           <motion.div
             className="h-full min-w-0"
-            whileHover={isLocked ? undefined : { scale: 1.02 }}
-            whileTap={isLocked ? undefined : { scale: 0.98 }}
+            whileHover={isLocked || shouldReduceMotion ? undefined : { scale: 1.02 }}
+            whileTap={isLocked || shouldReduceMotion ? undefined : { scale: 0.98 }}
           >
             <button
               type="button"
@@ -146,23 +144,23 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
               aria-busy={selectedRole === "agent" || undefined}
               onClick={() => handleSelect("agent")}
               className={cn(
-                "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
+                "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left text-card-foreground transition-all outline-none hover:border-success/50 hover:shadow-xl focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none",
                 selectedRole === "agent" && "border-success ring-2 ring-success/40",
               )}
             >
-              <span className="block w-full bg-gradient-to-br from-success/10 to-success/5 p-5 sm:p-8">
-                <span className="mx-auto mb-4 flex size-20 items-center justify-center rounded-2xl bg-success/10 text-success-text transition-all group-hover:bg-success group-hover:text-success-foreground group-focus-visible:bg-success group-focus-visible:text-success-foreground">
-                  <Briefcase className="size-10" aria-hidden="true" />
+              <span className="block w-full bg-gradient-to-br from-success/10 to-success/5 p-4 sm:p-6">
+                <span className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-success/10 text-success-text transition-all group-hover:bg-success group-hover:text-success-foreground group-focus-visible:bg-success group-focus-visible:text-success-foreground sm:mb-4 sm:size-20">
+                  <Briefcase className="size-7 sm:size-10" aria-hidden="true" />
                 </span>
-                <span className="block text-center text-2xl font-semibold">
+                <span className="block text-center text-xl font-semibold sm:text-2xl">
                   I'm an Agent
                 </span>
-                <span className="mt-3 block text-center text-sm text-muted-foreground">
+                <span className="mt-2 block text-center text-sm text-muted-foreground sm:mt-3">
                   Create tasks, grow your business, and manage campaigns
                 </span>
               </span>
 
-              <span className="flex flex-1 flex-col gap-3 p-5 sm:p-6">
+              <span className="flex flex-1 flex-col gap-2.5 p-4 sm:gap-3 sm:p-6">
                 <span className="flex items-center gap-3 text-sm">
                   <span
                     className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success/10"
@@ -194,7 +192,7 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
                 </span>
               </span>
 
-              <span className="mt-auto flex w-full flex-col p-5 pt-0 sm:p-6 sm:pt-0">
+              <span className="mt-auto flex w-full flex-col p-4 pt-0 sm:p-6 sm:pt-0">
                 <span className="mb-2.5 block text-center text-xs text-muted-foreground">
                   Requires admin approval
                 </span>

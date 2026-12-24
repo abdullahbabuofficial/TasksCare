@@ -16,6 +16,8 @@ import {
 } from "../../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { EmptyState } from "../../components/EmptyState";
+import { TaskCardSkeleton } from "../../components/LoadingSkeletons";
 import { PageContainer } from "../../components/ui/page-container";
 import { PageHeader } from "../../components/ui/page-header";
 import { toast } from "sonner";
@@ -269,8 +271,15 @@ export function AdminEvents() {
     <PageContainer variant="dashboard">
       <PageHeader
         eyebrow="Admin"
+        icon={Trophy}
         title="Events"
         description="Schedule prize-event milestones and review claim shipping for top earners."
+        action={(
+          <Button onClick={openCreate} className="gap-2">
+            <Plus className="size-4" aria-hidden="true" />
+            New Event
+          </Button>
+        )}
       />
       {loadError && !loading && (
         <Alert variant="destructive">
@@ -300,30 +309,29 @@ export function AdminEvents() {
 
         {/* ── Events tab ── */}
         <TabsContent value="events" className="mt-4 space-y-3">
-          <div className="flex justify-end">
-            <Button onClick={openCreate} className="gap-2">
-              <Plus className="size-4" />
-              New Event
-            </Button>
-          </div>
-
           {loading ? (
-            <div className="flex justify-center py-12 text-muted-foreground">
-              <Loader2 className="size-5 animate-spin" />
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <TaskCardSkeleton key={i} />
+              ))}
             </div>
           ) : loadError ? null : events.length === 0 ? (
-            <Card className="p-10 text-center">
-              <Gift className="mx-auto size-10 text-muted-foreground/60" />
-              <p className="mt-3 text-sm text-muted-foreground">
-                No events yet. Click "New Event" to add the first one.
-              </p>
+            <Card className="gap-0 px-4">
+              <EmptyState
+                compact
+                icon={Gift}
+                title="No events yet"
+                description="Create milestone prize events for top-performing workers."
+                actionLabel="New Event"
+                onAction={openCreate}
+              />
             </Card>
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {events.map((event) => (
-                <Card key={event.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
+                <Card key={event.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
                   <div className="flex flex-1 min-w-0 items-start gap-3">
-                    <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+                    <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-muted">
                       {event.prizeImageUrl ? (
                         <img src={event.prizeImageUrl} alt={event.prizeName} className="h-full w-full object-cover" />
                       ) : (
@@ -386,12 +394,23 @@ export function AdminEvents() {
           </div>
 
           {loading ? (
-            <div className="flex justify-center py-12 text-muted-foreground">
-              <Loader2 className="size-5 animate-spin" />
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <TaskCardSkeleton key={i} />
+              ))}
             </div>
           ) : loadError ? null : filteredClaims.length === 0 ? (
-            <Card className="p-10 text-center text-sm text-muted-foreground">
-              No claims match this filter.
+            <Card className="gap-0 px-4">
+              <EmptyState
+                compact
+                icon={Trophy}
+                title="No claims found"
+                description={
+                  claimStatusFilter === "all"
+                    ? "Prize claims submitted by eligible workers will appear here."
+                    : `No ${claimStatusFilter} claims match the current filter.`
+                }
+              />
             </Card>
           ) : (
             filteredClaims.map((claim) => (
@@ -411,19 +430,19 @@ export function AdminEvents() {
                     <Badge variant="outline" className={cn(CLAIM_STATUS_BADGE[claim.status])}>{claim.status}</Badge>
                     <span className="text-xs tabular-nums text-muted-foreground">{claim.thresholdTasks?.toLocaleString()} tasks</span>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 break-all text-xs text-muted-foreground">
                     {claim.workerName} ({claim.workerEmail}) · submitted {new Date(claim.claimedAt).toLocaleString()}
                   </p>
                   {claim.shippingAddress && (
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 break-words text-xs text-muted-foreground">
                       Ship to: {claim.shippingName} · {claim.shippingPhone} · {claim.shippingAddress}, {claim.shippingCity}, {claim.shippingCountry}
                     </p>
                   )}
                   {claim.shippingNotes && (
-                    <p className="mt-1 text-xs italic text-muted-foreground">"{claim.shippingNotes}"</p>
+                    <p className="mt-1 break-words text-xs italic text-muted-foreground">"{claim.shippingNotes}"</p>
                   )}
                   {claim.trackingId && (
-                    <p className="mt-1 text-xs font-mono text-success-text">Tracking: {claim.trackingId}</p>
+                    <p className="mt-1 break-all font-mono text-xs text-success-text">Tracking: {claim.trackingId}</p>
                   )}
                   {claim.rejectionReason && (
                     <p className="mt-1 text-xs text-destructive-text">Reason: {claim.rejectionReason}</p>
@@ -457,8 +476,8 @@ export function AdminEvents() {
 
       {/* ── Event form dialog ── */}
       <Dialog open={showForm} onOpenChange={(open) => { if (!open) closeForm(); }}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b px-4 py-4 sm:px-6">
             <DialogTitle>{editing ? "Edit Event" : "New Event"}</DialogTitle>
             <DialogDescription>
               {editing
@@ -467,50 +486,57 @@ export function AdminEvents() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
-            <div>
+          <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
+            <div className="space-y-1.5">
               <Label htmlFor="ev-title">Internal title</Label>
               <Input id="ev-title" value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="MacBook Air M2 Milestone" />
+                placeholder="MacBook Air M2 Milestone"
+                className="text-base lg:text-sm" />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
+              <div className="space-y-1.5">
                 <Label htmlFor="ev-prize">Prize name (visible to worker)</Label>
                 <Input id="ev-prize" value={form.prizeName}
                   onChange={(e) => setForm({ ...form, prizeName: e.target.value })}
-                  placeholder="MacBook Air M2" />
+                  placeholder="MacBook Air M2"
+                  className="text-base lg:text-sm" />
               </div>
-              <div>
+              <div className="space-y-1.5">
                 <Label htmlFor="ev-threshold">Threshold (approved tasks)</Label>
-                <Input id="ev-threshold" type="number" min={1} value={form.thresholdTasks}
-                  onChange={(e) => setForm({ ...form, thresholdTasks: e.target.value })} />
+                <Input id="ev-threshold" type="number" inputMode="numeric" min={1} value={form.thresholdTasks}
+                  onChange={(e) => setForm({ ...form, thresholdTasks: e.target.value })}
+                  className="text-base lg:text-sm" />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
+              <div className="space-y-1.5">
                 <Label htmlFor="ev-value">Prize value (USD)</Label>
-                <Input id="ev-value" type="number" min={0} step="0.01" value={form.prizeValueUsd}
-                  onChange={(e) => setForm({ ...form, prizeValueUsd: e.target.value })} />
+                <Input id="ev-value" type="number" inputMode="decimal" min={0} step="0.01" value={form.prizeValueUsd}
+                  onChange={(e) => setForm({ ...form, prizeValueUsd: e.target.value })}
+                  className="text-base lg:text-sm" />
               </div>
-              <div>
+              <div className="space-y-1.5">
                 <Label htmlFor="ev-sort">Sort order</Label>
-                <Input id="ev-sort" type="number" value={form.sortOrder}
-                  onChange={(e) => setForm({ ...form, sortOrder: e.target.value })} />
+                <Input id="ev-sort" type="number" inputMode="numeric" value={form.sortOrder}
+                  onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+                  className="text-base lg:text-sm" />
               </div>
             </div>
-            <div>
+            <div className="space-y-1.5">
               <Label htmlFor="ev-desc">Description</Label>
               <Textarea id="ev-desc" rows={3} value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Short worker-facing pitch line." />
+                placeholder="Short worker-facing pitch line."
+                className="text-base lg:text-sm" />
             </div>
-            <div>
+            <div className="space-y-1.5">
               <Label htmlFor="ev-image">Prize image</Label>
-              <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Input id="ev-image" value={form.prizeImageUrl}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Input id="ev-image" type="url" inputMode="url" value={form.prizeImageUrl}
                   onChange={(e) => setForm({ ...form, prizeImageUrl: e.target.value })}
-                  placeholder="https://… (or upload below)" />
+                  placeholder="https://… (or upload below)"
+                  className="text-base lg:text-sm" />
                 <input type="file" accept="image/*" ref={fileInputRef} className="hidden" onChange={onImageSelected} />
                 <Button type="button" variant="outline" className="gap-1.5 shrink-0" onClick={onPickImage} disabled={uploading}>
                   {uploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-3.5" />}
@@ -518,21 +544,26 @@ export function AdminEvents() {
                 </Button>
               </div>
               {form.prizeImageUrl && (
-                <div className="mt-2 h-32 w-full overflow-hidden rounded-lg border bg-muted">
-                  <img src={form.prizeImageUrl} alt="Prize preview" className="h-full w-full object-cover" />
+                <div className="mt-2 h-36 w-full overflow-hidden rounded-lg border bg-muted/30">
+                  <img src={form.prizeImageUrl} alt="Prize preview" className="h-full w-full object-contain" />
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <Label className="cursor-pointer">Active</Label>
+            <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="min-w-0">
+                <Label htmlFor="ev-active" className="cursor-pointer">Active</Label>
                 <p className="text-xs text-muted-foreground">Hidden events stay drafted; only active events are listed for workers.</p>
               </div>
-              <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} />
+              <Switch
+                id="ev-active"
+                aria-label="Active event"
+                checked={form.active}
+                onCheckedChange={(v) => setForm({ ...form, active: v })}
+              />
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0 gap-2 border-t bg-card px-4 py-3 sm:px-6">
             <Button variant="outline" onClick={closeForm} disabled={saving}>Cancel</Button>
             <Button onClick={() => void handleSave()} disabled={saving}>
               {saving ? "Saving..." : editing ? "Save changes" : "Create event"}

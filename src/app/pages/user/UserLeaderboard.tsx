@@ -1,5 +1,4 @@
 import { Medal, Star, TrendingUp, Users, Briefcase, Crown } from "lucide-react";
-import { Card } from "../../components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
@@ -7,6 +6,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { KpiCard } from "../../components/ui/kpi-card";
 import { ListSurface } from "../../components/ui/list-row";
 import { Icon3D, type Icon3DVariant } from "../../components/ui/icon-3d";
+import { EmptyState } from "../../components/EmptyState";
 import { Skeleton } from "../../components/ui/skeleton";
 import { StatCardSkeleton } from "../../components/LoadingSkeletons";
 import { useApp } from "../../contexts/AppContext";
@@ -40,29 +40,28 @@ function LeaderRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 px-4 py-3 transition-colors",
-        isCurrentUser && "bg-primary/5",
+        "flex items-center gap-2 px-3 py-3 transition-colors sm:gap-3 sm:px-4",
+        isCurrentUser && "bg-primary/[0.06] ring-1 ring-inset ring-primary/15 dark:bg-primary/[0.14] dark:ring-primary/25",
       )}
     >
-      <div className="flex w-8 shrink-0 items-center justify-center">
+      <div className="flex min-w-7 w-auto shrink-0 items-center justify-center sm:min-w-8">
         {rank <= 3 && RankIcon ? (
           <Icon3D
             icon={RankIcon}
             variant={RANK_VARIANT[rank]}
             size="sm"
-            className="rounded-full"
           />
         ) : (
-          <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+          <span className="text-xs font-semibold tabular-nums text-muted-foreground sm:text-sm">
             #{rank}
           </span>
         )}
       </div>
 
-      <Avatar className="size-9 shrink-0">
+      <Avatar className="size-8 shrink-0 sm:size-9">
         <AvatarFallback
           className={cn(
-            "text-sm font-semibold",
+            "text-xs font-semibold sm:text-sm",
             isCurrentUser ? "bg-primary text-primary-foreground" : "bg-muted",
           )}
         >
@@ -71,10 +70,10 @@ function LeaderRow({
       </Avatar>
 
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          <span className="truncate">{name}</span>
+        <p className="flex flex-nowrap items-center gap-1.5 text-sm font-medium">
+          <span className="min-w-0 truncate">{name}</span>
           {isCurrentUser && (
-            <Badge variant="outline" className="border-primary/40 py-0 text-[11px] text-primary">
+            <Badge variant="outline" className="shrink-0 border-primary/40 py-0 text-[11px] text-primary">
               You
             </Badge>
           )}
@@ -160,24 +159,30 @@ export function UserLeaderboard() {
 
       {/* Leaderboard Tabs */}
       <Tabs defaultValue="earners">
-        <TabsList variant="scrollable" className="gap-1 md:grid md:grid-cols-3">
-          <TabsTrigger value="earners" className="gap-2 whitespace-nowrap">
-            <TrendingUp className="size-4" />
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="earners" className="gap-1 px-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm">
+            <TrendingUp className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
             Earners
           </TabsTrigger>
-          <TabsTrigger value="referrers" className="gap-2 whitespace-nowrap">
-            <Users className="size-4" />
+          <TabsTrigger value="referrers" className="gap-1 px-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm">
+            <Users className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
             Referrers
           </TabsTrigger>
-          <TabsTrigger value="completers" className="gap-2 whitespace-nowrap">
-            <Briefcase className="size-4" />
+          <TabsTrigger value="completers" className="gap-1 px-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm">
+            <Briefcase className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
             Tasks
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="earners" className="mt-4">
           {leaderboard.topEarners.length === 0 ? (
-            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <EmptyState
+              compact
+              bordered
+              icon={TrendingUp}
+              title="No earner rankings yet"
+              description="Complete approved tasks to climb the top earners board."
+            />
           ) : (
             <ListSurface>
               {leaderboard.topEarners.map((u) => (
@@ -196,7 +201,13 @@ export function UserLeaderboard() {
 
         <TabsContent value="referrers" className="mt-4">
           {leaderboard.topReferrers.length === 0 ? (
-            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <EmptyState
+              compact
+              bordered
+              icon={Users}
+              title="No referrer rankings yet"
+              description="Invite friends with your referral link to appear on this board."
+            />
           ) : (
             <ListSurface>
               {leaderboard.topReferrers.map((u) => (
@@ -215,7 +226,13 @@ export function UserLeaderboard() {
 
         <TabsContent value="completers" className="mt-4">
           {leaderboard.topCompleters.length === 0 ? (
-            <Card className="p-6 text-center text-sm text-muted-foreground">No data yet</Card>
+            <EmptyState
+              compact
+              bordered
+              icon={Briefcase}
+              title="No task rankings yet"
+              description="Approved task completions will populate the leaderboard here."
+            />
           ) : (
             <ListSurface>
               {leaderboard.topCompleters.map((u) => (
@@ -234,26 +251,38 @@ export function UserLeaderboard() {
       </Tabs>
 
       {/* Level rewards — sourced from the shared level model (src/lib/levels.ts) */}
-      <ListSurface>
-        {getLevelTiers().map((tier) => (
-          <div key={tier.level} className="flex items-center gap-3 px-4 py-3">
-            <div
-              className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-xl",
-                tier.color,
-              )}
-            >
-              <span className="text-xs font-bold tabular-nums">L{tier.level}</span>
-            </div>
-            <p className="min-w-0 flex-1 text-sm font-medium tabular-nums text-muted-foreground">
-              {tier.maxTasks >= 999 ? `${tier.minTasks}+` : `${tier.minTasks}–${tier.maxTasks}`}
-            </p>
-            <Badge variant="outline" className="font-semibold text-success-text">
-              {tier.bonus}
-            </Badge>
-          </div>
-        ))}
-      </ListSurface>
+      <section className="space-y-3" aria-labelledby="level-rewards-heading">
+        <div className="flex items-center gap-2">
+          <Icon3D icon={Crown} variant="accent" size="xs" />
+          <h2 id="level-rewards-heading" className="text-base font-semibold tracking-tight">
+            Level rewards
+          </h2>
+        </div>
+        <ListSurface>
+          {getLevelTiers().map((tier) => {
+            const range = tier.maxTasks >= 999 ? `${tier.minTasks}+` : `${tier.minTasks}–${tier.maxTasks}`;
+            return (
+              <div key={tier.level} className="flex items-center gap-3 px-4 py-3">
+                <div
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                    tier.color,
+                  )}
+                >
+                  <span className="text-xs font-bold tabular-nums">L{tier.level}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{tier.label}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">{range} tasks</p>
+                </div>
+                <Badge variant="outline" className="font-semibold text-success-text">
+                  {tier.bonus}
+                </Badge>
+              </div>
+            );
+          })}
+        </ListSurface>
+      </section>
     </PageContainer>
   );
 }
