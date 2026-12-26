@@ -165,13 +165,11 @@ export function BrandLogo({
         : "text-foreground";
 
   const careColorClass =
-    effectiveTone === "on-dark"
-      ? "text-emerald-300"
-      : effectiveTone === "dark"
-        ? "text-[#60a5fa]"
-        : effectiveTone === "light"
-          ? "text-[#0057d9]"
-          : "text-primary";
+    effectiveTone === "on-dark" || effectiveTone === "dark"
+      ? "text-blue-400"
+      : effectiveTone === "light"
+        ? "text-[#0057d9]"
+        : "text-primary dark:text-blue-400";
 
   return (
     <span

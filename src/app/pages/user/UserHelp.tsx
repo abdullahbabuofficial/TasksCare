@@ -20,6 +20,7 @@ import { PageContainer } from "../../components/ui/page-container";
 import { ListRow, ListSurface } from "../../components/ui/list-row";
 import { EmptyState } from "../../components/EmptyState";
 import { SupportChatDialog } from "../../components/SupportChatDialog";
+import { SUPPORT_EMAIL } from "@/lib/siteConfig";
 import { cn } from "@/lib/utils";
 
 const faqs = [
@@ -107,7 +108,7 @@ const faqs = [
       },
       {
         q: "What happens if my account is suspended?",
-        a: "Suspended accounts cannot complete tasks or withdraw funds. Contact support at support@taskscare.com with your account details to appeal the suspension.",
+        a: `Suspended accounts cannot complete tasks or withdraw funds. Contact support at ${SUPPORT_EMAIL} with your account details to appeal the suspension.`,
       },
       {
         q: "How is fraud detected?",
@@ -255,13 +256,13 @@ export function UserHelp() {
           onClick={() => setChatOpen(true)}
         />
         <a
-          href="mailto:support@taskscare.com"
+          href={`mailto:${SUPPORT_EMAIL}`}
           className="block transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
         >
           <ListRow
             icon={Mail}
             accent="success"
-            title="support@taskscare.com"
+            title={SUPPORT_EMAIL}
             subtitle="Email our support team — responses within 24 hours"
             showChevron
           />

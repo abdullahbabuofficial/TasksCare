@@ -11,7 +11,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-primary/90 hover:shadow-[0_6px_16px_-4px_color-mix(in_srgb,var(--primary)_50%,transparent),inset_0_1px_0_rgba(255,255,255,0.25)]",
+          "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-primary-hover hover:shadow-[0_6px_16px_-4px_color-mix(in_srgb,var(--primary)_50%,transparent),inset_0_1px_0_rgba(255,255,255,0.25)] dark:disabled:bg-primary/45 dark:disabled:text-white/75 dark:disabled:opacity-100",
         destructive:
           "bg-destructive text-destructive-foreground shadow-[0_1px_2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-destructive/90 hover:shadow-[0_6px_16px_-4px_color-mix(in_srgb,var(--destructive)_45%,transparent)] focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
         "destructive-outline":
@@ -21,7 +21,7 @@ const buttonVariants = cva(
         success:
           "bg-success text-success-foreground shadow-[0_1px_2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-success/90 hover:shadow-[0_6px_16px_-4px_color-mix(in_srgb,var(--success)_45%,transparent)] focus-visible:ring-success/30",
         "on-hero":
-          "border border-white/25 bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-sm hover:bg-white/25 focus-visible:ring-white/50",
+          "border border-white/30 bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-sm hover:bg-white/25 focus-visible:ring-white/50 dark:border-white/30 dark:bg-white/15 dark:text-white dark:hover:bg-white/25",
         outline:
           "border border-border/90 bg-background text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-border hover:bg-muted/70 hover:text-foreground dark:border-white/[0.12] dark:bg-white/[0.04] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-white/[0.2] dark:hover:bg-white/[0.08] dark:hover:text-foreground",
         secondary:
@@ -33,7 +33,8 @@ const buttonVariants = cva(
       size: {
         default: "h-9 [@media(pointer:coarse)]:min-h-11 px-3.5 py-2 has-[>svg]:px-3",
         sm: "h-8 [@media(pointer:coarse)]:min-h-11 rounded-lg gap-1.5 px-2.5 text-xs has-[>svg]:px-2",
-        lg: "h-10 [@media(pointer:coarse)]:min-h-11 rounded-lg px-5 has-[>svg]:px-4",
+        lg: "h-11 px-5 text-sm font-semibold rounded-lg has-[>svg]:px-4",
+        xl: "h-12 px-6 text-sm font-semibold rounded-lg has-[>svg]:px-5",
         icon: "size-9 [@media(pointer:coarse)]:size-11 rounded-lg",
         "icon-sm": "size-8 [@media(pointer:coarse)]:size-11 rounded-lg",
       },

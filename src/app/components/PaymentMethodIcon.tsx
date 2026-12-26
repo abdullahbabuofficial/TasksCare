@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Landmark } from "lucide-react";
 import {
   resolvePaymentMethod,
-  type PaymentMethodId,
   type PaymentMethodMeta,
 } from "@/lib/paymentMethods";
 import { cn } from "@/lib/utils";
@@ -16,28 +15,21 @@ interface PaymentMethodIconProps {
   hideBadge?: boolean;
 }
 
-const BRAND_3D_CLASS: Record<PaymentMethodId, string> = {
-  bkash: "pay-logo-bkash",
-  nagad: "pay-logo-nagad",
-  rocket: "pay-logo-rocket",
-  upay: "pay-logo-upay",
-  bank: "pay-logo-bank-3d",
-  usdt_trc20: "pay-logo-usdt_trc20",
-  usdt_erc20: "pay-logo-usdt_erc20",
-};
-
 /**
- * Glossy 3D ceramic/jewel badge for a payment method.
+ * Crisp fintech badge for a payment method.
  *
- * - Brand logos sit on a sculpted pearl-white 3D tile with a tinted extruded
- *   bottom lip, specular glass sheen, and brand-colored ambient shadow (so
- *   logos remain 100% sharp and accurate in both light and dark modes).
+ * - Brand logos sit on a sculpted pearl-white tile so logos remain sharp and
+ *   accurate in both light and dark modes.
  * - Bank Transfer renders as a glossy 3D sapphire jewel tile matching the
  *   rest of the app's `<Icon3D>` family.
  * - Crypto network pills (TRC20/ERC20) sit cleanly below the tile instead of
  *   overlapping the Tether mark. Zero inline styles (CSP-safe).
  */
-export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMethodIconProps) {
+export function PaymentMethodIcon({
+  method,
+  className,
+  hideBadge = false,
+}: PaymentMethodIconProps) {
   const meta = typeof method === "string" || method == null ? resolvePaymentMethod(method) : method;
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -62,13 +54,12 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
 
   const showCryptoPill = meta.kind === "crypto" && !hideBadge && Boolean(meta.badge);
 
-  // Real brand logo on a sculpted 3D enamel ceramic tile.
+  // Real brand logo on a crisp white tile.
   if (meta.iconUrl && !imgFailed) {
     const iconBox = (
       <span
         className={cn(
           "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-[11px] p-1",
-          BRAND_3D_CLASS[meta.id],
           className,
         )}
       >
@@ -119,18 +110,17 @@ export function PaymentMethodIcon({ method, className, hideBadge }: PaymentMetho
     );
   }
 
-  // Fallback monogram on a 3D pearl tile (zero inline styles).
+  // Fallback monogram badge — theme-aware surface.
   return (
     <span
       role="img"
       aria-label={meta.label}
       className={cn(
-        "pay-logo-3d inline-flex size-9 shrink-0 items-center justify-center rounded-[11px] font-bold tracking-tight text-slate-900",
-        BRAND_3D_CLASS[meta.id],
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-[11px] border border-border bg-muted font-bold tracking-tight text-foreground",
         className,
       )}
     >
-      <span className="relative z-[1] text-xs leading-none" aria-hidden="true">
+      <span className="text-xs leading-none" aria-hidden="true">
         {meta.badge ?? meta.label.charAt(0)}
       </span>
     </span>

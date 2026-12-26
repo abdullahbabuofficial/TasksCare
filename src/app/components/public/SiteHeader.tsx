@@ -1,6 +1,7 @@
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import {
   Menu,
+  X,
   ArrowRight,
   Home,
   Info,
@@ -14,6 +15,7 @@ import { BrandLogo } from "../BrandLogo";
 import { ThemeToggleButton } from "../ThemeToggleButton";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -39,16 +41,39 @@ const NAV_ITEMS: PublicNavItem[] = [
   { label: "Contact", href: "/contact", description: "Support & inquiries", icon: Mail },
 ];
 
-interface SiteHeaderProps {
+export interface SiteHeaderProps {
   /** Path of the current public route (used to highlight the active link). */
   currentPath: string;
   /** Programmatic navigation (uses pushState — no full reload). */
   onNavigate: (path: string) => void;
+  /** When true, show a single Dashboard CTA instead of Sign in + Get started. */
+  isSignedIn?: boolean;
 }
 
-export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
+export function SiteHeader({
+  currentPath,
+  onNavigate,
+  isSignedIn = false,
+}: SiteHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const normalizedCurrent = stripBasePath(currentPath);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mql = window.matchMedia("(min-width: 768px)");
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setMobileOpen(false);
+      }
+    };
+    if (mql.matches) {
+      setMobileOpen(false);
+    }
+    mql.addEventListener("change", handleChange);
+    return () => mql.removeEventListener("change", handleChange);
+  }, []);
 
   const isNavItemActive = (href: string) =>
     href === "/"
@@ -65,6 +90,9 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
     onNavigate(href);
   };
 
+  const primaryCtaPath = isSignedIn ? "/sign-in" : "/sign-up";
+  const primaryCtaLabel = isSignedIn ? "Dashboard" : "Get started";
+
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-card/85 pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] backdrop-blur-md">
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -73,7 +101,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
             href={buildFullPath("/")}
             onClick={(e) => handleInternalClick(e, "/")}
             aria-label="TasksCare home"
-            className="flex min-h-11 min-w-0 shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex min-h-11 min-w-0 shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
           >
             <BrandLogo
               size="sm"
@@ -95,7 +123,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
                   onClick={(e) => handleInternalClick(e, item.href)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11 lg:px-3",
+                    "inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 [@media(pointer:coarse)]:min-h-11 lg:px-3",
                     isActive
                       ? "bg-primary/10 font-semibold text-primary"
                       : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -109,34 +137,80 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
 
           <div className="hidden shrink-0 items-center gap-1.5 md:flex lg:gap-2">
             <ThemeToggleButton />
+            {isSignedIn ? (
+              <Button
+                asChild
+                size="default"
+                className="gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold shadow-sm"
+              >
+                <a
+                  href={buildFullPath("/sign-in")}
+                  onClick={(e) => handleInternalClick(e, "/sign-in")}
+                >
+                  Dashboard
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </a>
+              </Button>
+            ) : (
+              <>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="default"
+                  className="whitespace-nowrap px-3 text-sm font-medium"
+                >
+                  <a
+                    href={buildFullPath("/sign-in")}
+                    onClick={(e) => handleInternalClick(e, "/sign-in")}
+                  >
+                    Sign in
+                  </a>
+                </Button>
+                <Button
+                  asChild
+                  size="default"
+                  className="gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold shadow-sm"
+                >
+                  <a
+                    href={buildFullPath("/sign-up")}
+                    onClick={(e) => handleInternalClick(e, "/sign-up")}
+                  >
+                    Get started
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </a>
+                </Button>
+              </>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 md:hidden">
             <Button
               asChild
-              variant="ghost"
-              size="default"
-              className="whitespace-nowrap px-3 text-sm font-medium"
+              size="sm"
+              className="hidden h-9 gap-1 whitespace-nowrap px-2.5 text-xs font-semibold shadow-sm min-[340px]:inline-flex min-[380px]:px-3"
             >
-              <a href={buildFullPath("/sign-in")}>Sign in</a>
-            </Button>
-            <Button
-              asChild
-              size="default"
-              className="gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold shadow-sm"
-            >
-              <a href={buildFullPath("/sign-up")}>
-                Get started
+              <a
+                href={buildFullPath(primaryCtaPath)}
+                onClick={(e) => handleInternalClick(e, primaryCtaPath)}
+              >
+                {isSignedIn ? (
+                  primaryCtaLabel
+                ) : (
+                  <>
+                    <span className="min-[380px]:hidden">Join</span>
+                    <span className="hidden min-[380px]:inline">{primaryCtaLabel}</span>
+                  </>
+                )}
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </a>
             </Button>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1 md:hidden">
             <ThemeToggleButton className="size-11 [@media(pointer:fine)]:size-11 [&_svg]:size-5" />
             <SheetTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="-mr-2.5 size-11"
+                className="-mr-2 size-11"
                 aria-label="Open menu"
               >
                 <Menu className="size-5" aria-hidden="true" />
@@ -147,15 +221,33 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
 
         <SheetContent
           side="right"
-          className="flex w-[min(84vw,20rem)] flex-col gap-0 p-0 pr-[env(safe-area-inset-right,0px)] pb-0"
+          hideCloseButton
+          className="flex w-[min(84vw,20rem)] flex-col gap-0 p-0 pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pb-0"
         >
-          <SheetHeader className="shrink-0 border-b px-5 pr-14 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-4">
-            <SheetTitle className="flex items-center text-base">
-              <BrandLogo size="sm" />
-            </SheetTitle>
+          <SheetHeader className="shrink-0 flex-row items-center justify-between gap-2 border-b px-4 py-3">
+            <SheetTitle className="sr-only">Site navigation</SheetTitle>
             <SheetDescription className="sr-only">
               Site navigation and account links
             </SheetDescription>
+            <a
+              href={buildFullPath("/")}
+              onClick={(e) => handleInternalClick(e, "/")}
+              aria-label="TasksCare home"
+              className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            >
+              <BrandLogo size="sm" />
+            </a>
+            <SheetClose asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Close navigation menu"
+                className="size-11 shrink-0 text-muted-foreground hover:text-foreground [@media(pointer:fine)]:size-9"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </Button>
+            </SheetClose>
           </SheetHeader>
 
           <nav
@@ -172,7 +264,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
                   onClick={(e) => handleInternalClick(e, item.href)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex min-h-14 [@media(max-height:440px)]:min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 [@media(max-height:440px)]:py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    "flex min-h-14 [@media(max-height:440px)]:min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 [@media(max-height:440px)]:py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
                     isActive
                       ? "bg-primary/10 text-primary"
                       : "text-foreground hover:bg-muted",
@@ -209,23 +301,37 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
           </nav>
 
           <div className="mt-auto shrink-0 space-y-2.5 border-t bg-muted/20 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
-            <Button asChild variant="outline" className="h-11 w-full font-medium">
-              <a
-                href={buildFullPath("/sign-in")}
-                onClick={() => setMobileOpen(false)}
-              >
-                Sign in
-              </a>
-            </Button>
-            <Button asChild className="h-11 w-full gap-1.5 font-semibold shadow-sm">
-              <a
-                href={buildFullPath("/sign-up")}
-                onClick={() => setMobileOpen(false)}
-              >
-                Get started
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </a>
-            </Button>
+            {isSignedIn ? (
+              <Button asChild className="h-11 w-full gap-1.5 font-semibold shadow-sm">
+                <a
+                  href={buildFullPath("/sign-in")}
+                  onClick={(e) => handleInternalClick(e, "/sign-in")}
+                >
+                  Dashboard
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </a>
+              </Button>
+            ) : (
+              <>
+                <Button asChild variant="outline" className="h-11 w-full font-medium">
+                  <a
+                    href={buildFullPath("/sign-in")}
+                    onClick={(e) => handleInternalClick(e, "/sign-in")}
+                  >
+                    Sign in
+                  </a>
+                </Button>
+                <Button asChild className="h-11 w-full gap-1.5 font-semibold shadow-sm">
+                  <a
+                    href={buildFullPath("/sign-up")}
+                    onClick={(e) => handleInternalClick(e, "/sign-up")}
+                  >
+                    Get started
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </a>
+                </Button>
+              </>
+            )}
           </div>
         </SheetContent>
       </Sheet>

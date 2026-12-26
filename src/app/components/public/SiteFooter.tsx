@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useRef, useState, type FormEvent, type MouseEvent } from "react";
 import {
   Mail,
   MapPin,
@@ -9,6 +9,7 @@ import {
   Github,
   Star,
   ExternalLink,
+  CheckCircle2,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,11 @@ import {
   type SocialLinkId,
 } from "@/lib/siteConfig";
 import { buildFullPath } from "@/lib/spaRouteMeta";
+import { submitBlogSubscriptionRemote } from "@/lib/api/newsletterApi";
+import { isValidEmail } from "@/lib/validators";
 import { BrandLogo } from "../BrandLogo";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 
 interface SiteFooterProps {
   /** SPA navigation handler used by the parent `PublicSite`. */
@@ -43,9 +48,9 @@ const COLUMNS: FooterColumn[] = [
     title: "Product",
     links: [
       { label: "How it works", href: "/#how-it-works" },
-      { label: "Tasks", href: "/sign-in" },
-      { label: "Refer & earn", href: "/sign-up" },
-      { label: "Prize events", href: "/sign-in" },
+      { label: "Tasks", href: "/#what-is-taskscare" },
+      { label: "Prize events", href: "/#prize-milestones" },
+      { label: "Refer & earn", href: "/blogs/three-level-referrals" },
     ],
   },
   {
@@ -54,7 +59,11 @@ const COLUMNS: FooterColumn[] = [
       { label: "About us", href: "/about" },
       { label: "Blog", href: "/blogs" },
       { label: "Contact", href: "/contact" },
-      { label: "Careers", href: `mailto:${SUPPORT_EMAIL}?subject=Careers%20at%20TasksCare`, external: true },
+      {
+        label: "Careers",
+        href: `mailto:${SUPPORT_EMAIL}?subject=Careers%20at%20TasksCare`,
+        external: true,
+      },
     ],
   },
   {
@@ -63,7 +72,6 @@ const COLUMNS: FooterColumn[] = [
       { label: "Help & FAQ", href: "/#faq" },
       { label: "Withdrawal guide", href: "/blogs/how-to-withdraw-bkash-nagad-usdt" },
       { label: "Why escrow", href: "/blogs/why-escrow-funded" },
-      { label: "Three-level referrals", href: "/blogs/three-level-referrals" },
     ],
   },
   {
@@ -71,8 +79,8 @@ const COLUMNS: FooterColumn[] = [
     links: [
       { label: "Terms of service", href: "/terms" },
       { label: "Privacy policy", href: "/privacy" },
-      { label: "Escrow policy", href: "/blogs/why-escrow-funded" },
-      { label: "Support", href: "/contact" },
+      { label: "Sign in", href: "/sign-in" },
+      { label: "Create account", href: "/sign-up" },
     ],
   },
 ];
@@ -88,7 +96,136 @@ const SOCIAL_ICONS: Record<SocialLinkId, LucideIcon> = {
 const TRUSTPILOT_REVIEW_URL = "https://www.trustpilot.com/review/tasks.care";
 
 const FOCUS_RING_CLASS =
-  "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+
+function FooterNewsletterBar() {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [subscribed, setSubscribed] = useState(false);
+  const inFlightRef = useRef(false);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (inFlightRef.current) return;
+
+    const normalized = email.trim().toLowerCase();
+    if (!isValidEmail(normalized)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    inFlightRef.current = true;
+    setSubmitting(true);
+    setError("");
+    try {
+      await submitBlogSubscriptionRemote(normalized);
+      setSubscribed(true);
+      setEmail("");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not subscribe right now. Please try again shortly.",
+      );
+    } finally {
+      inFlightRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="mt-10 rounded-xl border border-border/70 bg-muted/35 p-4 sm:p-5 dark:border-white/[0.08]">
+      {subscribed ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/15 text-success-text">
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                You&apos;re subscribed to TasksCare updates.
+              </p>
+              <p className="text-xs text-muted-foreground">
+                We&apos;ll send payout guides, earning tips, and platform releases straight to your inbox.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start sm:self-auto"
+            onClick={() => {
+              setSubscribed(false);
+              setError("");
+            }}
+          >
+            Add another email
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">
+              Get earning guides &amp; payout updates
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              No spam — unsubscribe anytime.
+            </p>
+          </div>
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="w-full md:max-w-md"
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label htmlFor="footer-newsletter-email" className="sr-only">
+                Email address
+              </label>
+              <Input
+                id="footer-newsletter-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError("");
+                }}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "footer-newsletter-error" : undefined}
+                disabled={submitting}
+                className="h-11 flex-1"
+              />
+              <Button
+                type="submit"
+                loading={submitting}
+                className="h-11 shrink-0 px-5 font-semibold"
+              >
+                Subscribe
+              </Button>
+            </div>
+            {error && (
+              <p
+                id="footer-newsletter-error"
+                role="alert"
+                className="mt-1.5 text-xs font-medium text-destructive-text"
+              >
+                {error}
+              </p>
+            )}
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function SiteFooter({ onNavigate }: SiteFooterProps) {
   const handleInternalClick = (
@@ -105,7 +242,6 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
     link: FooterLink,
   ) => {
     if (link.external) return;
-    if (link.href.startsWith("/sign-")) return; // let the browser do a real nav
     handleInternalClick(e, link.href);
   };
 
@@ -114,8 +250,8 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
       <div className="mx-auto max-w-6xl px-4 pt-12 pb-[max(2rem,env(safe-area-inset-bottom,0px))] sm:px-6">
         <div className="grid gap-10 lg:grid-cols-12">
           {/* Brand block */}
-          <div className="grid gap-8 sm:grid-cols-2 sm:items-start lg:col-span-4 lg:grid-cols-1 lg:gap-6">
-            <div>
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between lg:col-span-4 lg:flex-col lg:justify-start">
+            <div className="min-w-0">
               <a
                 href={buildFullPath("/")}
                 onClick={(e) => handleInternalClick(e, "/")}
@@ -129,7 +265,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
               </a>
               <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
                 Work smart. Earn more. Grow without limits. Real microtasks from trusted brands,
-                paid into your wallet within minutes.
+                with verified escrow-funded payouts, typically reviewed within 24 hours.
               </p>
               <div className="mt-5 space-y-1 text-xs text-muted-foreground">
                 <p className="flex items-center gap-2">
@@ -144,7 +280,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                     {SUPPORT_EMAIL}
                   </a>
                 </p>
-                <p className="flex min-h-11 items-center gap-2 md:min-h-8">
+                <p className="flex items-center gap-2 py-1">
                   <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>Dhaka, Bangladesh</span>
                 </p>
@@ -180,7 +316,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                "flex w-full max-w-xs items-start gap-3 rounded-lg border border-[#00b67a]/50 bg-[#00b67a]/10 p-3 text-left transition-colors sm:justify-self-end lg:justify-self-start",
+                "flex w-full shrink-0 items-start gap-3 rounded-lg border border-[#00b67a]/50 bg-[#00b67a]/10 p-3 text-left transition-colors sm:max-w-xs",
                 "hover:border-[#00b67a]/75 hover:bg-[#00b67a]/15",
                 FOCUS_RING_CLASS,
               )}
@@ -211,9 +347,9 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
           >
             {COLUMNS.map((col) => (
               <div key={col.title}>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
                   {col.title}
-                </h2>
+                </p>
                 <ul className="mt-3 space-y-0">
                   {col.links.map((link) => {
                     const opensNewTab = Boolean(
@@ -248,7 +384,9 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
           </nav>
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <FooterNewsletterBar />
+
+        <div className="mt-8 flex flex-col gap-3 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} TasksCare. All rights reserved.</p>
           <p className="flex items-center gap-1.5">
             <span

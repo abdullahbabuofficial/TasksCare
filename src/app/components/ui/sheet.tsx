@@ -36,7 +36,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 overscroll-contain bg-black/50",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 overscroll-contain bg-slate-950/50 backdrop-blur-[2px]",
         className,
       )}
       {...props}
@@ -48,9 +48,11 @@ function SheetContent({
   className,
   children,
   side = "right",
+  hideCloseButton = false,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
+  hideCloseButton?: boolean;
 }) {
   return (
     <SheetPortal>
@@ -58,7 +60,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 overflow-y-auto overscroll-contain shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
+          "bg-card data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 overflow-y-auto overscroll-contain shadow-lg transition ease-in-out data-[state=closed]:duration-200 data-[state=open]:duration-250 dark:border-white/[0.10]",
           side === "right" &&
             "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-[min(88vw,22rem)] border-l pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] sm:max-w-sm",
           side === "left" &&
@@ -72,19 +74,21 @@ function SheetContent({
         {...props}
       >
         {children}
-        <SheetPrimitive.Close
-          className={cn(
-            "ring-offset-background focus-visible:ring-ring data-[state=open]:bg-secondary absolute flex size-11 [@media(pointer:fine)]:size-9 touch-manipulation items-center justify-center rounded-md text-muted-foreground opacity-80 transition-[opacity,background-color,color] hover:bg-muted hover:text-foreground hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none",
-            side === "bottom" && "top-3 right-3",
-            side === "left" &&
-              "top-[calc(0.625rem+env(safe-area-inset-top,0px))] [@media(pointer:fine)]:top-[calc(0.875rem+env(safe-area-inset-top,0px))] right-3",
-            (side === "right" || side === "top") &&
-              "top-[calc(0.625rem+env(safe-area-inset-top,0px))] [@media(pointer:fine)]:top-[calc(0.875rem+env(safe-area-inset-top,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))]",
-          )}
-        >
-          <XIcon className="size-4" aria-hidden="true" />
-          <span className="sr-only">Close</span>
-        </SheetPrimitive.Close>
+        {!hideCloseButton && (
+          <SheetPrimitive.Close
+            className={cn(
+              "ring-offset-background focus-visible:ring-ring data-[state=open]:bg-secondary absolute flex size-11 [@media(pointer:fine)]:size-9 touch-manipulation items-center justify-center rounded-md text-muted-foreground opacity-80 transition-[opacity,background-color,color] hover:bg-muted hover:text-foreground hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none",
+              side === "bottom" && "top-3 right-3",
+              side === "left" &&
+                "top-[calc(0.625rem+env(safe-area-inset-top,0px))] [@media(pointer:fine)]:top-[calc(0.875rem+env(safe-area-inset-top,0px))] right-3",
+              (side === "right" || side === "top") &&
+                "top-[calc(0.625rem+env(safe-area-inset-top,0px))] [@media(pointer:fine)]:top-[calc(0.875rem+env(safe-area-inset-top,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))]",
+            )}
+          >
+            <XIcon className="size-4" aria-hidden="true" />
+            <span className="sr-only">Close</span>
+          </SheetPrimitive.Close>
+        )}
       </SheetPrimitive.Content>
     </SheetPortal>
   );
