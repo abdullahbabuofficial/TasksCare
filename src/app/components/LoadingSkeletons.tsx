@@ -103,21 +103,24 @@ export function TableRowSkeleton({ columns = 4 }: { columns?: number }) {
 
 export function BlogCardSkeleton() {
   return (
-    <Card className="flex flex-col gap-0 overflow-hidden" aria-hidden="true">
-      <Skeleton className="h-44 w-full rounded-none bg-muted" />
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <Skeleton className="h-5 w-4/5 bg-muted" />
-        <div className="space-y-1.5 pt-1">
+    <Card
+      className="flex h-full flex-col gap-0 overflow-hidden rounded-2xl border-border/80 shadow-xs"
+      aria-hidden="true"
+    >
+      <Skeleton className="h-36 w-full shrink-0 rounded-none bg-muted" />
+      <div className="flex flex-1 flex-col gap-2.5 p-5">
+        <Skeleton className="h-6 w-4/5 bg-muted" />
+        <div className="space-y-1.5 pt-0.5">
           <Skeleton className="h-3.5 w-full bg-muted" />
           <Skeleton className="h-3.5 w-full bg-muted" />
           <Skeleton className="h-3.5 w-2/3 bg-muted" />
         </div>
-        <div className="mt-auto flex items-center justify-between pt-3">
-          <div className="flex items-center gap-3">
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+          <div className="flex items-center gap-2">
             <Skeleton className="h-5 w-24 rounded-md bg-muted" />
             <Skeleton className="h-4 w-16 bg-muted" />
           </div>
-          <Skeleton className="size-4 rounded-sm bg-muted" />
+          <Skeleton className="size-4 shrink-0 rounded-sm bg-muted" />
         </div>
       </div>
     </Card>
@@ -127,22 +130,29 @@ export function BlogCardSkeleton() {
 export function BlogDetailSkeleton() {
   return (
     <div className="mx-auto max-w-2xl space-y-6" aria-hidden="true">
-      <Skeleton className="h-10 w-24 rounded-md bg-muted md:h-8" />
-      <Skeleton className="aspect-[16/9] max-h-[340px] w-full rounded-xl bg-muted" />
+      <Skeleton className="h-11 w-24 rounded-md bg-muted md:h-9" />
       <div className="space-y-3">
-        <Skeleton className="h-8 w-4/5 bg-muted sm:h-9" />
-        <div className="flex flex-wrap items-center gap-3">
-          <Skeleton className="h-4 w-28 bg-muted" />
-          <Skeleton className="h-4 w-20 bg-muted" />
-          <Skeleton className="ml-auto h-7 w-16 rounded-md bg-muted" />
+        <Skeleton className="h-9 w-4/5 bg-muted sm:h-10" />
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Skeleton className="h-4 w-24 bg-muted" />
+            <Skeleton className="h-4 w-20 bg-muted" />
+          </div>
+          <Skeleton className="h-11 w-20 shrink-0 rounded-md bg-muted md:h-9" />
         </div>
       </div>
-      <div className="space-y-2.5 pt-2">
+      <div className="space-y-1.5 border-l-4 border-primary/20 pl-4">
+        <Skeleton className="h-4 w-full bg-muted" />
+        <Skeleton className="h-4 w-3/4 bg-muted" />
+      </div>
+      <div className="space-y-3 pt-1">
         <Skeleton className="h-4 w-full bg-muted" />
         <Skeleton className="h-4 w-11/12 bg-muted" />
         <Skeleton className="h-4 w-full bg-muted" />
         <Skeleton className="h-4 w-4/5 bg-muted" />
+        <Skeleton className="h-6 w-2/5 bg-muted pt-2" />
         <Skeleton className="h-4 w-full bg-muted" />
+        <Skeleton className="h-4 w-10/12 bg-muted" />
         <Skeleton className="h-4 w-3/4 bg-muted" />
       </div>
     </div>

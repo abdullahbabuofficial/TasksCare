@@ -10,13 +10,21 @@
  * This is intentionally minimal – no external deps needed.
  */
 
-import React from "react";
+import React, { useState } from "react";
+import { shouldHandleClientNavigation } from "@/lib/siteConfig";
+import { buildFullPath } from "@/lib/spaRouteMeta";
 
 export interface RenderMarkdownOptions {
   /** Shift rendered heading levels (e.g. `1` renders `#` as `<h2>`, capped at `<h6>`). */
   headingLevelOffset?: number;
-  /** When this matches the first `# ` heading (case-insensitive trimmed), omit it from body. */
+  /**
+   * When truthy (e.g. the outer page `<h1>` title), strip a leading `# `
+   * heading if it appears as the first non-empty block of the document so the
+   * page `<h1>` is never duplicated and `##` headings remain at level 2.
+   */
   stripLeadingTitle?: string;
+  /** Optional SPA navigation callback invoked on plain left-click of safe internal `/...` links. */
+  onInternalNavigate?: (href: string) => void;
 }
 
 export interface MarkdownHeading {
@@ -34,46 +42,57 @@ const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/;
 interface SafeUrlResult {
   safe: boolean;
   external: boolean;
+  isInternalRoute: boolean;
   href: string;
 }
 
 function sanitizeUrl(rawHref: string): SafeUrlResult {
   const trimmed = rawHref.trim();
   if (!trimmed || CONTROL_CHARS_RE.test(trimmed)) {
-    return { safe: false, external: false, href: "" };
+    return { safe: false, external: false, isInternalRoute: false, href: "" };
   }
 
   if (trimmed.startsWith("#")) {
-    return { safe: true, external: false, href: trimmed };
+    return { safe: true, external: false, isInternalRoute: false, href: trimmed };
   }
 
   // Reject protocol-relative URLs (//evil.com, /\evil.com, \/evil.com)
   if (trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.startsWith("\\/")) {
-    return { safe: false, external: false, href: "" };
+    return { safe: false, external: false, isInternalRoute: false, href: "" };
   }
 
   if (trimmed.startsWith("/")) {
     try {
       const parsed = new URL(trimmed, BASE_ORIGIN_FOR_CHECK);
       if (parsed.origin !== BASE_ORIGIN_FOR_CHECK) {
-        return { safe: false, external: false, href: "" };
+        return { safe: false, external: false, isInternalRoute: false, href: "" };
       }
-      return { safe: true, external: false, href: trimmed };
+      return {
+        safe: true,
+        external: false,
+        isInternalRoute: true,
+        href: buildFullPath(trimmed),
+      };
     } catch {
-      return { safe: false, external: false, href: "" };
+      return { safe: false, external: false, isInternalRoute: false, href: "" };
     }
   }
 
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return { safe: true, external: true, href: parsed.toString() };
+      return {
+        safe: true,
+        external: true,
+        isInternalRoute: false,
+        href: parsed.toString(),
+      };
     }
   } catch {
-    return { safe: false, external: false, href: "" };
+    return { safe: false, external: false, isInternalRoute: false, href: "" };
   }
 
-  return { safe: false, external: false, href: "" };
+  return { safe: false, external: false, isInternalRoute: false, href: "" };
 }
 
 // ── heading helpers ──────────────────────────────────────────────────────────
@@ -81,14 +100,19 @@ function sanitizeUrl(rawHref: string): SafeUrlResult {
 const HEADING_RE = /^(#{1,6})\s+(.+)$/;
 
 function stripInlineMarkdown(text: string): string {
-  return text
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/~~(.+?)~~/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .trim();
+  let current = text;
+  for (let pass = 0; pass < 4; pass++) {
+    const next = current
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/\*(.+?)\*/g, "$1")
+      .replace(/~~(.+?)~~/g, "$1")
+      .replace(/`([^`]+)`/g, "$1");
+    if (next === current) break;
+    current = next;
+  }
+  return current.trim();
 }
 
 function createSlugger() {
@@ -105,6 +129,70 @@ function createSlugger() {
   };
 }
 
+interface HeadingAnalysis {
+  strippedLeadingH1LineIndex: number;
+  effectiveOffset: number;
+  minLevel: number;
+}
+
+/**
+ * Shared heading analysis for `extractMarkdownHeadings` and `renderMarkdown`.
+ *
+ * When `stripLeadingTitle` is truthy, any leading `# ` heading appearing as the
+ * first non-empty block is always stripped — even when its wording differs
+ * slightly from the outer `<h1>` title — so the page title is never duplicated
+ * and `##` subheadings stay cleanly at level 2 for TOC extraction.
+ */
+function analyzeHeadings(
+  lines: string[],
+  options?: RenderMarkdownOptions,
+): HeadingAnalysis {
+  const offset = options?.headingLevelOffset ?? 0;
+  const shouldStripLeadingH1 = Boolean(options?.stripLeadingTitle?.trim());
+
+  let strippedLeadingH1LineIndex = -1;
+  if (shouldStripLeadingH1) {
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      if (line.trim() === "") continue;
+      if (!line.startsWith("```")) {
+        const match = line.match(HEADING_RE);
+        if (match && match[1].length === 1) {
+          strippedLeadingH1LineIndex = idx;
+        }
+      }
+      break;
+    }
+  }
+
+  let hasRemainingH1 = false;
+  if (offset > 0) {
+    let inFence = false;
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      if (line.startsWith("```")) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence || idx === strippedLeadingH1LineIndex) continue;
+      const hm = line.match(HEADING_RE);
+      if (hm && hm[1].length === 1) {
+        hasRemainingH1 = true;
+        break;
+      }
+    }
+  }
+
+  return {
+    strippedLeadingH1LineIndex,
+    effectiveOffset: hasRemainingH1 ? offset : 0,
+    minLevel: offset > 0 ? 2 : 1,
+  };
+}
+
+const HEADING_FOCUS_CLASS =
+  "outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring/50";
+
 function renderHeadingElement(
   level: number,
   key: number,
@@ -114,37 +202,67 @@ function renderHeadingElement(
   switch (level) {
     case 1:
       return (
-        <h1 key={key} id={id} className="mb-4 mt-8 scroll-mt-24 break-words text-2xl font-bold">
+        <h1
+          key={key}
+          id={id}
+          tabIndex={-1}
+          className={`mb-2.5 mt-6 break-words text-2xl font-bold first:mt-0 ${HEADING_FOCUS_CLASS}`}
+        >
           {children}
         </h1>
       );
     case 2:
       return (
-        <h2 key={key} id={id} className="mb-3 mt-8 scroll-mt-24 break-words text-xl font-bold">
+        <h2
+          key={key}
+          id={id}
+          tabIndex={-1}
+          className={`mb-2.5 mt-6 break-words text-xl font-bold first:mt-0 ${HEADING_FOCUS_CLASS}`}
+        >
           {children}
         </h2>
       );
     case 3:
       return (
-        <h3 key={key} id={id} className="mb-2 mt-6 scroll-mt-24 break-words text-lg font-semibold">
+        <h3
+          key={key}
+          id={id}
+          tabIndex={-1}
+          className={`mb-2.5 mt-6 break-words text-lg font-semibold first:mt-0 ${HEADING_FOCUS_CLASS}`}
+        >
           {children}
         </h3>
       );
     case 4:
       return (
-        <h4 key={key} id={id} className="mb-2 mt-5 scroll-mt-24 break-words text-base font-semibold">
+        <h4
+          key={key}
+          id={id}
+          tabIndex={-1}
+          className={`mb-2 mt-5 break-words text-base font-semibold first:mt-0 ${HEADING_FOCUS_CLASS}`}
+        >
           {children}
         </h4>
       );
     case 5:
       return (
-        <h5 key={key} id={id} className="mb-2 mt-4 scroll-mt-24 break-words text-sm font-semibold">
+        <h5
+          key={key}
+          id={id}
+          tabIndex={-1}
+          className={`mb-1.5 mt-4 break-words text-sm font-semibold first:mt-0 ${HEADING_FOCUS_CLASS}`}
+        >
           {children}
         </h5>
       );
     default:
       return (
-        <h6 key={key} id={id} className="mb-2 mt-4 scroll-mt-24 break-words text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h6
+          key={key}
+          id={id}
+          tabIndex={-1}
+          className={`mb-1.5 mt-4 break-words text-xs font-semibold uppercase tracking-wide text-muted-foreground first:mt-0 ${HEADING_FOCUS_CLASS}`}
+        >
           {children}
         </h6>
       );
@@ -160,33 +278,13 @@ export function extractMarkdownHeadings(
   options?: RenderMarkdownOptions,
 ): MarkdownHeading[] {
   const safeMarkdown = typeof markdown === "string" ? markdown : "";
-  const offset = options?.headingLevelOffset ?? 0;
-  const normalizedStripTitle = options?.stripLeadingTitle?.trim().toLowerCase();
   const slugify = createSlugger();
   const lines = safeMarkdown.split("\n");
+  const { strippedLeadingH1LineIndex, effectiveOffset, minLevel } = analyzeHeadings(
+    lines,
+    options,
+  );
   const headings: MarkdownHeading[] = [];
-  let seenFirstH1 = false;
-  let hasDifferentH1 = false;
-  if (offset > 0) {
-    let inFence = false;
-    for (const line of lines) {
-      if (line.startsWith("```")) {
-        inFence = !inFence;
-        continue;
-      }
-      if (inFence) continue;
-      const hm = line.match(HEADING_RE);
-      if (hm && hm[1].length === 1) {
-        const plain = stripInlineMarkdown(hm[2].trim()).toLowerCase();
-        if (!normalizedStripTitle || plain !== normalizedStripTitle) {
-          hasDifferentH1 = true;
-          break;
-        }
-      }
-    }
-  }
-  const effectiveOffset = hasDifferentH1 ? offset : 0;
-  const minLevel = offset > 0 ? 2 : 1;
   let i = 0;
 
   while (i < lines.length) {
@@ -200,18 +298,16 @@ export function extractMarkdownHeadings(
       continue;
     }
 
+    if (i === strippedLeadingH1LineIndex) {
+      i++;
+      continue;
+    }
+
     const match = raw.match(HEADING_RE);
     if (match) {
       const rawLevel = match[1].length;
       const rawText = match[2].trim();
       const plainText = stripInlineMarkdown(rawText);
-      if (rawLevel === 1 && !seenFirstH1) {
-        seenFirstH1 = true;
-        if (normalizedStripTitle && plainText.toLowerCase() === normalizedStripTitle) {
-          i++;
-          continue;
-        }
-      }
       const level = Math.min(6, Math.max(minLevel, rawLevel + effectiveOffset));
       headings.push({
         id: slugify(rawText),
@@ -266,47 +362,130 @@ function alignClass(alignment: "left" | "center" | "right" | undefined): string 
   return "text-left";
 }
 
-// ── inline ──────────────────────────────────────────────────────────────────
+// ── images & inline ──────────────────────────────────────────────────────────
 
-const INLINE_RE =
-  /(\*\*(.+?)\*\*|\*(.+?)\*|~~(.+?)~~|`([^`]+)`|!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\))/g;
+const INLINE_PATTERN =
+  "(\\*\\*(.+?)\\*\\*|\\*(.+?)\\*|~~(.+?)~~|`([^`]+)`|!\\[([^\\]]*)\\]\\(([^)]+)\\)|\\[([^\\]]+)\\]\\(([^)]+)\\))";
+const MAX_INLINE_DEPTH = 6;
 
 const STANDALONE_IMAGE_RE = /^!\[([^\]]*)\]\(([^)]+)\)$/;
 
-function renderImageNode(alt: string, rawSrc: string, key: number): React.ReactNode {
+function MarkdownImage({
+  src,
+  alt,
+  standalone,
+}: {
+  src: string;
+  alt: string;
+  standalone: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    if (standalone) {
+      return (
+        <figure className="my-5 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-xs text-muted-foreground">
+          {alt || "Image unavailable"}
+        </figure>
+      );
+    }
+    return (
+      <span className="inline-block rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+        {alt || "Image unavailable"}
+      </span>
+    );
+  }
+
+  if (standalone) {
+    return (
+      <figure className="my-5 space-y-2">
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="block h-auto max-w-full rounded-xl border border-border/80 bg-muted/40"
+        />
+        {alt && (
+          <figcaption className="text-center text-xs text-muted-foreground">
+            {alt}
+          </figcaption>
+        )}
+      </figure>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="my-2 inline-block h-auto max-w-full rounded-lg border border-border/80 align-middle"
+    />
+  );
+}
+
+function renderImageNode(
+  alt: string,
+  rawSrc: string,
+  key: number,
+  standalone: boolean,
+): React.ReactNode {
   const checked = sanitizeUrl(rawSrc);
   if (!checked.safe) {
     return alt ? <span key={key}>{alt}</span> : null;
   }
   return (
-    <img
+    <MarkdownImage
       key={key}
       src={checked.href}
       alt={alt}
-      loading="lazy"
-      decoding="async"
-      className="my-4 h-auto max-w-full rounded-xl border"
+      standalone={standalone}
     />
   );
 }
 
-function renderInline(text: string): React.ReactNode {
+function renderInline(
+  text: string,
+  options?: RenderMarkdownOptions,
+  depth = 0,
+  insideLink = false,
+): React.ReactNode {
+  if (depth >= MAX_INLINE_DEPTH) {
+    return text;
+  }
+
+  const inlineRe = new RegExp(INLINE_PATTERN, "g");
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let key = 0;
   let match: RegExpExecArray | null;
 
-  INLINE_RE.lastIndex = 0;
-  while ((match = INLINE_RE.exec(text)) !== null) {
+  while ((match = inlineRe.exec(text)) !== null) {
     if (match.index > lastIndex) {
       parts.push(text.slice(lastIndex, match.index));
     }
     if (match[2] !== undefined) {
-      parts.push(<strong key={key++}>{match[2]}</strong>);
+      parts.push(
+        <strong key={key++}>
+          {renderInline(match[2], options, depth + 1, insideLink)}
+        </strong>,
+      );
     } else if (match[3] !== undefined) {
-      parts.push(<em key={key++}>{match[3]}</em>);
+      parts.push(
+        <em key={key++}>
+          {renderInline(match[3], options, depth + 1, insideLink)}
+        </em>,
+      );
     } else if (match[4] !== undefined) {
-      parts.push(<del key={key++}>{match[4]}</del>);
+      parts.push(
+        <del key={key++}>
+          {renderInline(match[4], options, depth + 1, insideLink)}
+        </del>,
+      );
     } else if (match[5] !== undefined) {
       parts.push(
         <code
@@ -317,24 +496,40 @@ function renderInline(text: string): React.ReactNode {
         </code>,
       );
     } else if (match[6] !== undefined && match[7] !== undefined) {
-      parts.push(renderImageNode(match[6], match[7], key++));
+      parts.push(renderImageNode(match[6], match[7], key++, false));
     } else if (match[8] !== undefined && match[9] !== undefined) {
-      const checked = sanitizeUrl(match[9]);
-      parts.push(
-        checked.safe ? (
-          <a
-            key={key++}
-            href={checked.href}
-            target={checked.external ? "_blank" : undefined}
-            rel={checked.external ? "noopener noreferrer" : undefined}
-            className="rounded-sm text-primary underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [overflow-wrap:anywhere]"
-          >
-            {match[8]}
-          </a>
-        ) : (
-          <span key={key++}>{match[8]}</span>
-        ),
-      );
+      const linkContent = renderInline(match[8], options, depth + 1, true);
+      if (insideLink) {
+        parts.push(<React.Fragment key={key++}>{linkContent}</React.Fragment>);
+      } else {
+        const checked = sanitizeUrl(match[9]);
+        const onInternalNavigate = options?.onInternalNavigate;
+        const handleInternalClick =
+          !checked.external && checked.isInternalRoute && onInternalNavigate
+            ? (event: React.MouseEvent<HTMLAnchorElement>) => {
+                if (!shouldHandleClientNavigation(event)) return;
+                event.preventDefault();
+                onInternalNavigate(checked.href);
+              }
+            : undefined;
+
+        parts.push(
+          checked.safe ? (
+            <a
+              key={key++}
+              href={checked.href}
+              target={checked.external ? "_blank" : undefined}
+              rel={checked.external ? "noopener noreferrer" : undefined}
+              onClick={handleInternalClick}
+              className="rounded-sm text-primary underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [overflow-wrap:anywhere]"
+            >
+              {linkContent}
+            </a>
+          ) : (
+            <span key={key++}>{linkContent}</span>
+          ),
+        );
+      }
     }
     lastIndex = match.index + match[0].length;
   }
@@ -355,33 +550,13 @@ export function renderMarkdown(
   options?: RenderMarkdownOptions,
 ): React.ReactNode {
   const safeContent = typeof content === "string" ? content : "";
-  const offset = options?.headingLevelOffset ?? 0;
-  const normalizedStripTitle = options?.stripLeadingTitle?.trim().toLowerCase();
   const slugify = createSlugger();
   const lines = safeContent.split("\n");
+  const { strippedLeadingH1LineIndex, effectiveOffset, minLevel } = analyzeHeadings(
+    lines,
+    options,
+  );
   const nodes: React.ReactNode[] = [];
-  let seenFirstH1 = false;
-  let hasDifferentH1 = false;
-  if (offset > 0) {
-    let inFence = false;
-    for (const line of lines) {
-      if (line.startsWith("```")) {
-        inFence = !inFence;
-        continue;
-      }
-      if (inFence) continue;
-      const hm = line.match(HEADING_RE);
-      if (hm && hm[1].length === 1) {
-        const plain = stripInlineMarkdown(hm[2].trim()).toLowerCase();
-        if (!normalizedStripTitle || plain !== normalizedStripTitle) {
-          hasDifferentH1 = true;
-          break;
-        }
-      }
-    }
-  }
-  const effectiveOffset = hasDifferentH1 ? offset : 0;
-  const minLevel = offset > 0 ? 2 : 1;
   let i = 0;
 
   while (i < lines.length) {
@@ -400,8 +575,10 @@ export function renderMarkdown(
       nodes.push(
         <pre
           key={blockKey}
+          role="region"
+          aria-label="Code example"
           tabIndex={0}
-          className="my-4 overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm leading-relaxed"
+          className="my-4 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-4 font-mono text-sm leading-relaxed"
         >
           <code className={lang ? `language-${lang}` : undefined}>
             {codeLines.join("\n")}
@@ -435,12 +612,12 @@ export function renderMarkdown(
       nodes.push(
         <div
           key={blockKey}
-          className="my-6 w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border"
+          className="scroll-fade-x my-6 w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border"
           role="region"
           aria-label="Article data table"
           tabIndex={0}
         >
-          <table className="w-full min-w-max border-collapse text-sm [overflow-wrap:normal]">
+          <table className="w-full min-w-[32rem] border-collapse text-sm [overflow-wrap:normal]">
             <thead className="bg-muted/60">
               <tr className="border-b">
                 {headers.map((cell, ci) => (
@@ -449,7 +626,7 @@ export function renderMarkdown(
                     scope="col"
                     className={`px-3 py-2 align-top font-semibold ${alignClass(alignments[ci])}`}
                   >
-                    {renderInline(cell)}
+                    {renderInline(cell, options)}
                   </th>
                 ))}
               </tr>
@@ -462,7 +639,7 @@ export function renderMarkdown(
                       key={ci}
                       className={`px-3 py-2 align-top ${alignClass(alignments[ci])}`}
                     >
-                      {renderInline(row[ci] ?? "")}
+                      {renderInline(row[ci] ?? "", options)}
                     </td>
                   ))}
                 </tr>
@@ -475,20 +652,24 @@ export function renderMarkdown(
     }
 
     // ── headings ─────────────────────────────────────────────────────────────
+    if (i === strippedLeadingH1LineIndex) {
+      i++;
+      continue;
+    }
+
     const headingMatch = raw.match(HEADING_RE);
     if (headingMatch) {
       const rawLevel = headingMatch[1].length;
       const headingText = headingMatch[2].trim();
-      const plainText = stripInlineMarkdown(headingText);
-      if (rawLevel === 1 && !seenFirstH1) {
-        seenFirstH1 = true;
-        if (normalizedStripTitle && plainText.toLowerCase() === normalizedStripTitle) {
-          i++;
-          continue;
-        }
-      }
       const level = Math.min(6, Math.max(minLevel, rawLevel + effectiveOffset));
-      nodes.push(renderHeadingElement(level, blockKey, slugify(headingText), renderInline(headingText)));
+      nodes.push(
+        renderHeadingElement(
+          level,
+          blockKey,
+          slugify(headingText),
+          renderInline(headingText, options),
+        ),
+      );
       i++;
       continue;
     }
@@ -501,7 +682,7 @@ export function renderMarkdown(
     } else if (STANDALONE_IMAGE_RE.test(raw.trim())) {
       const imgMatch = raw.trim().match(STANDALONE_IMAGE_RE);
       if (imgMatch) {
-        nodes.push(renderImageNode(imgMatch[1], imgMatch[2], blockKey));
+        nodes.push(renderImageNode(imgMatch[1], imgMatch[2], blockKey, true));
       }
 
       // ── blockquote ─────────────────────────────────────────────────────────
@@ -514,11 +695,11 @@ export function renderMarkdown(
       nodes.push(
         <blockquote
           key={blockKey}
-          className="my-4 break-words border-l-4 border-primary/50 pl-4 italic text-muted-foreground"
+          className="my-4 space-y-2 break-words border-l-4 border-primary/50 pl-4 italic text-muted-foreground"
         >
           {quoteLines.map((l, j) => (
             <p key={j} className="break-words">
-              {renderInline(l)}
+              {renderInline(l, options)}
             </p>
           ))}
         </blockquote>,
@@ -533,10 +714,10 @@ export function renderMarkdown(
         i++;
       }
       nodes.push(
-        <ul key={blockKey} className="my-3 list-inside list-disc space-y-1">
+        <ul key={blockKey} className="my-3.5 list-outside list-disc space-y-1.5 pl-5">
           {items.map((item, j) => (
             <li key={j} className="break-words leading-relaxed">
-              {renderInline(item)}
+              {renderInline(item, options)}
             </li>
           ))}
         </ul>,
@@ -551,25 +732,25 @@ export function renderMarkdown(
         i++;
       }
       nodes.push(
-        <ol key={blockKey} className="my-3 list-inside list-decimal space-y-1">
+        <ol key={blockKey} className="my-3.5 list-outside list-decimal space-y-1.5 pl-5">
           {items.map((item, j) => (
             <li key={j} className="break-words leading-relaxed">
-              {renderInline(item)}
+              {renderInline(item, options)}
             </li>
           ))}
         </ol>,
       );
       continue;
 
-      // ── blank line ─────────────────────────────────────────────────────────
+      // ── blank line (collapsed; rely on semantic block margins) ──────────────
     } else if (raw.trim() === "") {
-      nodes.push(<div key={blockKey} className="h-3" aria-hidden="true" />);
+      // Intentionally omitted so headings stay visually coupled to opening prose.
 
       // ── paragraph ──────────────────────────────────────────────────────────
     } else {
       nodes.push(
-        <p key={blockKey} className="break-words leading-relaxed">
-          {renderInline(raw)}
+        <p key={blockKey} className="my-3.5 break-words leading-relaxed first:mt-0 last:mb-0">
+          {renderInline(raw, options)}
         </p>,
       );
     }
