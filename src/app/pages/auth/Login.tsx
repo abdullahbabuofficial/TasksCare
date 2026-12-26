@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Mail, Lock, ArrowRight, AlertCircle } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -6,6 +6,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Checkbox } from "../../components/ui/checkbox";
 import { AuthLayout } from "../../components/AuthLayout";
+import { navigateToPublicPath } from "../../components/AuthCardShell";
 import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 import { PasswordInput } from "@/app/components/PasswordInput";
 import { toast } from "sonner";
@@ -15,6 +16,9 @@ import {
   setRememberMePreference,
 } from "@/lib/api/supabaseClient";
 import { isValidEmail } from "@/lib/validators";
+import { buildFullPath } from "@/lib/spaRouteMeta";
+import { isAdminSubdomain } from "@/lib/siteUrl";
+import { isNativeApp } from "@/lib/nativePlatform";
 
 interface LoginProps {
   onLogin?: () => void;
@@ -52,11 +56,25 @@ export function Login({
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [submitError, setSubmitError] = useState("");
+  const [isSuspendedError, setIsSuspendedError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const inFlightRef = useRef(false);
+  const hasAttemptedSubmitRef = useRef(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
+  const submitErrorRef = useRef<HTMLDivElement>(null);
+
+  const canLinkSupport = !isAdminSubdomain() && !isNativeApp();
+
+  useEffect(() => {
+    if (!submitError) return;
+    const rafId = window.requestAnimationFrame(() => {
+      submitErrorRef.current?.scrollIntoView({ block: "center" });
+      submitErrorRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [submitError]);
 
   const validateEmail = (value: string) => {
     if (!value.trim()) {
@@ -64,7 +82,7 @@ export function Login({
       return false;
     }
     if (!isValidEmail(value)) {
-      setEmailError("Invalid email format");
+      setEmailError("Please enter a valid email address");
       return false;
     }
     setEmailError("");
@@ -76,16 +94,13 @@ export function Login({
       setPasswordError("Password is required");
       return false;
     }
-    if (value.length < 8) {
-      setPasswordError("Password must be at least 8 characters");
-      return false;
-    }
     setPasswordError("");
     return true;
   };
 
   const handleLogin = async () => {
     if (inFlightRef.current) return;
+    hasAttemptedSubmitRef.current = true;
 
     const isEmailValid = validateEmail(email);
     const isPasswordValid = validatePassword(password);
@@ -94,12 +109,12 @@ export function Login({
       const target = !isEmailValid ? emailInputRef.current : passwordInputRef.current;
       target?.scrollIntoView({ block: "center" });
       target?.focus({ preventScroll: true });
-      toast.error("Please fix the errors before continuing");
       return;
     }
 
     const normalizedEmail = email.trim();
     setSubmitError("");
+    setIsSuspendedError(false);
     inFlightRef.current = true;
     setIsLoading(true);
 
@@ -112,9 +127,7 @@ export function Login({
       });
 
       if (error) {
-        const message = error.message || "Unable to sign in with those credentials";
-        setSubmitError(message);
-        toast.error(message);
+        setSubmitError(error.message || "Unable to sign in with those credentials.");
         return;
       }
 
@@ -131,17 +144,14 @@ export function Login({
             console.error("Error verifying account status:", profileError);
           }
           await supabase.auth.signOut().catch(() => undefined);
-          const message = "Unable to verify your account status. Please try again.";
-          setSubmitError(message);
-          toast.error(message);
+          setSubmitError("Unable to verify your account status. Please try again.");
           return;
         }
 
         if (profile.status === "suspended") {
           await supabase.auth.signOut().catch(() => undefined);
-          const message = "Your account is suspended. Contact support.";
-          setSubmitError(message);
-          toast.error(message);
+          setIsSuspendedError(true);
+          setSubmitError("Your account has been suspended.");
           return;
         }
       }
@@ -150,12 +160,11 @@ export function Login({
       setEmail("");
       setPassword("");
       setSubmitError("");
+      setIsSuspendedError(false);
       onLogin?.();
     } catch (error) {
       console.error("Error signing in:", error);
-      const message = "Failed to sign in. Please try again.";
-      setSubmitError(message);
-      toast.error(message);
+      setSubmitError("Failed to sign in. Please try again.");
     } finally {
       inFlightRef.current = false;
       setIsLoading(false);
@@ -189,22 +198,43 @@ export function Login({
           void handleLogin();
         }}
         noValidate
-        className="mt-7 flex flex-col gap-4"
+        className="mt-6 flex flex-col gap-4"
       >
+        {!hideGoogleSignIn && (
+          <GoogleSignInButton
+            label="Continue with Google"
+            dividerPosition="bottom"
+            disabled={isLoading}
+          />
+        )}
+
         {submitError && (
           <div
+            ref={submitErrorRef}
+            tabIndex={-1}
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive-text"
+            className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive-text focus:outline-none focus:ring-2 focus:ring-destructive/40"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{submitError}</span>
+            <div className="space-y-1">
+              <p>{submitError}</p>
+              {isSuspendedError && canLinkSupport && (
+                <a
+                  href={buildFullPath("/contact")}
+                  onClick={(e) => navigateToPublicPath(e, "/contact")}
+                  className="inline-flex min-h-9 items-center font-semibold underline underline-offset-4 hover:opacity-90 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                  Contact support
+                </a>
+              )}
+            </div>
           </div>
         )}
 
         <fieldset disabled={isLoading} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           <div>
             <Label htmlFor="email" className="text-sm font-medium">
-              Email Address
+              Email address
             </Label>
             <div className="relative mt-2">
               <Mail
@@ -224,11 +254,15 @@ export function Login({
                 enterKeyHint="next"
                 placeholder="you@example.com"
                 value={email}
+                aria-required="true"
                 aria-invalid={Boolean(emailError)}
                 aria-describedby={emailError ? "login-email-error" : undefined}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  if (submitError) setSubmitError("");
+                  if (submitError) {
+                    setSubmitError("");
+                    setIsSuspendedError(false);
+                  }
                   if (emailError) validateEmail(e.target.value);
                 }}
                 onKeyDown={(e) => {
@@ -237,34 +271,25 @@ export function Login({
                     passwordInputRef.current?.focus();
                   }
                 }}
-                onBlur={() => validateEmail(email)}
+                onBlur={() => {
+                  if (email.trim() || hasAttemptedSubmitRef.current) {
+                    validateEmail(email);
+                  }
+                }}
                 className={`h-11 pl-10 ${emailError ? "border-destructive" : ""}`}
               />
             </div>
             {emailError && (
-              <p id="login-email-error" role="alert" className="mt-1.5 text-xs text-destructive">
+              <p id="login-email-error" role="alert" className="mt-1.5 text-xs text-destructive-text">
                 {emailError}
               </p>
             )}
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="password" className="text-sm font-medium">
-                Password
-              </Label>
-              {!hideForgotPassword && (
-                <Button
-                  type="button"
-                  variant="link"
-                  className="-my-2.5 -mr-1 inline-flex h-auto min-h-11 items-center px-1 text-xs font-medium [@media(pointer:fine)]:-my-2 [@media(pointer:fine)]:min-h-9"
-                  disabled={isLoading}
-                  onClick={() => onNavigateToForgotPassword?.()}
-                >
-                  Forgot password?
-                </Button>
-              )}
-            </div>
+            <Label htmlFor="password" className="text-sm font-medium">
+              Password
+            </Label>
             <div className="relative mt-2">
               <Lock
                 className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
@@ -278,38 +303,58 @@ export function Login({
                 enterKeyHint="go"
                 placeholder="••••••••"
                 value={password}
+                aria-required="true"
                 aria-invalid={Boolean(passwordError)}
                 aria-describedby={passwordError ? "login-password-error" : undefined}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  if (submitError) setSubmitError("");
+                  if (submitError) {
+                    setSubmitError("");
+                    setIsSuspendedError(false);
+                  }
                   if (passwordError) validatePassword(e.target.value);
                 }}
-                onBlur={() => validatePassword(password)}
+                onBlur={() => {
+                  if (password || hasAttemptedSubmitRef.current) {
+                    validatePassword(password);
+                  }
+                }}
                 className={`h-11 pl-10 ${passwordError ? "border-destructive" : ""}`}
               />
             </div>
             {passwordError && (
-              <p id="login-password-error" role="alert" className="mt-1.5 text-xs text-destructive">
+              <p id="login-password-error" role="alert" className="mt-1.5 text-xs text-destructive-text">
                 {passwordError}
               </p>
             )}
           </div>
 
-          <div className="flex min-h-11 items-center gap-2.5 py-2">
-            <Checkbox
-              id="remember"
-              aria-labelledby="remember-label"
-              checked={rememberMe}
-              onCheckedChange={(v) => setRememberMe(v === true)}
-            />
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <label
               id="remember-label"
               htmlFor="remember"
-              className="cursor-pointer select-none text-sm text-muted-foreground"
+              className="inline-flex min-h-11 cursor-pointer select-none items-center gap-2.5 text-sm text-muted-foreground [@media(pointer:fine)]:min-h-9"
             >
-              Keep me signed in
+              <Checkbox
+                id="remember"
+                aria-labelledby="remember-label"
+                checked={rememberMe}
+                onCheckedChange={(v) => setRememberMe(v === true)}
+              />
+              <span>Keep me signed in</span>
             </label>
+
+            {!hideForgotPassword && (
+              <Button
+                type="button"
+                variant="link"
+                className="inline-flex h-auto min-h-11 items-center px-1 text-xs font-medium [@media(pointer:fine)]:min-h-9"
+                disabled={isLoading}
+                onClick={() => onNavigateToForgotPassword?.()}
+              >
+                Forgot password?
+              </Button>
+            )}
           </div>
 
           <Button
@@ -319,7 +364,7 @@ export function Login({
             loading={isLoading}
           >
             {isLoading ? (
-              "Signing in..."
+              "Signing in…"
             ) : (
               <>
                 Sign in
@@ -331,10 +376,6 @@ export function Login({
             )}
           </Button>
         </fieldset>
-
-        {!hideGoogleSignIn && (
-          <GoogleSignInButton label="Continue with Google" disabled={isLoading} />
-        )}
 
         {hideRegister ? (
           showSignUpsPausedNote && (
@@ -348,7 +389,7 @@ export function Login({
             <Button
               type="button"
               variant="link"
-              className="inline-flex h-auto min-h-11 items-center px-0 text-sm font-semibold [@media(pointer:fine)]:min-h-9"
+              className="inline-flex h-auto min-h-11 items-center px-1.5 text-sm font-semibold [@media(pointer:fine)]:min-h-9"
               disabled={isLoading}
               onClick={() => onNavigateToRegister?.()}
             >

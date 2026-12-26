@@ -32,6 +32,7 @@ interface UploadProofProps {
   objectFit?: "cover" | "contain";
   capture?: "environment" | "user";
   invalid?: boolean;
+  ariaDescribedBy?: string;
 }
 
 export function UploadProof({
@@ -46,6 +47,7 @@ export function UploadProof({
   objectFit = "contain",
   capture,
   invalid = false,
+  ariaDescribedBy,
 }: UploadProofProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [failedPreview, setFailedPreview] = useState<string | null>(null);
@@ -112,7 +114,7 @@ export function UploadProof({
 
   if (preview) {
     return (
-      <Card className="relative gap-0 overflow-hidden bg-muted/30">
+      <Card className="relative gap-0 overflow-hidden bg-muted/30 focus-within:ring-2 focus-within:ring-ring/50">
         {previewError ? (
           <div
             role="alert"
@@ -148,6 +150,8 @@ export function UploadProof({
                 className="sr-only"
                 accept={ACCEPT_IMAGE_ATTR}
                 capture={capture}
+                aria-invalid={invalid || undefined}
+                aria-describedby={ariaDescribedBy}
                 onChange={handleFileInput}
               />
               <Button
@@ -223,6 +227,7 @@ export function UploadProof({
           accept={ACCEPT_IMAGE_ATTR}
           capture={capture}
           aria-invalid={invalid || undefined}
+          aria-describedby={ariaDescribedBy}
           onChange={handleFileInput}
         />
       </label>

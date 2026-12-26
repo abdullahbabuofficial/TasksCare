@@ -31,13 +31,25 @@ interface GoogleSignInButtonProps {
   /** Button label — e.g. "Continue with Google" or "Sign up with Google". */
   label?: string;
   disabled?: boolean;
+  /** Place the visual divider above ("top") or below ("bottom") the Google button. */
+  dividerPosition?: "top" | "bottom";
+  /** Optional text shown inside the visual divider. */
+  dividerLabel?: string;
+  /** Optional hook invoked right before redirecting to Google OAuth (e.g. persist referral code). */
+  onBeforeRedirect?: () => void;
 }
 
 /**
  * One-click Google sign-in / sign-up. Same button handles both — Supabase creates
- * the account on first Google login. Shows an "or" divider above itself.
+ * the account on first Google login.
  */
-export function GoogleSignInButton({ label = "Continue with Google", disabled = false }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({
+  label = "Continue with Google",
+  disabled = false,
+  dividerPosition = "top",
+  dividerLabel,
+  onBeforeRedirect,
+}: GoogleSignInButtonProps) {
   const [isRedirecting, setIsRedirecting] = useState(false);
   const inFlightRef = useRef(false);
 
@@ -59,6 +71,7 @@ export function GoogleSignInButton({ label = "Continue with Google", disabled = 
     inFlightRef.current = true;
     setIsRedirecting(true);
     try {
+      onBeforeRedirect?.();
       const { error } = await signInWithGoogle();
       if (error) {
         inFlightRef.current = false;
@@ -73,25 +86,47 @@ export function GoogleSignInButton({ label = "Continue with Google", disabled = 
     }
   };
 
+  const resolvedDividerLabel =
+    dividerLabel ?? (dividerPosition === "bottom" ? "or continue with email" : "or");
+
+  const divider = (
+    <div className="flex items-center gap-3" aria-hidden="true">
+      <span className="h-px flex-1 bg-border" />
+      <span className="text-xs font-medium tracking-wide text-muted-foreground">
+        {resolvedDividerLabel}
+      </span>
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  );
+
+  const button = (
+    <Button
+      type="button"
+      variant="outline"
+      size="lg"
+      className="h-11 w-full gap-3 text-sm font-semibold"
+      loading={isRedirecting}
+      disabled={disabled}
+      onClick={handleClick}
+    >
+      {!isRedirecting && <GoogleIcon className="size-5" />}
+      {isRedirecting ? "Redirecting…" : label}
+    </Button>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3" role="separator" aria-label="or">
-        <span className="h-px flex-1 bg-border" />
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">or</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="h-11 w-full gap-3 text-sm font-semibold"
-        loading={isRedirecting}
-        disabled={disabled}
-        onClick={handleClick}
-      >
-        {!isRedirecting && <GoogleIcon className="size-5" />}
-        {isRedirecting ? "Redirecting…" : label}
-      </Button>
+      {dividerPosition === "top" ? (
+        <>
+          {divider}
+          {button}
+        </>
+      ) : (
+        <>
+          {button}
+          {divider}
+        </>
+      )}
     </div>
   );
 }

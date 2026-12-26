@@ -22,6 +22,8 @@ import {
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { isNativeApp } from "@/lib/nativePlatform";
 import { isAdminSubdomain } from "@/lib/siteUrl";
+import { stripBasePath } from "@/lib/siteConfig";
+import { normalizeReferralCodeInput } from "@/lib/referralCode";
 import type { Announcement, LeaderboardData, ReferralNode, Submission, Task, Transaction, User } from "@/lib/models";
 import {
   clearRegistrationToken,
@@ -179,12 +181,43 @@ function buildStubFromSession(su: AuthUser, stubRole: UserRole): User {
   };
 }
 
+function resolveInitialAuthStep(): AuthStep {
+  if (typeof window === "undefined") return "login";
+  if (isAdminSubdomain()) return "login";
+
+  const path = stripBasePath(window.location.pathname);
+  switch (path) {
+    case "/sign-in":
+    case "/auth/login":
+    case "/forgot-password":
+    case "/forgot-password/verify":
+      return "login";
+    case "/sign-up":
+    case "/auth/register":
+      return "register";
+    case "/verify":
+    case "/auth/otp":
+      return "otp";
+    case "/choose-role":
+    case "/auth/role-select":
+      return "role-select";
+    case "/onboarding":
+    case "/auth/kyc":
+      return "kyc";
+    case "/auth":
+    case "/auth/splash":
+      return "splash";
+    default:
+      return isNativeApp() ? "splash" : "login";
+  }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<UserRole>("user");
   const [currency, setCurrency] = useState<Currency>("USD");
   const [activeTab, setActiveTab] = useState("home");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [authStep, setAuthStep] = useState<AuthStep>("splash");
+  const [authStep, setAuthStep] = useState<AuthStep>(resolveInitialAuthStep);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pendingRole, setPendingRole] = useState<"user" | "agent" | null>(null);
   const [pendingRegistration, setPendingRegistration] = useState<PendingRegistrationWithToken | null>(null);
@@ -427,6 +460,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setRole(profile.role);
           setHasSessionWithoutProfile(false);
           setSessionStubUser(null);
+
+          // Consume any pending referral code captured prior to OAuth sign-in.
+          // Note: `guard_profile_sensitive_updates` prevents direct browser writes to
+          // `profiles.referred_by`, and no client-callable referral-claim RPC is deployed
+          // yet — so for fresh OAuth accounts with no `referred_by`, preserve the
+          // normalized code in user_metadata best-effort without throwing, and always
+          // clear localStorage so stale codes cannot leak across accounts.
+          try {
+            const rawPendingRef = localStorage.getItem("pending_referral_code");
+            if (rawPendingRef) {
+              const normalizedPendingRef = normalizeReferralCodeInput(rawPendingRef);
+              localStorage.removeItem("pending_referral_code");
+
+              if (
+                !profile.referredBy &&
+                normalizedPendingRef &&
+                normalizedPendingRef !== profile.referralCode &&
+                normalizedPendingRef !== profile.id
+              ) {
+                const provider =
+                  typeof session.user.app_metadata?.provider === "string"
+                    ? session.user.app_metadata.provider
+                    : "";
+                const createdAtMs = Date.parse(session.user.created_at ?? "");
+                const isFreshOAuthSignup =
+                  provider !== "" &&
+                  provider !== "email" &&
+                  Number.isFinite(createdAtMs) &&
+                  Date.now() - createdAtMs <= 15 * 60 * 1000;
+                const existingMetaRef = session.user.user_metadata?.pending_referral_code;
+
+                if (isFreshOAuthSignup && existingMetaRef !== normalizedPendingRef) {
+                  void sb.auth
+                    .updateUser({
+                      data: { pending_referral_code: normalizedPendingRef },
+                    })
+                    .catch(() => {});
+                }
+              }
+            }
+          } catch {
+            // Storage may be unavailable in private browsing or restricted WebViews.
+          }
         } else {
           hydratedAuthUserIdRef.current = null;
           setRemoteUser(null);

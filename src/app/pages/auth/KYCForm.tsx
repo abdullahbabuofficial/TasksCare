@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { User, Phone, MapPin, FileText } from "lucide-react";
+import { User, Phone, MapPin, FileText, ArrowLeft } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
-import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { BrandLogo } from "../../components/BrandLogo";
-import { ThemeToggleButton } from "../../components/ThemeToggleButton";
+import { AuthCardShell } from "../../components/AuthCardShell";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
@@ -41,6 +39,7 @@ export interface KYCFormSubmission {
 
 interface KYCFormProps {
   initialFullName?: string;
+  onBack?: () => void;
   onComplete?: (data?: KYCFormSubmission) => Promise<void> | void;
 }
 
@@ -147,7 +146,7 @@ function getMaxBirthDate(today = new Date()): string {
   return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
+export function KYCForm({ initialFullName, onBack, onComplete }: KYCFormProps) {
   const [formData, setFormData] = useState({
     fullName: initialFullName?.trim() ?? "",
     phone: "",
@@ -165,6 +164,7 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
     null,
   );
   const inFlightRef = useRef(false);
+  const mountedRef = useRef(true);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const dobInputRef = useRef<HTMLInputElement>(null);
   const countryInputRef = useRef<HTMLInputElement>(null);
@@ -172,6 +172,13 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
 
   const isSubmitting = pendingAction !== null;
   const maxBirthDate = useMemo(() => getMaxBirthDate(), []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!initialFullName?.trim()) return;
@@ -246,8 +253,10 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
     if (inFlightRef.current) return;
     const reader = new FileReader();
     reader.onload = () => {
+      if (!mountedRef.current) return;
       if (typeof reader.result === "string") {
         void downscaleImageDataUrl(reader.result).then((optimized) => {
+          if (!mountedRef.current) return;
           onLoaded(optimized);
         });
       } else {
@@ -255,10 +264,14 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
       }
     };
     reader.onerror = () => {
-      toast.error("Could not read that image file. Please try another.");
+      if (mountedRef.current) {
+        toast.error("Could not read that image file. Please try another.");
+      }
     };
     reader.onabort = () => {
-      toast.error("Could not read that image file. Please try another.");
+      if (mountedRef.current) {
+        toast.error("Could not read that image file. Please try another.");
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -270,7 +283,6 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       focusFirstInvalid(nextErrors);
-      toast.error("Please fix the highlighted fields before submitting.");
       return;
     }
 
@@ -298,7 +310,9 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
       );
     } finally {
       inFlightRef.current = false;
-      setPendingAction(null);
+      if (mountedRef.current) {
+        setPendingAction(null);
+      }
     }
   };
 
@@ -308,9 +322,6 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
     setPendingAction("skip");
     try {
       await onComplete?.();
-      toast.success(
-        "KYC skipped for now. You can submit documents later from your profile.",
-      );
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -319,391 +330,437 @@ export function KYCForm({ initialFullName, onComplete }: KYCFormProps) {
       );
     } finally {
       inFlightRef.current = false;
-      setPendingAction(null);
+      if (mountedRef.current) {
+        setPendingAction(null);
+      }
     }
   };
 
   return (
-    <div className="auth-screen flex-col items-stretch justify-start">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-[3px] focus:ring-ring/50"
-      >
-        Skip to main content
-      </a>
-
-      <header className="mx-auto flex w-full max-w-2xl shrink-0 items-center justify-between pb-3 sm:pb-6">
-        <BrandLogo size="sm" />
-        <ThemeToggleButton variant="outline" className="bg-card/80 backdrop-blur" />
-      </header>
-
-      <main id="main-content" tabIndex={-1} className="my-auto flex w-full justify-center focus:outline-none">
-        <Card className="w-full max-w-2xl gap-4 p-4 sm:gap-6 sm:p-7">
-        <div>
-          <Badge
-            variant="outline"
-            className="mb-2.5 border-primary/25 bg-primary/5 px-2.5 py-0.5 text-[11px] font-medium text-primary"
-          >
-            Optional — you can also complete later
-          </Badge>
-          <h1 className="text-2xl font-semibold">Complete Your Profile</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Please provide your information for KYC verification
-          </p>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleSubmit();
-          }}
-          noValidate
-        >
-          <fieldset
+    <AuthCardShell maxWidth="2xl" stepLabel="Step 3 of 3">
+      <div className="flex items-center justify-between gap-2">
+        {onBack ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             disabled={isSubmitting}
-            className="m-0 min-w-0 space-y-5 border-0 p-0 sm:space-y-6"
+            onClick={onBack}
+            className="-ml-2 min-h-11 gap-2 [@media(pointer:fine)]:min-h-9"
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="fullName">
-                  Full Name <span className="text-destructive">*</span>
-                </Label>
-                <div className="relative mt-2">
-                  <User
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="fullName"
-                    name="name"
-                    placeholder="John Doe"
-                    autoComplete="name"
-                    autoCapitalize="words"
-                    enterKeyHint="next"
-                    aria-invalid={Boolean(errors.fullName) || undefined}
-                    aria-describedby={errors.fullName ? "fullName-error" : undefined}
-                    value={formData.fullName}
-                    onChange={(e) => {
-                      setFormData({ ...formData, fullName: e.target.value });
-                      clearFieldError("fullName");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        phoneInputRef.current?.focus();
-                      }
-                    }}
-                    className="h-11 pl-10 text-base lg:text-sm"
-                  />
-                </div>
-                {errors.fullName && (
-                  <p
-                    id="fullName-error"
-                    role="alert"
-                    className="mt-1.5 text-xs text-destructive"
-                  >
-                    {errors.fullName}
-                  </p>
-                )}
-              </div>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back
+          </Button>
+        ) : (
+          <span />
+        )}
 
-              <div>
-                <Label htmlFor="phone">
-                  Phone Number <span className="text-destructive">*</span>
-                </Label>
-                <div className="relative mt-2">
-                  <Phone
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    ref={phoneInputRef}
-                    id="phone"
-                    name="tel"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    enterKeyHint="next"
-                    placeholder="01XXXXXXXXX"
-                    aria-invalid={Boolean(errors.phone) || undefined}
-                    aria-describedby={errors.phone ? "phone-error" : undefined}
-                    value={formData.phone}
-                    onChange={(e) => {
-                      setFormData({ ...formData, phone: e.target.value });
-                      clearFieldError("phone");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        dobInputRef.current?.focus();
-                      }
-                    }}
-                    className="h-11 pl-10 text-base lg:text-sm"
-                  />
-                </div>
-                {errors.phone && (
-                  <p
-                    id="phone-error"
-                    role="alert"
-                    className="mt-1.5 text-xs text-destructive"
-                  >
-                    {errors.phone}
-                  </p>
-                )}
-              </div>
-            </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          loading={pendingAction === "skip"}
+          disabled={isSubmitting}
+          onClick={() => void handleSkip()}
+          className="-mr-2 min-h-11 text-muted-foreground hover:text-foreground [@media(pointer:fine)]:min-h-9"
+        >
+          {pendingAction === "skip" ? "Skipping…" : "Skip for now"}
+        </Button>
+      </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                <div className="mt-2">
-                  <Input
-                    ref={dobInputRef}
-                    id="dateOfBirth"
-                    name="dateOfBirth"
-                    type="date"
-                    autoComplete="bday"
-                    min="1900-01-01"
-                    max={maxBirthDate}
-                    aria-invalid={Boolean(errors.dateOfBirth) || undefined}
-                    aria-describedby={
-                      errors.dateOfBirth ? "dateOfBirth-error" : undefined
-                    }
-                    value={formData.dateOfBirth}
-                    onChange={(e) => {
-                      setFormData({ ...formData, dateOfBirth: e.target.value });
-                      clearFieldError("dateOfBirth");
-                    }}
-                    className="h-11 text-base lg:text-sm"
-                  />
-                </div>
-                {errors.dateOfBirth && (
-                  <p
-                    id="dateOfBirth-error"
-                    role="alert"
-                    className="mt-1.5 text-xs text-destructive"
-                  >
-                    {errors.dateOfBirth}
-                  </p>
-                )}
-              </div>
+      <div>
+        <Badge
+          variant="outline"
+          className="mb-2.5 border-primary/25 bg-primary/5 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+        >
+          Optional — you can also complete later
+        </Badge>
+        <h1 className="text-2xl font-semibold tracking-tight">Complete your profile</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Provide your details now for faster KYC verification, or skip and finish anytime from your profile.
+        </p>
+      </div>
 
-              <div>
-                <Label htmlFor="gender">Gender</Label>
-                <Select
-                  disabled={isSubmitting}
-                  value={formData.gender}
-                  onValueChange={(val) =>
-                    setFormData({ ...formData, gender: val })
-                  }
-                >
-                  <SelectTrigger id="gender" className="mt-2 h-11 text-base lg:text-sm">
-                    <SelectValue placeholder="Select gender" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="male">Male</SelectItem>
-                    <SelectItem value="female">Female</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSubmit();
+        }}
+        noValidate
+      >
+        <fieldset
+          disabled={isSubmitting}
+          className="m-0 min-w-0 space-y-5 border-0 p-0 sm:space-y-6"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="address">Address</Label>
+              <Label htmlFor="fullName" className="text-sm font-medium">
+                Full name{" "}
+                <span className="text-destructive-text" aria-hidden="true">
+                  *
+                </span>
+              </Label>
               <div className="relative mt-2">
-                <MapPin
-                  className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
+                <User
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <Textarea
-                  id="address"
-                  name="address"
-                  autoComplete="street-address"
-                  placeholder="Enter your full address"
-                  value={formData.address}
-                  onChange={(e) =>
-                    setFormData({ ...formData, address: e.target.value })
-                  }
-                  className="pl-10 text-base lg:text-sm"
-                  rows={3}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="city">City</Label>
                 <Input
-                  id="city"
-                  name="city"
-                  autoComplete="address-level2"
+                  id="fullName"
+                  name="name"
+                  placeholder="John Doe"
+                  autoComplete="name"
                   autoCapitalize="words"
                   enterKeyHint="next"
-                  placeholder="Dhaka"
-                  value={formData.city}
-                  onChange={(e) =>
-                    setFormData({ ...formData, city: e.target.value })
-                  }
+                  aria-required="true"
+                  aria-invalid={Boolean(errors.fullName) || undefined}
+                  aria-describedby={errors.fullName ? "fullName-error" : undefined}
+                  value={formData.fullName}
+                  onChange={(e) => {
+                    setFormData({ ...formData, fullName: e.target.value });
+                    clearFieldError("fullName");
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      countryInputRef.current?.focus();
+                      phoneInputRef.current?.focus();
                     }
                   }}
-                  className="mt-2 h-11 text-base lg:text-sm"
+                  className={`h-11 pl-10 ${errors.fullName ? "border-destructive" : ""}`}
                 />
               </div>
-
-              <div>
-                <Label htmlFor="country">Country</Label>
-                <Input
-                  ref={countryInputRef}
-                  id="country"
-                  name="country"
-                  autoComplete="country-name"
-                  autoCapitalize="words"
-                  enterKeyHint="done"
-                  value={formData.country}
-                  onChange={(e) =>
-                    setFormData({ ...formData, country: e.target.value })
-                  }
-                  className="mt-2 h-11 text-base lg:text-sm"
-                />
-              </div>
+              {errors.fullName && (
+                <p
+                  id="fullName-error"
+                  role="alert"
+                  className="mt-1.5 text-xs text-destructive-text"
+                >
+                  {errors.fullName}
+                </p>
+              )}
             </div>
 
             <div>
-              <Label htmlFor="documentType">
-                Document Type <span className="text-destructive">*</span>
+              <Label htmlFor="phone" className="text-sm font-medium">
+                Phone number{" "}
+                <span className="text-destructive-text" aria-hidden="true">
+                  *
+                </span>
+              </Label>
+              <div className="relative mt-2">
+                <Phone
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  ref={phoneInputRef}
+                  id="phone"
+                  name="tel"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  enterKeyHint="next"
+                  placeholder="01XXXXXXXXX"
+                  aria-required="true"
+                  aria-invalid={Boolean(errors.phone) || undefined}
+                  aria-describedby={errors.phone ? "phone-error" : undefined}
+                  value={formData.phone}
+                  onChange={(e) => {
+                    setFormData({ ...formData, phone: e.target.value });
+                    clearFieldError("phone");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      dobInputRef.current?.focus();
+                    }
+                  }}
+                  className={`h-11 pl-10 ${errors.phone ? "border-destructive" : ""}`}
+                />
+              </div>
+              {errors.phone && (
+                <p
+                  id="phone-error"
+                  role="alert"
+                  className="mt-1.5 text-xs text-destructive-text"
+                >
+                  {errors.phone}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="dateOfBirth" className="text-sm font-medium">
+                Date of birth
+              </Label>
+              <div className="mt-2">
+                <Input
+                  ref={dobInputRef}
+                  id="dateOfBirth"
+                  name="dateOfBirth"
+                  type="date"
+                  autoComplete="bday"
+                  min="1900-01-01"
+                  max={maxBirthDate}
+                  aria-invalid={Boolean(errors.dateOfBirth) || undefined}
+                  aria-describedby={
+                    errors.dateOfBirth ? "dateOfBirth-error" : undefined
+                  }
+                  value={formData.dateOfBirth}
+                  onChange={(e) => {
+                    setFormData({ ...formData, dateOfBirth: e.target.value });
+                    clearFieldError("dateOfBirth");
+                  }}
+                  className={`h-11 appearance-none text-left ${errors.dateOfBirth ? "border-destructive" : ""}`}
+                />
+              </div>
+              {errors.dateOfBirth && (
+                <p
+                  id="dateOfBirth-error"
+                  role="alert"
+                  className="mt-1.5 text-xs text-destructive-text"
+                >
+                  {errors.dateOfBirth}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="gender" className="text-sm font-medium">
+                Gender
               </Label>
               <Select
                 disabled={isSubmitting}
-                value={formData.documentType}
-                onValueChange={(val) => {
-                  setFormData({ ...formData, documentType: val });
-                  clearFieldError("documentType");
-                }}
+                value={formData.gender}
+                onValueChange={(val) =>
+                  setFormData({ ...formData, gender: val })
+                }
               >
-                <SelectTrigger
-                  id="documentType"
-                  aria-invalid={Boolean(errors.documentType) || undefined}
-                  aria-describedby={
-                    errors.documentType ? "documentType-error" : undefined
-                  }
-                  className="mt-2 h-11 text-base lg:text-sm"
-                >
-                  <SelectValue placeholder="Select document type" />
+                <SelectTrigger id="gender" className="mt-2 h-11">
+                  <SelectValue placeholder="Select gender" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="nid">National ID (NID)</SelectItem>
-                  <SelectItem value="passport">Passport</SelectItem>
-                  <SelectItem value="driving">Driving License</SelectItem>
+                  <SelectItem value="male">Male</SelectItem>
+                  <SelectItem value="female">Female</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>
-              {errors.documentType && (
-                <p
-                  id="documentType-error"
-                  role="alert"
-                  className="mt-1.5 text-xs text-destructive"
-                >
-                  {errors.documentType}
-                </p>
-              )}
             </div>
+          </div>
 
-            <div ref={documentPhotoContainerRef}>
-              <Label htmlFor="kyc-nid-front">
-                ID Document Photo <span className="text-destructive">*</span>
-              </Label>
-              <p className="mb-2 text-xs text-muted-foreground">
-                Upload a clear photo of your ID document
-              </p>
-              <UploadProof
-                inputId="kyc-nid-front"
-                title="Upload ID Document"
-                dropLabel="Tap to take or choose a clear front photo"
-                description="PNG, JPG, WebP, or HEIC up to 10MB"
-                previewAlt="Uploaded ID document preview"
-                preview={documentPhoto}
-                invalid={Boolean(errors.documentPhoto)}
-                onUpload={(file) => {
-                  readImageFile(file, (dataUrl) => {
-                    setDocumentPhoto(dataUrl);
-                    clearFieldError("documentPhoto");
-                  });
-                }}
-                onRemove={() => {
-                  if (inFlightRef.current) return;
-                  setDocumentPhoto(undefined);
-                }}
+          <div>
+            <Label htmlFor="address" className="text-sm font-medium">
+              Address
+            </Label>
+            <div className="relative mt-2">
+              <MapPin
+                className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
+                aria-hidden="true"
               />
-              {errors.documentPhoto && (
-                <p
-                  id="kyc-nid-front-error"
-                  role="alert"
-                  className="mt-1.5 text-xs text-destructive"
-                >
-                  {errors.documentPhoto}
-                </p>
-              )}
+              <Textarea
+                id="address"
+                name="address"
+                autoComplete="street-address"
+                placeholder="Enter your full address"
+                value={formData.address}
+                onChange={(e) =>
+                  setFormData({ ...formData, address: e.target.value })
+                }
+                className="pl-10"
+                rows={3}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="city" className="text-sm font-medium">
+                City
+              </Label>
+              <Input
+                id="city"
+                name="city"
+                autoComplete="address-level2"
+                autoCapitalize="words"
+                enterKeyHint="next"
+                placeholder="Dhaka"
+                value={formData.city}
+                onChange={(e) =>
+                  setFormData({ ...formData, city: e.target.value })
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    countryInputRef.current?.focus();
+                  }
+                }}
+                className="mt-2 h-11"
+              />
             </div>
 
             <div>
-              <Label htmlFor="kyc-selfie">Selfie with ID (Optional)</Label>
-              <p className="mb-2 text-xs text-muted-foreground">
-                Hold your ID next to your face
-              </p>
-              <UploadProof
-                inputId="kyc-selfie"
-                title="Upload Selfie with ID"
-                dropLabel="Tap to take or choose a clear selfie holding your ID"
-                description="PNG, JPG, WebP, or HEIC up to 10MB"
-                previewAlt="Uploaded selfie preview"
-                preview={selfiePhoto}
-                onUpload={(file) => {
-                  readImageFile(file, (dataUrl) => {
-                    setSelfiePhoto(dataUrl);
-                  });
-                }}
-                onRemove={() => {
-                  if (inFlightRef.current) return;
-                  setSelfiePhoto(undefined);
-                }}
+              <Label htmlFor="country" className="text-sm font-medium">
+                Country
+              </Label>
+              <Input
+                ref={countryInputRef}
+                id="country"
+                name="country"
+                autoComplete="country-name"
+                autoCapitalize="words"
+                enterKeyHint="done"
+                value={formData.country}
+                onChange={(e) =>
+                  setFormData({ ...formData, country: e.target.value })
+                }
+                className="mt-2 h-11"
               />
             </div>
+          </div>
 
-            <div className="flex flex-col-reverse gap-3 sm:flex-row">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 w-full sm:flex-1"
-                loading={pendingAction === "skip"}
-                onClick={() => void handleSkip()}
-                disabled={isSubmitting}
+          <div>
+            <Label htmlFor="documentType" className="text-sm font-medium">
+              Document type{" "}
+              <span className="text-destructive-text" aria-hidden="true">
+                *
+              </span>
+            </Label>
+            <Select
+              disabled={isSubmitting}
+              value={formData.documentType}
+              onValueChange={(val) => {
+                setFormData({ ...formData, documentType: val });
+                clearFieldError("documentType");
+              }}
+            >
+              <SelectTrigger
+                id="documentType"
+                aria-required="true"
+                aria-invalid={Boolean(errors.documentType) || undefined}
+                aria-describedby={
+                  errors.documentType ? "documentType-error" : undefined
+                }
+                className={`mt-2 h-11 ${errors.documentType ? "border-destructive" : ""}`}
               >
-                {pendingAction === "skip" ? "Skipping..." : "Skip for Now"}
-              </Button>
-              <Button
-                type="submit"
-                className="h-11 w-full gap-2 sm:flex-1"
-                loading={pendingAction === "submit"}
-                disabled={isSubmitting}
+                <SelectValue placeholder="Select document type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="nid">National ID (NID)</SelectItem>
+                <SelectItem value="passport">Passport</SelectItem>
+                <SelectItem value="driving">Driving License</SelectItem>
+              </SelectContent>
+            </Select>
+            {errors.documentType && (
+              <p
+                id="documentType-error"
+                role="alert"
+                className="mt-1.5 text-xs text-destructive-text"
               >
-                {pendingAction !== "submit" && (
-                  <FileText className="size-4" aria-hidden="true" />
-                )}
-                {pendingAction === "submit" ? "Saving..." : "Submit KYC"}
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-        </Card>
-      </main>
+                {errors.documentType}
+              </p>
+            )}
+          </div>
 
-      <footer className="mx-auto w-full max-w-2xl shrink-0 pt-5 text-center text-xs text-muted-foreground sm:pt-6">
-        © {new Date().getFullYear()} TasksCare. All rights reserved.
-      </footer>
-    </div>
+          <div ref={documentPhotoContainerRef}>
+            <p id="kyc-nid-front-label" className="text-sm font-medium leading-none">
+              ID document photo{" "}
+              <span className="text-destructive-text" aria-hidden="true">
+                *
+              </span>
+            </p>
+            <p id="kyc-nid-front-help" className="mb-2 mt-1 text-xs text-muted-foreground">
+              Upload a clear photo of your ID document
+            </p>
+            <UploadProof
+              inputId="kyc-nid-front"
+              title="Upload ID document"
+              dropLabel="Tap to take or choose a clear front photo"
+              description="PNG, JPG, WebP, or HEIC up to 10MB"
+              previewAlt="Uploaded ID document preview"
+              preview={documentPhoto}
+              invalid={Boolean(errors.documentPhoto)}
+              ariaDescribedBy={
+                errors.documentPhoto
+                  ? "kyc-nid-front-label kyc-nid-front-help kyc-nid-front-error"
+                  : "kyc-nid-front-label kyc-nid-front-help"
+              }
+              onUpload={(file) => {
+                readImageFile(file, (dataUrl) => {
+                  setDocumentPhoto(dataUrl);
+                  clearFieldError("documentPhoto");
+                });
+              }}
+              onRemove={() => {
+                if (inFlightRef.current) return;
+                setDocumentPhoto(undefined);
+              }}
+            />
+            {errors.documentPhoto && (
+              <p
+                id="kyc-nid-front-error"
+                role="alert"
+                className="mt-1.5 text-xs text-destructive-text"
+              >
+                {errors.documentPhoto}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p id="kyc-selfie-label" className="text-sm font-medium leading-none">
+              Selfie with ID{" "}
+              <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+            </p>
+            <p id="kyc-selfie-help" className="mb-2 mt-1 text-xs text-muted-foreground">
+              Hold your ID next to your face
+            </p>
+            <UploadProof
+              inputId="kyc-selfie"
+              title="Upload selfie with ID"
+              dropLabel="Tap to take or choose a clear selfie holding your ID"
+              description="PNG, JPG, WebP, or HEIC up to 10MB"
+              previewAlt="Uploaded selfie preview"
+              preview={selfiePhoto}
+              ariaDescribedBy="kyc-selfie-label kyc-selfie-help"
+              onUpload={(file) => {
+                readImageFile(file, (dataUrl) => {
+                  setSelfiePhoto(dataUrl);
+                });
+              }}
+              onRemove={() => {
+                if (inFlightRef.current) return;
+                setSelfiePhoto(undefined);
+              }}
+            />
+          </div>
+
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full sm:flex-1"
+              loading={pendingAction === "skip"}
+              onClick={() => void handleSkip()}
+              disabled={isSubmitting}
+            >
+              {pendingAction === "skip" ? "Skipping…" : "Skip for now"}
+            </Button>
+            <Button
+              type="submit"
+              className="h-11 w-full gap-2 font-semibold sm:flex-1"
+              loading={pendingAction === "submit"}
+              disabled={isSubmitting}
+            >
+              {pendingAction !== "submit" && (
+                <FileText className="size-4" aria-hidden="true" />
+              )}
+              {pendingAction === "submit" ? "Saving…" : "Submit KYC"}
+            </Button>
+          </div>
+        </fieldset>
+      </form>
+    </AuthCardShell>
   );
 }

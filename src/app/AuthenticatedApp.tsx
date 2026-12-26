@@ -228,6 +228,7 @@ type ResolvedAuthTarget =
       step: Exclude<AuthStep, "app">;
       redirectTo?: string;
       clearStaleVerified?: boolean;
+      sessionRefreshed?: boolean;
     }
   | {
       kind: "reset";
@@ -277,18 +278,17 @@ function resolveAuthTarget(
   }
 
   if (mappedStep === "role-select" || mappedStep === "kyc") {
-    if (!guards.emailVerified) {
-      return guards.hasRegistrationDraft
-        ? { kind: "step", step: "otp", redirectTo: "/verify" }
-        : { kind: "step", step: "register", redirectTo: "/sign-up" };
-    }
     if (!guards.hasPendingRegistration) {
       return {
         kind: "step",
         step: "register",
         redirectTo: "/sign-up",
         clearStaleVerified: true,
+        sessionRefreshed: guards.hasRegistrationDraft || guards.emailVerified,
       };
+    }
+    if (!guards.emailVerified) {
+      return { kind: "step", step: "otp", redirectTo: "/verify" };
     }
     if (mappedStep === "kyc" && !guards.hasPendingRole) {
       return { kind: "step", step: "role-select", redirectTo: "/choose-role" };
@@ -622,6 +622,16 @@ function AuthFlow({
   };
 
   const exitedFromAppRef = useRef(exitedFromApp);
+  const sessionRefreshToastRef = useRef(false);
+  const [routeAnnouncement, setRouteAnnouncement] = useState("");
+  const hasMountedViewRef = useRef(false);
+  const prevAuthViewKeyRef = useRef("");
+
+  const notifySessionRefreshed = useCallback(() => {
+    if (sessionRefreshToastRef.current) return;
+    sessionRefreshToastRef.current = true;
+    toast.info("Your session refreshed — please re-enter your details to continue.");
+  }, []);
 
   const navigateAuthStep = useCallback(
     (step: Exclude<AuthStep, "app">, mode: HistoryMode = "push") => {
@@ -670,6 +680,10 @@ function AuthFlow({
         guardStateRef.current.emailVerified = false;
       }
 
+      if (resolved.sessionRefreshed) {
+        notifySessionRefreshed();
+      }
+
       if (resolved.redirectTo) {
         updateBrowserHistory(resolved.redirectTo, "replace");
       }
@@ -677,7 +691,7 @@ function AuthFlow({
       setResetStep("none");
       setAuthStep(resolved.step);
     },
-    [adminHost, setAuthRouteNotFound, setAuthStep, setResetStep],
+    [adminHost, notifySessionRefreshed, setAuthRouteNotFound, setAuthStep, setResetStep],
   );
 
   // Sync URL -> auth state strictly on mount and on browser Back/Forward (`popstate`).
@@ -708,180 +722,295 @@ function AuthFlow({
     return () => window.removeEventListener("popstate", onPopState);
   }, [navigateAuthStep, syncFromLocation]);
 
-  if (authRouteNotFound) {
-    return (
-      <main className={`flex ${FULL_HEIGHT_FALLBACK} items-center justify-center bg-background`}>
-        <Suspense fallback={<AppLoadingScreen message="Loading…" />}>
-          <PublicNotFound />
-        </Suspense>
-      </main>
-    );
-  }
+  // Actively recover if any guarded onboarding/reset step lacks its required in-memory
+  // prerequisites (e.g. after a page reload) so we never deadlock on "Redirecting…".
+  useEffect(() => {
+    if (adminHost || authRouteNotFound) return;
 
-  if (!adminHost && resetStep === "verify") {
-    if (!forgotPasswordEmail) {
-      return <AppLoadingScreen message="Redirecting…" />;
+    if (resetStep === "verify" && !forgotPasswordEmail) {
+      openResetStep("request", "replace");
+      return;
     }
-    return (
-      <PasswordResetVerify
-        email={forgotPasswordEmail}
-        onBack={() => openResetStep("request", "push")}
-        onComplete={() => {
-          setForgotPasswordEmail("");
-          writeSessionString(SESSION_RESET_EMAIL_KEY, "");
-          guardStateRef.current.hasResetEmail = false;
-          navigateAuthStep("login", "replace");
-          toast.success("Password updated successfully. Please sign in with your new password.", {
-            duration: 5000,
-          });
-        }}
-      />
-    );
-  }
 
-  if (!adminHost && resetStep === "request") {
-    return (
-      <ForgotPassword
-        onBack={() => navigateAuthStep("login", "push")}
-        onSent={(email) => {
-          setForgotPasswordEmail(email);
-          writeSessionString(SESSION_RESET_EMAIL_KEY, email);
-          guardStateRef.current.hasResetEmail = true;
-          openResetStep("verify", "push");
-        }}
-      />
-    );
-  }
+    if (resetStep !== "none") return;
 
-  // On admin subdomain, always show the admin sign-in view.
-  if (adminHost) {
-    return (
-      <Login
-        onLogin={() => setAuthStep("app")}
-        onNavigateToRegister={() => {}}
-        onNavigateToForgotPassword={() => {}}
-        hideRegister
-        hideForgotPassword
-        hideGoogleSignIn
-        eyebrow="Admin Portal"
-        heroTitle="TasksCare Operations"
-        heroSubtitle="Manage platform queues, payouts, and security from one unified control plane."
-        title="Admin Sign In"
-        subtitle="Authorized administrators only"
-      />
-    );
-  }
+    if (authStep === "role-select" && (!emailVerified || !hasPendingRegistration)) {
+      if (!hasPendingRegistration) {
+        writeSessionString(SESSION_EMAIL_VERIFIED_KEY, "");
+        setEmailVerified(false);
+        guardStateRef.current.emailVerified = false;
+        notifySessionRefreshed();
+        navigateAuthStep("register", "replace");
+      } else {
+        navigateAuthStep("otp", "replace");
+      }
+      return;
+    }
 
-  // Guard onboarding steps so unverified or incomplete sessions never flash RoleSelection/KYCForm.
-  if (authStep === "role-select" && (!emailVerified || !hasPendingRegistration)) {
-    return <AppLoadingScreen message="Redirecting…" />;
-  }
+    if (authStep === "kyc" && (!emailVerified || !hasPendingRegistration || !pendingRole)) {
+      if (!hasPendingRegistration) {
+        writeSessionString(SESSION_EMAIL_VERIFIED_KEY, "");
+        setEmailVerified(false);
+        guardStateRef.current.emailVerified = false;
+        notifySessionRefreshed();
+        navigateAuthStep("register", "replace");
+      } else if (!emailVerified) {
+        navigateAuthStep("otp", "replace");
+      } else {
+        navigateAuthStep("role-select", "replace");
+      }
+    }
+  }, [
+    adminHost,
+    authRouteNotFound,
+    authStep,
+    emailVerified,
+    forgotPasswordEmail,
+    hasPendingRegistration,
+    navigateAuthStep,
+    notifySessionRefreshed,
+    openResetStep,
+    pendingRole,
+    resetStep,
+  ]);
 
-  if (authStep === "kyc" && (!emailVerified || !hasPendingRegistration || !pendingRole)) {
-    return <AppLoadingScreen message="Redirecting…" />;
-  }
+  const currentAuthViewKey = authRouteNotFound
+    ? "not-found"
+    : !adminHost && resetStep !== "none"
+      ? `reset:${resetStep}`
+      : adminHost
+        ? "admin-login"
+        : authStep;
 
-  switch (authStep) {
-    case "splash":
+  // Announce auth step transitions and move focus to #main-content (skip initial mount).
+  useEffect(() => {
+    if (!hasMountedViewRef.current) {
+      hasMountedViewRef.current = true;
+      prevAuthViewKeyRef.current = currentAuthViewKey;
+      return;
+    }
+    if (prevAuthViewKeyRef.current === currentAuthViewKey) return;
+    prevAuthViewKeyRef.current = currentAuthViewKey;
+
+    const labels: Record<string, string> = {
+      splash: "Welcome",
+      login: "Sign in",
+      "admin-login": "Admin sign in",
+      register: "Create account",
+      otp: "Verify your account",
+      "role-select": "Choose your role",
+      kyc: "Complete your profile",
+      "reset:request": "Forgot password",
+      "reset:verify": "Reset your password",
+      "not-found": "Page not found",
+    };
+    const label = labels[currentAuthViewKey] ?? "TasksCare";
+    setRouteAnnouncement(`Navigated to ${label}`);
+
+    const rafId = window.requestAnimationFrame(() => {
+      const mainEl = document.getElementById("main-content");
+      mainEl?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [currentAuthViewKey]);
+
+  const renderAuthContent = () => {
+    if (authRouteNotFound) {
       return (
-        <div className="relative">
-          <Splash onComplete={() => navigateAuthStep("login", "replace")} />
-        </div>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={`flex ${FULL_HEIGHT_FALLBACK} items-center justify-center bg-background focus:outline-none`}
+        >
+          <Suspense fallback={<AppLoadingScreen message="Loading…" />}>
+            <PublicNotFound />
+          </Suspense>
+        </main>
       );
+    }
 
-    case "login":
+    if (!adminHost && resetStep === "verify") {
+      if (!forgotPasswordEmail) {
+        return <AppLoadingScreen message="Redirecting…" />;
+      }
+      return (
+        <PasswordResetVerify
+          email={forgotPasswordEmail}
+          onBack={() => openResetStep("request", "replace")}
+          onComplete={() => {
+            setForgotPasswordEmail("");
+            writeSessionString(SESSION_RESET_EMAIL_KEY, "");
+            guardStateRef.current.hasResetEmail = false;
+            navigateAuthStep("login", "replace");
+            toast.success("Password updated successfully. Please sign in with your new password.", {
+              duration: 5000,
+            });
+          }}
+        />
+      );
+    }
+
+    if (!adminHost && resetStep === "request") {
+      return (
+        <ForgotPassword
+          onBack={() => navigateAuthStep("login", "push")}
+          onSent={(email) => {
+            setForgotPasswordEmail(email);
+            writeSessionString(SESSION_RESET_EMAIL_KEY, email);
+            guardStateRef.current.hasResetEmail = true;
+            openResetStep("verify", "push");
+          }}
+        />
+      );
+    }
+
+    // On admin subdomain, always show the admin sign-in view.
+    if (adminHost) {
       return (
         <Login
           onLogin={() => setAuthStep("app")}
-          onNavigateToRegister={() => navigateAuthStep("register", "push")}
-          onNavigateToForgotPassword={() => openResetStep("request", "push")}
-          hideRegister={!registrationEnabled}
-          hideForgotPassword={false}
-          registrationEnabled={registrationEnabled}
+          onNavigateToRegister={() => {}}
+          onNavigateToForgotPassword={() => {}}
+          hideRegister
+          hideForgotPassword
+          hideGoogleSignIn
+          eyebrow="Admin Portal"
+          heroTitle="TasksCare Operations"
+          heroSubtitle="Manage platform queues, payouts, and security from one unified control plane."
+          title="Admin sign in"
+          subtitle="Authorized administrators only"
         />
       );
+    }
 
-    case "register":
-      if (!registrationEnabled) {
+    // Guard onboarding steps while the recovery effect redirects cleanly.
+    if (authStep === "role-select" && (!emailVerified || !hasPendingRegistration)) {
+      return <AppLoadingScreen message="Redirecting…" />;
+    }
+
+    if (authStep === "kyc" && (!emailVerified || !hasPendingRegistration || !pendingRole)) {
+      return <AppLoadingScreen message="Redirecting…" />;
+    }
+
+    switch (authStep) {
+      case "splash":
         return (
-          <main id="main-content" className={`flex ${FULL_HEIGHT_FALLBACK} flex-col items-center justify-center gap-4 bg-background px-6 text-center`}>
-            <h1 className="text-lg font-semibold">Sign-ups are paused</h1>
-            <p className="max-w-md text-sm text-muted-foreground">
-              New account registration is temporarily disabled. Please check back soon, or sign in if you already have an account.
-            </p>
-            <Button onClick={() => navigateAuthStep("login", "push")}>Go to sign in</Button>
-          </main>
+          <div className="relative">
+            <Splash onComplete={() => navigateAuthStep("login", "replace")} />
+          </div>
         );
-      }
-      return (
-        <Register
-          onRegister={(registration) => {
-            beginRegistration(registration);
-            setRegisteredEmail(registration.email);
-            writeSessionString(SESSION_REGISTERED_EMAIL_KEY, registration.email);
-            setEmailVerified(false);
-            writeSessionString(SESSION_EMAIL_VERIFIED_KEY, "");
-            guardStateRef.current.hasRegistrationDraft = true;
-            guardStateRef.current.hasPendingRegistration = true;
-            guardStateRef.current.emailVerified = false;
-            navigateAuthStep("otp", "push");
-          }}
-          onNavigateToLogin={() => navigateAuthStep("login", "push")}
-        />
-      );
 
-    case "otp":
-      return (
-        <OTPVerification
-          email={registeredEmail || undefined}
-          purpose="verification"
-          onBack={() => navigateAuthStep("register", "push")}
-          onVerified={(registrationToken) => {
-            setEmailVerified(true);
-            writeSessionString(SESSION_EMAIL_VERIFIED_KEY, "1");
-            guardStateRef.current.emailVerified = true;
-            setRegistrationToken(registrationToken);
-            navigateAuthStep("role-select", "push");
-          }}
-        />
-      );
+      case "login":
+        return (
+          <Login
+            onLogin={() => setAuthStep("app")}
+            onNavigateToRegister={() => navigateAuthStep("register", "push")}
+            onNavigateToForgotPassword={() => openResetStep("request", "push")}
+            hideRegister={!registrationEnabled}
+            hideForgotPassword={false}
+            registrationEnabled={registrationEnabled}
+          />
+        );
 
-    case "role-select":
-      return (
-        <RoleSelection
-          onSelectRole={(selectedRole) => {
-            guardStateRef.current.hasPendingRole = true;
-            handleRegister(selectedRole);
-            updateBrowserHistory(authPathForStep("kyc"), "push");
-          }}
-        />
-      );
+      case "register":
+        if (!registrationEnabled) {
+          return (
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className={`flex ${FULL_HEIGHT_FALLBACK} flex-col items-center justify-center gap-4 bg-background px-6 text-center focus:outline-none`}
+            >
+              <h1 className="text-lg font-semibold">Sign-ups are paused</h1>
+              <p className="max-w-md text-sm text-muted-foreground">
+                New account registration is temporarily disabled. Please check back soon, or sign in if you already have an account.
+              </p>
+              <Button onClick={() => navigateAuthStep("login", "push")}>Go to sign in</Button>
+            </main>
+          );
+        }
+        return (
+          <Register
+            onRegister={(registration) => {
+              sessionRefreshToastRef.current = false;
+              beginRegistration(registration);
+              setRegisteredEmail(registration.email);
+              writeSessionString(SESSION_REGISTERED_EMAIL_KEY, registration.email);
+              setEmailVerified(false);
+              writeSessionString(SESSION_EMAIL_VERIFIED_KEY, "");
+              guardStateRef.current.hasRegistrationDraft = true;
+              guardStateRef.current.hasPendingRegistration = true;
+              guardStateRef.current.emailVerified = false;
+              navigateAuthStep("otp", "push");
+            }}
+            onNavigateToLogin={() => navigateAuthStep("login", "push")}
+          />
+        );
 
-    case "kyc":
-      return (
-        <KYCForm
-          initialFullName={pendingRegistration?.fullName}
-          onComplete={async (data) => {
-            try {
-              const result = await completeOnboarding(data);
-              clearAuthFlowStorage();
-              if (!result?.kycIncomplete && !result?.warning) {
-                toast.success("Account created successfully");
+      case "otp":
+        return (
+          <OTPVerification
+            email={hasPendingRegistration ? registeredEmail || undefined : undefined}
+            sessionRefreshed={!hasPendingRegistration && Boolean(registeredEmail)}
+            purpose="verification"
+            onBack={() => navigateAuthStep("register", "replace")}
+            onNavigateToLogin={() => navigateAuthStep("login", "replace")}
+            onVerified={(registrationToken) => {
+              setEmailVerified(true);
+              writeSessionString(SESSION_EMAIL_VERIFIED_KEY, "1");
+              guardStateRef.current.emailVerified = true;
+              setRegistrationToken(registrationToken);
+              navigateAuthStep("role-select", "push");
+            }}
+          />
+        );
+
+      case "role-select":
+        return (
+          <RoleSelection
+            onSelectRole={(selectedRole) => {
+              guardStateRef.current.hasPendingRole = true;
+              handleRegister(selectedRole);
+              updateBrowserHistory(authPathForStep("kyc"), "push");
+            }}
+          />
+        );
+
+      case "kyc":
+        return (
+          <KYCForm
+            initialFullName={pendingRegistration?.fullName}
+            onBack={() => navigateAuthStep("role-select", "replace")}
+            onComplete={async (data) => {
+              try {
+                const result = await completeOnboarding(data);
+                clearAuthFlowStorage();
+                if (!data) {
+                  toast.success("Account created! You can finish KYC anytime in Profile settings.");
+                } else if (!result?.kycIncomplete && !result?.warning) {
+                  toast.success("Account created successfully");
+                }
+              } catch (error) {
+                // KYCForm surfaces the user-facing error toast; rethrow without double-toasting.
+                console.error("Failed to complete onboarding:", error);
+                throw error;
               }
-            } catch (error) {
-              console.error("Failed to complete onboarding:", error);
-              const message =
-                error instanceof Error ? error.message : "Failed to complete onboarding";
-              toast.error(message);
-              throw error;
-            }
-          }}
-        />
-      );
+            }}
+          />
+        );
 
-    default:
-      return <Splash onComplete={() => navigateAuthStep("login", "replace")} />;
-  }
+      default:
+        return <Splash onComplete={() => navigateAuthStep("login", "replace")} />;
+    }
+  };
+
+  return (
+    <>
+      <div role="status" aria-live="polite" className="sr-only">
+        {routeAnnouncement}
+      </div>
+      {renderAuthContent()}
+    </>
+  );
 }
 
 // ─── Main App Content ─────────────────────────────────────────────────────────
