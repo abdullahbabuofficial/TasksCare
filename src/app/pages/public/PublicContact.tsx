@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  HelpCircle,
   Mail,
   MapPin,
   Phone,
   Send,
-  Clock,
   ShieldCheck,
-  CheckCircle2,
-  Check,
-  Copy,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -16,6 +19,13 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Badge } from "../../components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 import { toast } from "sonner";
 import { submitContactMessageRemote } from "@/lib/api/contactApi";
 import {
@@ -31,11 +41,62 @@ import { cn } from "@/lib/utils";
 const NAME_MIN_LENGTH = 2;
 const NAME_MAX_LENGTH = 120;
 const MESSAGE_MIN_LENGTH = 10;
-const MESSAGE_MAX_LENGTH = 4000;
-const MESSAGE_WARN_THRESHOLD = 3950;
+const RPC_MESSAGE_MAX_LENGTH = 4000;
+const MAX_TOPIC_PREFIX_LENGTH = 40;
+const MESSAGE_INPUT_MAX_LENGTH = RPC_MESSAGE_MAX_LENGTH - MAX_TOPIC_PREFIX_LENGTH;
+const MESSAGE_WARN_THRESHOLD = MESSAGE_INPUT_MAX_LENGTH - 50;
 
 const FOCUS_LINK_CLASS =
   "rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+type ContactTopicId = "general" | "withdrawal" | "kyc" | "agent";
+
+const CONTACT_TOPICS: {
+  id: ContactTopicId;
+  optionLabel: string;
+  tag: string;
+  slaHours: string;
+}[] = [
+  {
+    id: "general",
+    optionLabel: "General question (24h target)",
+    tag: "General question",
+    slaHours: "24",
+  },
+  {
+    id: "withdrawal",
+    optionLabel: "Withdrawal issue (12h target)",
+    tag: "Withdrawal issue",
+    slaHours: "12",
+  },
+  {
+    id: "kyc",
+    optionLabel: "KYC re-review (48h target)",
+    tag: "KYC re-review",
+    slaHours: "48",
+  },
+  {
+    id: "agent",
+    optionLabel: "Agent / Campaign inquiry",
+    tag: "Agent / Campaign inquiry",
+    slaHours: "24",
+  },
+];
+
+const QUICK_ANSWERS = [
+  {
+    q: "How long do withdrawals take?",
+    a: "Most withdrawals clear within 24–48 hours after admin review.",
+  },
+  {
+    q: "Why was my KYC submission rejected?",
+    a: "Check that your NID edges are clearly visible and your selfie matches without glare, then resubmit or contact us for a 48h re-review.",
+  },
+  {
+    q: "Are worker payouts protected?",
+    a: "Yes — every live campaign budget is locked in escrow before tasks open.",
+  },
+];
 
 function formatWhatsappDisplay(digits: string): string {
   if (/^8801\d{9}$/.test(digits)) {
@@ -57,12 +118,18 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
     e.preventDefault();
     onNavigate(path);
   };
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [topic, setTopic] = useState<ContactTopicId | "">("");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<{ name?: string; email?: string; message?: string }>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState("");
+  const [submittedSlaHours, setSubmittedSlaHours] = useState("24");
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   const inFlightRef = useRef(false);
@@ -70,6 +137,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
   const nameInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
+  const successPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
@@ -78,6 +146,42 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (submitted) {
+      successPanelRef.current?.focus();
+    }
+  }, [submitted]);
+
+  const validateField = (field: "name" | "email" | "message", rawValue: string): string | undefined => {
+    if (field === "name") {
+      const trimmed = rawValue.trim();
+      if (trimmed.length < NAME_MIN_LENGTH || trimmed.length > NAME_MAX_LENGTH) {
+        return "Please enter your full name (2–120 characters).";
+      }
+      return undefined;
+    }
+    if (field === "email") {
+      if (!isValidEmail(rawValue)) {
+        return "Please enter a valid email address.";
+      }
+      return undefined;
+    }
+    const trimmed = rawValue.trim();
+    if (trimmed.length < MESSAGE_MIN_LENGTH) {
+      return "Please add at least 10 characters so we can help.";
+    }
+    if (trimmed.length > MESSAGE_INPUT_MAX_LENGTH) {
+      return `Please keep your message under ${MESSAGE_INPUT_MAX_LENGTH} characters.`;
+    }
+    return undefined;
+  };
+
+  const handleFieldBlur = (field: "name" | "email" | "message", rawValue: string) => {
+    if (!hasAttemptedSubmit && rawValue.trim().length === 0) return;
+    const fieldError = validateField(field, rawValue);
+    setErrors((prev) => ({ ...prev, [field]: fieldError }));
+  };
 
   const focusFirstInvalid = (next: typeof errors) => {
     const target = next.name
@@ -94,20 +198,13 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
 
   const validate = (): boolean => {
     const next: typeof errors = {};
-    const trimmedName = name.trim();
-    const trimmedMessage = message.trim();
+    const nameErr = validateField("name", name);
+    const emailErr = validateField("email", email);
+    const messageErr = validateField("message", message);
 
-    if (trimmedName.length < NAME_MIN_LENGTH || trimmedName.length > NAME_MAX_LENGTH) {
-      next.name = "Please enter your full name (2–120 characters).";
-    }
-    if (!isValidEmail(email)) {
-      next.email = "Please enter a valid email address.";
-    }
-    if (trimmedMessage.length < MESSAGE_MIN_LENGTH) {
-      next.message = "Please add at least 10 characters so we can help.";
-    } else if (trimmedMessage.length > MESSAGE_MAX_LENGTH) {
-      next.message = "Please keep your message under 4000 characters.";
-    }
+    if (nameErr) next.name = nameErr;
+    if (emailErr) next.email = emailErr;
+    if (messageErr) next.message = messageErr;
 
     setErrors(next);
     if (Object.keys(next).length > 0) {
@@ -119,23 +216,44 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
 
   const handleSubmit = async () => {
     if (inFlightRef.current) return;
+    setHasAttemptedSubmit(true);
+    setSubmitError(null);
     if (!validate()) return;
+
+    const selectedTopic = CONTACT_TOPICS.find((t) => t.id === topic);
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+    const payloadMessage = selectedTopic
+      ? `[${selectedTopic.tag}] ${trimmedMessage}`
+      : trimmedMessage;
+
     inFlightRef.current = true;
     setSubmitting(true);
     try {
       await submitContactMessageRemote({
         name: name.trim(),
-        email: email.trim(),
-        message: message.trim(),
+        email: trimmedEmail,
+        message: payloadMessage.slice(0, RPC_MESSAGE_MAX_LENGTH),
       });
+      const slaHours = selectedTopic?.slaHours ?? "24";
+      setSubmittedEmail(trimmedEmail);
+      setSubmittedSlaHours(slaHours);
       setSubmitted(true);
       setName("");
       setEmail("");
+      setTopic("");
       setMessage("");
       setErrors({});
-      toast.success("Message sent — we'll reply within 24 hours.");
+      setSubmitError(null);
+      setHasAttemptedSubmit(false);
+      toast.success(`Message sent — we'll reply within ${slaHours} hours.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not send message");
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Could not send your message right now. Please try again shortly.";
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       inFlightRef.current = false;
       setSubmitting(false);
@@ -169,49 +287,60 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
       {/* Hero */}
       <section className="relative isolate overflow-hidden border-b border-border/60 bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06]">
         <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 bg-[radial-gradient(ellipse_60%_60%_at_50%_-20%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent)]" />
-        <div className="relative mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20">
-          <Badge
-            variant="outline"
-            className="border-primary/30 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary"
-          >
-            Contact
-          </Badge>
-          <h1 className="mt-4 text-3xl font-bold leading-[1.12] tracking-tight sm:text-4xl lg:text-5xl">
-            Get in touch with the TasksCare team.
-          </h1>
-          <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Questions about your account, KYC, withdrawals, or running a campaign as an agent?
-            Drop us a line — a real person responds, usually within a few hours.
-          </p>
+        <div className="relative mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
+          <div className="max-w-2xl">
+            <Badge
+              variant="outline"
+              className="border-primary/30 bg-primary/5 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary"
+            >
+              Contact
+            </Badge>
+            <h1 className="mt-3.5 text-3xl font-bold leading-[1.12] tracking-tight sm:mt-4 sm:text-4xl lg:text-5xl">
+              Get in touch with the TasksCare team.
+            </h1>
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:mt-5 sm:text-lg">
+              Questions about your account, KYC, withdrawals, or running a campaign as an agent?
+              Drop us a line — a real person responds within 24 hours.
+            </p>
+          </div>
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+      <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-10">
           {/* Form */}
-          <div className="lg:col-span-7">
-            <Card className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs sm:p-7">
+          <div className="min-w-0 lg:col-span-7">
+            <Card className="gap-0 rounded-none border-0 bg-transparent p-0 shadow-none sm:rounded-2xl sm:border sm:border-border/80 sm:bg-card sm:p-6 sm:shadow-xs">
               <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
                 Send us a message
               </h2>
               <p className="mt-1.5 text-sm text-muted-foreground">
-                We respond to every message within <span className="tabular-nums">24</span> business
-                hours.
+                We reply within <span className="tabular-nums font-medium text-foreground">24</span>{" "}
+                hours for general questions,{" "}
+                <span className="tabular-nums font-medium text-foreground">12</span> hours for
+                withdrawal issues, and{" "}
+                <span className="tabular-nums font-medium text-foreground">48</span> hours for KYC
+                re-reviews.
               </p>
 
               {submitted ? (
                 <div
+                  ref={successPanelRef}
+                  tabIndex={-1}
                   role="status"
                   aria-live="polite"
-                  className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-success/30 bg-success/[0.06] p-8 text-center"
+                  className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-success/30 bg-success/[0.06] p-6 text-center outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:p-8"
                 >
                   <span className="flex size-12 items-center justify-center rounded-full bg-success/15 text-success">
                     <CheckCircle2 className="size-6" aria-hidden="true" />
                   </span>
-                  <p className="text-base font-semibold">Thanks — we got it.</p>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    We&apos;ll reply to your email within{" "}
-                    <span className="tabular-nums">24</span> hours.
+                  <p className="text-base font-semibold text-foreground">Thanks — we got it.</p>
+                  <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                    We&apos;ll reply to{" "}
+                    <strong className="break-all font-medium text-foreground">
+                      {submittedEmail}
+                    </strong>{" "}
+                    within <span className="tabular-nums">{submittedSlaHours}</span> hours.
                     {WHATSAPP_URL
                       ? " For urgent issues, reach us via the direct contact details on this page."
                       : " You can also find our direct contact details on this page."}
@@ -221,7 +350,10 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                     variant="outline"
                     size="sm"
                     className="mt-2 min-h-11 px-4"
-                    onClick={() => setSubmitted(false)}
+                    onClick={() => {
+                      setSubmitted(false);
+                      setSubmitError(null);
+                    }}
                   >
                     Send another message
                   </Button>
@@ -235,9 +367,9 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                   }}
                   noValidate
                 >
-                  <fieldset disabled={submitting} className="space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
+                  <fieldset disabled={submitting} className="min-w-0 space-y-4">
+                    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                      <div className="min-w-0">
                         <Label htmlFor="contact-name" className="text-sm font-medium">
                           Full name
                         </Label>
@@ -249,13 +381,16 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                           enterKeyHint="next"
                           maxLength={NAME_MAX_LENGTH}
                           placeholder="Jane Doe"
+                          aria-required="true"
                           aria-invalid={Boolean(errors.name)}
                           aria-describedby={errors.name ? "contact-name-error" : undefined}
                           value={name}
                           onChange={(e) => {
                             setName(e.target.value);
                             if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                            if (submitError) setSubmitError(null);
                           }}
+                          onBlur={(e) => handleFieldBlur("name", e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
@@ -268,13 +403,13 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                           <p
                             id="contact-name-error"
                             role="alert"
-                            className="mt-1.5 text-xs text-destructive"
+                            className="mt-1.5 text-xs text-destructive-text"
                           >
                             {errors.name}
                           </p>
                         )}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <Label htmlFor="contact-email" className="text-sm font-medium">
                           Email
                         </Label>
@@ -289,13 +424,16 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                           spellCheck={false}
                           enterKeyHint="next"
                           placeholder="you@example.com"
+                          aria-required="true"
                           aria-invalid={Boolean(errors.email)}
                           aria-describedby={errors.email ? "contact-email-error" : undefined}
                           value={email}
                           onChange={(e) => {
                             setEmail(e.target.value);
                             if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                            if (submitError) setSubmitError(null);
                           }}
+                          onBlur={(e) => handleFieldBlur("email", e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
@@ -308,7 +446,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                           <p
                             id="contact-email-error"
                             role="alert"
-                            className="mt-1.5 text-xs text-destructive"
+                            className="mt-1.5 text-xs text-destructive-text"
                           >
                             {errors.email}
                           </p>
@@ -316,16 +454,42 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                       </div>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
+                      <Label htmlFor="contact-topic" className="text-sm font-medium">
+                        Topic{" "}
+                        <span className="font-normal text-muted-foreground">(optional)</span>
+                      </Label>
+                      <Select
+                        value={topic}
+                        onValueChange={(value) => {
+                          setTopic(value as ContactTopicId);
+                          if (submitError) setSubmitError(null);
+                        }}
+                      >
+                        <SelectTrigger id="contact-topic" className="mt-2 h-11 w-full min-w-0">
+                          <SelectValue placeholder="Select a topic" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CONTACT_TOPICS.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.optionLabel}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="min-w-0">
                       <Label htmlFor="contact-message" className="text-sm font-medium">
                         How can we help?
                       </Label>
                       <Textarea
                         ref={messageInputRef}
                         id="contact-message"
-                        maxLength={MESSAGE_MAX_LENGTH}
+                        maxLength={MESSAGE_INPUT_MAX_LENGTH}
                         placeholder="Tell us a bit about what you need…"
                         rows={4}
+                        aria-required="true"
                         aria-invalid={Boolean(errors.message)}
                         aria-describedby={
                           errors.message ? "contact-message-error" : "contact-message-hint"
@@ -336,15 +500,17 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                           if (errors.message) {
                             setErrors((prev) => ({ ...prev, message: undefined }));
                           }
+                          if (submitError) setSubmitError(null);
                         }}
+                        onBlur={(e) => handleFieldBlur("message", e.target.value)}
                         className={cn(
-                          "mt-2 min-h-24 resize-none sm:min-h-32",
+                          "mt-2 min-h-28 resize-y sm:min-h-32",
                           errors.message && "border-destructive",
                         )}
                       />
                       <div className="mt-1 flex min-h-4 items-start justify-between gap-3 text-xs">
                         {errors.message ? (
-                          <p id="contact-message-error" role="alert" className="text-destructive">
+                          <p id="contact-message-error" role="alert" className="text-destructive-text">
                             {errors.message}
                           </p>
                         ) : (
@@ -356,19 +522,31 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                         <span
                           className={cn(
                             "shrink-0 tabular-nums",
-                            isMessageNearLimit ? "font-medium text-destructive" : "text-muted-foreground",
+                            isMessageNearLimit
+                              ? "font-medium text-destructive-text"
+                              : "text-muted-foreground",
                           )}
                         >
-                          {message.length}/{MESSAGE_MAX_LENGTH}
+                          {message.length}/{MESSAGE_INPUT_MAX_LENGTH}
                         </span>
                       </div>
                     </div>
+
+                    {submitError && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/[0.07] px-3.5 py-3 text-sm text-destructive-text"
+                      >
+                        <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                        <span>{submitError}</span>
+                      </div>
+                    )}
 
                     <Button
                       type="submit"
                       size="lg"
                       loading={submitting}
-                      className="h-11 w-full gap-2 sm:w-auto"
+                      className="h-11 w-full gap-2 font-semibold sm:w-auto"
                     >
                       {!submitting && <Send className="size-4" aria-hidden="true" />}
                       {submitting ? "Sending…" : "Send message"}
@@ -381,7 +559,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                       href={buildFullPath("/terms")}
                       onClick={(e) => handleInternalClick(e, "/terms")}
                       className={cn(
-                        "font-medium text-primary underline underline-offset-2 hover:text-primary/80",
+                        "inline-flex items-center font-medium text-primary underline underline-offset-2 hover:text-primary/80 [@media(pointer:coarse)]:min-h-11",
                         FOCUS_LINK_CLASS,
                       )}
                     >
@@ -392,7 +570,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                       href={buildFullPath("/privacy")}
                       onClick={(e) => handleInternalClick(e, "/privacy")}
                       className={cn(
-                        "font-medium text-primary underline underline-offset-2 hover:text-primary/80",
+                        "inline-flex items-center font-medium text-primary underline underline-offset-2 hover:text-primary/80 [@media(pointer:coarse)]:min-h-11",
                         FOCUS_LINK_CLASS,
                       )}
                     >
@@ -406,9 +584,9 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
           </div>
 
           {/* Side info */}
-          <div className="space-y-4 lg:col-span-5">
-            <Card className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs sm:p-7">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="min-w-0 space-y-4 lg:col-span-5">
+            <Card className="gap-0 rounded-2xl border-border/80 p-4 shadow-xs sm:p-6">
+              <h2 className="text-sm font-semibold tracking-tight text-foreground">
                 Direct contact
               </h2>
               <ul className="mt-4 space-y-4">
@@ -417,7 +595,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                     <Mail className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground">Email</p>
+                    <p className="text-xs font-medium text-muted-foreground">Email</p>
                     <div className="flex flex-wrap items-center gap-2">
                       <a
                         href={`mailto:${SUPPORT_EMAIL}`}
@@ -451,9 +629,7 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                       <Phone className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                        WhatsApp
-                      </p>
+                      <p className="text-xs font-medium text-muted-foreground">WhatsApp</p>
                       <a
                         href={WHATSAPP_URL}
                         target="_blank"
@@ -478,17 +654,15 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                     <MapPin className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                      Office
-                    </p>
+                    <p className="text-xs font-medium text-muted-foreground">Office</p>
                     <p className="text-sm font-medium">Dhaka, Bangladesh</p>
                   </div>
                 </li>
               </ul>
             </Card>
 
-            <Card className="gap-0 rounded-2xl border-border/80 p-6 shadow-xs sm:p-7">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <Card className="gap-0 rounded-2xl border-border/80 p-4 shadow-xs sm:p-6">
+              <h2 className="text-sm font-semibold tracking-tight text-foreground">
                 Response times
               </h2>
               <ul className="mt-4 space-y-3 text-sm">
@@ -520,6 +694,36 @@ export function PublicContact({ onNavigate }: PublicContactProps) {
                   </span>
                 </li>
               </ul>
+            </Card>
+
+            <Card className="gap-0 rounded-2xl border-border/80 p-4 shadow-xs sm:p-6">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="size-4 text-primary" aria-hidden="true" />
+                <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                  Quick answers
+                </h2>
+              </div>
+              <dl className="mt-3.5 space-y-3 text-sm">
+                {QUICK_ANSWERS.map((item) => (
+                  <div key={item.q}>
+                    <dt className="font-medium text-foreground">{item.q}</dt>
+                    <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      {item.a}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <a
+                href={buildFullPath("/#faq")}
+                onClick={(e) => handleInternalClick(e, "/#faq")}
+                className={cn(
+                  "mt-3 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary underline-offset-2 hover:underline [@media(pointer:fine)]:min-h-8",
+                  FOCUS_LINK_CLASS,
+                )}
+              >
+                View all FAQs
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </a>
             </Card>
           </div>
         </div>

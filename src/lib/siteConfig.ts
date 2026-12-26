@@ -125,9 +125,114 @@ const PUBLIC_MARKETING_PATHS = new Set([
   "/blogs",
 ]);
 
-export function isPublicMarketingPath(pathname: string): boolean {
+const AUTH_OR_APP_ROOT_PATHS = new Set([
+  "/sign-in",
+  "/sign-up",
+  "/verify",
+  "/forgot-password",
+  "/choose-role",
+  "/onboarding",
+  "/auth",
+  "/home",
+  "/tasks",
+  "/earnings",
+  "/wallet",
+  "/withdraw",
+  "/referrals",
+  "/profile",
+  "/notifications",
+  "/upgrade",
+  "/leaderboard",
+  "/help",
+  "/activity",
+  "/events",
+  "/settings",
+  "/deposit",
+  "/reviews",
+  "/reports",
+  "/users",
+  "/agents",
+  "/submissions",
+  "/deposits",
+  "/withdrawals",
+  "/transactions",
+  "/fraud",
+  "/currency",
+  "/permissions",
+  "/finance",
+  "/more",
+  "/announcements",
+  "/wallet-adjust",
+  "/kyc-review",
+  "/broadcast",
+  "/system-logs",
+  "/post",
+  "/support",
+  "/mailbox",
+]);
+
+/**
+ * Canonicalizes legacy/alias public routes (currently `/blog` and `/blog/*`
+ * → `/blogs` and `/blogs/*`) after stripping any Vite `BASE_URL` prefix.
+ */
+export function canonicalizePublicPath(pathname: string): string {
   const stripped = stripBasePath(pathname);
-  return PUBLIC_MARKETING_PATHS.has(stripped) || stripped.startsWith("/blogs/");
+  if (stripped === "/blog") return "/blogs";
+  if (stripped.startsWith("/blog/")) {
+    return `/blogs/${stripped.slice("/blog/".length)}`;
+  }
+  return stripped;
+}
+
+export function isPublicMarketingPath(pathname: string): boolean {
+  const canonical = canonicalizePublicPath(pathname);
+  return PUBLIC_MARKETING_PATHS.has(canonical) || canonical.startsWith("/blogs/");
+}
+
+/**
+ * Returns true when `pathname` belongs to an authentication flow or an
+ * authenticated dashboard/admin screen rather than the public marketing site.
+ */
+export function isAuthOrAppPath(pathname: string): boolean {
+  const stripped = stripBasePath(pathname);
+  if (AUTH_OR_APP_ROOT_PATHS.has(stripped)) return true;
+  const firstSegmentEnd = stripped.indexOf("/", 1);
+  if (firstSegmentEnd === -1) return false;
+  return AUTH_OR_APP_ROOT_PATHS.has(stripped.slice(0, firstSegmentEnd));
+}
+
+function storageHasSupabaseSession(storage: Storage | null | undefined): boolean {
+  if (!storage) return false;
+  try {
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (!key || !key.startsWith("sb-") || !key.endsWith("-auth-token")) continue;
+      const raw = storage.getItem(key);
+      if (raw && raw !== "null" && raw.includes("access_token")) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Synchronously checks both `localStorage` and `sessionStorage` for a persisted
+ * Supabase auth session token (`sb-*-auth-token` containing `"access_token"`).
+ */
+export function hasStoredAuthSession(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (storageHasSupabaseSession(window.localStorage)) return true;
+  } catch {
+    // Storage may be restricted in private browsing or sandboxed contexts.
+  }
+  try {
+    if (storageHasSupabaseSession(window.sessionStorage)) return true;
+  } catch {
+    // Storage may be restricted in private browsing or sandboxed contexts.
+  }
+  return false;
 }
 
 export function prefersReducedMotion(): boolean {

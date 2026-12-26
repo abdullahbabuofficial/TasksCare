@@ -5,6 +5,9 @@ import { Toaster } from "./components/ui/sonner";
 import { isAdminSubdomain } from "@/lib/siteUrl";
 import { isNativeApp } from "@/lib/nativePlatform";
 import {
+  canonicalizePublicPath,
+  hasStoredAuthSession,
+  isAuthOrAppPath,
   isPublicMarketingPath,
   safeDecodeURIComponent,
   stripBasePath,
@@ -20,38 +23,37 @@ const AuthenticatedApp = lazy(() =>
   import("./AuthenticatedApp").then((m) => ({ default: m.AuthenticatedApp })),
 );
 
-function hasStoredAuthSession(): boolean {
-  try {
-    for (let i = 0; i < localStorage.length; i += 1) {
-      const key = localStorage.key(i);
-      if (!key || !key.startsWith("sb-") || !key.endsWith("-auth-token")) continue;
-      const raw = localStorage.getItem(key);
-      if (raw && raw.includes("access_token")) return true;
-    }
-  } catch {
-    return false;
-  }
-  return false;
-}
-
 /**
- * Safely captures referral codes from `/ref/<code>` links and rewrites to
- * `/sign-up?ref=<code>`. Malformed percent-encoding or invalid codes are
- * ignored without throwing.
+ * Normalizes incoming public URLs before rendering:
+ * - Canonicalizes `/blog` and `/blog/*` to `/blogs` and `/blogs/*`.
+ * - Captures valid `/ref/<code>` referral links and rewrites to `/sign-up?ref=<code>`.
+ * - Rewrites invalid `/ref/<bad>` links to `/sign-up?invalid_ref=1` so the
+ *   sign-up flow can show a gentle non-blocking notice instead of a 404.
  */
-function captureReferralFromUrl(): string {
+function normalizeIncomingUrl(): string {
   const rawPathname = window.location.pathname;
   if (isAdminSubdomain()) return rawPathname;
 
   const normalized = stripBasePath(rawPathname);
-  const match = normalized.match(/^\/ref\/([^/?#]+)$/i);
-  if (!match) return rawPathname;
 
-  const decoded = safeDecodeURIComponent(match[1]);
-  if (!decoded) return rawPathname;
+  const canonical = canonicalizePublicPath(normalized);
+  if (canonical !== normalized) {
+    const target = `${buildFullPath(canonical)}${window.location.search}${window.location.hash}`;
+    window.history.replaceState(window.history.state, "", target);
+    return window.location.pathname;
+  }
 
-  const code = normalizeReferralCodeInput(decoded);
-  if (!code) return rawPathname;
+  const refMatch = normalized.match(/^\/ref\/([^/?#]+)$/i);
+  if (!refMatch) return rawPathname;
+
+  const decoded = safeDecodeURIComponent(refMatch[1]);
+  const code = decoded ? normalizeReferralCodeInput(decoded) : null;
+
+  if (!code) {
+    const target = buildFullPath("/sign-up?invalid_ref=1");
+    window.history.replaceState({}, "", target);
+    return window.location.pathname;
+  }
 
   if (!hasStoredAuthSession()) {
     try {
@@ -67,26 +69,27 @@ function captureReferralFromUrl(): string {
 }
 
 export default function App() {
-  const [pathname, setPathname] = useState(() => captureReferralFromUrl());
+  const [pathname, setPathname] = useState(() => normalizeIncomingUrl());
 
   useEffect(() => {
-    const onPop = () => setPathname(captureReferralFromUrl());
+    const onPop = () => setPathname(normalizeIncomingUrl());
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const normalizedPath = stripBasePath(pathname);
+  const signedIn = hasStoredAuthSession();
   const isAuthenticatedBlogPath =
-    hasStoredAuthSession() &&
+    signedIn &&
     (normalizedPath === "/blogs" || normalizedPath === "/blog");
   const showPublicSite =
     !isAdminSubdomain() &&
     !isNativeApp() &&
     !isAuthenticatedBlogPath &&
-    isPublicMarketingPath(pathname);
+    (isPublicMarketingPath(pathname) || (!signedIn && !isAuthOrAppPath(pathname)));
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="light">
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <ErrorBoundary>
         <Suspense
           fallback={

@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type SyntheticEvent,
 } from "react";
 import { Loader2 } from "lucide-react";
 import { SiteHeader } from "../../components/public/SiteHeader";
@@ -16,6 +17,9 @@ import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { useSupabaseRemoteData } from "@/lib/supabase/config";
 import {
   CANONICAL_SITE_ORIGIN,
+  canonicalizePublicPath,
+  hasStoredAuthSession,
+  isAuthOrAppPath,
   isPublicMarketingPath,
   prefersReducedMotion,
   safeDecodeURIComponent,
@@ -33,6 +37,15 @@ import { PublicNotFound } from "./PublicNotFound";
 const PublicBlog = lazy(() =>
   import("./PublicBlog").then((m) => ({ default: m.PublicBlog })),
 );
+
+let authAppPrefetched = false;
+function prefetchAuthenticatedApp(): void {
+  if (authAppPrefetched) return;
+  authAppPrefetched = true;
+  void import("../../AuthenticatedApp").catch(() => {
+    authAppPrefetched = false;
+  });
+}
 
 /** Routes the public site can render. */
 type PublicRouteKey =
@@ -74,7 +87,7 @@ const ROUTE_META: Record<Exclude<PublicRouteKey, "blog" | "not-found">, PublicMe
   contact: {
     title: "Contact TasksCare — We respond within 24 hours",
     description:
-      "Get in touch with the TasksCare team. Email info@taskscare.com or use the contact form for a reply within 24 business hours.",
+      "Get in touch with the TasksCare team. Email info@taskscare.com or use the contact form for a reply within 24 hours.",
     canonicalPath: "/contact",
   },
   terms: {
@@ -118,7 +131,7 @@ const ROUTE_LABELS: Record<Exclude<PublicRouteKey, "blog">, string> = {
 let lastAppliedCanonicalPath: string | null = null;
 
 function pathToRouteKey(pathname: string): PublicRouteKey {
-  const p = stripBasePath(pathname);
+  const p = canonicalizePublicPath(pathname);
   if (p === "/") return "home";
   if (p === "/about") return "about";
   if (p === "/contact") return "contact";
@@ -157,29 +170,6 @@ function resolveOgImageUrl(raw: string | undefined): string {
     // fall through to default
   }
   return DEFAULT_OG_IMAGE;
-}
-
-function hasStorageAuthToken(storage: Storage): boolean {
-  for (let i = 0; i < storage.length; i += 1) {
-    const key = storage.key(i);
-    if (key && key.startsWith("sb-") && key.endsWith("-auth-token")) {
-      const value = storage.getItem(key);
-      if (value && value !== "null") return true;
-    }
-  }
-  return false;
-}
-
-function hasSupabaseAuthToken(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return (
-      hasStorageAuthToken(window.localStorage) ||
-      hasStorageAuthToken(window.sessionStorage)
-    );
-  } catch {
-    return false;
-  }
 }
 
 /** Returns true when the pathname is one the public site owns. */
@@ -270,11 +260,8 @@ const PublicNavigateContext = createContext<((target: string) => void) | null>(n
 function defaultPublicNavigate(target: string): void {
   if (typeof window === "undefined") return;
   const { path, search, hash } = splitTarget(target);
-  const fullUrl = `${buildFullPath(`${path}${search}`)}${hash ? `#${hash}` : ""}`;
-  if (path.startsWith("/sign-")) {
-    window.location.assign(fullUrl);
-    return;
-  }
+  const canonicalPath = canonicalizePublicPath(path);
+  const fullUrl = `${buildFullPath(`${canonicalPath}${search}`)}${hash ? `#${hash}` : ""}`;
   window.history.pushState(window.history.state, "", fullUrl);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
@@ -290,32 +277,35 @@ export function usePublicNavigate(): (target: string) => void {
 
 function BlogRouteSkeleton() {
   return (
-    <div
-      className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10"
-      role="status"
-      aria-live="polite"
-      aria-busy="true"
-    >
+    <div role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">Loading blog…</span>
-      <div className="flex flex-col items-center space-y-2 text-center" aria-hidden="true">
-        <div className="h-9 w-56 animate-pulse rounded-md bg-muted sm:h-10" />
-        <div className="h-5 w-full max-w-lg animate-pulse rounded-md bg-muted" />
-      </div>
-      <div
-        className="mx-auto h-11 w-full max-w-sm animate-pulse rounded-md bg-muted md:h-10"
+      {/* Matches PostList full-bleed hero banner */}
+      <section
         aria-hidden="true"
-      />
-      <div
-        className="h-36 w-full animate-pulse rounded-xl border border-border/60 bg-muted/60 sm:h-[106px]"
-        aria-hidden="true"
-      />
-      <div className="space-y-4">
-        <div className="min-h-5" aria-hidden="true" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <BlogCardSkeleton key={index} />
-          ))}
+        className="border-b border-border/60 bg-gradient-to-br from-primary/[0.10] via-card to-secondary/[0.06]"
+      >
+        <div className="mx-auto flex max-w-4xl flex-col items-center px-4 py-12 text-center sm:px-6 sm:py-16">
+          <div className="h-6 w-16 animate-pulse rounded-full bg-muted" />
+          <div className="mt-4 h-9 w-56 animate-pulse rounded-md bg-muted sm:h-11 sm:w-72" />
+          <div className="mt-4 h-5 w-full max-w-lg animate-pulse rounded-md bg-muted" />
+          <div className="mt-6 h-11 w-full max-w-md animate-pulse rounded-xl bg-card/80 ring-1 ring-border/60" />
         </div>
+      </section>
+
+      {/* Matches PostList results grid + bottom newsletter card */}
+      <div className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 sm:py-14">
+        <div className="space-y-4">
+          <div className="min-h-5" aria-hidden="true" />
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <BlogCardSkeleton key={index} />
+            ))}
+          </div>
+        </div>
+        <div
+          aria-hidden="true"
+          className="h-44 w-full animate-pulse rounded-2xl border border-primary/20 bg-primary/[0.04] sm:h-28"
+        />
       </div>
     </div>
   );
@@ -339,16 +329,17 @@ function BlogDetailRouteSkeleton() {
  * `PublicSite` owns SPA routing for every public marketing path. It bypasses
  * `AppProvider` (saving the entire authenticated bundle) and exposes a single
  * `onNavigate` helper (and `usePublicNavigate` context) for client-side
- * navigation between public routes. Auth links (`/sign-in`, `/sign-up`)
- * trigger a real navigation because they live outside this branch.
+ * navigation between public routes. Auth/app paths push history and dispatch
+ * `popstate` so `App` swaps cleanly into `AuthenticatedApp` without a full
+ * document reload.
  */
 export function PublicSite() {
   const [pathname, setPathname] = useState(() =>
-    typeof window !== "undefined" ? stripBasePath(window.location.pathname) : "/",
+    typeof window !== "undefined" ? canonicalizePublicPath(window.location.pathname) : "/",
   );
   const [redirecting, setRedirecting] = useState(() => {
     if (!useSupabaseRemoteData || typeof window === "undefined") return false;
-    return stripBasePath(window.location.pathname) === "/" && hasSupabaseAuthToken();
+    return canonicalizePublicPath(window.location.pathname) === "/" && hasStoredAuthSession();
   });
   const [routeAnnouncement, setRouteAnnouncement] = useState("");
   const mainRef = useRef<HTMLElement | null>(null);
@@ -382,7 +373,7 @@ export function PublicSite() {
   }, []);
 
   useEffect(() => {
-    const onPop = () => setPathname(stripBasePath(window.location.pathname));
+    const onPop = () => setPathname(canonicalizePublicPath(window.location.pathname));
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -397,8 +388,9 @@ export function PublicSite() {
     }
 
     let cancelled = false;
-    if (hasSupabaseAuthToken()) {
+    if (hasStoredAuthSession()) {
       setRedirecting(true);
+      prefetchAuthenticatedApp();
     }
 
     void (async () => {
@@ -408,9 +400,9 @@ export function PublicSite() {
         if (cancelled) return;
         if (data.session?.user) {
           setRedirecting(true);
-          // Hand control back to the auth/app flow which already knows how to
-          // resolve the user's role-scoped dashboard path.
-          window.location.replace(buildFullPath("/sign-in"));
+          // Hand control back to the auth/app flow without a full document reload.
+          window.history.replaceState(window.history.state, "", buildFullPath("/sign-in"));
+          window.dispatchEvent(new PopStateEvent("popstate"));
           return;
         }
         setRedirecting(false);
@@ -427,6 +419,7 @@ export function PublicSite() {
   }, [pathname]);
 
   const routeKey = pathToRouteKey(pathname);
+  const signedIn = hasStoredAuthSession();
 
   // Refresh meta on every route change. Article detail meta is set by PublicBlog
   // once it resolves the post; skip clobbering if it already applied meta for this path.
@@ -466,24 +459,42 @@ export function PublicSite() {
     mainRef.current?.focus({ preventScroll: true });
   }, [pathname, routeKey]);
 
-  // Scroll to URL hash sections once the home page is mounted.
+  // Scroll to URL hash sections on any route once mounted (e.g. /#faq, /terms#escrow-and-payments).
   useEffect(() => {
-    if (routeKey !== "home" || !window.location.hash) return;
+    if (!window.location.hash) return;
     scrollToHash(window.location.hash);
   }, [routeKey, pathname, scrollToHash]);
+
+  const handleAuthIntent = useCallback((event: SyntheticEvent<HTMLDivElement>) => {
+    if (authAppPrefetched) return;
+    const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[href]");
+    if (!anchor) return;
+    try {
+      const url = new URL(anchor.href, window.location.origin);
+      if (url.origin === window.location.origin && isAuthOrAppPath(url.pathname)) {
+        prefetchAuthenticatedApp();
+      }
+    } catch {
+      // Ignore malformed hrefs.
+    }
+  }, []);
 
   const navigate = useCallback(
     (target: string) => {
       const { path, search, hash } = splitTarget(target);
-      const fullUrl = `${buildFullPath(`${path}${search}`)}${hash ? `#${hash}` : ""}`;
+      const canonicalPath = canonicalizePublicPath(path);
+      const fullUrl = `${buildFullPath(`${canonicalPath}${search}`)}${hash ? `#${hash}` : ""}`;
 
-      if (path.startsWith("/sign-")) {
-        window.location.assign(fullUrl);
+      if (isAuthOrAppPath(canonicalPath)) {
+        prefetchAuthenticatedApp();
+        window.history.pushState(window.history.state, "", fullUrl);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
         return;
       }
 
       const currentSearch = window.location.search;
-      if (path === pathname && search === currentSearch) {
+      if (canonicalPath === pathname && search === currentSearch) {
         if (hash) {
           const nextHash = `#${hash}`;
           if (window.location.hash !== nextHash) {
@@ -500,13 +511,9 @@ export function PublicSite() {
       }
 
       window.history.pushState(window.history.state, "", fullUrl);
-      setPathname(path);
+      setPathname(canonicalPath);
 
-      if (hash) {
-        if (pathToRouteKey(path) !== "home") {
-          scrollToHash(`#${hash}`);
-        }
-      } else {
+      if (!hash) {
         window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
       }
     },
@@ -528,17 +535,21 @@ export function PublicSite() {
 
   return (
     <PublicNavigateContext.Provider value={navigate}>
-      <div className="flex min-h-screen supports-[min-height:100dvh]:min-h-dvh flex-col">
+      <div
+        className="flex min-h-screen supports-[min-height:100dvh]:min-h-dvh flex-col"
+        onPointerOver={handleAuthIntent}
+        onFocusCapture={handleAuthIntent}
+      >
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2.5 focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2.5 focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
         >
           Skip to main content
         </a>
         <div role="status" aria-live="polite" className="sr-only">
           {routeAnnouncement}
         </div>
-        <SiteHeader currentPath={pathname} onNavigate={navigate} />
+        <SiteHeader currentPath={pathname} onNavigate={navigate} isSignedIn={signedIn} />
         <main
           id="main-content"
           ref={mainRef}
@@ -550,14 +561,16 @@ export function PublicSite() {
           {routeKey === "contact" && <PublicContact onNavigate={navigate} />}
           {routeKey === "terms" && <PublicTerms onNavigate={navigate} />}
           {routeKey === "privacy" && <PublicPrivacy onNavigate={navigate} />}
-          {routeKey === "not-found" && <PublicNotFound onNavigate={navigate} />}
+          {routeKey === "not-found" && (
+            <PublicNotFound onNavigate={navigate} requestedPath={pathname} />
+          )}
           {routeKey === "blog" && (
             <Suspense
               fallback={
                 pathname === "/blogs" ? <BlogRouteSkeleton /> : <BlogDetailRouteSkeleton />
               }
             >
-              <PublicBlog />
+              <PublicBlog pathname={pathname} />
             </Suspense>
           )}
         </main>
