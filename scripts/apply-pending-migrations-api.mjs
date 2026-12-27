@@ -4,7 +4,7 @@
  * project via the official Supabase Management API (`/database/query`).
  *
  * Requires SUPABASE_ACCESS_TOKEN (personal access token with database write)
- * and SUPABASE_PROJECT_REF (default: zrkulovinrubcegrnxwv).
+ * and SUPABASE_PROJECT_REF (default: muisxoysttrvjeiphewc).
  * Never logs secrets.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const migrationsDir = join(root, "supabase", "migrations");
-const projectRef = (process.env.SUPABASE_PROJECT_REF || "zrkulovinrubcegrnxwv").trim();
+const projectRef = (process.env.SUPABASE_PROJECT_REF || "muisxoysttrvjeiphewc").trim();
 const token = (process.env.SUPABASE_ACCESS_TOKEN || "").trim();
 const MIN_AUTO_VERSION = "20260724000000";
 

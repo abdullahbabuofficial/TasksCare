@@ -1180,9 +1180,10 @@ function AppContent() {
 
   useEffect(() => {
     if (authStep !== "app" || !remoteDataEnabled || !isAuthenticated) return;
-    if (role !== "user" && role !== "agent") return;
     const pushOk =
-      user.notificationPrefs?.push !== false && user.notificationPrefs?.tasks !== false;
+      role === "user" || role === "agent"
+        ? user.notificationPrefs?.push !== false && user.notificationPrefs?.tasks !== false
+        : user.notificationPrefs?.push !== false;
     void initWorkerPushNotifications({ enabled: pushOk, role });
   }, [
     authStep,

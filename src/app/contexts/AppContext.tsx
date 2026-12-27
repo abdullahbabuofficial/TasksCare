@@ -21,6 +21,7 @@ import {
 } from "@/lib/api/remoteData";
 import { getSupabaseBrowserClient } from "@/lib/api/supabaseClient";
 import { isNativeApp } from "@/lib/nativePlatform";
+import { cleanupWebPushOnSignOut } from "@/lib/pushNotifications";
 import { isAdminSubdomain } from "@/lib/siteUrl";
 import { stripBasePath } from "@/lib/siteConfig";
 import { normalizeReferralCodeInput } from "@/lib/referralCode";
@@ -860,6 +861,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (isNativeApp()) {
       try {
         await deleteMyPushTokensRemote();
+      } catch {
+        // best-effort: still sign out
+      }
+    } else {
+      try {
+        await cleanupWebPushOnSignOut();
       } catch {
         // best-effort: still sign out
       }
